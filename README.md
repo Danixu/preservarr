@@ -15,6 +15,7 @@
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
 - **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
 - **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma; además se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
+- **Tareas en segundo plano y notificaciones**: la actualización de carátulas de una plataforma se ejecuta sin bloquear la web y avisa en la campana de notificaciones al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
@@ -242,10 +243,12 @@ No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
 
 - Al **añadir o editar** un juego, si no tiene carátula se busca una.
 - Durante `scan_library`, para los juegos que encuentren archivos.
-- Con el botón **Update covers** de cada plataforma, que actualiza las
-  carátulas de los juegos visibles en la página actual: rellena las que faltan
-  y comprueba las existentes, eliminando imágenes rotas o punteros de Git LFS
-  y sustituyéndolos por otra variante válida cuando es posible.
+- Con el botón **Update covers** de cada plataforma, que actualiza **toda la
+  plataforma**, no solo la página visible: rellena las que faltan y comprueba
+  las existentes, eliminando imágenes rotas o punteros de Git LFS y
+  sustituyéndolos por otra variante válida cuando es posible. El trabajo se
+  ejecuta en segundo plano y muestra el aviso **Updating covers…** mientras
+  está en marcha.
 - Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
   **Force cover** (ignora la URL actual y vuelve a buscar).
 - Desde la línea de comandos para todas las plataformas:
@@ -261,6 +264,12 @@ python manage.py update_covers --all
 El botón de una plataforma solo modifica los juegos de esa plataforma. El
 comando `update_covers` sin `--platform` sí recorre todas las plataformas
 gestionadas; usa `--platform <slug>` para limitarlo.
+
+Al terminar, la tarea crea una notificación en la campana situada junto al
+usuario. La campana muestra el número de notificaciones sin leer, permite
+marcarlas todas como leídas y enlaza de vuelta a la plataforma. La página
+comprueba periódicamente si hay novedades, así que también avisa con un toast
+si terminas navegando en otra sección.
 
 La lista de archivos de cada plataforma se cachea en memoria durante una hora,
 así que actualizar una colección completa descarga el índice una sola vez. Si
@@ -365,7 +374,7 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, API, escaneo de biblioteca y normalización de títulos.
+Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, API, escaneo de biblioteca, notificaciones, tareas de carátulas en segundo plano y normalización de títulos.
 
 ## Roadmap
 
@@ -375,8 +384,8 @@ Ideas naturales para continuar el proyecto:
 2. **Indexers reales**: implementar clientes Torznab/Newznab y búsqueda en Myrient, Internet Archive, etc.
 3. **Clientes de descarga**: API real de qBittorrent/Transmission/SABnzbd y sincronización de cola.
 4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.
-5. **Tareas en segundo plano**: Celery + Redis para búsquedas, escaneos y refrescos periódicos.
-6. **Notificaciones** y webhooks.
+5. **Cola persistente de tareas**: Celery + Redis para escaneos, búsquedas y trabajos que sobrevivan a un reinicio del servidor.
+6. **Webhooks** y notificaciones externas (Discord, Telegram, etc.).
 7. **Roles y permisos** (administrador, invitado) y API keys por usuario.
 8. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
 9. **Sincronización con RomM**: importar plataformas, juegos y archivos desde una instancia RomM existente.

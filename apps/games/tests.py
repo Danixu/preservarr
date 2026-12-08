@@ -83,17 +83,37 @@ class GameViewTests(TestCase):
         self.assertRedirects(response, reverse("games:list"))
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
 
-    @patch("apps.games.views.update_platform_covers")
-    def test_platform_cover_button(self, update_covers):
-        update_covers.return_value = {"checked": 3, "updated": 2, "error": None}
+    @patch("apps.games.views.start_cover_update")
+    def test_platform_cover_button_updates_whole_platform(self, start_update):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob(kind=BackgroundJob.Kind.COVERS)
+        start_update.return_value = (job, True)
         response = self.client.post(
-            reverse("games:platform_covers", args=[self.platform.pk]),
-            {"game_ids": [self.game.pk]},
+            reverse("games:platform_covers", args=[self.platform.pk])
         )
         self.assertRedirects(
             response, reverse("games:platform", args=[self.platform.pk])
         )
-        update_covers.assert_called_once()
+        start_update.assert_called_once_with(self.platform, self.user)
+        self.assertContains(
+            self.client.get(
+                reverse("games:platform", args=[self.platform.pk])
+            ),
+            "Update covers",
+        )
+
+    @patch("apps.games.views.start_cover_update")
+    def test_platform_cover_button_reuses_running_job(self, start_update):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob(kind=BackgroundJob.Kind.COVERS)
+        start_update.return_value = (job, False)
+        response = self.client.post(
+            reverse("games:platform_covers", args=[self.platform.pk]),
+            follow=True,
+        )
+        self.assertContains(response, "already running")
 
     def test_platform_cover_button_requires_post(self):
         response = self.client.get(
@@ -336,3 +356,74 @@ class GameCoverViewTests(TestCase):
         self.assertContains(response, "Override Game (USA)")
         self.assertNotContains(response, "Override Game (Spain)")
         self.assertNotContains(response, "Override Game (Europe)")
+
+
+@override_settings(PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=False)
+class CoverBackgroundJobTests(TestCase):
+    def setUp(self):
+        from apps.core.models import BackgroundJob
+
+        self.user = get_user_model().objects.create_user(
+            username="tester", password="secret"
+        )
+        self.platform = Platform.objects.get(slug="snes")
+        self.job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.COVERS,
+            platform=self.platform,
+            user=self.user,
+        )
+
+    @patch("apps.games.covers.update_platform_covers")
+    def test_worker_updates_every_game_and_notifies(self, update_covers):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_cover_update
+
+        update_covers.return_value = {
+            "checked": 10,
+            "updated": 4,
+            "broken": 1,
+            "error": None,
+        }
+        _run_cover_update(self.job.pk)
+
+        update_covers.assert_called_once_with(
+            self.platform, only_missing=False, verify_existing=True
+        )
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, BackgroundJob.Status.SUCCESS)
+        notification = self.user.notifications.get()
+        self.assertEqual(notification.level, "success")
+        self.assertIn("4 covers", notification.message)
+        self.assertIn(self.platform.name, notification.title)
+
+    @patch("apps.games.covers.update_platform_covers")
+    def test_worker_records_failures(self, update_covers):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_cover_update
+
+        update_covers.return_value = {
+            "checked": 0,
+            "updated": 0,
+            "broken": 0,
+            "error": "network down",
+        }
+        _run_cover_update(self.job.pk)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, BackgroundJob.Status.ERROR)
+        notification = self.user.notifications.get()
+        self.assertEqual(notification.level, "error")
+
+    @patch("apps.core.tasks.threading.Thread")
+    def test_start_is_idempotent_while_running(self, thread_cls):
+        from apps.core.tasks import start_cover_update
+
+        self.job.delete()
+        job, started = start_cover_update(self.platform, self.user)
+        self.assertTrue(started)
+        self.assertEqual(job.status, "running")
+        thread_cls.return_value.start.assert_called_once()
+
+        existing, started_again = start_cover_update(self.platform, self.user)
+        self.assertFalse(started_again)
+        self.assertEqual(existing.pk, job.pk)

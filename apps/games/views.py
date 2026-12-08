@@ -11,7 +11,8 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.games.covers import fetch_cover_for_game, update_platform_covers
+from apps.core.tasks import running_cover_job, start_cover_update
+from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.games.regions import (
@@ -164,6 +165,7 @@ class PlatformGamesView(PageMixin, ListView):
                 "one_game_one_rom": self.one_game_one_rom,
                 "show_all_variants": self.show_all_variants,
                 "search_query": self.request.GET.get("q", ""),
+                "cover_job": running_cover_job(self.platform),
                 "page_title": self.platform.name,
                 "page_subtitle": "Browse the platform catalogue",
             }
@@ -280,52 +282,23 @@ class GameUpdateView(PreservarrUpdateView):
 
 
 class PlatformCoverUpdateView(View):
-    """Fetch missing covers for every game on a platform."""
+    """Queue a cover update for every game on a platform."""
 
     http_method_names = ["post"]
 
     def post(self, request, pk):
         platform = get_object_or_404(Platform, pk=pk, managed=True)
-        game_ids = request.POST.getlist("game_ids")
-        if not game_ids:
-            messages.info(request, "There are no games on this page to update.")
-            return redirect("games:platform", pk=platform.pk)
-        result = update_platform_covers(
-            platform, only_missing=False, game_ids=game_ids
-        )
-
-        if result["error"] == "unsupported":
-            messages.warning(
-                request,
-                f"No cover source is available for {platform.name} yet.",
-            )
-        elif result["error"] == "disabled":
-            messages.warning(request, "Cover downloads are disabled in Settings.")
-        elif result["error"]:
-            messages.error(
-                request,
-                f"Could not download covers for {platform.name}: {result['error']}",
-            )
-        elif result.get("updated") or result.get("broken"):
-            details = []
-            if result.get("updated"):
-                details.append(
-                    f"{result['updated']} cover"
-                    f"{'' if result['updated'] == 1 else 's'} added/repaired"
-                )
-            if result.get("broken"):
-                details.append(
-                    f"{result['broken']} broken cover"
-                    f"{'' if result['broken'] == 1 else 's'} removed"
-                )
+        job, started = start_cover_update(platform, request.user)
+        if started:
             messages.success(
                 request,
-                f"{platform.name}: " + ", ".join(details) + ".",
+                f"Updating covers for every game on {platform.name} in the "
+                "background. You will be notified when it finishes.",
             )
         else:
             messages.info(
                 request,
-                f"No missing or broken covers found for {platform.name}.",
+                f"A cover update is already running for {platform.name}.",
             )
         return redirect("games:platform", pk=platform.pk)
 

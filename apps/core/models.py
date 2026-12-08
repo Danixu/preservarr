@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.games.regions import default_region_priority
 
@@ -126,3 +127,96 @@ class ApiKey(models.Model):
         if not self.key:
             return ""
         return f"{self.key[:6]}…{self.key[-4:]}"
+
+
+class BackgroundJob(models.Model):
+    """Track a long-running task started from the web UI."""
+
+    class Kind(models.TextChoices):
+        COVERS = "covers", "Cover update"
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        SUCCESS = "success", "Success"
+        ERROR = "error", "Error"
+
+    kind = models.CharField(max_length=30, choices=Kind.choices)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.RUNNING
+    )
+    platform = models.ForeignKey(
+        "platforms.Platform",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="background_jobs",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="preservarr_jobs",
+    )
+    message = models.TextField(blank=True)
+    data = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "background job"
+        verbose_name_plural = "background jobs"
+        indexes = [models.Index(fields=["kind", "status", "created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} ({self.status})"
+
+    @property
+    def is_running(self) -> bool:
+        return self.status == self.Status.RUNNING
+
+
+class Notification(models.Model):
+    """In-app notification shown in the topbar bell."""
+
+    class Level(models.TextChoices):
+        INFO = "info", "Info"
+        SUCCESS = "success", "Success"
+        WARNING = "warning", "Warning"
+        ERROR = "error", "Error"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    level = models.CharField(
+        max_length=20, choices=Level.choices, default=Level.INFO
+    )
+    title = models.CharField(max_length=200)
+    message = models.TextField(blank=True)
+    url = models.CharField(max_length=1024, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "notification"
+        verbose_name_plural = "notifications"
+        indexes = [
+            models.Index(fields=["user", "read_at", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def is_read(self) -> bool:
+        return self.read_at is not None
+
+    def mark_read(self, *, commit: bool = True) -> None:
+        if self.read_at is None:
+            self.read_at = timezone.now()
+            if commit:
+                self.save(update_fields=["read_at"])

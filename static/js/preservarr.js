@@ -26,7 +26,7 @@
     link.addEventListener("click", closeSidebar);
   });
 
-  document.querySelectorAll(".toast").forEach(function (toast, index) {
+  function setupToast(toast, index) {
     const close = toast.querySelector(".toast-close");
     if (close) {
       close.addEventListener("click", function () {
@@ -38,8 +38,88 @@
       window.setTimeout(function () {
         toast.remove();
       }, 250);
-    }, 6000 + index * 500);
-  });
+    }, 6000 + (index || 0) * 500);
+  }
+
+  document.querySelectorAll(".toast").forEach(setupToast);
+
+  const notifications = document.querySelector("[data-notifications]");
+  if (notifications) {
+    const toggle = notifications.querySelector("[data-notifications-toggle]");
+    const panel = notifications.querySelector("[data-notifications-panel]");
+    const badge = notifications.querySelector("[data-notifications-count]");
+    const pollUrl = notifications.getAttribute("data-poll-url");
+    let latestId = Number(notifications.getAttribute("data-latest-id") || 0);
+
+    function setOpen(open) {
+      if (!panel || !toggle) return;
+      panel.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      notifications.classList.toggle("is-open", open);
+    }
+
+    if (toggle && panel) {
+      toggle.addEventListener("click", function (event) {
+        event.stopPropagation();
+        setOpen(panel.hidden);
+      });
+
+      document.addEventListener("click", function (event) {
+        if (!notifications.contains(event.target)) setOpen(false);
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") setOpen(false);
+      });
+    }
+
+    function updateBadge(count) {
+      if (!badge) return;
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.toggle("is-hidden", count === 0);
+    }
+
+    function showNotificationToast(notification) {
+      const stack = document.getElementById("toast-stack");
+      if (!stack) return;
+      const toast = document.createElement("div");
+      toast.className =
+        "toast toast-" + (notification.level || "info");
+      const text = document.createElement("span");
+      text.textContent = notification.message
+        ? notification.title + " — " + notification.message
+        : notification.title;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "toast-close";
+      close.setAttribute("aria-label", "Dismiss");
+      close.textContent = "×";
+      toast.appendChild(text);
+      toast.appendChild(close);
+      stack.appendChild(toast);
+      setupToast(toast, 0);
+    }
+
+    async function pollNotifications() {
+      if (!pollUrl || document.hidden) return;
+      try {
+        const response = await fetch(pollUrl, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        updateBadge(Number(data.count || 0));
+        if (data.latest && Number(data.latest.id) > latestId) {
+          latestId = Number(data.latest.id);
+          showNotificationToast(data.latest);
+        }
+      } catch (error) {
+        /* Keep polling silently; the server may be restarting. */
+      }
+    }
+
+    window.setInterval(pollNotifications, 15000);
+  }
 
 
   document.querySelectorAll("[data-region-priority]").forEach(function (root) {

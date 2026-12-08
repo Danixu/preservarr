@@ -1,0 +1,33 @@
+{% load preservarr %}
+<div class="notifications" data-notifications data-poll-url="{% url 'core:notifications_poll' %}" data-latest-id="{{ latest_notification_id }}">
+  <button class="icon-btn notification-btn" type="button" data-notifications-toggle aria-label="Notifications" aria-expanded="false">
+    {% include "includes/icon.html" with name="bell" %}
+    <span class="notification-badge{% if not notifications_unread_count %} is-hidden{% endif %}" data-notifications-count>{{ notifications_unread_count }}</span>
+  </button>
+
+  <div class="notification-panel" data-notifications-panel hidden>
+    <div class="notification-head">
+      <strong>Notifications</strong>
+      <form method="post" action="{% url 'core:notifications_read_all' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="link-btn" type="submit">Mark all read</button>
+      </form>
+    </div>
+    <div class="notification-list">
+      {% for notification in recent_notifications %}
+      <a class="notification-item{% if not notification.read_at %} is-unread{% endif %}" href="{% url 'core:notification_open' notification.pk %}">
+        <span class="notification-dot" aria-hidden="true"></span>
+        <span class="notification-copy">
+          <strong>{{ notification.title }}</strong>
+          {% if notification.message %}<span>{{ notification.message }}</span>{% endif %}
+          <small>{{ notification.created_at|timesince }} ago</small>
+        </span>
+      </a>
+      {% empty %}
+      <p class="notification-empty">You are all caught up.</p>
+      {% endfor %}
+    </div>
+    <a class="notification-footer" href="{% url 'core:notifications' %}">View all notifications</a>
+  </div>
+</div>

@@ -5,12 +5,16 @@ from django.contrib.auth.views import LoginView
 from django.db import connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
-from django.urls import reverse_lazy
-from django.views.generic import TemplateView, UpdateView
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
+from django.views.generic import ListView, TemplateView, UpdateView
 
 from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
 from apps.core.mixins import PageMixin
-from apps.core.models import ApiKey, AppSetting
+from apps.core.models import ApiKey, AppSetting, Notification
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
 from apps.games.regions import REGION_CHOICES, normalize_region_priority
@@ -144,5 +148,86 @@ class HealthView(TemplateView):
                 "status": "ok",
                 "version": settings.PRESERVARR_VERSION,
                 "database": True,
+            }
+        )
+
+
+class NotificationsListView(PageMixin, ListView):
+    model = Notification
+    template_name = "notifications/list.html"
+    paginate_by = 50
+    nav = "notifications"
+    page_title = "Notifications"
+    page_subtitle = "Background tasks and system messages"
+
+    def get_queryset(self):
+        return Notification.objects.filter(user=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["unread_count"] = self.get_queryset().filter(
+            read_at__isnull=True
+        ).count()
+        return context
+
+
+class NotificationOpenView(View):
+    """Mark a notification as read and follow its link."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        notification = get_object_or_404(
+            Notification, pk=pk, user=request.user
+        )
+        notification.mark_read()
+        target = notification.url
+        if not target or not url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            target = reverse("core:notifications")
+        return redirect(target)
+
+
+class NotificationMarkAllReadView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        request.user.notifications.filter(read_at__isnull=True).update(
+            read_at=timezone.now()
+        )
+        next_url = request.POST.get("next")
+        if not next_url or not url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            next_url = reverse("core:notifications")
+        return redirect(next_url)
+
+
+class NotificationPollView(View):
+    """Small JSON endpoint used by the topbar to show new notifications."""
+
+    http_method_names = ["get"]
+
+    def get(self, request):
+        unread = request.user.notifications.filter(read_at__isnull=True)
+        latest = unread.first()
+        return JsonResponse(
+            {
+                "count": unread.count(),
+                "latest": (
+                    {
+                        "id": latest.pk,
+                        "title": latest.title,
+                        "message": latest.message,
+                        "level": latest.level,
+                    }
+                    if latest
+                    else None
+                ),
             }
         )

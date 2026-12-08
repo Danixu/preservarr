@@ -93,3 +93,65 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
             AppSetting.get_solo().one_game_one_rom_regions,
             ["spain", "europe", "usa"],
         )
+
+
+class NotificationTests(AuthenticatedTestCase):
+    def test_unread_notifications_are_rendered_in_topbar(self):
+        from apps.core.models import Notification
+
+        Notification.objects.create(
+            user=self.user,
+            title="Cover update finished",
+            message="2 covers added.",
+        )
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Cover update finished")
+        self.assertContains(response, "notification-badge")
+        self.assertEqual(response.context["notifications_unread_count"], 1)
+
+    def test_notification_open_marks_it_read(self):
+        from apps.core.models import Notification
+
+        notification = Notification.objects.create(
+            user=self.user, title="Hello", url="/settings/"
+        )
+        response = self.client.get(
+            reverse("core:notification_open", args=[notification.pk])
+        )
+        self.assertRedirects(response, "/settings/")
+        notification.refresh_from_db()
+        self.assertIsNotNone(notification.read_at)
+
+    def test_mark_all_notifications_read(self):
+        from apps.core.models import Notification
+
+        Notification.objects.create(user=self.user, title="One")
+        Notification.objects.create(user=self.user, title="Two")
+        response = self.client.post(reverse("core:notifications_read_all"))
+        self.assertRedirects(response, reverse("core:notifications"))
+        self.assertFalse(
+            self.user.notifications.filter(read_at__isnull=True).exists()
+        )
+
+    def test_notification_poll_returns_unread_count(self):
+        from apps.core.models import Notification
+
+        notification = Notification.objects.create(
+            user=self.user, title="Done", message="Finished"
+        )
+        response = self.client.get(reverse("core:notifications_poll"))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["latest"]["id"], notification.pk)
+        self.assertEqual(payload["latest"]["title"], "Done")
+
+    def test_notifications_are_private_to_the_user(self):
+        from apps.core.models import Notification
+
+        other = get_user_model().objects.create_user(
+            username="other", password="secret"
+        )
+        Notification.objects.create(user=other, title="Not yours")
+        response = self.client.get(reverse("core:notifications"))
+        self.assertNotContains(response, "Not yours")

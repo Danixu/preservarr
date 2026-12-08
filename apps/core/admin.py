@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.core.models import ApiKey, AppSetting
+from apps.core.models import ApiKey, AppSetting, BackgroundJob, Notification
 
 
 @admin.register(AppSetting)
@@ -14,3 +14,19 @@ class ApiKeyAdmin(admin.ModelAdmin):
     list_filter = ("enabled",)
     search_fields = ("name", "key")
     readonly_fields = ("key", "created_at", "last_used_at")
+
+
+@admin.register(BackgroundJob)
+class BackgroundJobAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "kind", "status", "platform", "user", "finished_at")
+    list_filter = ("kind", "status")
+    search_fields = ("message", "platform__name")
+    readonly_fields = ("created_at", "finished_at")
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "level", "title", "read_at")
+    list_filter = ("level", "read_at")
+    search_fields = ("title", "message")
+    readonly_fields = ("created_at",)

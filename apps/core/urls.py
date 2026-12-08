@@ -20,6 +20,26 @@ urlpatterns = [
     ),
     path("settings/", views.SettingsView.as_view(), name="settings"),
     path(
+        "notifications/",
+        views.NotificationsListView.as_view(),
+        name="notifications",
+    ),
+    path(
+        "notifications/<int:pk>/open/",
+        views.NotificationOpenView.as_view(),
+        name="notification_open",
+    ),
+    path(
+        "notifications/read-all/",
+        views.NotificationMarkAllReadView.as_view(),
+        name="notifications_read_all",
+    ),
+    path(
+        "notifications/poll/",
+        views.NotificationPollView.as_view(),
+        name="notifications_poll",
+    ),
+    path(
         "health/",
         login_not_required(views.HealthView.as_view()),
         name="health",

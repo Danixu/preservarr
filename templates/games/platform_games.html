@@ -3,13 +3,18 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
+  {% if cover_job %}
+    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+      Updating covers…
+    </span>
+  {% else %}
   <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
     {% csrf_token %}
-    {% for game in object_list %}<input type="hidden" name="game_ids" value="{{ game.pk }}">{% endfor %}
-    <button class="btn btn-ghost" type="submit" title="Update covers for the games on this page">
+    <button class="btn btn-ghost" type="submit" title="Update missing and broken covers for every game on this platform">
       {% include "includes/icon.html" with name="scans" %}Update covers
     </button>
   </form>
+  {% endif %}
 {% endblock %}
 
 {% block content %}

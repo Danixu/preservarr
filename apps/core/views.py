@@ -1,12 +1,14 @@
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.views import LoginView
 from django.db import connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView, UpdateView
 
-from apps.core.forms import AppSettingForm
+from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
 from apps.core.mixins import PageMixin
 from apps.core.models import ApiKey, AppSetting
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -72,6 +74,17 @@ class DashboardView(PageMixin, TemplateView):
                 "profile_count": QualityProfile.objects.count(),
             }
         )
+        return context
+
+
+class PreservarrLoginView(LoginView):
+    template_name = "registration/login.html"
+    authentication_form = PreservarrAuthenticationForm
+    redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["no_users"] = not get_user_model().objects.exists()
         return context
 
 

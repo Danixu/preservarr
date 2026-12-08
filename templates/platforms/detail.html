@@ -3,6 +3,7 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'platforms:list' %}">Back to platforms</a>
+  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">Browse games</a>
   <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">Edit</a>
   <a class="btn btn-danger" href="{% url 'platforms:delete' object.pk %}">Delete</a>
 {% endblock %}
@@ -23,14 +24,14 @@
     </div>
   </div>
   <div class="hero-actions">
-    <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}">Add game</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}?platform={{ object.pk }}">Add game</a>
   </div>
 </section>
 
 <div class="detail-grid">
   <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>Games</h2><a href="{% url 'games:list' %}?q={{ object.name|urlencode }}">Search</a></div>
+      <div class="section-title"><h2>Games</h2><a href="{% url 'games:platform' object.pk %}">Browse all</a></div>
       {% if games %}
       <div class="table-wrap">
         <table class="data-table">

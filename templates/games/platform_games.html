@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
+  <a class="btn btn-primary" href="{{ add_game_url }}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel collection-toolbar">
+  <div class="collection-meter">
+    <div class="collection-meter-text">
+      <span><strong>{{ counts.owned }}</strong> of <strong>{{ counts.total }}</strong> owned</span>
+      <span class="muted">{{ counts.missing }} missing · {{ counts.downloading }} downloading</span>
+    </div>
+    <div class="progress">
+      <span style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}">
+      All <strong>{{ counts.total }}</strong>
+    </a>
+    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      Owned <strong>{{ counts.owned }}</strong>
+    </a>
+    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      Missing <strong>{{ counts.missing }}</strong>
+    </a>
+    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      Downloading <strong>{{ counts.downloading }}</strong>
+    </a>
+    <form class="filter-search" method="get" role="search">
+      {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
+      <input type="search" name="q" value="{{ search_query }}" placeholder="Search this platform…" aria-label="Search games on this platform">
+      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
+    </form>
+  </div>
+</section>
+
+{% if object_list %}
+<div class="game-grid">
+  {% for game in object_list %}
+  <a class="game-card" href="{{ game.get_absolute_url }}">
+    <div class="game-cover">
+      {% if game.cover_url %}
+        <img src="{{ game.cover_url }}" alt="{{ game.title }} cover" loading="lazy">
+      {% else %}
+        <span class="cover-initials">{{ game.title|slice:":2" }}</span>
+      {% endif %}
+      <span class="badge badge-{{ game.status|badge_class }} game-status">{{ game.get_status_display }}</span>
+      {% if game.status == "imported" %}
+      <span class="owned-mark" title="In library">✓</span>
+      {% endif %}
+    </div>
+    <div class="game-card-body">
+      <h3 class="game-card-title">{{ game.title }}</h3>
+      <p class="game-card-sub">{{ game.get_region_display }}{% if game.release_year %} · {{ game.release_year }}{% endif %}</p>
+      <p class="game-card-files">{{ game.file_count }} file{{ game.file_count|pluralize }}</p>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+
+{% if is_paginated %}
+<nav class="pagination panel">
+  <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
+  <div class="pages">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>
+    {% else %}
+      <span class="disabled">Previous</span>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>
+    {% else %}
+      <span class="disabled">Next</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
+
+{% else %}
+<section class="panel">
+  <div class="empty-state">
+    <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
+    {% if active_filter == 'owned' %}
+      <h3>No owned games yet</h3>
+      <p>Nothing from {{ platform.name }} is in the library. Add games or run a library scan.</p>
+    {% elif active_filter == 'missing' %}
+      <h3>Nothing missing</h3>
+      <p>Every game tracked for {{ platform.name }} is either owned or downloading.</p>
+    {% elif active_filter == 'downloading' %}
+      <h3>Nothing downloading</h3>
+      <p>There are no active downloads for {{ platform.name }}.</p>
+    {% elif search_query %}
+      <h3>No matches</h3>
+      <p>No games on {{ platform.name }} match “{{ search_query }}”.</p>
+    {% else %}
+      <h3>No games yet</h3>
+      <p>Start the {{ platform.name }} catalogue by adding its first game.</p>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ add_game_url }}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

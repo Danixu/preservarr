@@ -5,7 +5,9 @@ from apps.games import views
 app_name = "games"
 
 urlpatterns = [
-    path("", views.GameListView.as_view(), name="list"),
+    path("", views.GamePlatformIndexView.as_view(), name="list"),
+    path("search/", views.GameSearchView.as_view(), name="search"),
+    path("platform/<int:pk>/", views.PlatformGamesView.as_view(), name="platform"),
     path("add/", views.GameCreateView.as_view(), name="add"),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.GameUpdateView.as_view(), name="edit"),

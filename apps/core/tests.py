@@ -1,10 +1,28 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.core.models import AppSetting
 
 
-class DashboardTests(TestCase):
+class AuthenticatedTestCase(TestCase):
+    """Base class for views protected by the login middleware."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="tester", password="secret"
+        )
+        self.client.force_login(self.user)
+
+
+class DashboardTests(AuthenticatedTestCase):
+    def test_dashboard_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("core:home"))
+        self.assertRedirects(
+            response, f"{reverse('core:login')}?next={reverse('core:home')}"
+        )
+
     def test_dashboard_renders(self):
         response = self.client.get(reverse("core:home"))
         self.assertEqual(response.status_code, 200)
@@ -17,7 +35,7 @@ class DashboardTests(TestCase):
         self.assertTrue(response.json()["database"])
 
 
-class SettingsTests(TestCase):
+class SettingsTests(AuthenticatedTestCase):
     def test_settings_page_renders(self):
         response = self.client.get(reverse("core:settings"))
         self.assertEqual(response.status_code, 200)

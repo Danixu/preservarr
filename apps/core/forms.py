@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 
 from apps.core.models import AppSetting
 
@@ -19,6 +20,19 @@ class StyledModelForm(forms.ModelForm):
                 widget.attrs.setdefault("rows", 4)
             else:
                 widget.attrs.setdefault("class", "input")
+
+
+class PreservarrAuthenticationForm(AuthenticationForm):
+    """Login form with the same widget styling used by the rest of the UI."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].widget.attrs.update(
+            {"class": "input", "placeholder": "Username", "autofocus": True}
+        )
+        self.fields["password"].widget.attrs.update(
+            {"class": "input", "placeholder": "Password"}
+        )
 
 
 class AppSettingForm(StyledModelForm):

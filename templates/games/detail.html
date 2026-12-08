@@ -2,7 +2,7 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'games:list' %}">Back to games</a>
+  <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
   <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}">Edit</a>
   <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
 {% endblock %}

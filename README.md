@@ -8,12 +8,15 @@
 
 ## Características
 
+- **Navegación por plataformas**: la sección *Games* muestra un mosaico de consolas con el progreso de cada colección.
+- **Catálogo por plataforma** con filtros por **All / Owned / Missing / Downloading** y búsqueda dentro de la plataforma.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Root folders** y escáner de archivos (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
 - **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
 - **Indexers** (torrent, Usenet, descarga directa) y **clientes de descarga** (qBittorrent, Transmission, SABnzbd…) con cola de descargas.
-- **Historial** de actividad y panel de control con estadísticas.
+- **Historial** de actividad y dashboard con estadísticas.
+- **Autenticación obligatoria** en toda la interfaz web (login/logout).
 - **API REST versionada** (`/api/v1/`) protegida con API keys.
 - **Admin de Django** en `/admin/` para gestión avanzada.
 - Interfaz oscura inspirada en las aplicaciones *arr*.
@@ -65,11 +68,11 @@ pip install -r requirements.txt
 
 python manage.py migrate
 python manage.py seed_demo          # datos de ejemplo (opcional)
-python manage.py createsuperuser    # acceso al admin (opcional)
+python manage.py createsuperuser    # crea el primer usuario
 python manage.py runserver 0.0.0.0:8787
 ```
 
-Abre <http://localhost:8787>. El panel es accesible sin login; `/admin/` y la API usan autenticación.
+Abre <http://localhost:8787>. La interfaz redirige a `/login/` y requiere un usuario autenticado. El mismo usuario de Django sirve para acceder a `/admin/`.
 
 También puedes usar el Makefile:
 
@@ -108,6 +111,27 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
 
 Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
+
+## Autenticación
+
+- Toda la interfaz web (dashboard, juegos, biblioteca, ajustes) requiere sesión iniciada.
+- Crea el primer usuario con `python manage.py createsuperuser` o desde Docker:
+
+  ```bash
+  docker compose exec preservarr python manage.py createsuperuser
+  ```
+
+- `/login/`, `/logout/` y `/health/` son públicos; `/api/` queda fuera del login web y usa `X-Api-Key`.
+- El comando `seed_demo` **no** crea usuarios: la autenticación se configura aparte para no dejar credenciales por defecto.
+
+## Sección Games
+
+La sección *Games* funciona como navegador de catálogo:
+
+1. La portada lista las plataformas con juegos totales, poseídos, faltantes y descargando.
+2. Al entrar en una plataforma se muestran sus juegos en tarjetas con portada, región, año y estado.
+3. Los filtros **Owned / Missing / Downloading** afectan al listado y muestran contadores en tiempo real.
+4. La búsqueda global del encabezado busca en todas las plataformas.
 
 ## Escanear la biblioteca
 
@@ -157,7 +181,7 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren dashboard, ajustes, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
+Cubren autenticación, dashboard, ajustes, navegación por plataformas, filtros de catálogo, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
 
 ## Roadmap
 
@@ -169,8 +193,8 @@ Ideas naturales para continuar el proyecto:
 4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.
 5. **Tareas en segundo plano**: Celery + Redis para búsquedas, escaneos y refrescos periódicos.
 6. **Notificaciones** y webhooks.
-7. **Autenticación de la interfaz** con usuarios/roles y API keys por usuario.
-8. **Frontend enriquecido**: portadas, filtros avanzados, vistas por plataforma y colecciones.
+7. **Roles y permisos** (administrador, invitado) y API keys por usuario.
+8. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
 
 ## Aviso
 

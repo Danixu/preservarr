@@ -74,6 +74,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.PreservarrLoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -112,6 +113,11 @@ DATABASES = {
         "NAME": os.environ.get("PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"),
     }
 }
+
+# --- Authentication -----------------------------------------------------
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/login/"
 
 # --- Passwords ----------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [

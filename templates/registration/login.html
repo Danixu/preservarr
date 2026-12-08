@@ -1,0 +1,60 @@
+{% load static %}<!doctype html>
+<html lang="{{ app_settings.language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · {{ app_settings.instance_name|default:"Preservarr" }}</title>
+  <meta name="theme-color" content="#10131a">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">P</span>
+      <span class="brand-text">
+        <strong>{{ app_settings.instance_name|default:"Preservarr" }}</strong>
+        <small>ROM library</small>
+      </span>
+    </div>
+
+    <h1>Sign in</h1>
+    <p class="auth-sub">Authentication is required to access this instance.</p>
+
+    {% if no_users %}
+    <div class="auth-alert">
+      <strong>No users configured yet.</strong>
+      <span>Create the first administrator from the server:</span>
+      <code>python manage.py createsuperuser</code>
+    </div>
+    {% endif %}
+
+    {% if form.non_field_errors %}
+    <div class="auth-alert auth-alert-error">
+      {% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <div class="field {% if form.username.errors %}has-error{% endif %}">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        {{ form.username }}
+        {% for error in form.username.errors %}<p class="error">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="field {% if form.password.errors %}has-error{% endif %}">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        {% for error in form.password.errors %}<p class="error">{{ error }}</p>{% endfor %}
+      </div>
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </form>
+
+    <p class="auth-foot">
+      <a href="{% url 'core:health' %}">System health</a>
+      <span>v{{ preservarr_version }}</span>
+    </p>
+  </main>
+</body>
+</html>

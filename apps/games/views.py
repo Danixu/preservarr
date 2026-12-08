@@ -1,6 +1,7 @@
-from django.db.models import Count, Sum
-from django.urls import reverse_lazy
-from django.views.generic import DetailView
+from django.db.models import Count, Q, Sum
+from django.shortcuts import get_object_or_404
+from django.urls import reverse, reverse_lazy
+from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import (
     PageMixin,
@@ -12,21 +13,133 @@ from apps.core.mixins import (
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
+from apps.platforms.models import Platform
+
+# "Missing" groups wanted and missing games, since both mean "not in the library".
+MISSING_STATUSES = (Game.Status.WANTED, Game.Status.MISSING)
 
 
-class GameListView(SearchListView):
-    model = Game
+class GamePlatformIndexView(PageMixin, ListView):
+    """Games section landing page: browse the catalogue by platform."""
+
+    model = Platform
+    template_name = "games/platform_index.html"
+    paginate_by = 24
     nav = "games"
     page_title = "Games"
-    page_subtitle = "Everything Preservarr is tracking"
+    page_subtitle = "Choose a platform to browse its catalogue"
+
+    def get_queryset(self):
+        queryset = (
+            Platform.objects.annotate(
+                game_count=Count("games", distinct=True),
+                owned_count=Count(
+                    "games",
+                    filter=Q(games__status=Game.Status.IMPORTED),
+                    distinct=True,
+                ),
+                missing_count=Count(
+                    "games",
+                    filter=Q(games__status__in=MISSING_STATUSES),
+                    distinct=True,
+                ),
+                downloading_count=Count(
+                    "games",
+                    filter=Q(games__status=Game.Status.DOWNLOADING),
+                    distinct=True,
+                ),
+            )
+            .order_by("sort_order", "name")
+        )
+        query = self.request.GET.get("q", "").strip()
+        if query:
+            queryset = queryset.filter(
+                Q(name__icontains=query) | Q(manufacturer__icontains=query)
+            )
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "search_query": self.request.GET.get("q", ""),
+                "add_game_url": reverse("games:add"),
+                "manage_platforms_url": reverse("platforms:list"),
+            }
+        )
+        return context
+
+
+class PlatformGamesView(PageMixin, ListView):
+    """Catalogue of a single platform with owned/missing/downloading filters."""
+
+    model = Game
+    template_name = "games/platform_games.html"
+    paginate_by = 60
+    nav = "games"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.platform = get_object_or_404(Platform, pk=kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_active_filter(self) -> str:
+        status = self.request.GET.get("status", "all")
+        return status if status in {"all", "owned", "missing", "downloading"} else "all"
+
+    def get_queryset(self):
+        queryset = (
+            Game.objects.filter(platform=self.platform)
+            .select_related("platform")
+            .annotate(file_count=Count("files", distinct=True))
+        )
+        active_filter = self.get_active_filter()
+
+        if active_filter == "owned":
+            queryset = queryset.filter(status=Game.Status.IMPORTED)
+        elif active_filter == "missing":
+            queryset = queryset.filter(status__in=MISSING_STATUSES)
+        elif active_filter == "downloading":
+            queryset = queryset.filter(status=Game.Status.DOWNLOADING)
+
+        query = self.request.GET.get("q", "").strip()
+        if query:
+            queryset = queryset.filter(
+                Q(title__icontains=query)
+                | Q(developer__icontains=query)
+                | Q(publisher__icontains=query)
+            )
+        return queryset.order_by("sort_title", "title")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        counts = Game.objects.filter(platform=self.platform).aggregate(
+            total=Count("id"),
+            owned=Count("id", filter=Q(status=Game.Status.IMPORTED)),
+            missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
+            downloading=Count("id", filter=Q(status=Game.Status.DOWNLOADING)),
+        )
+        context.update(
+            {
+                "platform": self.platform,
+                "counts": counts,
+                "active_filter": self.get_active_filter(),
+                "search_query": self.request.GET.get("q", ""),
+                "page_title": self.platform.name,
+                "page_subtitle": "Browse the platform catalogue",
+                "add_game_url": f"{reverse('games:add')}?platform={self.platform.pk}",
+            }
+        )
+        return context
+
+
+class GameSearchView(SearchListView):
+    model = Game
+    nav = "games"
+    page_title = "Search games"
+    page_subtitle = "Results across every platform"
     search_fields = ["title", "developer", "publisher", "platform__name"]
     select_related = ["platform"]
-    add_url_name = "games:add"
-    add_label = "Add game"
-    row_url_name = "games:detail"
-    edit_url_name = "games:edit"
-    delete_url_name = "games:delete"
-    empty_message = "No games in the library. Add a game or seed the demo data."
+    empty_message = "Search for a game by title, platform, developer or publisher."
     columns = [
         {"label": "Game", "field": "title", "subfield": "platform.name"},
         {"label": "Region", "field": "region"},
@@ -34,18 +147,25 @@ class GameListView(SearchListView):
         {"label": "Status", "field": "status", "kind": "badge"},
         {"label": "Files", "field": "file_count", "kind": "number"},
         {"label": "Size", "field": "total_size", "kind": "bytes"},
-        {"label": "Monitored", "field": "monitored", "kind": "bool"},
     ]
 
     def get_queryset(self):
-        return (
-            super()
-            .get_queryset()
+        queryset = (
+            Game.objects.select_related("platform")
             .annotate(
                 file_count=Count("files", distinct=True),
                 total_size=Sum("files__size_bytes"),
             )
             .order_by("sort_title", "title")
+        )
+        query = self.request.GET.get("q", "").strip()
+        if not query:
+            return queryset.none()
+        return queryset.filter(
+            Q(title__icontains=query)
+            | Q(developer__icontains=query)
+            | Q(publisher__icontains=query)
+            | Q(platform__name__icontains=query)
         )
 
 
@@ -78,6 +198,13 @@ class GameCreateView(PreservarrCreateView):
     page_title = "Add game"
     page_subtitle = "Track a new game in the library"
     cancel_url_name = "games:list"
+
+    def get_initial(self):
+        initial = super().get_initial()
+        platform_id = self.request.GET.get("platform")
+        if platform_id and Platform.objects.filter(pk=platform_id).exists():
+            initial["platform"] = platform_id
+        return initial
 
 
 class GameUpdateView(PreservarrUpdateView):

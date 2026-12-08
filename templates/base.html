@@ -76,15 +76,23 @@
         <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="Toggle navigation">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <form class="global-search" method="get" action="{% url 'games:list' %}">
+        <form class="global-search" method="get" action="{% url 'games:search' %}">
           <span class="search-icon">{% include "includes/icon.html" with name="search" %}</span>
           <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search games…" aria-label="Search games">
         </form>
         <div class="topbar-meta">
           <span class="pill">v{{ preservarr_version }}</span>
-          <a class="btn btn-ghost btn-sm" href="/api/v1/" target="_blank" rel="noopener">
+          <a class="btn btn-ghost btn-sm api-link" href="/api/v1/" target="_blank" rel="noopener">
             API {% include "includes/icon.html" with name="external" %}
           </a>
+          {% if user.is_authenticated %}
+          <form class="user-chip" method="post" action="{% url 'core:logout' %}">
+            {% csrf_token %}
+            <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
+            <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
+            <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+          </form>
+          {% endif %}
         </div>
       </header>
 

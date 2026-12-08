@@ -7,6 +7,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
+from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.forms import PlatformForm
 from apps.platforms.models import Platform
 
@@ -102,12 +103,15 @@ class PlatformDetailView(PageMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         platform = self.object
+        root = platform.root_folders.order_by("pk").first()
         context.update(
             {
                 "page_title": platform.name,
                 "page_subtitle": platform.manufacturer or "Platform details",
                 "games": platform.games.select_related("platform").order_by("title"),
+                "root": root,
                 "root_folders": platform.root_folders.all(),
+                "destination_path": platform_library_path(platform),
                 "file_count": sum(game.files.count() for game in platform.games.all()),
             }
         )
@@ -124,6 +128,11 @@ class PlatformUpdateView(PreservarrUpdateView):
     def get_queryset(self):
         return Platform.objects.filter(managed=True)
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        ensure_platform_root(self.object)
+        return response
+
 
 class PlatformToggleView(View):
     """Enable or disable a platform from the predefined catalogue."""
@@ -136,6 +145,7 @@ class PlatformToggleView(View):
         platform.managed = enable
         platform.save(update_fields=["managed"])
         if enable:
+            ensure_platform_root(platform)
             messages.success(request, f"{platform.name} added to managed platforms.")
         else:
             messages.success(request, f"{platform.name} removed from managed platforms.")

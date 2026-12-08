@@ -81,22 +81,28 @@
 
   <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>Root folders</h2><a href="{% url 'library:list' %}">Manage</a></div>
-      {% if root_folders %}
+      <div class="section-title"><h2>Destination</h2><a href="{% url 'platforms:edit' object.pk %}">Edit</a></div>
       <div class="info-list">
-        {% for root in root_folders %}
         <div class="info-row">
-          <span class="info-label">
-            <span class="path-truncate" style="color:var(--text-soft);">{{ root.path }}</span>
-            <span class="row-sub">{% if root.free_space %}{{ root.free_space|human_bytes }} free{% else %}Not scanned{% endif %}</span>
-          </span>
-          <span>{% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Missing</span>{% endif %}</span>
+          <span class="info-label">Subfolder</span>
+          <span class="info-value mono">{{ object.folder_name }}</span>
         </div>
-        {% endfor %}
+        <div class="info-row">
+          <span class="info-label">Full path</span>
+          <span class="info-value mono path-truncate" title="{{ destination_path }}">{{ destination_path }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Status</span>
+          <span class="info-value">
+            {% if root %}
+              {% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Missing</span>{% endif %}
+              {% if root.free_space %}<span class="muted" style="font-size:11px;margin-left:6px;">{{ root.free_space|human_bytes }} free</span>{% endif %}
+            {% else %}
+              <span class="badge badge-warning">Not created</span>
+            {% endif %}
+          </span>
+        </div>
       </div>
-      {% else %}
-      <div class="panel-body"><p class="muted">No root folders assigned to this platform.</p></div>
-      {% endif %}
     </section>
 
     <section class="panel">

@@ -83,8 +83,8 @@
       <div class="empty-state" style="padding:36px 24px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="files" %}</div>
         <h3>No ROM files linked</h3>
-        <p>Add a root folder and scan the library to match ROM files to this game.</p>
-        <a class="btn btn-ghost btn-sm" href="{% url 'library:list' %}">Configure library</a>
+        <p>Set a destination folder and scan the library to match ROM files to this game.</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">Open settings</a>
       </div>
       {% endif %}
     </section>

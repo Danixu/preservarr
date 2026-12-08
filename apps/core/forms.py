@@ -41,6 +41,7 @@ class AppSettingForm(StyledModelForm):
         fields = [
             "instance_name",
             "url_base",
+            "library_path",
             "language",
             "theme",
             "log_level",

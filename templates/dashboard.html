@@ -31,7 +31,7 @@
   <div class="stat-card">
     <div class="stat-label">{% include "includes/icon.html" with name="library" %}Library size</div>
     <div class="stat-value">{{ library_size|human_bytes }}</div>
-    <div class="stat-sub">across all root folders</div>
+    <div class="stat-sub">across destination folders</div>
   </div>
 </div>
 
@@ -130,8 +130,8 @@
   <div class="stack">
     <section class="panel">
       <div class="panel-head">
-        <h2>Library folders</h2>
-        <a href="{% url 'library:list' %}">Manage</a>
+        <h2>Destination folders</h2>
+        <a href="{% url 'core:settings' %}">Configure</a>
       </div>
       {% if root_folders %}
       <div class="info-list">
@@ -148,9 +148,9 @@
       {% else %}
       <div class="empty-state" style="padding:30px 20px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="library" %}</div>
-        <h3>No root folders</h3>
-        <p>Add a folder so Preservarr can index your ROMs.</p>
-        <a class="btn btn-ghost btn-sm" href="{% url 'library:root_add' %}">Add root folder</a>
+        <h3>No destination yet</h3>
+        <p>Enable a platform and set a destination folder in Settings.</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">Open settings</a>
       </div>
       {% endif %}
     </section>

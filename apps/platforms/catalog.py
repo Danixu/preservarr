@@ -14,6 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
+from django.utils.text import slugify
 
 CATALOG_PATH = Path(__file__).resolve().parent / "data" / "romm_platforms.json"
 ICON_DIR = Path(settings.BASE_DIR) / "static" / "platforms" / "icons"
@@ -97,6 +98,16 @@ def sync_catalog() -> int:
 
         if match:
             matched_ids.add(match.pk)
+            # Users may customise the subfolder from the platform editor.
+            # Only align it with RomM while it is still the automatic value.
+            automatic_folders = {
+                "",
+                match.slug,
+                slugify(match.name),
+                slugify(entry["name"]),
+            }
+            if match.folder_name not in automatic_folders:
+                fields.pop("folder_name")
             changed = False
             for field, value in fields.items():
                 if getattr(match, field) != value:

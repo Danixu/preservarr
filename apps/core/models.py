@@ -1,7 +1,13 @@
 import secrets
+from pathlib import Path
 
 from django.conf import settings
 from django.db import models
+
+
+def default_library_path() -> str:
+    """Default destination for ROMs, inside the configured data directory."""
+    return str(Path(settings.DATA_DIR) / "library")
 
 
 class AppSetting(models.Model):
@@ -22,6 +28,15 @@ class AppSetting(models.Model):
         max_length=255,
         blank=True,
         help_text="External URL, used for links in notifications.",
+    )
+    library_path = models.CharField(
+        max_length=1024,
+        default=default_library_path,
+        verbose_name="Destination folder",
+        help_text=(
+            "Destination folder for ROMs. Each managed platform gets a "
+            "subfolder named after its RomM folder."
+        ),
     )
     language = models.CharField(
         max_length=10,

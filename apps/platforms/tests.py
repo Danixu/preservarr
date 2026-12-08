@@ -55,3 +55,14 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Atari 2600")
         self.assertNotContains(response, "Nintendo Entertainment System")
+
+    def test_catalog_sync_preserves_custom_subfolder(self):
+        platform = Platform.objects.get(slug="snes")
+        platform.folder_name = "mi-super-nintendo"
+        platform.save(update_fields=["folder_name"])
+
+        from apps.platforms.catalog import sync_catalog
+
+        sync_catalog()
+        platform.refresh_from_db()
+        self.assertEqual(platform.folder_name, "mi-super-nintendo")

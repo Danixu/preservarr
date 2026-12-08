@@ -102,6 +102,9 @@ class SettingsView(PageMixin, UpdateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
+        from apps.library.services import sync_platform_roots
+
+        sync_platform_roots()
         messages.success(self.request, "Settings saved.")
         return response
 

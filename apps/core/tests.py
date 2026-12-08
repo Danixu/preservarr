@@ -53,6 +53,7 @@ class SettingsTests(AuthenticatedTestCase):
             {
                 "instance_name": "My Preservarr",
                 "url_base": "",
+                "library_path": "/tmp/preservarr-library",
                 "language": "en",
                 "theme": "light",
                 "log_level": "debug",

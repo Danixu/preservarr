@@ -1,11 +1,11 @@
 from django.core.management.base import BaseCommand
 
 from apps.library.models import RootFolder
-from apps.library.services import scan_root
+from apps.library.services import scan_root, sync_platform_roots
 
 
 class Command(BaseCommand):
-    help = "Scan configured root folders and index ROM files."
+    help = "Scan the destination folders of managed platforms and index ROM files."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -21,12 +21,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        roots = RootFolder.objects.all()
+        sync_platform_roots()
+        roots = RootFolder.objects.filter(platform__managed=True)
         if options["root"]:
             roots = roots.filter(pk__in=options["root"])
 
         if not roots.exists():
-            self.stderr.write("No root folders configured.")
+            self.stderr.write("No managed platforms with a destination folder.")
             return
 
         for root in roots:

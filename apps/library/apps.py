@@ -6,3 +6,6 @@ class LibraryConfig(AppConfig):
     name = "apps.library"
     label = "library"
     verbose_name = "Library"
+
+    def ready(self):
+        from apps.library import signals  # noqa: F401

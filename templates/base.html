@@ -20,7 +20,7 @@
       </a>
 
       <nav class="nav">
-        <p class="nav-section">Library</p>
+        <p class="nav-section">Collection</p>
         <a class="nav-link {% exact_nav_class 'home' %}" href="{% url 'core:home' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="dashboard" %}</span>Dashboard
         </a>
@@ -29,9 +29,6 @@
         </a>
         <a class="nav-link {% nav_class 'platforms' %}" href="{% url 'platforms:list' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="platforms" %}</span>Platforms
-        </a>
-        <a class="nav-link {% nav_class 'library' %}" href="{% url 'library:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="library" %}</span>Library
         </a>
         <a class="nav-link {% exact_nav_class 'files' %}" href="{% url 'library:files' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>Files

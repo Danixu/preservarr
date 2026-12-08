@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -12,6 +11,7 @@ from apps.games.models import Game
 from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
+from apps.library.services import sync_platform_roots
 from apps.platforms.models import Platform
 from apps.quality.models import QualityProfile
 
@@ -175,18 +175,11 @@ class Command(BaseCommand):
             },
         )
 
-        library_root = Path(settings.DATA_DIR) / "library"
-        library_root.mkdir(parents=True, exist_ok=True)
+        sync_platform_roots()
         for platform in platforms.values():
             root = RootFolder.objects.filter(platform=platform).first()
             if root:
-                platform_path = Path(root.path)
-            else:
-                platform_path = library_root / platform.folder_name
-                RootFolder.objects.create(
-                    path=str(platform_path), platform=platform, accessible=True
-                )
-            platform_path.mkdir(parents=True, exist_ok=True)
+                Path(root.path).mkdir(parents=True, exist_ok=True)
 
         now = timezone.now()
         for data in GAMES:

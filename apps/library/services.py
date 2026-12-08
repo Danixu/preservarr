@@ -10,6 +10,7 @@ import shutil
 import zlib
 from pathlib import Path
 
+from django.conf import settings
 from django.utils import timezone
 
 from apps.games.models import Game
@@ -17,6 +18,82 @@ from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, LibraryScan, RootFolder
 
 TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+
+def library_base_path() -> Path:
+    """Destination folder configured in Settings."""
+    from apps.core.models import AppSetting
+
+    value = AppSetting.get_solo().library_path
+    if not value:
+        value = str(Path(settings.DATA_DIR) / "library")
+    return Path(value).expanduser()
+
+
+def platform_library_path(platform, base: Path | None = None) -> Path:
+    """Full destination for a platform: <library path>/<RomM folder>."""
+    return (base or library_base_path()) / platform.folder_name
+
+
+def _ensure_directory(path: Path) -> None:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # The scanner will surface inaccessible destinations later.
+        pass
+
+
+def sync_platform_roots() -> int:
+    """Create or move root folders for every managed platform.
+
+    Root folders are an internal detail: the user only configures the
+    destination folder in Settings and the per-platform subfolder in the
+    platform editor.  Returns the number of folders created.
+    """
+    from apps.platforms.models import Platform
+
+    base = library_base_path()
+    created = 0
+
+    for platform in Platform.objects.filter(managed=True).order_by("sort_order"):
+        target = str(platform_library_path(platform, base))
+        root = RootFolder.objects.filter(platform=platform).order_by("pk").first()
+        if root is None:
+            existing = RootFolder.objects.filter(path=target).first()
+            if existing and existing.platform_id is None:
+                existing.platform = platform
+                existing.save(update_fields=["platform"])
+            elif existing is None:
+                RootFolder.objects.create(
+                    path=target, platform=platform, accessible=True
+                )
+                created += 1
+            _ensure_directory(Path(target))
+            continue
+        if root.path != target:
+            conflict = RootFolder.objects.filter(path=target).exclude(pk=root.pk)
+            if not conflict.exists():
+                root.path = target
+                root.save(update_fields=["path"])
+        _ensure_directory(Path(target))
+    return created
+
+
+def ensure_platform_root(platform) -> RootFolder:
+    """Make sure an enabled platform has its destination root folder."""
+    target = str(platform_library_path(platform))
+    root = RootFolder.objects.filter(platform=platform).order_by("pk").first()
+    if root is None:
+        root, _ = RootFolder.objects.get_or_create(
+            path=target, defaults={"platform": platform, "accessible": True}
+        )
+    elif root.path != target:
+        conflict = RootFolder.objects.filter(path=target).exclude(pk=root.pk)
+        if not conflict.exists():
+            root.path = target
+            root.save(update_fields=["path"])
+    _ensure_directory(Path(target))
+    return root
 
 
 def normalize_title(value: str) -> str:

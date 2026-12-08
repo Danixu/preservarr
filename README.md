@@ -14,7 +14,8 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
-- **Root folders** y escáner de archivos (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
+- **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
+- **Escáner de archivos** (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
 - **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
 - **Indexers** (torrent, Usenet, descarga directa) y **clientes de descarga** (qBittorrent, Transmission, SABnzbd…) con cola de descargas.
 - **Historial** de actividad y dashboard con estadísticas.
@@ -45,7 +46,7 @@ preservarr/
 │   ├── games/            # Juegos y metadatos
 │   ├── history/          # Auditoría de actividad
 │   ├── indexers/         # Fuentes de ROMs
-│   ├── library/          # Root folders, archivos y escáner
+│   ├── library/          # Destinos, archivos y escáner
 │   ├── platforms/        # Consolas y sistemas
 │   └── quality/          # Perfiles de calidad
 ├── preservarr/           # Configuración del proyecto Django
@@ -160,6 +161,11 @@ mantiene sincronizado en cada `migrate`.
   sin borrar juegos ni archivos.
 - El `slug` y la carpeta de cada plataforma coinciden con los de RomM, lo que
   facilita reutilizar la misma estructura de biblioteca.
+- La **carpeta de destino** se configura una sola vez en *Settings*. Cada
+  plataforma gestionada crea automáticamente su subcarpeta con el nombre que
+  RomM usa para esa plataforma.
+- La subcarpeta se puede cambiar desde **Edit** en la plataforma; el resto de
+  datos (nombre, slug) siguen viniendo del catálogo.
 - Puedes ajustar extensiones de ROM, requisito de BIOS y monitorización desde
   la edición de la plataforma.
 - Los iconos de plataforma proceden del proyecto
@@ -173,16 +179,21 @@ aparezcan como disponibles.
 
 ## Escanear la biblioteca
 
-1. Añade una **root folder** en *Library* y asígnala a una plataforma.
+1. Indica la **carpeta de destino** en *Settings* y activa las plataformas que
+   quieras gestionar desde *Platform catalog*.
 2. Ejecuta el escáner:
 
 ```bash
 python manage.py scan_library
-# o solo una carpeta concreta
+# solo una carpeta interna concreta (id de RootFolder)
 python manage.py scan_library --root 3
 # sin calcular CRC32 (más rápido)
 python manage.py scan_library --no-hash
 ```
+
+Preservarr crea una subcarpeta por plataforma dentro del destino, usando el
+nombre de carpeta de RomM. Si cambias el destino o la subcarpeta, las rutas se
+actualizan sin perder los registros de archivos ni el historial de escaneos.
 
 El escáner:
 

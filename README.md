@@ -135,6 +135,9 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_ADMIN_USERNAME` | `admin` | Usuario administrador creado por las migraciones |
 | `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Contraseña inicial; cámbiala en producción |
 | `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Email del administrador inicial |
+| `SCREENSCRAPER_DEVID` | vacío | Dev ID de la aplicación en ScreenScraper |
+| `SCREENSCRAPER_DEVPASSWORD` | vacío | Contraseña de desarrollo de la aplicación |
+| `SCREENSCRAPER_SOFTNAME` | `preservarr` | Nombre de software registrado en ScreenScraper |
 
 Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
 
@@ -321,11 +324,14 @@ si terminas navegando en otra sección.
 
 Los metadatos textuales (descripción, desarrollador, editor, género y año) se
 obtienen de [ScreenScraper](https://www.screenscraper.fr/). Para usarlo,
-configura en **Settings** las credenciales de desarrollador (`devid`,
-`devpassword` y nombre del software) y, opcionalmente, usuario y contraseña.
-ScreenScraper ofrece credenciales de desarrollador gratuitas; el
-**software name** debe coincidir con el nombre registrado en tu cuenta de
-desarrollador.
+La API se autoriza con credenciales de **aplicación** (`devid`, `devpassword`
+y nombre del software), que pertenecen a la cuenta de desarrollador registrada
+para Preservarr y **no aparecen en la página de miembro normal**. Normalmente
+las proporciona la propia instalación mediante las variables
+`SCREENSCRAPER_DEVID`, `SCREENSCRAPER_DEVPASSWORD` y
+`SCREENSCRAPER_SOFTNAME`, así que no tienes que rellenarlas. En **Settings**
+solo necesitas, si quieres ampliar la cuota, tu usuario y contraseña de
+miembro de ScreenScraper; son opcionales.
 
 - **Metadata language** elige el idioma de las sinopsis y géneros. Si un juego
   no tiene traducción se usa inglés y, si tampoco existe, el único texto

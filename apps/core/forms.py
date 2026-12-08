@@ -48,6 +48,29 @@ class AppSettingForm(StyledModelForm):
                     render_value=True,
                     attrs={"class": "input", "autocomplete": "new-password"},
                 )
+        field_help = {
+            "screenscraper_devid": (
+                "Application developer ID issued by ScreenScraper. It is not "
+                "your member username and is not shown on the member page."
+            ),
+            "screenscraper_devpassword": (
+                "Application developer password. It is not your member password."
+            ),
+            "screenscraper_softname": (
+                "Name registered for the application. Usually supplied by the "
+                "Preservarr build."
+            ),
+            "screenscraper_username": (
+                "Optional ScreenScraper member account. Signing in with your "
+                "own account raises the request quota."
+            ),
+            "screenscraper_password": (
+                "Password of the optional ScreenScraper member account."
+            ),
+        }
+        for name, text in field_help.items():
+            if name in self.fields:
+                self.fields[name].help_text = text
         if not self.is_bound and self.instance.pk:
             self.fields["regions_order"].initial = ",".join(
                 normalize_region_priority(self.instance.one_game_one_rom_regions)

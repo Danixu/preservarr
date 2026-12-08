@@ -114,11 +114,16 @@ def screen_scraper_configured() -> bool:
     from apps.core.models import AppSetting
 
     app_settings = AppSetting.get_solo()
-    return bool(
-        app_settings.screenscraper_devid
-        and app_settings.screenscraper_devpassword
-        and app_settings.screenscraper_softname
+    devid = settings.SCREENSCRAPER_DEVID or app_settings.screenscraper_devid
+    devpassword = (
+        settings.SCREENSCRAPER_DEVPASSWORD
+        or app_settings.screenscraper_devpassword
     )
+    softname = (
+        settings.SCREENSCRAPER_SOFTNAME
+        or app_settings.screenscraper_softname
+    )
+    return bool(devid and devpassword and softname)
 
 
 def _auth_params() -> dict[str, str]:
@@ -126,9 +131,13 @@ def _auth_params() -> dict[str, str]:
 
     app_settings = AppSetting.get_solo()
     params = {
-        "devid": app_settings.screenscraper_devid,
-        "devpassword": app_settings.screenscraper_devpassword,
-        "softname": app_settings.screenscraper_softname or "preservarr",
+        "devid": settings.SCREENSCRAPER_DEVID
+        or app_settings.screenscraper_devid,
+        "devpassword": settings.SCREENSCRAPER_DEVPASSWORD
+        or app_settings.screenscraper_devpassword,
+        "softname": settings.SCREENSCRAPER_SOFTNAME
+        or app_settings.screenscraper_softname
+        or "preservarr",
         "output": "json",
     }
     if app_settings.screenscraper_username:

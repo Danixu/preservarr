@@ -43,6 +43,14 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if DEBUG else "")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 PRESERVARR_VERSION = __version__
+
+# Application-wide ScreenScraper developer credentials. Self-hosted users do
+# not need them when the build supplies these values.
+SCREENSCRAPER_DEVID = os.environ.get("SCREENSCRAPER_DEVID", "")
+SCREENSCRAPER_DEVPASSWORD = os.environ.get("SCREENSCRAPER_DEVPASSWORD", "")
+SCREENSCRAPER_SOFTNAME = os.environ.get(
+    "SCREENSCRAPER_SOFTNAME", "preservarr"
+)
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 
 # Bootstrap administrator created after migrations on an empty database.

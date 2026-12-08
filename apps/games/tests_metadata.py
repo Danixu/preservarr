@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.core.models import AppSetting, BackgroundJob, Notification
 from apps.games import metadata
@@ -99,6 +99,23 @@ class MetadataPlatformTests(TestCase):
         settings.screenscraper_softname = "preservarr"
         settings.metadata_language = "es"
         settings.save()
+
+    @override_settings(
+        SCREENSCRAPER_DEVID="env-dev",
+        SCREENSCRAPER_DEVPASSWORD="env-secret",
+        SCREENSCRAPER_SOFTNAME="env-soft",
+    )
+    def test_environment_credentials_take_precedence(self):
+        app_settings = AppSetting.get_solo()
+        app_settings.screenscraper_devid = ""
+        app_settings.screenscraper_devpassword = ""
+        app_settings.save()
+
+        self.assertTrue(metadata.screen_scraper_configured())
+        params = metadata._auth_params()
+        self.assertEqual(params["devid"], "env-dev")
+        self.assertEqual(params["devpassword"], "env-secret")
+        self.assertEqual(params["softname"], "env-soft")
 
     def test_not_configured_is_reported(self):
         settings = AppSetting.get_solo()

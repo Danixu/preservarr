@@ -3001,3 +3001,54 @@ a.list-row:hover {
 .region-priority-block {
   margin-top: 18px;
 }
+
+/* ---------- Settings subsections ---------- */
+
+.settings-subsection {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.settings-subsection h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 12.5px;
+}
+
+.settings-subsection > p,
+.settings-advanced > p {
+  margin: 0 0 14px;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-advanced {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+.settings-advanced summary {
+  cursor: pointer;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  list-style-position: outside;
+}
+
+.settings-advanced summary:hover {
+  color: var(--accent);
+}
+
+.settings-advanced > p {
+  margin-top: 12px;
+}
+
+.settings-advanced code {
+  white-space: nowrap;
+}

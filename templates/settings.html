@@ -62,17 +62,37 @@
           Text metadata comes from <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>.
           Preservarr stores one language at a time; changing it queues a refresh for every managed platform.
           Games without a translation fall back to English or to the only text available.
-          The software name must match the one registered with your developer account.
         </p>
       </div>
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.metadata_language %}
-        {% include "crud/_field.html" with field=form.screenscraper_softname %}
-        {% include "crud/_field.html" with field=form.screenscraper_devid %}
-        {% include "crud/_field.html" with field=form.screenscraper_devpassword %}
-        {% include "crud/_field.html" with field=form.screenscraper_username %}
-        {% include "crud/_field.html" with field=form.screenscraper_password %}
       </div>
+
+      <div class="settings-subsection">
+        <h4>ScreenScraper member account <span class="badge badge-muted">optional</span></h4>
+        <p>Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty.</p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.screenscraper_username %}
+          {% include "crud/_field.html" with field=form.screenscraper_password %}
+        </div>
+      </div>
+
+      <details class="settings-advanced">
+        <summary>Application developer credentials</summary>
+        <p>
+          The ScreenScraper API is authorised by the application, not by your member account.
+          These <strong>Dev ID</strong> and <strong>Dev Password</strong> values belong to the
+          developer account registered for Preservarr and do not appear on the normal member page.
+          Self-hosted users normally do not need to fill them: the Preservarr build can supply
+          them through the <code>SCREENSCRAPER_DEVID</code>, <code>SCREENSCRAPER_DEVPASSWORD</code>
+          and <code>SCREENSCRAPER_SOFTNAME</code> environment variables.
+        </p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.screenscraper_softname %}
+          {% include "crud/_field.html" with field=form.screenscraper_devid %}
+          {% include "crud/_field.html" with field=form.screenscraper_devpassword %}
+        </div>
+      </details>
     </section>
 
     <div class="form-actions">

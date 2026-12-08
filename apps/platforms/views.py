@@ -274,12 +274,11 @@ class PlatformToggleView(View):
             wanted = 0
             if monitor_all and search_missing:
                 wanted = (
-                    platform.games.filter(monitored=True)
-                    .filter(
-                        status__in=[Game.Status.MISSING, Game.Status.WANTED]
+                    platform.games.filter(
+                        monitored=True, status=Game.Status.MISSING
                     )
                     .exclude(files__isnull=False)
-                    .update(status=Game.Status.WANTED)
+                    .count()
                 )
 
             message = f"{platform.name} added to managed platforms."
@@ -288,7 +287,7 @@ class PlatformToggleView(View):
             else:
                 message += " Games are not monitored."
             if wanted:
-                message += f" {wanted} game{'' if wanted == 1 else 's'} queued for search."
+                message += f" {wanted} game{'' if wanted == 1 else 's'} marked for search."
             messages.success(request, message)
         else:
             platform.managed = False

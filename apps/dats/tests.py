@@ -171,7 +171,7 @@ class DatImportTests(TestCase):
         self.assertEqual(games.count(), 2)
         self.assertFalse(games.filter(monitored=True).exists())
         self.assertEqual(
-            games.filter(status=Game.Status.WANTED).count(), 2
+            games.filter(status=Game.Status.MISSING).count(), 2
         )
 
     def test_changing_priority_updates_stored_games(self):

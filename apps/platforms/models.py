@@ -30,8 +30,7 @@ class Platform(models.Model):
     search_missing = models.BooleanField(
         default=False,
         help_text=(
-            "Mark unowned games as Wanted so they can be searched "
-            "automatically when indexers are configured."
+            "Treat unowned games as search targets for indexers."
         ),
     )
     managed = models.BooleanField(

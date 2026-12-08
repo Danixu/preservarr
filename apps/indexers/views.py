@@ -14,7 +14,7 @@ class IndexerListView(SearchListView):
     model = Indexer
     nav = "indexers"
     page_title = "Indexers"
-    page_subtitle = "Sources searched when a game is wanted"
+    page_subtitle = "Sources searched when a game is monitored"
     search_fields = ["name", "base_url"]
     add_url_name = "indexers:add"
     add_label = "Add indexer"

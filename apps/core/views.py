@@ -43,17 +43,40 @@ class DashboardView(PageMixin, TemplateView):
         )
 
         game_count = Game.objects.count()
+        missing_games = Game.objects.filter(status=Game.Status.MISSING)
+        monitored_missing = missing_games.filter(monitored=True).count()
+        unmonitored_missing = missing_games.filter(monitored=False).count()
         status_breakdown = [
             {
-                "value": value,
-                "label": label,
-                "count": status_counts.get(value, 0),
-                "percent": round(status_counts.get(value, 0) / game_count * 100)
-                if game_count
-                else 0,
-            }
-            for value, label in Game.Status.choices
+                "value": "monitored",
+                "label": "Monitored",
+                "count": monitored_missing,
+            },
+            {
+                "value": "missing",
+                "label": "Missing",
+                "count": unmonitored_missing,
+            },
+            {
+                "value": "downloading",
+                "label": "Downloading",
+                "count": status_counts.get(Game.Status.DOWNLOADING, 0),
+            },
+            {
+                "value": "imported",
+                "label": "Imported",
+                "count": status_counts.get(Game.Status.IMPORTED, 0),
+            },
+            {
+                "value": "ignored",
+                "label": "Ignored",
+                "count": status_counts.get(Game.Status.IGNORED, 0),
+            },
         ]
+        for row in status_breakdown:
+            row["percent"] = (
+                round(row["count"] / game_count * 100) if game_count else 0
+            )
 
         context.update(
             {
@@ -62,8 +85,7 @@ class DashboardView(PageMixin, TemplateView):
                 "game_count": game_count,
                 "monitored_count": Game.objects.filter(monitored=True).count(),
                 "imported_count": status_counts.get(Game.Status.IMPORTED, 0),
-                "wanted_count": status_counts.get(Game.Status.WANTED, 0)
-                + status_counts.get(Game.Status.MISSING, 0),
+                "monitored_missing_count": monitored_missing,
                 "platform_count": Platform.objects.filter(managed=True).count(),
                 "file_count": library_stats["files"] or 0,
                 "library_size": library_stats["size"] or 0,

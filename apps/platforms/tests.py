@@ -107,7 +107,8 @@ class PlatformCatalogTests(TestCase):
         self.assertTrue(platform.search_missing)
         self.assertTrue(missing.monitored)
         self.assertTrue(owned.monitored)
-        self.assertEqual(missing.status, Game.Status.WANTED)
+        self.assertEqual(missing.status, Game.Status.MISSING)
+        self.assertEqual(missing.display_status_label, "Monitored")
         self.assertEqual(owned.status, Game.Status.IMPORTED)
 
     def test_platform_list_only_shows_managed_platforms(self):

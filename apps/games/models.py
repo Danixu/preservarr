@@ -9,7 +9,6 @@ class Game(models.Model):
     """A game tracked by Preservarr, independent from its ROM files."""
 
     class Status(models.TextChoices):
-        WANTED = "wanted", "Wanted"
         DOWNLOADING = "downloading", "Downloading"
         IMPORTED = "imported", "Imported"
         MISSING = "missing", "Missing"
@@ -60,7 +59,7 @@ class Game(models.Model):
     )
     monitored = models.BooleanField(default=True)
     status = models.CharField(
-        max_length=20, choices=Status.choices, default=Status.WANTED
+        max_length=20, choices=Status.choices, default=Status.MISSING
     )
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -98,6 +97,29 @@ class Game(models.Model):
 
     def get_absolute_url(self):
         return reverse("games:detail", args=[self.pk])
+
+    @property
+    def display_status(self) -> str:
+        """Status shown in the UI: monitored missing games are Monitored."""
+        if self.status == self.Status.MISSING and self.monitored:
+            return "monitored"
+        return self.status
+
+    @property
+    def display_status_label(self) -> str:
+        if self.display_status == "monitored":
+            return "Monitored"
+        return self.get_status_display()
+
+    @property
+    def display_status_badge(self) -> str:
+        return {
+            "monitored": "info",
+            "missing": "warning",
+            "downloading": "info",
+            "imported": "success",
+            "ignored": "muted",
+        }.get(self.display_status, "muted")
 
     @property
     def primary_file(self):

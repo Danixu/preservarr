@@ -83,6 +83,41 @@ class GameViewTests(TestCase):
         self.assertEqual(response.context["view_mode"], "table")
         self.assertContains(response, "data-table")
 
+    def test_monitored_missing_games_are_shown_as_monitored(self):
+        self.game.status = Game.Status.MISSING
+        self.game.monitored = True
+        self.game.save(update_fields=["status", "monitored"])
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertContains(response, "Monitored")
+        self.assertNotContains(response, "Wanted")
+
+        self.game.monitored = False
+        self.game.save(update_fields=["monitored"])
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(response, "Missing")
+
+    def test_monitor_toggle_returns_display_status(self):
+        self.game.status = Game.Status.MISSING
+        self.game.monitored = False
+        self.game.save(update_fields=["status", "monitored"])
+
+        response = self.client.post(
+            reverse("games:monitor", args=[self.game.pk]),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        payload = response.json()
+        self.assertTrue(payload["monitored"])
+        self.assertEqual(payload["status"], "monitored")
+        self.assertEqual(payload["label"], "Monitored")
+        self.assertEqual(payload["badge"], "info")
+
     def test_table_shows_monitoring_toggle(self):
         response = self.client.get(
             reverse("games:platform", args=[self.platform.pk])

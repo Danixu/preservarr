@@ -9,7 +9,6 @@ BADGE_MAP = {
     "completed": "success",
     "enabled": "success",
     "ok": "success",
-    "wanted": "info",
     "downloading": "info",
     "queued": "info",
     "running": "info",

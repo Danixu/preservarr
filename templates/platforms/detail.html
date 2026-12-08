@@ -41,7 +41,7 @@
               <td><a class="cell-link" href="{{ game.get_absolute_url }}"><div class="cell-main">{{ game.title }}</div></a></td>
               <td>{{ game.get_region_display }}</td>
               <td>{{ game.release_year|default:"—" }}</td>
-              <td><span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span></td>
+              <td><span class="badge badge-{{ game.display_status_badge }}">{{ game.display_status_label }}</span></td>
               <td class="mono">{{ game.files.count }}</td>
             </tr>
             {% endfor %}

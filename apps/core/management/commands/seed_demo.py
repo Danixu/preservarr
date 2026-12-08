@@ -58,7 +58,7 @@ GAMES = [
         "developer": "Square",
         "publisher": "Square",
         "genre": "Role-playing",
-        "status": "wanted",
+        "status": "missing",
     },
     {
         "title": "Sonic the Hedgehog",
@@ -121,7 +121,7 @@ GAMES = [
         "developer": "Team Ico",
         "publisher": "Sony Computer Entertainment",
         "genre": "Action-adventure",
-        "status": "wanted",
+        "status": "missing",
     },
     {
         "title": "Mario Kart DS",
@@ -131,7 +131,7 @@ GAMES = [
         "developer": "Nintendo EAD",
         "publisher": "Nintendo",
         "genre": "Racing",
-        "status": "wanted",
+        "status": "missing",
     },
 ]
 

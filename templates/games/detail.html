@@ -32,10 +32,8 @@
       · {{ object.get_region_display }}{% if object.release_year %} · {{ object.release_year }}{% endif %}
     </div>
     <div class="hero-meta">
-      <span class="badge badge-{{ object.status|badge_class }}">{{ object.get_status_display }}</span>
-      {% if object.monitored %}
-      <span class="badge badge-info">Monitored</span>
-      {% else %}
+      <span class="badge badge-{{ object.display_status_badge }}">{{ object.display_status_label }}</span>
+      {% if not object.monitored %}
       <span class="badge badge-muted">Unmonitored</span>
       {% endif %}
       <span class="badge badge-muted">{{ files|length }} file{{ files|length|pluralize }}</span>
@@ -124,7 +122,7 @@
         <a href="{{ game.get_absolute_url }}">
           {% include "includes/icon.html" with name="gamepad" %}
           <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ game.title }}</span>
-          <span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span>
+          <span class="badge badge-{{ game.display_status_badge }}">{{ game.display_status_label }}</span>
         </a>
         {% endfor %}
       </div>

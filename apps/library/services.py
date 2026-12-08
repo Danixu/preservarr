@@ -204,12 +204,7 @@ def scan_root(
             game = Game.objects.filter(pk=game_id).first()
             if game is None or game.files.exists():
                 continue
-            status = (
-                Game.Status.WANTED
-                if game.platform.search_missing
-                else Game.Status.MISSING
-            )
-            fields = {"status": status}
+            fields = {"status": Game.Status.MISSING}
             if unmonitor:
                 fields["monitored"] = False
             Game.objects.filter(pk=game_id).update(**fields)

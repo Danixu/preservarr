@@ -19,9 +19,9 @@
     <div class="stat-sub">{{ file_count }} ROM file{{ file_count|pluralize }}</div>
   </div>
   <div class="stat-card accent-warning">
-    <div class="stat-label">{% include "includes/icon.html" with name="search" %}Wanted</div>
-    <div class="stat-value">{{ wanted_count }}</div>
-    <div class="stat-sub">games missing or wanted</div>
+    <div class="stat-label">{% include "includes/icon.html" with name="eye" %}Monitored</div>
+    <div class="stat-value">{{ monitored_missing_count }}</div>
+    <div class="stat-sub">monitored games missing from disk</div>
   </div>
   <div class="stat-card accent-info">
     <div class="stat-label">{% include "includes/icon.html" with name="platforms" %}Platforms</div>
@@ -50,7 +50,7 @@
           <span class="row-title">{{ game.title }}</span>
           <span class="row-sub">{{ game.platform.name }}{% if game.release_year %} · {{ game.release_year }}{% endif %}</span>
         </span>
-        <span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span>
+        <span class="badge badge-{{ game.display_status_badge }}">{{ game.display_status_label }}</span>
       </a>
       {% endfor %}
     </div>

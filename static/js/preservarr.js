@@ -349,6 +349,12 @@
         button.title = data.monitored
           ? "Monitored — click to stop monitoring"
           : "Unmonitored — click to monitor";
+        const row = button.closest("tr");
+        const badge = row && row.querySelector("[data-game-badge]");
+        if (badge && data.label) {
+          badge.textContent = data.label;
+          badge.className = "badge badge-" + data.badge;
+        }
       } catch (error) {
         form.submit();
       }

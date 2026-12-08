@@ -153,11 +153,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
                 platform=platform,
                 region=map_region(entry.region),
                 monitored=platform.monitored,
-                status=(
-                    Game.Status.WANTED
-                    if platform.search_missing
-                    else Game.Status.MISSING
-                ),
+                status=Game.Status.MISSING,
                 variant_group=entry.variant_group,
             )
         )

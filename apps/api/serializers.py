@@ -21,7 +21,7 @@ class PlatformSerializer(serializers.ModelSerializer):
 
 class GameSerializer(serializers.ModelSerializer):
     platform_name = serializers.CharField(source="platform.name", read_only=True)
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    status_display = serializers.SerializerMethodField()
     cover_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -36,6 +36,9 @@ class GameSerializer(serializers.ModelSerializer):
             "added_at",
             "updated_at",
         ]
+
+    def get_status_display(self, obj) -> str:
+        return obj.display_status_label
 
     def get_cover_url(self, obj) -> str:
         return obj.cover_url
@@ -64,7 +67,7 @@ class GameFileSerializer(serializers.ModelSerializer):
 
 class LibraryScanSerializer(serializers.ModelSerializer):
     root_path = serializers.CharField(source="root.path", read_only=True)
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    status_display = serializers.SerializerMethodField()
 
     class Meta:
         model = LibraryScan

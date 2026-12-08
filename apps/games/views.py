@@ -27,8 +27,7 @@ from apps.games.models import Game
 from apps.history.models import HistoryEvent
 from apps.platforms.models import Platform
 
-# "Missing" groups wanted and missing games, since both mean "not in the library".
-MISSING_STATUSES = (Game.Status.WANTED, Game.Status.MISSING)
+MISSING_STATUSES = (Game.Status.MISSING,)
 
 # Remember the poster/table choice across platforms and sessions.
 VIEW_COOKIE = "preservarr_games_view"
@@ -192,7 +191,7 @@ class GameSearchView(SearchListView):
         {"label": "Game", "field": "title", "subfield": "platform.name"},
         {"label": "Region", "field": "region"},
         {"label": "Year", "field": "release_year"},
-        {"label": "Status", "field": "status", "kind": "badge"},
+        {"label": "Status", "field": "display_status_label", "kind": "badge"},
         {"label": "Files", "field": "file_count", "kind": "number"},
         {"label": "Size", "field": "total_size", "kind": "bytes"},
     ]
@@ -373,7 +372,14 @@ class GameMonitorToggleView(View):
         game.save(update_fields=["monitored"])
 
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
-            return JsonResponse({"monitored": game.monitored})
+            return JsonResponse(
+                {
+                    "monitored": game.monitored,
+                    "status": game.display_status,
+                    "label": game.display_status_label,
+                    "badge": game.display_status_badge,
+                }
+            )
 
         target = request.POST.get("next")
         if target and url_has_allowed_host_and_scheme(

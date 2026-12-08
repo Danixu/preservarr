@@ -53,9 +53,8 @@ def effective_region_priority(platform) -> list[str]:
 STATUS_ORDER = {
     "imported": 0,
     "downloading": 1,
-    "wanted": 2,
-    "missing": 3,
-    "ignored": 4,
+    "missing": 2,
+    "ignored": 3,
 }
 
 

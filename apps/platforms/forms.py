@@ -28,7 +28,7 @@ class PlatformForm(StyledModelForm):
         labels = {
             "folder_name": "Subfolder",
             "monitored": "Monitor all games",
-            "search_missing": "Search missing games",
+            "search_missing": "Use unowned games as search targets",
             "use_global_one_game_one_rom": "Use global 1G1R regions",
         }
         help_texts = {

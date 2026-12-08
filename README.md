@@ -14,7 +14,7 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
 - **1G1R como filtro duro**: solo se guarda una variante por juego según la prioridad de regiones (global o por plataforma); al cambiarla, el catálogo se recalcula automáticamente.
-- **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si buscarlos; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre.
+- **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si usarlos como objetivos de búsqueda; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre. Los juegos monitorizados que faltan se muestran como **Monitored**.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Metadatos multilingües con ScreenScraper**: descripción, desarrollador, editor, género y año, en el idioma elegido en *Settings*; al cambiarlo se refresca el catálogo automáticamente.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
@@ -199,10 +199,14 @@ confirmación ofrece dos opciones:
 - **Monitor all games**: marca todos los juegos de la plataforma como
   monitorizados y hace que los juegos nuevos del DAT también nazcan
   monitorizados.
-- **Search them when accepting**: pone los juegos no poseídos en estado
-  *Wanted* para que entren en la cola de búsqueda, y marca las futuras
-  incorporaciones del DAT como *Wanted*. Requiere tener indexers y clientes de
-  descarga configurados para que la descarga se realice.
+- **Search them when accepting**: usa los juegos no poseídos como objetivos de
+  búsqueda. No hay un estado *Wanted* aparte: cualquier juego monitorizado que
+  falte se muestra como **Monitored** y es el que deben buscar los indexers.
+  Requiere tener indexers y clientes de descarga configurados.
+
+El estado *Wanted* se ha eliminado: **Monitored** lo sustituye en la interfaz.
+Un juego monitorizado sin archivos aparece como *Monitored*; uno no monitorizado
+aparece como *Missing*.
 
 En el catálogo de una plataforma, la **vista de tabla** muestra un icono de ojo
 a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
@@ -272,8 +276,8 @@ El escáner:
 - Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
 - Marca el juego como `Imported` cuando encuentra una coincidencia.
 - Elimina los `GameFile` cuyo archivo ya no está en disco. Si el juego se queda
-  sin archivos vuelve a `Missing`/`Wanted` y, con **Unmonitor deleted** activo,
-  se desmonitoriza.
+  sin archivos vuelve a `Missing` y, con **Unmonitor deleted** activo, se
+  desmonitoriza.
 - Guarda un registro en `LibraryScan` y otro en `History`.
 - Si encuentra un juego sin carátula, la busca automáticamente.
 
@@ -472,7 +476,7 @@ Recursos disponibles en `/api/v1/`:
 
 `platforms`, `games`, `rootfolders`, `files`, `scans`, `qualityprofiles`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
 
-La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=wanted`) y ordenación (`?ordering=title`). Las peticiones requieren una API key válida o una sesión de staff.
+La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=missing`, `?monitored=true`) y ordenación (`?ordering=title`). Las peticiones requieren una API key válida o una sesión de staff.
 
 ## Tests
 

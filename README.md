@@ -239,10 +239,12 @@ El escáner:
 
 Las carátulas se obtienen de la colección
 [Libretro thumbnails](https://github.com/libretro-thumbnails), que usa nombres
-No-Intro compatibles con RomM. **Cada imagen se descarga y se guarda dentro de
-`data/media/covers/<plataforma>/` en formato **WebP**; la base de datos solo
+No-Intro compatibles con RomM. Cada imagen se **descarga y se guarda dentro de
+`data/media/covers/<plataforma>/` en formato WebP**; la base de datos solo
 guarda la ruta relativa y la web sirve la imagen local desde `/media/`. No se
-enlaza al exterior en ningún listado.
+enlaza al exterior en ningún listado. Cada carátula se descarga, se convierte y
+se registra en la base de datos de inmediato, así que una interrupción no
+pierde las que ya estaban listas.
 
 La misma función se usa en todos los flujos:
 

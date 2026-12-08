@@ -14,15 +14,17 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import re
 import time
 import unicodedata
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.db import OperationalError
 from django.utils import timezone
 from PIL import Image
 
@@ -103,6 +105,9 @@ _index_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
 _TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 COVER_QUALITY = 82
+MAX_COVER_WORKERS = 8
+
+logger = logging.getLogger(__name__)
 IMAGE_SIGNATURES = (
     b"\x89PNG\r\n\x1a\n",
     b"\xff\xd8\xff",
@@ -295,6 +300,22 @@ def delete_cover_file(relative: str) -> None:
         pass
 
 
+def _save_game_fields(game: Game, fields: list[str]) -> bool:
+    """Save one game right away, retrying briefly if SQLite is busy.
+
+    Persisting each cover as soon as it is written means an interrupted run
+    keeps everything it had already downloaded.
+    """
+    for attempt in range(4):
+        try:
+            game.save(update_fields=fields)
+            return True
+        except OperationalError:
+            time.sleep(0.2 * (attempt + 1))
+    logger.warning("Could not save cover for game %s", game.pk)
+    return False
+
+
 def _looks_like_image(data: bytes) -> bool:
     return data.startswith(IMAGE_SIGNATURES) or (
         data[:4] == b"RIFF" and data[8:12] == b"WEBP"
@@ -449,8 +470,6 @@ def convert_covers_to_webp(games, progress=None) -> dict:
     def convert(game):
         old_relative = game.cover_path
         if PurePosixPath(old_relative).suffix.lower() == ".webp":
-            if progress is not None:
-                progress.advance()
             return game, old_relative, True
         try:
             source = _media_path(old_relative)
@@ -462,49 +481,45 @@ def convert_covers_to_webp(games, progress=None) -> dict:
             temporary.write_bytes(_to_webp(data))
             temporary.replace(target)
         except Exception:
-            if progress is not None:
-                progress.advance()
             return game, "", False
-        if progress is not None:
-            progress.advance()
         return game, relative, False
 
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        selected = list(executor.map(convert, game_list))
-
-    now = timezone.now()
-    changed = []
-    old_files = []
-    for game, relative, skipped in selected:
-        if skipped:
-            result["skipped"] += 1
-            continue
-        if not relative:
-            result["failed"] += 1
-            continue
-        old_files.append(game.cover_path)
-        game.cover_path = relative
-        game.updated_at = now
-        changed.append(game)
-        result["converted"] += 1
-
-    if changed:
-        Game.objects.bulk_update(
-            changed,
-            ["cover_path", "updated_at"],
-            batch_size=1000,
-        )
-        for old_relative in old_files:
-            if PurePosixPath(old_relative).suffix.lower() != ".webp":
-                delete_cover_file(old_relative)
+    with ThreadPoolExecutor(max_workers=MAX_COVER_WORKERS) as executor:
+        futures = {
+            executor.submit(convert, game): game for game in game_list
+        }
+        for future in as_completed(futures):
+            game, relative, skipped = future.result()
+            if skipped:
+                result["skipped"] += 1
+                if progress is not None:
+                    progress.advance()
+                continue
+            if not relative:
+                result["failed"] += 1
+                if progress is not None:
+                    progress.advance()
+                continue
+            old_relative = game.cover_path
+            game.cover_path = relative
+            game.updated_at = timezone.now()
+            if _save_game_fields(game, ["cover_path", "updated_at"]):
+                if PurePosixPath(old_relative).suffix.lower() != ".webp":
+                    delete_cover_file(old_relative)
+                result["converted"] += 1
+            else:
+                delete_cover_file(relative)
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
     return result
 
 
 def localize_external_covers(games, progress=None) -> dict:
     """Download games that still point at external cover URLs.
 
-    Downloads happen in parallel but database writes are batched in the
-    calling thread, which keeps SQLite happy.
+    Every cover is written to disk and saved to the database as soon as it
+    arrives, so a failure halfway through never loses earlier work.
     """
     result = {"checked": 0, "updated": 0, "failed": 0}
     game_list = [game for game in games if game.cover_remote_url]
@@ -516,40 +531,39 @@ def localize_external_covers(games, progress=None) -> dict:
 
     def choose(game):
         try:
-            relative = store_cover_from_url(
+            return store_cover_from_url(
                 game.platform.slug, game.pk, game.cover_remote_url
             )
         except Exception:
-            relative = ""
-        if progress is not None:
-            progress.advance()
-        return game, relative
+            return ""
 
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        selected = list(executor.map(choose, game_list))
-
-    now = timezone.now()
-    changed = []
-    for game, relative in selected:
-        if not relative:
-            result["failed"] += 1
-            continue
-        old_path = game.cover_path
-        game.cover_path = relative
-        game.cover_remote_url = ""
-        game.updated_at = now
-        changed.append(game)
-        result["updated"] += 1
-        if old_path and old_path != relative:
-            delete_cover_file(old_path)
-
-    if changed:
-        Game.objects.bulk_update(
-            changed,
-            ["cover_path", "cover_remote_url", "updated_at"],
-            batch_size=1000,
-        )
+    with ThreadPoolExecutor(max_workers=MAX_COVER_WORKERS) as executor:
+        futures = {
+            executor.submit(choose, game): game for game in game_list
+        }
+        for future in as_completed(futures):
+            game = futures[future]
+            relative = future.result()
+            if relative:
+                old_path = game.cover_path
+                game.cover_path = relative
+                game.cover_remote_url = ""
+                game.updated_at = timezone.now()
+                if _save_game_fields(
+                    game, ["cover_path", "cover_remote_url", "updated_at"]
+                ):
+                    if old_path and old_path != relative:
+                        delete_cover_file(old_path)
+                    result["updated"] += 1
+                else:
+                    delete_cover_file(relative)
+                    result["failed"] += 1
+            else:
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
     return result
+
 
 def update_platform_covers(
     platform,
@@ -620,12 +634,9 @@ def update_platform_covers(
         platform_slug = platform.slug
         if game.cover_remote_url:
             try:
-                relative = store_cover_from_url(
+                return game, store_cover_from_url(
                     platform_slug, game.pk, game.cover_remote_url
                 )
-                if progress is not None:
-                    progress.advance()
-                return game, relative
             except Exception:
                 pass
         candidates = _rank_candidates(
@@ -633,54 +644,49 @@ def update_platform_covers(
         )
         for filename in candidates:
             try:
-                relative = store_cover_from_url(
+                return game, store_cover_from_url(
                     platform_slug,
                     game.pk,
                     _cover_url(repo, filename),
                     filename=filename,
                 )
-                if progress is not None:
-                    progress.advance()
-                return game, relative
             except Exception:
                 continue
-        if progress is not None:
-            progress.advance()
         return game, ""
 
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        selected = list(executor.map(choose_cover, targets))
-
-    now = timezone.now()
     broken_ids = {game.pk for game in broken_games}
-    changed: dict[int, Game] = {
-        game.pk: game
-        for game in broken_games
-        if not game.cover_path
-    }
-    for game, relative in selected:
-        if relative:
-            old_path = game.cover_path
-            game.cover_path = relative
-            game.cover_remote_url = ""
-            game.updated_at = now
-            changed[game.pk] = game
-            if old_path and old_path != relative:
-                delete_cover_file(old_path)
-            result["updated"] += 1
-            if game.pk in broken_ids:
-                result["repaired"] += 1
-        elif game.pk in broken_ids:
-            game.updated_at = now
-            changed[game.pk] = game
-            result["broken"] += 1
-        else:
-            result["failed"] += 1
-
-    if changed:
-        Game.objects.bulk_update(
-            list(changed.values()),
-            ["cover_path", "cover_remote_url", "updated_at"],
-            batch_size=1000,
-        )
+    with ThreadPoolExecutor(max_workers=MAX_COVER_WORKERS) as executor:
+        futures = {
+            executor.submit(choose_cover, game): game for game in targets
+        }
+        for future in as_completed(futures):
+            game = futures[future]
+            _game, relative = future.result()
+            if relative:
+                old_path = game.cover_path
+                game.cover_path = relative
+                game.cover_remote_url = ""
+                game.updated_at = timezone.now()
+                if _save_game_fields(
+                    game, ["cover_path", "cover_remote_url", "updated_at"]
+                ):
+                    if old_path and old_path != relative:
+                        delete_cover_file(old_path)
+                    result["updated"] += 1
+                    if game.pk in broken_ids:
+                        result["repaired"] += 1
+                else:
+                    delete_cover_file(relative)
+                    result["failed"] += 1
+            elif game.pk in broken_ids:
+                game.cover_path = ""
+                game.updated_at = timezone.now()
+                if _save_game_fields(game, ["cover_path", "updated_at"]):
+                    result["broken"] += 1
+                else:
+                    result["failed"] += 1
+            else:
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
     return result

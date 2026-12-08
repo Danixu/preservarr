@@ -174,26 +174,38 @@
       });
     }
 
+    const IDLE_POLL_MS = 15000;
+    const ACTIVE_POLL_MS = 3000;
+
     async function pollNotifications() {
-      if (!pollUrl || document.hidden) return;
-      try {
-        const response = await fetch(pollUrl, {
-          headers: { "X-Requested-With": "XMLHttpRequest" },
-        });
-        if (!response.ok) return;
-        const data = await response.json();
-        updateBadge(Number(data.count || 0));
-        updateActiveJobs(data.jobs || []);
-        if (data.latest && Number(data.latest.id) > latestId) {
-          latestId = Number(data.latest.id);
-          showNotificationToast(data.latest);
+      let active = false;
+      if (pollUrl && !document.hidden) {
+        try {
+          const response = await fetch(pollUrl, {
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          });
+          if (response.ok) {
+            const data = await response.json();
+            const jobs = data.jobs || [];
+            active = jobs.length > 0;
+            updateBadge(Number(data.count || 0));
+            updateActiveJobs(jobs);
+            if (data.latest && Number(data.latest.id) > latestId) {
+              latestId = Number(data.latest.id);
+              showNotificationToast(data.latest);
+            }
+          }
+        } catch (error) {
+          /* Keep polling silently; the server may be restarting. */
         }
-      } catch (error) {
-        /* Keep polling silently; the server may be restarting. */
       }
+      window.setTimeout(
+        pollNotifications,
+        active ? ACTIVE_POLL_MS : IDLE_POLL_MS
+      );
     }
 
-    window.setInterval(pollNotifications, 15000);
+    window.setTimeout(pollNotifications, 1000);
   }
 
 

@@ -2962,3 +2962,42 @@ a.list-row:hover {
 .add-platform-head p {
   margin: 0;
 }
+
+/* ---------- Grouped settings sections ---------- */
+
+.settings-section {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.settings-section:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings-section-head {
+  margin-bottom: 16px;
+}
+
+.settings-section-head h3 {
+  margin: 0 0 5px;
+  font-size: 13.5px;
+}
+
+.settings-section-head p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-section-head a {
+  color: var(--accent);
+}
+
+.region-priority-block {
+  margin-top: 18px;
+}

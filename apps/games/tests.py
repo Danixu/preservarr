@@ -1,3 +1,4 @@
+import io
 import shutil
 import tempfile
 from pathlib import Path
@@ -6,6 +7,7 @@ from unittest.mock import ANY, patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
+from PIL import Image
 
 from apps.games import covers
 from apps.games.models import Game
@@ -141,15 +143,21 @@ class CoverServiceTests(TestCase):
             region=Game.Region.USA,
         )
 
+    def fake_image(self):
+        buffer = io.BytesIO()
+        image = Image.effect_noise((400, 400), 100).convert("RGB")
+        image.save(buffer, format="PNG")
+        return buffer.getvalue()
+
     def fake_download(self, url):
         if "Demo" in url:
             raise ValueError("broken image")
-        return b"\x89PNG\r\n\x1a\n" + b"x" * 2048, "image/png"
+        return self.fake_image(), "image/png"
 
     def store_existing_cover(self, game, relative="covers/snes/existing.png"):
         target = self.media_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 2048)
+        target.write_bytes(self.fake_image())
         game.cover_path = relative
         game.save(update_fields=["cover_path"])
 
@@ -167,8 +175,10 @@ class CoverServiceTests(TestCase):
         self.assertTrue(covers.fetch_cover_for_game(self.game))
         self.game.refresh_from_db()
         self.assertTrue(self.game.cover_path.startswith("covers/snes/"))
-        self.assertTrue(self.game.cover_path.endswith(".png"))
+        self.assertTrue(self.game.cover_path.endswith(".webp"))
         self.assertTrue((self.media_root / self.game.cover_path).is_file())
+        with Image.open(self.media_root / self.game.cover_path) as image:
+            self.assertEqual(image.format, "WEBP")
         self.assertTrue(self.game.cover_url.startswith("/media/covers/snes/"))
         fetch_index.assert_called_once()
 
@@ -227,6 +237,20 @@ class CoverServiceTests(TestCase):
         self.assertTrue(self.game.cover_path.startswith("covers/snes/"))
         self.assertTrue((self.media_root / self.game.cover_path).is_file())
 
+    def test_convert_existing_covers_to_webp(self):
+        self.store_existing_cover(self.game)
+        old_path = self.game.cover_path
+
+        result = covers.convert_covers_to_webp([self.game])
+
+        self.game.refresh_from_db()
+        self.assertEqual(result["converted"], 1)
+        self.assertTrue(self.game.cover_path.endswith(".webp"))
+        self.assertFalse((self.media_root / old_path).exists())
+        self.assertTrue((self.media_root / self.game.cover_path).is_file())
+        with Image.open(self.media_root / self.game.cover_path) as image:
+            self.assertEqual(image.format, "WEBP")
+
     def test_unsupported_platform(self):
         platform = Platform.objects.get(slug="switch")
         result = covers.update_platform_covers(platform)
@@ -271,8 +295,10 @@ class CoverServiceTests(TestCase):
         download.side_effect = self.fake_download
         self.assertTrue(covers.fetch_cover_for_game(self.game))
         self.game.refresh_from_db()
-        self.assertTrue(self.game.cover_path.endswith(".png"))
+        self.assertTrue(self.game.cover_path.endswith(".webp"))
         self.assertTrue((self.media_root / self.game.cover_path).is_file())
+        with Image.open(self.media_root / self.game.cover_path) as image:
+            self.assertEqual(image.format, "WEBP")
 
 
 class GameCoverViewTests(TestCase):

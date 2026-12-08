@@ -14,7 +14,7 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
 - **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
-- **Carátulas automáticas locales**: se descargan a `data/media/covers/` al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
+- **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
@@ -240,9 +240,9 @@ El escáner:
 Las carátulas se obtienen de la colección
 [Libretro thumbnails](https://github.com/libretro-thumbnails), que usa nombres
 No-Intro compatibles con RomM. **Cada imagen se descarga y se guarda dentro de
-`data/media/covers/<plataforma>/`**; la base de datos solo guarda la ruta
-relativa y la web sirve la imagen local desde `/media/`. No se enlaza al
-exterior en ningún listado.
+`data/media/covers/<plataforma>/` en formato **WebP**; la base de datos solo
+guarda la ruta relativa y la web sirve la imagen local desde `/media/`. No se
+enlaza al exterior en ningún listado.
 
 La misma función se usa en todos los flujos:
 
@@ -268,6 +268,8 @@ python manage.py update_covers --platform snes
 python manage.py update_covers --all
 # convertir URLs externas antiguas en archivos locales, sin buscar nuevas
 python manage.py localize_covers
+# recomprimir las carátulas locales existentes a WebP
+python manage.py optimize_covers
 ```
 
 El botón de una plataforma solo modifica los juegos de esa plataforma y no

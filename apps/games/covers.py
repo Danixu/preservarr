@@ -12,17 +12,19 @@ platform only downloads the index once.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.utils import timezone
+from PIL import Image
 
 from apps.games.models import Game
 
@@ -100,12 +102,7 @@ MIN_COVER_BYTES = 1024
 _index_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
 _TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
-CONTENT_TYPE_EXTENSIONS = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
+COVER_QUALITY = 82
 IMAGE_SIGNATURES = (
     b"\x89PNG\r\n\x1a\n",
     b"\xff\xd8\xff",
@@ -260,22 +257,14 @@ def _platform_folder(platform_slug: str) -> str:
     return slug.strip("-") or "platform"
 
 
-def _extension_for(filename: str, content_type: str) -> str:
-    suffix = Path(unquote(filename or "")).suffix.lower()
-    if suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
-        return ".jpg" if suffix == ".jpeg" else suffix
-    return CONTENT_TYPE_EXTENSIONS.get(content_type, ".png")
-
-
 def _relative_cover_path(
-    platform_slug: str, game_pk: int, filename: str, content_type: str
+    platform_slug: str, game_pk: int, filename: str
 ) -> str:
     digest = hashlib.sha1(
         f"{platform_slug}:{filename}".encode("utf-8")
     ).hexdigest()[:12]
-    extension = _extension_for(filename, content_type)
     folder = _platform_folder(platform_slug)
-    return f"{COVERS_SUBDIR}/{folder}/{game_pk}-{digest}{extension}"
+    return f"{COVERS_SUBDIR}/{folder}/{game_pk}-{digest}.webp"
 
 
 def _media_path(relative: str) -> Path:
@@ -329,20 +318,35 @@ def _download_bytes(url: str) -> tuple[bytes, str]:
     return data, content_type
 
 
+def _to_webp(data: bytes) -> bytes:
+    """Convert any supported image to a compact WebP file."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
+            if getattr(image, "is_animated", False):
+                image.seek(0)
+            if image.mode in {"RGBA", "LA"} or "transparency" in image.info:
+                image = image.convert("RGBA")
+            else:
+                image = image.convert("RGB")
+            output = io.BytesIO()
+            image.save(output, format="WEBP", quality=COVER_QUALITY, method=6)
+            return output.getvalue()
+    except Exception as exc:
+        raise ValueError("Could not convert cover to WebP.") from exc
+
+
 def _write_cover(
     platform_slug: str,
     game_pk: int,
     filename: str,
     data: bytes,
-    content_type: str,
 ) -> str:
-    relative = _relative_cover_path(
-        platform_slug, game_pk, filename, content_type
-    )
+    relative = _relative_cover_path(platform_slug, game_pk, filename)
     target = _media_path(relative)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(f"{target.name}.tmp")
-    temporary.write_bytes(data)
+    temporary.write_bytes(_to_webp(data))
     temporary.replace(target)
     return relative
 
@@ -355,9 +359,9 @@ def store_cover_from_url(
     filename: str = "",
 ) -> str:
     """Download a remote cover into the media directory and return its path."""
-    data, content_type = _download_bytes(url)
+    data, _content_type = _download_bytes(url)
     name = filename or Path(unquote(urlparse(url).path)).name
-    return _write_cover(platform_slug, game_pk, name, data, content_type)
+    return _write_cover(platform_slug, game_pk, name, data)
 
 
 def fetch_cover_for_game(game: Game, force: bool = False) -> bool:
@@ -430,6 +434,70 @@ def fetch_cover_for_game(game: Game, force: bool = False) -> bool:
         game.save(update_fields=["cover_path", "updated_at"])
     return False
 
+
+
+def convert_covers_to_webp(games, progress=None) -> dict:
+    """Re-encode existing local covers as WebP and update their paths."""
+    result = {"checked": 0, "converted": 0, "skipped": 0, "failed": 0}
+    game_list = [game for game in games if game.cover_path]
+    result["checked"] = len(game_list)
+    if progress is not None:
+        progress.set_total(len(game_list))
+    if not game_list:
+        return result
+
+    def convert(game):
+        old_relative = game.cover_path
+        if PurePosixPath(old_relative).suffix.lower() == ".webp":
+            if progress is not None:
+                progress.advance()
+            return game, old_relative, True
+        try:
+            source = _media_path(old_relative)
+            data = source.read_bytes()
+            relative = str(PurePosixPath(old_relative).with_suffix(".webp"))
+            target = _media_path(relative)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(f"{target.name}.tmp")
+            temporary.write_bytes(_to_webp(data))
+            temporary.replace(target)
+        except Exception:
+            if progress is not None:
+                progress.advance()
+            return game, "", False
+        if progress is not None:
+            progress.advance()
+        return game, relative, False
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        selected = list(executor.map(convert, game_list))
+
+    now = timezone.now()
+    changed = []
+    old_files = []
+    for game, relative, skipped in selected:
+        if skipped:
+            result["skipped"] += 1
+            continue
+        if not relative:
+            result["failed"] += 1
+            continue
+        old_files.append(game.cover_path)
+        game.cover_path = relative
+        game.updated_at = now
+        changed.append(game)
+        result["converted"] += 1
+
+    if changed:
+        Game.objects.bulk_update(
+            changed,
+            ["cover_path", "updated_at"],
+            batch_size=1000,
+        )
+        for old_relative in old_files:
+            if PurePosixPath(old_relative).suffix.lower() != ".webp":
+                delete_cover_file(old_relative)
+    return result
 
 
 def localize_external_covers(games, progress=None) -> dict:

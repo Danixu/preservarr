@@ -57,7 +57,7 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata</h3>
+        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">Demo mode</span>{% endif %}</h3>
         <p>
           Text metadata comes from <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>.
           Preservarr stores one language at a time; changing it queues a refresh for every managed platform.
@@ -65,10 +65,11 @@
         </p>
       </div>
       <div class="form-grid">
+        {% include "crud/_field.html" with field=form.metadata_provider %}
         {% include "crud/_field.html" with field=form.metadata_language %}
       </div>
 
-      <div class="settings-subsection">
+      <div class="settings-subsection" data-screen-scraper-config>
         <h4>ScreenScraper member account <span class="badge badge-muted">optional</span></h4>
         <p>Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty.</p>
         <div class="form-grid">
@@ -77,7 +78,7 @@
         </div>
       </div>
 
-      <details class="settings-advanced">
+      <details class="settings-advanced" data-screen-scraper-config>
         <summary>Application developer credentials</summary>
         <p>
           The ScreenScraper API is authorised by the application, not by your member account.

@@ -64,6 +64,15 @@ class AppSetting(models.Model):
         default=True,
         help_text="Remove empty platform folders after a library scan.",
     )
+    metadata_provider = models.CharField(
+        max_length=20,
+        default="screenscraper",
+        choices=[
+            ("screenscraper", "ScreenScraper"),
+            ("demo", "Demo metadata (development)"),
+        ],
+        verbose_name="Metadata provider",
+    )
     metadata_language = models.CharField(
         max_length=8,
         default="en",

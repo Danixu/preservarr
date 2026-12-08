@@ -110,6 +110,22 @@ def _clean_text(value) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+DEMO_TEXT = {
+    "en": ("Demo synopsis for {title} on {platform}.", "Platformer"),
+    "es": ("Sinopsis de demostración de {title} para {platform}.", "Plataformas"),
+    "fr": ("Synopsis de démonstration de {title} sur {platform}.", "Plateforme"),
+    "de": ("Demo-Synopsis für {title} auf {platform}.", "Plattform"),
+    "it": ("Sinossi dimostrativa di {title} per {platform}.", "Piattaforme"),
+    "pt": ("Sinopse de demonstração de {title} para {platform}.", "Plataformas"),
+}
+
+
+def metadata_provider() -> str:
+    from apps.core.models import AppSetting
+
+    return AppSetting.get_solo().metadata_provider or "screenscraper"
+
+
 def screen_scraper_configured() -> bool:
     from apps.core.models import AppSetting
 
@@ -365,13 +381,7 @@ def _fetch_payload(game: Game, system_id: str) -> dict | None:
     return _pick_game(results, game.title)
 
 
-def update_game_metadata(game: Game, system_id: str, language: str) -> bool:
-    """Refresh one game. Returns True when any stored field changed."""
-    payload = _fetch_payload(game, system_id)
-    if payload is None:
-        return False
-    metadata = extract_metadata(game, payload, language)
-
+def _apply_metadata(game: Game, metadata: dict) -> bool:
     changed = []
     for field in ("description", "developer", "publisher", "genre"):
         value = metadata.get(field) or ""
@@ -390,12 +400,39 @@ def update_game_metadata(game: Game, system_id: str, language: str) -> bool:
     return False
 
 
+def update_game_metadata(game: Game, system_id: str, language: str) -> bool:
+    """Refresh one game from ScreenScraper."""
+    payload = _fetch_payload(game, system_id)
+    if payload is None:
+        return False
+    return _apply_metadata(game, extract_metadata(game, payload, language))
+
+
+def _demo_metadata(game: Game, language: str) -> dict:
+    template, genre = DEMO_TEXT.get(language, DEMO_TEXT["en"])
+    return {
+        "description": template.format(
+            title=game.title, platform=game.platform.name
+        ),
+        "developer": "Demo Studio",
+        "publisher": "Demo Publisher",
+        "genre": genre,
+        "release_year": 1985 + (game.pk % 25),
+    }
+
+
+def update_game_metadata_demo(game: Game, language: str) -> bool:
+    """Update one game with deterministic local metadata (no network)."""
+    return _apply_metadata(game, _demo_metadata(game, language))
+
+
 def update_platform_metadata(platform, progress=None) -> dict:
     """Refresh metadata for every game on a platform, one request per game."""
     from apps.core.models import AppSetting
 
     result = {"checked": 0, "updated": 0, "failed": 0, "error": None}
-    if not screen_scraper_configured():
+    provider = metadata_provider()
+    if provider != "demo" and not screen_scraper_configured():
         result["error"] = "not_configured"
         return result
 
@@ -406,19 +443,25 @@ def update_platform_metadata(platform, progress=None) -> dict:
     if not games:
         return result
 
-    try:
-        system_id = screen_scraper_system_id(platform)
-    except MetadataError as exc:
-        result["error"] = str(exc)
-        return result
-    if not system_id:
-        result["error"] = "unsupported"
-        return result
+    system_id = None
+    if provider != "demo":
+        try:
+            system_id = screen_scraper_system_id(platform)
+        except MetadataError as exc:
+            result["error"] = str(exc)
+            return result
+        if not system_id:
+            result["error"] = "unsupported"
+            return result
 
     language = AppSetting.get_solo().metadata_language or "en"
     for game in games:
         try:
-            if update_game_metadata(game, system_id, language):
+            if provider == "demo":
+                changed = update_game_metadata_demo(game, language)
+            else:
+                changed = update_game_metadata(game, system_id, language)
+            if changed:
                 result["updated"] += 1
         except MetadataError:
             result["failed"] += 1

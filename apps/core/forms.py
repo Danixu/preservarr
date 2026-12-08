@@ -42,6 +42,7 @@ class AppSettingForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["metadata_language"].required = False
+        self.fields["metadata_provider"].required = False
         for name in ("screenscraper_devpassword", "screenscraper_password"):
             if name in self.fields:
                 self.fields[name].widget = forms.PasswordInput(
@@ -49,6 +50,10 @@ class AppSettingForm(StyledModelForm):
                     attrs={"class": "input", "autocomplete": "new-password"},
                 )
         field_help = {
+            "metadata_provider": (
+                "Use ScreenScraper in production. The demo provider generates "
+                "local metadata and never calls the network."
+            ),
             "screenscraper_devid": (
                 "Application developer ID issued by ScreenScraper. It is not "
                 "your member username and is not shown on the member page."
@@ -80,6 +85,8 @@ class AppSettingForm(StyledModelForm):
         instance = super().save(commit=False)
         if not instance.metadata_language:
             instance.metadata_language = "en"
+        if not instance.metadata_provider:
+            instance.metadata_provider = "screenscraper"
         if "regions_order" in self.data:
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
@@ -101,6 +108,7 @@ class AppSettingForm(StyledModelForm):
             "unmonitor_deleted",
             "delete_empty_folders",
             "one_game_one_rom_enabled",
+            "metadata_provider",
             "metadata_language",
             "screenscraper_devid",
             "screenscraper_devpassword",

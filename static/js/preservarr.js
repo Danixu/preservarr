@@ -302,6 +302,20 @@
     sync();
   });
 
+  const metadataProvider = document.getElementById("id_metadata_provider");
+  if (metadataProvider) {
+    const updateProvider = function () {
+      const demo = metadataProvider.value === "demo";
+      document
+        .querySelectorAll("[data-screen-scraper-config]")
+        .forEach(function (element) {
+          element.classList.toggle("is-hidden", demo);
+        });
+    };
+    metadataProvider.addEventListener("change", updateProvider);
+    updateProvider();
+  }
+
   const globalToggle = document.getElementById("id_use_global_one_game_one_rom");
   if (globalToggle) {
     const override = document.querySelector("[data-region-override]");

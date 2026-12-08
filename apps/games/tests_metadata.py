@@ -117,6 +117,27 @@ class MetadataPlatformTests(TestCase):
         self.assertEqual(params["devpassword"], "env-secret")
         self.assertEqual(params["softname"], "env-soft")
 
+    @patch("apps.games.metadata._request_json")
+    def test_demo_provider_needs_no_credentials(self, request_json):
+        app_settings = AppSetting.get_solo()
+        app_settings.metadata_provider = "demo"
+        app_settings.metadata_language = "es"
+        app_settings.screenscraper_devid = ""
+        app_settings.screenscraper_devpassword = ""
+        app_settings.save()
+
+        result = metadata.update_platform_metadata(self.platform)
+
+        self.assertEqual(result["error"], None)
+        self.assertEqual(result["updated"], 2)
+        request_json.assert_not_called()
+        self.assertTrue(
+            Game.objects.filter(
+                description__startswith="Sinopsis de demostración"
+            ).count(),
+            2,
+        )
+
     def test_not_configured_is_reported(self):
         settings = AppSetting.get_solo()
         settings.screenscraper_devid = ""

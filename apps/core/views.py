@@ -139,10 +139,16 @@ class SettingsView(PageMixin, UpdateView):
             )
 
         if old_language != self.object.metadata_language:
-            from apps.games.metadata import screen_scraper_configured
+            from apps.games.metadata import (
+                metadata_provider,
+                screen_scraper_configured,
+            )
             from apps.platforms.models import Platform
 
-            if screen_scraper_configured():
+            if (
+                metadata_provider() == "demo"
+                or screen_scraper_configured()
+            ):
                 from apps.core.tasks import start_metadata_update
 
                 queued = 0

@@ -2,7 +2,11 @@
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.games.metadata import screen_scraper_configured, update_platform_metadata
+from apps.games.metadata import (
+    metadata_provider,
+    screen_scraper_configured,
+    update_platform_metadata,
+)
 from apps.platforms.models import Platform
 
 
@@ -17,7 +21,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        if not screen_scraper_configured():
+        if (
+            metadata_provider() != "demo"
+            and not screen_scraper_configured()
+        ):
             raise CommandError(
                 "Configure the ScreenScraper credentials in Settings first."
             )

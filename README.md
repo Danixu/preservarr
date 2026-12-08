@@ -333,6 +333,10 @@ las proporciona la propia instalación mediante las variables
 solo necesitas, si quieres ampliar la cuota, tu usuario y contraseña de
 miembro de ScreenScraper; son opcionales.
 
+- **Metadata provider** permite elegir **ScreenScraper** o **Demo metadata**.
+  El modo demo genera descripciones y datos locales, sin red ni credenciales,
+  para probar la cola, el progreso y la interfaz durante el desarrollo. No debe
+  usarse en producción.
 - **Metadata language** elige el idioma de las sinopsis y géneros. Si un juego
   no tiene traducción se usa inglés y, si tampoco existe, el único texto
   disponible.

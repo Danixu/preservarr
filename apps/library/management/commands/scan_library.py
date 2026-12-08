@@ -19,6 +19,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Skip CRC32 checksum calculation.",
         )
+        parser.add_argument(
+            "--no-covers",
+            action="store_true",
+            help="Do not look up cover art for matched games.",
+        )
 
     def handle(self, *args, **options):
         sync_platform_roots()
@@ -32,6 +37,10 @@ class Command(BaseCommand):
 
         for root in roots:
             self.stdout.write(f"Scanning {root.path}…")
-            scan = scan_root(root, compute_hashes=not options["no_hash"])
+            scan = scan_root(
+                root,
+                compute_hashes=not options["no_hash"],
+                fetch_covers=not options["no_covers"],
+            )
             style = self.style.SUCCESS if scan.status == "completed" else self.style.ERROR
             self.stdout.write(style(f"  {scan.get_status_display()}: {scan.message}"))

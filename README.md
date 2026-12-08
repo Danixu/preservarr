@@ -13,6 +13,7 @@
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
+- **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
 - **Escáner de archivos** (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
@@ -120,6 +121,8 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
 | `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
+| `PRESERVARR_FETCH_COVERS` | `true` | Descargar carátulas desde Libretro thumbnails |
+| `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
 | `PRESERVARR_ADMIN_USERNAME` | `admin` | Usuario administrador creado por las migraciones |
 | `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Contraseña inicial; cámbiala en producción |
 | `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Email del administrador inicial |
@@ -189,6 +192,8 @@ python manage.py scan_library
 python manage.py scan_library --root 3
 # sin calcular CRC32 (más rápido)
 python manage.py scan_library --no-hash
+# sin buscar carátulas durante el escaneo
+python manage.py scan_library --no-covers
 ```
 
 Preservarr crea una subcarpeta por plataforma dentro del destino, usando el
@@ -202,6 +207,33 @@ El escáner:
 - Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
 - Marca el juego como `Imported` cuando encuentra una coincidencia.
 - Guarda un registro en `LibraryScan` y otro en `History`.
+- Si encuentra un juego sin carátula, la busca automáticamente.
+
+## Carátulas
+
+Las carátulas se obtienen de la colección
+[Libretro thumbnails](https://github.com/libretro-thumbnails), que usa nombres
+No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
+
+- Al **añadir o editar** un juego, si no tiene carátula se busca una.
+- Durante `scan_library`, para los juegos que encuentren archivos.
+- Con el botón **Update covers** de cada plataforma, que rellena solo las que
+  faltan.
+- Desde la línea de comandos para todas las plataformas:
+
+```bash
+python manage.py update_covers
+# solo una plataforma
+python manage.py update_covers --platform snes
+# refrescar también las que ya tienen carátula
+python manage.py update_covers --all
+```
+
+La lista de archivos de cada plataforma se cachea en memoria durante una hora,
+así que actualizar una colección completa descarga el índice una sola vez. Si
+la instancia no tiene salida a internet, desactiva la función con
+`PRESERVARR_FETCH_COVERS=false`; los juegos mantienen sus iniciales como
+respaldo.
 
 ## API REST
 

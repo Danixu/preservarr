@@ -119,12 +119,19 @@ def _game_index(platform) -> dict[str, Game]:
     return index
 
 
-def scan_root(root: RootFolder, compute_hashes: bool = True) -> LibraryScan:
+def scan_root(
+    root: RootFolder,
+    compute_hashes: bool = True,
+    fetch_covers: bool = True,
+) -> LibraryScan:
     """Walk ``root.path`` and persist the ROM files that are found."""
+    from apps.games.covers import fetch_cover_for_game
+
     scan = LibraryScan.objects.create(root=root, status=LibraryScan.Status.RUNNING)
     path = Path(root.path)
     files_found = 0
     files_imported = 0
+    matched_games: dict[int, Game] = {}
 
     try:
         if not path.is_dir():
@@ -161,8 +168,17 @@ def scan_root(root: RootFolder, compute_hashes: bool = True) -> LibraryScan:
             files_found += 1
             if created:
                 files_imported += 1
-            if game and game.status != Game.Status.IMPORTED:
-                Game.objects.filter(pk=game.pk).update(status=Game.Status.IMPORTED)
+            if game:
+                matched_games[game.pk] = game
+                if game.status != Game.Status.IMPORTED:
+                    Game.objects.filter(pk=game.pk).update(
+                        status=Game.Status.IMPORTED
+                    )
+
+        if fetch_covers:
+            for game in matched_games.values():
+                if not game.cover_url:
+                    fetch_cover_for_game(game)
 
         usage = shutil.disk_usage(path)
         RootFolder.objects.filter(pk=root.pk).update(

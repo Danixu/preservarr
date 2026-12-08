@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.models import AppSetting
@@ -13,6 +13,7 @@ from apps.library.services import normalize_title, scan_root
 from apps.platforms.models import Platform
 
 
+@override_settings(PRESERVARR_FETCH_COVERS=False)
 class ScanServiceTests(TestCase):
     def setUp(self):
         self.platform = Platform.objects.create(

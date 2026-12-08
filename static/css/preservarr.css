@@ -417,6 +417,10 @@ code {
   flex-wrap: wrap;
 }
 
+.page-actions form {
+  margin: 0;
+}
+
 /* ---------- Buttons ---------- */
 
 .btn {

@@ -1,11 +1,15 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from apps.games import covers
 from apps.games.models import Game
 from apps.platforms.models import Platform
 
 
+@override_settings(PRESERVARR_FETCH_COVERS=False)
 class GameViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -87,3 +91,133 @@ class GameViewTests(TestCase):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))
         self.assertRedirects(response, reverse("games:list"))
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
+
+    @override_settings(PRESERVARR_FETCH_COVERS=True)
+    @patch("apps.games.views.fetch_cover_for_game")
+    def test_create_game_fetches_cover(self, fetch_cover):
+        response = self.client.post(
+            reverse("games:add"),
+            {
+                "title": "Chrono Trigger",
+                "platform": self.platform.pk,
+                "region": "usa",
+                "release_year": 1995,
+                "developer": "Square",
+                "publisher": "Square",
+                "genre": "Role-playing",
+                "status": "wanted",
+                "monitored": "on",
+                "cover_url": "",
+                "description": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        fetch_cover.assert_called_once()
+
+    @patch("apps.games.views.update_platform_covers")
+    def test_platform_cover_button(self, update_covers):
+        update_covers.return_value = {"checked": 3, "updated": 2, "error": None}
+        response = self.client.post(
+            reverse("games:platform_covers", args=[self.platform.pk])
+        )
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        update_covers.assert_called_once()
+
+    def test_platform_cover_button_requires_post(self):
+        response = self.client.get(
+            reverse("games:platform_covers", args=[self.platform.pk])
+        )
+        self.assertEqual(response.status_code, 405)
+
+
+@override_settings(PRESERVARR_FETCH_COVERS=True)
+class CoverServiceTests(TestCase):
+    def setUp(self):
+        covers._index_cache.clear()
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World",
+            platform=self.platform,
+            region=Game.Region.USA,
+        )
+
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=(
+            "Super Mario World (Europe).png",
+            "Super Mario World (USA).png",
+            "Super Mario World 2 - Yoshi's Island (USA).png",
+        ),
+    )
+    def test_fetch_cover_for_game(self, fetch_index):
+        self.assertTrue(covers.fetch_cover_for_game(self.game))
+        self.game.refresh_from_db()
+        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
+        fetch_index.assert_called_once()
+
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=("Chrono Trigger (USA).png",),
+    )
+    def test_fetch_skips_existing_cover(self, fetch_index):
+        self.game.cover_url = "https://example.com/cover.png"
+        self.game.save(update_fields=["cover_url"])
+
+        self.assertFalse(covers.fetch_cover_for_game(self.game))
+        fetch_index.assert_not_called()
+
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=(
+            "Super Mario World (USA).png",
+            "F-Zero (USA).png",
+        ),
+    )
+    def test_update_platform_covers_only_missing(self, fetch_index):
+        existing = Game.objects.create(
+            title="F-Zero",
+            platform=self.platform,
+            cover_url="https://example.com/f-zero.png",
+        )
+
+        result = covers.update_platform_covers(self.platform)
+
+        self.assertEqual(result["error"], None)
+        self.assertEqual(result["updated"], 1)
+        self.game.refresh_from_db()
+        existing.refresh_from_db()
+        self.assertTrue(self.game.cover_url)
+        self.assertEqual(existing.cover_url, "https://example.com/f-zero.png")
+        fetch_index.assert_called_once()
+
+    def test_unsupported_platform(self):
+        platform = Platform.objects.get(slug="switch")
+        result = covers.update_platform_covers(platform)
+        self.assertEqual(result["error"], "unsupported")
+
+    def test_match_prefers_retail_over_demo(self):
+        match = covers._match_filename(
+            "Mario Kart DS",
+            "USA",
+            (
+                "Mario Kart DS (USA) (Demo) (Kiosk).png",
+                "Mario Kart DS (USA).png",
+            ),
+        )
+        self.assertEqual(match, "Mario Kart DS (USA).png")
+
+    def test_match_handles_articles_moved_to_the_end(self):
+        match = covers._match_filename(
+            "The Legend of Zelda: Ocarina of Time",
+            "USA",
+            (
+                "Legend of Zelda, The - Ocarina of Time (USA) (GameCube).png",
+                "Legend of Zelda, The - Ocarina of Time (USA).png",
+            ),
+        )
+        self.assertEqual(
+            match, "Legend of Zelda, The - Ocarina of Time (USA).png"
+        )

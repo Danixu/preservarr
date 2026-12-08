@@ -50,6 +50,10 @@ PRESERVARR_ADMIN_USERNAME = os.environ.get("PRESERVARR_ADMIN_USERNAME", "admin")
 PRESERVARR_ADMIN_PASSWORD = os.environ.get("PRESERVARR_ADMIN_PASSWORD", "preservarr")
 PRESERVARR_ADMIN_EMAIL = os.environ.get("PRESERVARR_ADMIN_EMAIL", "admin@localhost")
 
+# Cover art lookup (Libretro thumbnails). Disable for fully offline instances.
+PRESERVARR_FETCH_COVERS = env_bool("PRESERVARR_FETCH_COVERS", True)
+PRESERVARR_COVER_TIMEOUT = int(os.environ.get("PRESERVARR_COVER_TIMEOUT", "10"))
+
 # --- Applications -------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",

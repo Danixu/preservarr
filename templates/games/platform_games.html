@@ -3,6 +3,12 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
+  <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" title="Search and add missing covers">
+      {% include "includes/icon.html" with name="scans" %}Update covers
+    </button>
+  </form>
   <a class="btn btn-primary" href="{{ add_game_url }}">{% include "includes/icon.html" with name="plus" %}Add game</a>
 {% endblock %}
 

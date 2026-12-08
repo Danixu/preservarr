@@ -1,6 +1,8 @@
+from django.contrib import messages
 from django.db.models import Count, Q, Sum
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.views import View
 from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import (
@@ -10,6 +12,7 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
+from apps.games.covers import fetch_cover_for_game, update_platform_covers
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
@@ -207,6 +210,11 @@ class GameCreateView(PreservarrCreateView):
             initial["platform"] = platform_id
         return initial
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        fetch_cover_for_game(self.object)
+        return response
+
 
 class GameUpdateView(PreservarrUpdateView):
     model = Game
@@ -214,6 +222,46 @@ class GameUpdateView(PreservarrUpdateView):
     nav = "games"
     page_title = "Edit game"
     cancel_url_name = "games:list"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        fetch_cover_for_game(self.object)
+        return response
+
+
+class PlatformCoverUpdateView(View):
+    """Fetch missing covers for every game on a platform."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        result = update_platform_covers(platform)
+
+        if result["error"] == "unsupported":
+            messages.warning(
+                request,
+                f"No cover source is available for {platform.name} yet.",
+            )
+        elif result["error"] == "disabled":
+            messages.warning(request, "Cover downloads are disabled in Settings.")
+        elif result["error"]:
+            messages.error(
+                request,
+                f"Could not download covers for {platform.name}: {result['error']}",
+            )
+        elif result["updated"]:
+            messages.success(
+                request,
+                f"Added {result['updated']} cover"
+                f"{'' if result['updated'] == 1 else 's'} to {platform.name}.",
+            )
+        else:
+            messages.info(
+                request,
+                f"No missing covers found for {platform.name}.",
+            )
+        return redirect("games:platform", pk=platform.pk)
 
 
 class GameDeleteView(PreservarrDeleteView):

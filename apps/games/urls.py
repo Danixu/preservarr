@@ -8,6 +8,11 @@ urlpatterns = [
     path("", views.GamePlatformIndexView.as_view(), name="list"),
     path("search/", views.GameSearchView.as_view(), name="search"),
     path("platform/<int:pk>/", views.PlatformGamesView.as_view(), name="platform"),
+    path(
+        "platform/<int:pk>/covers/",
+        views.PlatformCoverUpdateView.as_view(),
+        name="platform_covers",
+    ),
     path("add/", views.GameCreateView.as_view(), name="add"),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.GameUpdateView.as_view(), name="edit"),

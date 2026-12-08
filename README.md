@@ -21,7 +21,7 @@
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
-- **Escáner de archivos** (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
+- **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
 - **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
 - **Indexers** (torrent, Usenet, descarga directa) y **clientes de descarga** (qBittorrent, Transmission, SABnzbd…) con cola de descargas.
 - **Historial** de actividad y dashboard con estadísticas.
@@ -129,6 +129,8 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_FETCH_COVERS` | `true` | Descargar carátulas desde Libretro thumbnails |
 | `PRESERVARR_VALIDATE_COVERS` | `true` | Comprobar que las carátulas devuelven una imagen real |
 | `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
+| `PRESERVARR_LIBRARY_SCAN` | `true` | Escaneo diario de la biblioteca en Docker |
+| `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Horas entre escaneos automáticos de una carpeta |
 | `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
 | `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout en segundos para descargar un DAT |
@@ -251,7 +253,13 @@ python manage.py scan_library --root 3
 python manage.py scan_library --no-hash
 # sin buscar carátulas durante el escaneo
 python manage.py scan_library --no-covers
+# solo carpetas sin un escaneo reciente
+python manage.py scan_library --due
 ```
+
+También puedes lanzar el escaneo de una plataforma desde su listado de juegos
+con el botón **Refresh**. El trabajo se ejecuta en segundo plano y avisa en la
+campana de notificaciones al terminar.
 
 Preservarr crea una subcarpeta por plataforma dentro del destino, usando el
 nombre de carpeta de RomM. Si cambias el destino o la subcarpeta, las rutas se
@@ -263,8 +271,19 @@ El escáner:
 - Registra cada archivo como `GameFile` con tamaño y CRC32.
 - Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
 - Marca el juego como `Imported` cuando encuentra una coincidencia.
+- Elimina los `GameFile` cuyo archivo ya no está en disco. Si el juego se queda
+  sin archivos vuelve a `Missing`/`Wanted` y, con **Unmonitor deleted** activo,
+  se desmonitoriza.
 - Guarda un registro en `LibraryScan` y otro en `History`.
 - Si encuentra un juego sin carátula, la busca automáticamente.
+
+En Docker, el contenedor ejecuta `scan_library --due` cada hora y solo escanea
+carpetas cuyo último escaneo correcto sea más antiguo que el intervalo
+configurado. Fuera de Docker puedes usar cron:
+
+```cron
+30 3 * * * cd /ruta/preservarr && .venv/bin/python manage.py scan_library --due
+```
 
 ## Carátulas
 

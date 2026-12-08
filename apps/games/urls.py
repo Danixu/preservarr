@@ -14,6 +14,11 @@ urlpatterns = [
         name="platform_covers",
     ),
     path(
+        "platform/<int:pk>/scan/",
+        views.PlatformScanView.as_view(),
+        name="platform_scan",
+    ),
+    path(
         "platform/<int:pk>/metadata/",
         views.PlatformMetadataUpdateView.as_view(),
         name="platform_metadata",

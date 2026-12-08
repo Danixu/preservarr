@@ -2,7 +2,18 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
+  {% if scan_job %}
+    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+      {% if scan_job.status == "queued" %}Scan queued…{% else %}Scanning library…{% endif %}
+    </span>
+  {% else %}
+  <form method="post" action="{% url 'games:platform_scan' platform.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" title="Scan the platform folder: add new ROMs and remove files that disappeared">
+      {% include "includes/icon.html" with name="scans" %}Refresh
+    </button>
+  </form>
+  {% endif %}
   {% if cover_job %}
     <span class="pill" title="This runs in the background; you will be notified when it finishes.">
       {% if cover_job.status == "queued" %}Covers queued…{% else %}Updating covers…{% endif %}

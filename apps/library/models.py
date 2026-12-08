@@ -45,6 +45,7 @@ class LibraryScan(models.Model):
     )
     files_found = models.PositiveIntegerField(default=0)
     files_imported = models.PositiveIntegerField(default=0)
+    files_removed = models.PositiveIntegerField(default=0)
     message = models.TextField(blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

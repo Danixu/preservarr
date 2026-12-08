@@ -123,14 +123,17 @@ def scan_root(
     root: RootFolder,
     compute_hashes: bool = True,
     fetch_covers: bool = True,
+    progress=None,
 ) -> LibraryScan:
-    """Walk ``root.path`` and persist the ROM files that are found."""
+    """Walk ``root.path`` and keep the indexed ROM files in sync with disk."""
+    from apps.core.models import AppSetting
     from apps.games.covers import fetch_cover_for_game
 
     scan = LibraryScan.objects.create(root=root, status=LibraryScan.Status.RUNNING)
     path = Path(root.path)
     files_found = 0
     files_imported = 0
+    files_removed = 0
     matched_games: dict[int, Game] = {}
 
     try:
@@ -141,14 +144,21 @@ def scan_root(
             extension.lower() if extension.startswith(".") else f".{extension.lower()}"
             for extension in (root.platform.extension_list if root.platform else [])
         }
+        file_paths = [
+            file_path
+            for file_path in sorted(path.rglob("*"))
+            if file_path.is_file()
+            and (
+                not extensions
+                or file_path.suffix.lower() in extensions
+            )
+        ]
+        if progress is not None:
+            progress.set_total(len(file_paths))
+
         game_index = _game_index(root.platform)
-
-        for file_path in sorted(path.rglob("*")):
-            if not file_path.is_file():
-                continue
-            if extensions and file_path.suffix.lower() not in extensions:
-                continue
-
+        seen_ids = []
+        for file_path in file_paths:
             relative = file_path.relative_to(path)
             checksum = crc32_checksum(file_path) if compute_hashes else ""
             game = game_index.get(normalize_title(file_path.stem))
@@ -162,9 +172,10 @@ def scan_root(
             if game:
                 defaults["game"] = game
 
-            _, created = GameFile.objects.update_or_create(
+            game_file, created = GameFile.objects.update_or_create(
                 root=root, relative_path=str(relative), defaults=defaults
             )
+            seen_ids.append(game_file.pk)
             files_found += 1
             if created:
                 files_imported += 1
@@ -174,6 +185,34 @@ def scan_root(
                     Game.objects.filter(pk=game.pk).update(
                         status=Game.Status.IMPORTED
                     )
+            if progress is not None:
+                progress.advance()
+
+        removable = GameFile.objects.filter(root=root)
+        if seen_ids:
+            removable = removable.exclude(pk__in=seen_ids)
+        removed_game_ids = set(
+            removable.exclude(game__isnull=True).values_list(
+                "game_id", flat=True
+            )
+        )
+        files_removed = removable.count()
+        removable.delete()
+
+        unmonitor = AppSetting.get_solo().unmonitor_deleted
+        for game_id in removed_game_ids:
+            game = Game.objects.filter(pk=game_id).first()
+            if game is None or game.files.exists():
+                continue
+            status = (
+                Game.Status.WANTED
+                if game.platform.search_missing
+                else Game.Status.MISSING
+            )
+            fields = {"status": status}
+            if unmonitor:
+                fields["monitored"] = False
+            Game.objects.filter(pk=game_id).update(**fields)
 
         if fetch_covers:
             for game in matched_games.values():
@@ -187,7 +226,10 @@ def scan_root(
             total_space=usage.total,
         )
         scan.status = LibraryScan.Status.COMPLETED
-        scan.message = f"Indexed {files_found} files ({files_imported} new)."
+        scan.message = (
+            f"Indexed {files_found} files "
+            f"({files_imported} new, {files_removed} removed)."
+        )
     except Exception as exc:
         scan.status = LibraryScan.Status.FAILED
         scan.message = str(exc)
@@ -195,6 +237,7 @@ def scan_root(
     finally:
         scan.files_found = files_found
         scan.files_imported = files_imported
+        scan.files_removed = files_removed
         scan.finished_at = timezone.now()
         scan.save()
 
@@ -209,3 +252,33 @@ def scan_root(
         data={"scan_id": scan.pk, "root_id": root.pk},
     )
     return scan
+
+
+def scan_platform(
+    platform,
+    compute_hashes: bool = True,
+    fetch_covers: bool = True,
+    progress=None,
+) -> dict:
+    """Refresh every root folder of a platform."""
+    result = {
+        "roots": 0,
+        "files_found": 0,
+        "files_imported": 0,
+        "files_removed": 0,
+        "failed": 0,
+    }
+    for root in RootFolder.objects.filter(platform=platform).order_by("pk"):
+        scan = scan_root(
+            root,
+            compute_hashes=compute_hashes,
+            fetch_covers=fetch_covers,
+            progress=progress,
+        )
+        result["roots"] += 1
+        result["files_found"] += scan.files_found
+        result["files_imported"] += scan.files_imported
+        result["files_removed"] += scan.files_removed
+        if scan.status != LibraryScan.Status.COMPLETED:
+            result["failed"] += 1
+    return result

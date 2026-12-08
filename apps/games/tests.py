@@ -144,6 +144,22 @@ class GameViewTests(TestCase):
         self.assertRedirects(response, reverse("games:list"))
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
 
+    @patch("apps.games.views.start_library_scan")
+    def test_platform_refresh_button_scans_disk(self, start_scan):
+        from apps.core.models import BackgroundJob
+
+        start_scan.return_value = (
+            BackgroundJob(kind=BackgroundJob.Kind.SCAN),
+            True,
+        )
+
+        response = self.client.post(
+            reverse("games:platform_scan", args=[self.platform.pk])
+        )
+
+        self.assertRedirects(response, reverse("games:platform", args=[self.platform.pk]))
+        start_scan.assert_called_once_with(self.platform, self.user)
+
     @patch("apps.games.views.start_cover_update")
     def test_platform_cover_button_updates_whole_platform(self, start_update):
         from apps.core.models import BackgroundJob

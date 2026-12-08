@@ -274,7 +274,11 @@ def _expire_stale_jobs(platform, kind) -> None:
         ],
         created_at__lt=cutoff,
     )
-    label = "Cover update" if kind == BackgroundJob.Kind.COVERS else "Metadata update"
+    label = {
+        BackgroundJob.Kind.COVERS: "Cover update",
+        BackgroundJob.Kind.METADATA: "Metadata update",
+        BackgroundJob.Kind.SCAN: "Library scan",
+    }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
         job.message = "The job was interrupted or timed out."
@@ -344,6 +348,8 @@ def _run_job(job_id: int) -> None:
     )
     if kind == BackgroundJob.Kind.METADATA:
         _run_metadata_update(job_id)
+    elif kind == BackgroundJob.Kind.SCAN:
+        _run_library_scan(job_id)
     else:
         _run_cover_update(job_id)
 
@@ -532,6 +538,115 @@ def start_metadata_update(platform, user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=f"Waiting to update metadata for {platform.name}…",
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _scan_result_message(result: dict) -> str:
+    parts = [
+        f"{result.get('files_found', 0)} files indexed",
+        f"{result.get('files_imported', 0)} new",
+        f"{result.get('files_removed', 0)} removed",
+    ]
+    if result.get("failed"):
+        parts.append(f"{result['failed']} root(s) failed")
+    return ", ".join(parts) + "."
+
+
+def _run_library_scan(job_id: int) -> None:
+    """Scan the platform folders and remove files that disappeared."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        platform = job.platform
+        if platform is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "The platform no longer exists."
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = f"Scanning library for {platform.name}…"
+        job.save(update_fields=["status", "started_at", "message"])
+
+        tracker.start()
+        from apps.library.services import scan_platform
+
+        result = scan_platform(platform, progress=tracker)
+        tracker.stop()
+
+        if result["roots"] and result["failed"] == result["roots"]:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = (
+                f"Could not scan {platform.name}. Check that its folder exists."
+            )
+            level = Notification.Level.ERROR
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _scan_result_message(result)
+            level = (
+                Notification.Level.WARNING
+                if result["failed"]
+                else Notification.Level.SUCCESS
+            )
+
+        job.data = result
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=["status", "message", "data", "finished_at"]
+        )
+        notify(
+            job.user,
+            f"Library scan finished: {platform.name}",
+            job.message,
+            level=level,
+            url=reverse("games:platform", args=[platform.pk]),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Library scan job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Unexpected error: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Library scan failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:
+    """Queue a disk scan for a platform."""
+    _expire_stale_jobs(platform, BackgroundJob.Kind.SCAN)
+    active = active_job(platform, BackgroundJob.Kind.SCAN)
+    if active is not None:
+        return active, False
+
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.SCAN,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to scan {platform.name}…",
     )
     ensure_cover_worker()
     _worker_wakeup.set()

@@ -18,6 +18,7 @@ from apps.core.tasks import (
     active_cover_job,
     active_job,
     start_cover_update,
+    start_library_scan,
     start_metadata_update,
 )
 from apps.games.covers import fetch_cover_for_game
@@ -169,6 +170,9 @@ class PlatformGamesView(PageMixin, ListView):
                 "metadata_job": active_job(
                     self.platform, BackgroundJob.Kind.METADATA
                 ),
+                "scan_job": active_job(
+                    self.platform, BackgroundJob.Kind.SCAN
+                ),
                 "page_title": self.platform.name,
                 "page_subtitle": "Browse the platform catalogue",
             }
@@ -302,6 +306,28 @@ class PlatformCoverUpdateView(View):
             messages.info(
                 request,
                 f"A cover update is already running for {platform.name}.",
+            )
+        return redirect("games:platform", pk=platform.pk)
+
+
+class PlatformScanView(View):
+    """Queue a disk scan for every folder of a platform."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        job, started = start_library_scan(platform, request.user)
+        if started:
+            messages.success(
+                request,
+                f"Scanning the library folder of {platform.name} in the "
+                "background. You will be notified when it finishes.",
+            )
+        else:
+            messages.info(
+                request,
+                f"A library scan is already running for {platform.name}.",
             )
         return redirect("games:platform", pk=platform.pk)
 

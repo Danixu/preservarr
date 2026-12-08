@@ -1,11 +1,14 @@
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from apps.core.models import AppSetting
+from apps.core.models import AppSetting, BackgroundJob, Notification
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, LibraryScan, RootFolder
@@ -54,6 +57,53 @@ class ScanServiceTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.IMPORTED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
+
+    def test_scan_removes_files_that_disappeared(self):
+        rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
+        rom.write_bytes(b"demo-rom-data" * 100)
+        scan_root(self.root)
+        self.assertEqual(GameFile.objects.count(), 1)
+
+        rom.unlink()
+        scan = scan_root(self.root)
+
+        self.assertEqual(scan.files_found, 0)
+        self.assertEqual(scan.files_removed, 1)
+        self.assertEqual(GameFile.objects.count(), 0)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.MISSING)
+        self.assertFalse(self.game.monitored)
+        self.assertIn("1 removed", scan.message)
+
+    def test_scan_keeps_game_imported_if_another_file_remains(self):
+        folder = Path(self.tmp.name) / "discs"
+        folder.mkdir()
+        first = folder / "Super Mario World (Disc 1).sfc"
+        second = folder / "Super Mario World (Disc 2).sfc"
+        first.write_bytes(b"data" * 100)
+        second.write_bytes(b"data" * 100)
+        scan_root(self.root)
+        self.assertEqual(GameFile.objects.count(), 2)
+
+        first.unlink()
+        scan = scan_root(self.root)
+
+        self.game.refresh_from_db()
+        self.assertEqual(scan.files_removed, 1)
+        self.assertEqual(GameFile.objects.count(), 1)
+        self.assertEqual(self.game.status, Game.Status.IMPORTED)
+
+    @patch("apps.library.management.commands.scan_library.scan_root")
+    def test_recent_scan_is_skipped_by_due_mode(self, scan):
+        LibraryScan.objects.create(
+            root=self.root,
+            status=LibraryScan.Status.COMPLETED,
+            finished_at=timezone.now(),
+        )
+
+        call_command("scan_library", "--due")
+
+        scan.assert_not_called()
 
     def test_scan_missing_folder_marks_failure(self):
         self.root.path = str(Path(self.tmp.name) / "missing")
@@ -132,3 +182,40 @@ class DestinationFolderTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertTrue(RootFolder.objects.filter(platform=platform).exists())
+
+
+class ScanJobTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="scanner", password="secret"
+        )
+        self.platform = Platform.objects.get(slug="snes")
+        self.job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SCAN,
+            platform=self.platform,
+            user=self.user,
+        )
+
+    @patch("apps.library.services.scan_platform")
+    def test_worker_updates_job_and_notifies(self, scan_platform):
+        from apps.core.tasks import _run_library_scan
+
+        scan_platform.return_value = {
+            "roots": 1,
+            "files_found": 10,
+            "files_imported": 3,
+            "files_removed": 2,
+            "failed": 0,
+        }
+
+        _run_library_scan(self.job.pk)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, BackgroundJob.Status.SUCCESS)
+        self.assertIn("10 files indexed", self.job.message)
+        self.assertIn("2 removed", self.job.message)
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.user, title__contains="Library scan finished"
+            ).exists()
+        )

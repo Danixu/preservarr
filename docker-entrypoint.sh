@@ -14,4 +14,14 @@ if [ "${PRESERVARR_DAT_SYNC:-false}" = "true" ]; then
   ) &
 fi
 
+# Daily library scan: keeps indexed files in sync with the disk.
+if [ "${PRESERVARR_LIBRARY_SCAN:-true}" = "true" ]; then
+  (
+    while true; do
+      python manage.py scan_library --due || true
+      sleep 3600
+    done
+  ) &
+fi
+
 exec "$@"

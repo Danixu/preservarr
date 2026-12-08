@@ -198,6 +198,7 @@ class BackgroundJob(models.Model):
     class Kind(models.TextChoices):
         COVERS = "covers", "Cover update"
         METADATA = "metadata", "Metadata update"
+        SCAN = "scan", "Library scan"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

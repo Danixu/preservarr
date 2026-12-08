@@ -43,6 +43,12 @@ class Game(models.Model):
     genre = models.CharField(max_length=100, blank=True)
     description = models.TextField(blank=True)
     cover_url = models.URLField(blank=True, help_text="Optional cover art URL.")
+    variant_group = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text="DAT parent/clone group used for 1G1R selection.",
+    )
     monitored = models.BooleanField(default=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.WANTED

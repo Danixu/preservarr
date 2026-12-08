@@ -7,7 +7,13 @@ from django.views import View
 from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
+from apps.core.models import AppSetting
 from apps.dats.sync import sync_platform_dat
+from apps.games.regions import (
+    DEFAULT_REGION_PRIORITY,
+    REGION_CHOICES,
+    normalize_region_priority,
+)
 from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.forms import PlatformForm
@@ -128,12 +134,41 @@ class PlatformDetailView(PageMixin, DetailView):
 class PlatformUpdateView(PreservarrUpdateView):
     model = Platform
     form_class = PlatformForm
+    template_name = "platforms/form.html"
     nav = "platforms"
     page_title = "Edit platform"
     cancel_url_name = "platforms:list"
 
     def get_queryset(self):
         return Platform.objects.filter(managed=True)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = context.get("form")
+        regions = []
+        if form is not None:
+            regions = normalize_region_priority(
+                form["regions_order"].value() or ""
+            )
+        if not regions:
+            regions = normalize_region_priority(
+                self.object.one_game_one_rom_regions
+            )
+        if not regions:
+            regions = normalize_region_priority(
+                AppSetting.get_solo().one_game_one_rom_regions
+            )
+        context.update(
+            {
+                "region_choices": REGION_CHOICES,
+                "selected_regions": regions,
+                "global_regions": normalize_region_priority(
+                    AppSetting.get_solo().one_game_one_rom_regions
+                )
+                or DEFAULT_REGION_PRIORITY,
+            }
+        )
+        return context
 
     def form_valid(self, form):
         response = super().form_valid(form)

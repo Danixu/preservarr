@@ -1,5 +1,7 @@
 from django import template
 
+from apps.games.regions import REGION_LABELS
+
 register = template.Library()
 
 BADGE_MAP = {
@@ -61,6 +63,11 @@ def widget_name(bound_field):
 @register.filter
 def badge_class(value):
     return BADGE_MAP.get(str(value).strip().lower(), "muted")
+
+
+@register.filter
+def region_label(value):
+    return REGION_LABELS.get(str(value).strip().lower(), str(value).title())
 
 
 @register.filter

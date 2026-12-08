@@ -1,0 +1,102 @@
+"""Shared region priority helpers for 1G1R selection."""
+
+from __future__ import annotations
+
+REGION_CHOICES = [
+    ("spain", "Spain"),
+    ("europe", "Europe"),
+    ("usa", "USA"),
+    ("world", "World"),
+    ("japan", "Japan"),
+    ("germany", "Germany"),
+    ("france", "France"),
+    ("italy", "Italy"),
+    ("brazil", "Brazil"),
+    ("korea", "Korea"),
+    ("australia", "Australia"),
+    ("other", "Other"),
+]
+REGION_LABELS = dict(REGION_CHOICES)
+VALID_REGIONS = set(REGION_LABELS)
+DEFAULT_REGION_PRIORITY = ["usa", "europe", "world", "japan"]
+
+
+def default_region_priority() -> list[str]:
+    return list(DEFAULT_REGION_PRIORITY)
+
+
+def normalize_region_priority(values) -> list[str]:
+    """Return a clean, duplicate-free list of known region codes."""
+    if not values:
+        return []
+    if isinstance(values, str):
+        values = [item.strip() for item in values.split(",")]
+    cleaned = []
+    for value in values:
+        code = str(value).strip().lower()
+        if code in VALID_REGIONS and code not in cleaned:
+            cleaned.append(code)
+    return cleaned
+
+
+def effective_region_priority(platform) -> list[str]:
+    """Region order a platform should use: global or its own override."""
+    from apps.core.models import AppSetting
+
+    if platform.use_global_one_game_one_rom:
+        return normalize_region_priority(
+            AppSetting.get_solo().one_game_one_rom_regions
+        )
+    return normalize_region_priority(platform.one_game_one_rom_regions)
+
+
+STATUS_ORDER = {
+    "imported": 0,
+    "downloading": 1,
+    "wanted": 2,
+    "missing": 3,
+    "ignored": 4,
+}
+
+
+def one_game_one_rom_ids(platform, priority) -> list[int] | None:
+    """Return the Game IDs kept by 1G1R, or ``None`` when it is disabled."""
+    priority = normalize_region_priority(priority)
+    if not priority:
+        return None
+
+    from apps.games.covers import normalize_cover_title
+    from apps.games.models import Game
+
+    rows = Game.objects.filter(platform=platform).values(
+        "id", "variant_group", "region", "sort_title", "title", "status"
+    )
+    best_by_group: dict[str, tuple] = {}
+    keep: list[int] = []
+    for row in rows:
+        region = (row["region"] or "").lower()
+        if region not in priority:
+            # The configured list defines the regions we want to keep.
+            continue
+        # Retool groups cover most variants; the normalised title is a safe
+        # fallback for DAT entries that do not appear in a clone list.
+        normalized = normalize_cover_title(row["title"])
+        group = row["variant_group"] or (
+            f"title:{normalized}" if normalized else ""
+        )
+        if not group:
+            keep.append(row["id"])
+            continue
+        rank = priority.index(region)
+        key = (
+            rank,
+            STATUS_ORDER.get(row["status"], 9),
+            row["sort_title"] or row["title"],
+            row["id"],
+        )
+        current = best_by_group.get(group)
+        if current is None or key < current[0]:
+            best_by_group[group] = (key, row["id"])
+
+    keep.extend(value[1] for value in best_by_group.values())
+    return keep

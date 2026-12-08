@@ -4,6 +4,8 @@ from pathlib import Path
 from django.conf import settings
 from django.db import models
 
+from apps.games.regions import default_region_priority
+
 
 def default_library_path() -> str:
     """Default destination for ROMs, inside the configured data directory."""
@@ -60,6 +62,15 @@ class AppSetting(models.Model):
     delete_empty_folders = models.BooleanField(
         default=True,
         help_text="Remove empty platform folders after a library scan.",
+    )
+    one_game_one_rom_regions = models.JSONField(
+        default=default_region_priority,
+        blank=True,
+        verbose_name="1G1R region priority",
+        help_text=(
+            "Ordered regions used to keep one release per game. "
+            "The first region wins."
+        ),
     )
     updated_at = models.DateTimeField(auto_now=True)
 

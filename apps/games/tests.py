@@ -216,6 +216,8 @@ class GameCoverViewTests(TestCase):
         )
         self.client.force_login(self.user)
         self.platform = Platform.objects.get(slug="snes")
+        self.platform.managed = True
+        self.platform.save(update_fields=["managed"])
         self.game = Game.objects.create(
             title="Super Mario World", platform=self.platform
         )
@@ -272,3 +274,65 @@ class GameCoverViewTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(result["repaired"], 1)
         self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
+
+    def test_one_game_one_rom_uses_global_region_order(self):
+        from apps.core.models import AppSetting
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
+        app_settings.save(update_fields=["one_game_one_rom_regions"])
+        for region, title in (
+            (Game.Region.SPAIN, "Same Game (Spain)"),
+            (Game.Region.EUROPE, "Same Game (Europe)"),
+            (Game.Region.USA, "Same Game (USA)"),
+        ):
+            Game.objects.create(
+                title=title,
+                platform=self.platform,
+                region=region,
+                variant_group="Same Game",
+            )
+
+        url = reverse("games:platform", args=[self.platform.pk])
+        response = self.client.get(url)
+        self.assertContains(response, "Same Game (Spain)")
+        self.assertNotContains(response, "Same Game (Europe)")
+        self.assertNotContains(response, "Same Game (USA)")
+
+        response = self.client.get(url, {"variants": "all"})
+        self.assertContains(response, "Same Game (Spain)")
+        self.assertContains(response, "Same Game (Europe)")
+        self.assertContains(response, "Same Game (USA)")
+
+    def test_platform_region_override(self):
+        from apps.core.models import AppSetting
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
+        app_settings.save(update_fields=["one_game_one_rom_regions"])
+        self.platform.use_global_one_game_one_rom = False
+        self.platform.one_game_one_rom_regions = ["usa", "europe"]
+        self.platform.save(
+            update_fields=[
+                "use_global_one_game_one_rom",
+                "one_game_one_rom_regions",
+            ]
+        )
+        for region, title in (
+            (Game.Region.SPAIN, "Override Game (Spain)"),
+            (Game.Region.EUROPE, "Override Game (Europe)"),
+            (Game.Region.USA, "Override Game (USA)"),
+        ):
+            Game.objects.create(
+                title=title,
+                platform=self.platform,
+                region=region,
+                variant_group="Override Game",
+            )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(response, "Override Game (USA)")
+        self.assertNotContains(response, "Override Game (Spain)")
+        self.assertNotContains(response, "Override Game (Europe)")

@@ -89,3 +89,25 @@ class PlatformCatalogTests(TestCase):
     def test_platform_dat_sync_requires_post(self):
         response = self.client.get(reverse("platforms:sync_dats"))
         self.assertEqual(response.status_code, 405)
+
+    def test_platform_region_override_is_saved(self):
+        platform = Platform.objects.get(slug="snes")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        response = self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "snes",
+                "extensions": ".sfc,.smc",
+                "monitored": "on",
+                "regions_order": "usa,europe,spain",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        platform.refresh_from_db()
+        self.assertFalse(platform.use_global_one_game_one_rom)
+        self.assertEqual(
+            platform.one_game_one_rom_regions, ["usa", "europe", "spain"]
+        )

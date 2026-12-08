@@ -32,6 +32,17 @@ class Platform(models.Model):
         db_index=True,
         help_text="Managed platforms appear in Games and can be used by the library.",
     )
+    use_global_one_game_one_rom = models.BooleanField(
+        default=True,
+        verbose_name="Use global 1G1R regions",
+        help_text="Use the region priority configured in Settings.",
+    )
+    one_game_one_rom_regions = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="1G1R region priority",
+        help_text="Ordered regions used when this platform overrides the global order.",
+    )
     icon = models.CharField(
         max_length=255,
         blank=True,

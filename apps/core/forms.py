@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
 from apps.core.models import AppSetting
+from apps.games.regions import normalize_region_priority
 
 
 class StyledModelForm(forms.ModelForm):
@@ -36,6 +37,25 @@ class PreservarrAuthenticationForm(AuthenticationForm):
 
 
 class AppSettingForm(StyledModelForm):
+    regions_order = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound and self.instance.pk:
+            self.fields["regions_order"].initial = ",".join(
+                normalize_region_priority(self.instance.one_game_one_rom_regions)
+            )
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        if "regions_order" in self.data:
+            instance.one_game_one_rom_regions = normalize_region_priority(
+                self.cleaned_data.get("regions_order", "")
+            )
+        if commit:
+            instance.save()
+        return instance
+
     class Meta:
         model = AppSetting
         fields = [

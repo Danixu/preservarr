@@ -72,3 +72,24 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertEqual(first.pk, 1)
         self.assertEqual(second.pk, 1)
         self.assertEqual(AppSetting.objects.count(), 1)
+
+
+class RegionPrioritySettingsTests(AuthenticatedTestCase):
+    def test_region_order_is_saved(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "regions_order": "spain,europe,usa",
+            },
+        )
+        self.assertRedirects(response, reverse("core:settings"))
+        self.assertEqual(
+            AppSetting.get_solo().one_game_one_rom_regions,
+            ["spain", "europe", "usa"],
+        )

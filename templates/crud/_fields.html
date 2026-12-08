@@ -5,7 +5,9 @@
 </div>
 {% endif %}
 {% for field in form %}
-  {% if field|widget_name == "CheckboxInput" %}
+  {% if field.is_hidden %}
+    {# Hidden fields used by custom editors are rendered in their own partial. #}
+  {% elif field|widget_name == "CheckboxInput" %}
   <div class="field field-check {% if field.errors %}has-error{% endif %}">
     {{ field }}
     <label for="{{ field.id_for_label }}">{{ field.label }}</label>

@@ -25,28 +25,35 @@
   </div>
 
   <div class="filter-bar">
-    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
+    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">
       All <strong>{{ counts.total }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
+    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">
       Owned <strong>{{ counts.owned }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
+    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">
       Missing <strong>{{ counts.missing }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
+    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">
       Downloading <strong>{{ counts.downloading }}</strong>
     </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
+      {% if show_all_variants %}<input type="hidden" name="variants" value="all">{% endif %}
       <input type="search" name="q" value="{{ search_query }}" placeholder="Search this platform…" aria-label="Search games on this platform">
-      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
+      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
     </form>
     <div class="view-switch" role="group" aria-label="Game view">
       <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">Posters</a>
       <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=table">Table</a>
     </div>
+    {% if region_priority %}
+    <div class="view-switch" role="group" aria-label="Release selection">
+      <a class="{% if one_game_one_rom %}active{% endif %}" href="?{% if region_query_string %}{{ region_query_string }}&amp;{% endif %}{% if view_mode == 'table' %}view=table{% endif %}" title="1G1R priority: {{ region_priority_labels|join:' → ' }}">1G1R</a>
+      <a class="{% if show_all_variants %}active{% endif %}" href="?{% if region_query_string %}{{ region_query_string }}&amp;{% endif %}variants=all{% if view_mode == 'table' %}&amp;view=table{% endif %}" title="Show every regional variant">All releases</a>
+    </div>
+    {% endif %}
   </div>
 </section>
 
@@ -109,12 +116,12 @@
   <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Previous</a>
+      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">Previous</a>
     {% else %}
       <span class="disabled">Previous</span>
     {% endif %}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Next</a>
+      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}{% if show_all_variants %}&amp;variants=all{% endif %}">Next</a>
     {% else %}
       <span class="disabled">Next</span>
     {% endif %}

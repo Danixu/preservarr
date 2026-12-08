@@ -13,6 +13,7 @@
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
+- **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
 - **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma; además se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
@@ -160,6 +161,20 @@ La sección *Games* funciona como navegador de catálogo generado desde los DAT:
 Ya no existe la opción **Add game**: el catálogo se alimenta de los DAT y los
 juegos nuevos aparecen al sincronizar la plataforma. Los juegos existentes
 conservan su estado, archivos y metadatos.
+
+### 1G1R y prioridad de regiones
+
+En **Settings** hay una lista ordenable de regiones para 1G1R. Se pueden añadir
+regiones y ordenarlas arrastrando; la primera tiene prioridad. Las plataformas
+usan esa lista global por defecto.
+
+En el **Edit** de cada plataforma se puede desmarcar
+**Use global 1G1R regions** y definir un orden propio para esa plataforma.
+
+En el listado de una plataforma, el selector **1G1R / All releases** permite
+ver una sola variante por grupo parent/clone (según la prioridad configurada) o
+todas las variantes del DAT. La agrupación usa `variant_group` de Retool y, como
+respaldo, el título normalizado.
 
 ## Plataformas prefijadas
 

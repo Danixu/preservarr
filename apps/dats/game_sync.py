@@ -71,6 +71,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
 
     seen: set[str] = set()
     to_create = []
+    to_update = []
     for entry in dat_file.entries.all().order_by("pk"):
         if entry.name in seen:
             continue
@@ -81,7 +82,10 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
             # Pair the DAT entry with an existing game (for example a demo
             # game or one imported before the DAT was available) instead of
             # creating a duplicate.
-            matches.pop()
+            game = matches.pop()
+            if entry.variant_group and game.variant_group != entry.variant_group:
+                game.variant_group = entry.variant_group
+                to_update.append(game)
             continue
         to_create.append(
             Game(
@@ -92,9 +96,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
                 region=map_region(entry.region),
                 monitored=True,
                 status=Game.Status.MISSING,
+                variant_group=entry.variant_group,
             )
         )
 
     if to_create:
         Game.objects.bulk_create(to_create, batch_size=1000)
+    if to_update:
+        Game.objects.bulk_update(to_update, ["variant_group"], batch_size=1000)
     return {"created": len(to_create), "dat_entries": len(seen)}

@@ -13,6 +13,7 @@ from apps.core.mixins import PageMixin
 from apps.core.models import ApiKey, AppSetting
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
+from apps.games.regions import REGION_CHOICES, normalize_region_priority
 from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
@@ -119,6 +120,10 @@ class SettingsView(PageMixin, UpdateView):
                 "django_version": __import__("django").get_version(),
                 "queue_count": DownloadItem.objects.count(),
                 "scan_count": LibraryScan.objects.count(),
+                "region_choices": REGION_CHOICES,
+                "selected_regions": normalize_region_priority(
+                    self.object.one_game_one_rom_regions
+                ),
             }
         )
         return context

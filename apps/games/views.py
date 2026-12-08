@@ -14,6 +14,11 @@ from apps.core.mixins import (
 from apps.games.covers import fetch_cover_for_game, update_platform_covers
 from apps.games.forms import GameForm
 from apps.games.models import Game
+from apps.games.regions import (
+    REGION_LABELS,
+    effective_region_priority,
+    one_game_one_rom_ids,
+)
 from apps.history.models import HistoryEvent
 from apps.platforms.models import Platform
 
@@ -82,7 +87,21 @@ class PlatformGamesView(PageMixin, ListView):
 
     def dispatch(self, request, *args, **kwargs):
         self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
+        self.region_priority = effective_region_priority(self.platform)
+        self.show_all_variants = request.GET.get("variants") == "all"
+        self.one_game_one_rom = bool(self.region_priority) and not self.show_all_variants
+        self.one_game_one_rom_ids = (
+            one_game_one_rom_ids(self.platform, self.region_priority)
+            if self.one_game_one_rom
+            else None
+        )
         return super().dispatch(request, *args, **kwargs)
+
+    def base_queryset(self):
+        queryset = Game.objects.filter(platform=self.platform)
+        if self.one_game_one_rom_ids is not None:
+            queryset = queryset.filter(pk__in=self.one_game_one_rom_ids)
+        return queryset
 
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
@@ -94,7 +113,7 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_queryset(self):
         queryset = (
-            Game.objects.filter(platform=self.platform)
+            self.base_queryset()
             .select_related("platform")
             .annotate(file_count=Count("files", distinct=True))
         )
@@ -118,7 +137,7 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        counts = Game.objects.filter(platform=self.platform).aggregate(
+        counts = self.base_queryset().aggregate(
             total=Count("id"),
             owned=Count("id", filter=Q(status=Game.Status.IMPORTED)),
             missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
@@ -127,6 +146,8 @@ class PlatformGamesView(PageMixin, ListView):
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
+        region_params = params.copy()
+        region_params.pop("variants", None)
         context.update(
             {
                 "platform": self.platform,
@@ -134,6 +155,14 @@ class PlatformGamesView(PageMixin, ListView):
                 "active_filter": self.get_active_filter(),
                 "view_mode": self.get_view_mode(),
                 "query_string": params.urlencode(),
+                "region_query_string": region_params.urlencode(),
+                "region_priority": self.region_priority,
+                "region_priority_labels": [
+                    REGION_LABELS.get(code, code.title())
+                    for code in self.region_priority
+                ],
+                "one_game_one_rom": self.one_game_one_rom,
+                "show_all_variants": self.show_all_variants,
                 "search_query": self.request.GET.get("q", ""),
                 "page_title": self.platform.name,
                 "page_subtitle": "Browse the platform catalogue",

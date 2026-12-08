@@ -7,7 +7,6 @@ from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import (
     PageMixin,
-    PreservarrCreateView,
     PreservarrDeleteView,
     PreservarrUpdateView,
     SearchListView,
@@ -67,7 +66,6 @@ class GamePlatformIndexView(PageMixin, ListView):
         context.update(
             {
                 "search_query": self.request.GET.get("q", ""),
-                "add_game_url": reverse("games:add"),
                 "manage_platforms_url": reverse("platforms:list"),
             }
         )
@@ -89,6 +87,10 @@ class PlatformGamesView(PageMixin, ListView):
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
         return status if status in {"all", "owned", "missing", "downloading"} else "all"
+
+    def get_view_mode(self) -> str:
+        view = self.request.GET.get("view", "posters")
+        return view if view in {"posters", "table"} else "posters"
 
     def get_queryset(self):
         queryset = (
@@ -122,15 +124,19 @@ class PlatformGamesView(PageMixin, ListView):
             missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
             downloading=Count("id", filter=Q(status=Game.Status.DOWNLOADING)),
         )
+        params = self.request.GET.copy()
+        params.pop("view", None)
+        params.pop("page", None)
         context.update(
             {
                 "platform": self.platform,
                 "counts": counts,
                 "active_filter": self.get_active_filter(),
+                "view_mode": self.get_view_mode(),
+                "query_string": params.urlencode(),
                 "search_query": self.request.GET.get("q", ""),
                 "page_title": self.platform.name,
                 "page_subtitle": "Browse the platform catalogue",
-                "add_game_url": f"{reverse('games:add')}?platform={self.platform.pk}",
             }
         )
         return context
@@ -231,27 +237,6 @@ class GameCoverUpdateView(View):
         return redirect("games:detail", pk=game.pk)
 
 
-class GameCreateView(PreservarrCreateView):
-    model = Game
-    form_class = GameForm
-    nav = "games"
-    page_title = "Add game"
-    page_subtitle = "Track a new game in the library"
-    cancel_url_name = "games:list"
-
-    def get_initial(self):
-        initial = super().get_initial()
-        platform_id = self.request.GET.get("platform")
-        if platform_id and Platform.objects.filter(pk=platform_id).exists():
-            initial["platform"] = platform_id
-        return initial
-
-    def form_valid(self, form):
-        response = super().form_valid(form)
-        fetch_cover_for_game(self.object)
-        return response
-
-
 class GameUpdateView(PreservarrUpdateView):
     model = Game
     form_class = GameForm
@@ -272,7 +257,13 @@ class PlatformCoverUpdateView(View):
 
     def post(self, request, pk):
         platform = get_object_or_404(Platform, pk=pk, managed=True)
-        result = update_platform_covers(platform, only_missing=False)
+        game_ids = request.POST.getlist("game_ids")
+        if not game_ids:
+            messages.info(request, "There are no games on this page to update.")
+            return redirect("games:platform", pk=platform.pk)
+        result = update_platform_covers(
+            platform, only_missing=False, game_ids=game_ids
+        )
 
         if result["error"] == "unsupported":
             messages.warning(

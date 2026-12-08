@@ -1451,6 +1451,36 @@ tr:hover .row-actions {
   margin-left: auto;
 }
 
+.view-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.view-switch a {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.view-switch a:hover {
+  color: var(--text);
+}
+
+.view-switch a.active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .filter-search input {
   width: 100%;
   height: 32px;

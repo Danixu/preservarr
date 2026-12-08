@@ -329,6 +329,7 @@ def update_platform_covers(
     platform,
     only_missing: bool = True,
     verify_existing: bool = True,
+    game_ids=None,
 ) -> dict:
     """Fill missing covers and repair broken ones for a single platform.
 
@@ -351,7 +352,11 @@ def update_platform_covers(
         result["error"] = "unsupported"
         return result
 
-    games = list(Game.objects.filter(platform=platform))
+    queryset = Game.objects.filter(platform=platform)
+    if game_ids is not None:
+        queryset = queryset.filter(pk__in=game_ids)
+        only_missing = False
+    games = list(queryset)
     if only_missing:
         games = [game for game in games if not game.cover_url]
         verify_existing = False

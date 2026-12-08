@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from apps.games import covers
 from apps.games.models import Game
@@ -61,65 +61,34 @@ class GameViewTests(TestCase):
         response = self.client.get(reverse("games:search"), {"q": "zelda"})
         self.assertNotContains(response, "Super Mario World")
 
+    def test_add_game_option_is_removed(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse("games:add")
+
+    def test_platform_catalogue_table_view(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]), {"view": "table"}
+        )
+        self.assertContains(response, "data-table")
+        self.assertNotContains(response, "game-grid")
+
     def test_game_detail(self):
         response = self.client.get(self.game.get_absolute_url())
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
         self.assertContains(response, "Super Nintendo")
 
-    def test_create_game(self):
-        response = self.client.post(
-            reverse("games:add"),
-            {
-                "title": "Chrono Trigger",
-                "platform": self.platform.pk,
-                "region": "usa",
-                "release_year": 1995,
-                "developer": "Square",
-                "publisher": "Square",
-                "genre": "Role-playing",
-                "status": "wanted",
-                "monitored": "on",
-                "cover_url": "",
-                "description": "",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertTrue(Game.objects.filter(title="Chrono Trigger").exists())
-
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))
         self.assertRedirects(response, reverse("games:list"))
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
 
-    @override_settings(PRESERVARR_FETCH_COVERS=True)
-    @patch("apps.games.views.fetch_cover_for_game")
-    def test_create_game_fetches_cover(self, fetch_cover):
-        response = self.client.post(
-            reverse("games:add"),
-            {
-                "title": "Chrono Trigger",
-                "platform": self.platform.pk,
-                "region": "usa",
-                "release_year": 1995,
-                "developer": "Square",
-                "publisher": "Square",
-                "genre": "Role-playing",
-                "status": "wanted",
-                "monitored": "on",
-                "cover_url": "",
-                "description": "",
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
-        fetch_cover.assert_called_once()
-
     @patch("apps.games.views.update_platform_covers")
     def test_platform_cover_button(self, update_covers):
         update_covers.return_value = {"checked": 3, "updated": 2, "error": None}
         response = self.client.post(
-            reverse("games:platform_covers", args=[self.platform.pk])
+            reverse("games:platform_covers", args=[self.platform.pk]),
+            {"game_ids": [self.game.pk]},
         )
         self.assertRedirects(
             response, reverse("games:platform", args=[self.platform.pk])

@@ -8,6 +8,7 @@ from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
 from apps.dats.sync import sync_platform_dat
+from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.forms import PlatformForm
 from apps.platforms.models import Platform
@@ -109,11 +110,16 @@ class PlatformDetailView(PageMixin, DetailView):
             {
                 "page_title": platform.name,
                 "page_subtitle": platform.manufacturer or "Platform details",
-                "games": platform.games.select_related("platform").order_by("title"),
+                "games": platform.games.select_related("platform").order_by(
+                    "sort_title", "title"
+                )[:10],
+                "game_count": platform.games.count(),
                 "root": root,
                 "root_folders": platform.root_folders.all(),
                 "destination_path": platform_library_path(platform),
-                "file_count": sum(game.files.count() for game in platform.games.all()),
+                "file_count": GameFile.objects.filter(
+                    game__platform=platform
+                ).count(),
             }
         )
         return context

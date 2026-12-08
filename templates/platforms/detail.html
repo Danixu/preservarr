@@ -21,12 +21,9 @@
     <div class="hero-meta">
       {% if object.monitored %}<span class="badge badge-info">Monitored</span>{% else %}<span class="badge badge-muted">Unmonitored</span>{% endif %}
       {% if object.bios_required %}<span class="badge badge-warning">BIOS required</span>{% endif %}
-      <span class="badge badge-muted">{{ games|length }} game{{ games|length|pluralize }}</span>
+      <span class="badge badge-muted">{{ game_count }} game{{ game_count|pluralize }}</span>
       <span class="badge badge-muted">{{ file_count }} file{{ file_count|pluralize }}</span>
     </div>
-  </div>
-  <div class="hero-actions">
-    <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}?platform={{ object.pk }}">Add game</a>
   </div>
 </section>
 
@@ -55,8 +52,8 @@
       <div class="empty-state" style="padding:38px 24px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
         <h3>No games yet</h3>
-        <p>Add a game for {{ object.name }} to start tracking its ROMs.</p>
-        <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}">Add game</a>
+        <p>Run <strong>Update DATs</strong> from Platforms to load the catalogue for {{ object.name }}.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'platforms:list' %}">Go to platforms</a>
       </div>
       {% endif %}
     </section>

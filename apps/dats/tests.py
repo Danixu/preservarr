@@ -6,9 +6,11 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import parse_clone_list, parse_dat
 from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.games.models import Game
 from apps.platforms.models import Platform
 
 TEXT_DAT = """clrmamepro (
@@ -123,6 +125,30 @@ class DatImportTests(TestCase):
         entry = DatGame.objects.get(dat=dat_file, name="Super Mario World (USA)")
         self.assertEqual(entry.crc, "5A9E3B79")
         self.assertEqual(entry.variant_group, "Super Mario World")
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform,
+                title="Super Mario World (USA)",
+                status=Game.Status.MISSING,
+            ).exists()
+        )
+
+    def test_sync_games_preserves_existing_status(self):
+        dat_path = self._write("test.dat", TEXT_DAT)
+        import_dat_file(self.platform, dat_path)
+        game = Game.objects.get(
+            platform=self.platform, title="Chrono Trigger (USA)"
+        )
+        game.status = Game.Status.IMPORTED
+        game.save(update_fields=["status"])
+
+        result = sync_games_from_dat(self.platform)
+
+        self.assertEqual(result["created"], 0)
+        game.refresh_from_db()
+        self.assertEqual(game.status, Game.Status.IMPORTED)
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
 
 
 class DatSyncTests(TestCase):

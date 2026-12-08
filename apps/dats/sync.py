@@ -12,6 +12,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import (
     ParsedDat,
@@ -185,6 +186,7 @@ def sync_platform_dat(
             _apply_clone_groups(dat_file)
         dat_file.checked_at = now
         dat_file.save()
+        sync_games_from_dat(platform, dat_file)
         result.update(status="unchanged", entries=dat_file.entry_count)
         return result
 
@@ -197,6 +199,7 @@ def sync_platform_dat(
         if include_clones and _sync_clone_list(platform, dat_file, source, force):
             _apply_clone_groups(dat_file)
         dat_file.save()
+        sync_games_from_dat(platform, dat_file)
         result.update(status="unchanged", entries=dat_file.entry_count)
         return result
 
@@ -226,6 +229,7 @@ def sync_platform_dat(
         dat_file.updated_at = now
         dat_file.save()
         _replace_entries(dat_file, parsed)
+        sync_games_from_dat(platform, dat_file)
 
     result.update(status="updated", entries=len(parsed.entries))
     return result
@@ -270,6 +274,7 @@ def import_dat_file(
             dat_file.clone_list_updated_at = timezone.now()
         dat_file.save()
         _replace_entries(dat_file, parsed)
+        sync_games_from_dat(platform, dat_file)
 
     _save_file(dat_storage_path(platform), content)
     if clone_content is not None:

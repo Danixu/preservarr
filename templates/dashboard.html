@@ -3,7 +3,7 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'library:scans' %}">{% include "includes/icon.html" with name="scans" %}Scans</a>
-  <a class="btn btn-primary" href="{% url 'games:add' %}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+  <a class="btn btn-primary" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="platforms" %}Platforms</a>
 {% endblock %}
 
 {% block content %}
@@ -58,8 +58,8 @@
     <div class="empty-state">
       <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
       <h3>Your library is empty</h3>
-      <p>Add your first game to start building the preservation library.</p>
-      <a class="btn btn-primary" href="{% url 'games:add' %}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+      <p>Enable a platform and update its DAT catalogue to populate the game list.</p>
+      <a class="btn btn-primary" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="platforms" %}Go to platforms</a>
     </div>
     {% endif %}
   </section>

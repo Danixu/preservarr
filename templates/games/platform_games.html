@@ -5,11 +5,11 @@
   <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
   <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" title="Search and add missing covers">
+    {% for game in object_list %}<input type="hidden" name="game_ids" value="{{ game.pk }}">{% endfor %}
+    <button class="btn btn-ghost" type="submit" title="Update covers for the games on this page">
       {% include "includes/icon.html" with name="scans" %}Update covers
     </button>
   </form>
-  <a class="btn btn-primary" href="{{ add_game_url }}">{% include "includes/icon.html" with name="plus" %}Add game</a>
 {% endblock %}
 
 {% block content %}
@@ -25,27 +25,61 @@
   </div>
 
   <div class="filter-bar">
-    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
       All <strong>{{ counts.total }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
       Owned <strong>{{ counts.owned }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
       Missing <strong>{{ counts.missing }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
       Downloading <strong>{{ counts.downloading }}</strong>
     </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
+      {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
       <input type="search" name="q" value="{{ search_query }}" placeholder="Search this platform…" aria-label="Search games on this platform">
-      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
+      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
     </form>
+    <div class="view-switch" role="group" aria-label="Game view">
+      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">Posters</a>
+      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=table">Table</a>
+    </div>
   </div>
 </section>
 
 {% if object_list %}
+{% if view_mode == 'table' %}
+<div class="table-wrap panel">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Game</th>
+        <th>Region</th>
+        <th>Year</th>
+        <th>Status</th>
+        <th>Files</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for game in object_list %}
+      <tr>
+        <td>
+          <a class="row-title" href="{{ game.get_absolute_url }}">{{ game.title }}</a>
+          {% if game.developer %}<div class="row-sub">{{ game.developer }}</div>{% endif %}
+        </td>
+        <td>{{ game.get_region_display }}</td>
+        <td>{{ game.release_year|default:"—" }}</td>
+        <td><span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span></td>
+        <td>{{ game.file_count }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
 <div class="game-grid">
   {% for game in object_list %}
   <a class="game-card" href="{{ game.get_absolute_url }}">
@@ -68,18 +102,19 @@
   </a>
   {% endfor %}
 </div>
+{% endif %}
 
 {% if is_paginated %}
 <nav class="pagination panel">
   <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>
+      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Previous</a>
     {% else %}
       <span class="disabled">Previous</span>
     {% endif %}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>
+      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Next</a>
     {% else %}
       <span class="disabled">Next</span>
     {% endif %}
@@ -93,7 +128,7 @@
     <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
     {% if active_filter == 'owned' %}
       <h3>No owned games yet</h3>
-      <p>Nothing from {{ platform.name }} is in the library. Add games or run a library scan.</p>
+      <p>Nothing from {{ platform.name }} is in the library. Update the DAT catalogue or run a library scan.</p>
     {% elif active_filter == 'missing' %}
       <h3>Nothing missing</h3>
       <p>Every game tracked for {{ platform.name }} is either owned or downloading.</p>
@@ -105,10 +140,9 @@
       <p>No games on {{ platform.name }} match “{{ search_query }}”.</p>
     {% else %}
       <h3>No games yet</h3>
-      <p>Start the {{ platform.name }} catalogue by adding its first game.</p>
+      <p>Update the DAT catalogue for {{ platform.name }} to populate its games.</p>
     {% endif %}
-    <a class="btn btn-primary" href="{{ add_game_url }}">{% include "includes/icon.html" with name="plus" %}Add game</a>
-  </div>
+    </div>
 </section>
 {% endif %}
 {% endblock %}

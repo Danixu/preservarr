@@ -12,7 +12,7 @@
 - **Catálogo por plataforma** con filtros por **All / Owned / Missing / Downloading** y búsqueda dentro de la plataforma.
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
-- **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
+- **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
 - **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma; además se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
@@ -149,12 +149,17 @@ Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desd
 
 ## Sección Games
 
-La sección *Games* funciona como navegador de catálogo:
+La sección *Games* funciona como navegador de catálogo generado desde los DAT:
 
 1. La portada lista las plataformas gestionadas con juegos totales, poseídos, faltantes y descargando.
-2. Al entrar en una plataforma se muestran sus juegos en tarjetas con portada, región, año y estado.
+2. Al entrar en una plataforma aparecen **todos los juegos de su DAT**, no solo los que ya están en disco. Los que no tienen archivos se muestran como **Missing**.
 3. Los filtros **Owned / Missing / Downloading** afectan al listado y muestran contadores en tiempo real.
-4. La búsqueda global del encabezado busca en todas las plataformas.
+4. El listado se puede ver como **Posters** o como **tabla**.
+5. La búsqueda global del encabezado busca en todas las plataformas.
+
+Ya no existe la opción **Add game**: el catálogo se alimenta de los DAT y los
+juegos nuevos aparecen al sincronizar la plataforma. Los juegos existentes
+conservan su estado, archivos y metadatos.
 
 ## Plataformas prefijadas
 
@@ -222,9 +227,10 @@ No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
 
 - Al **añadir o editar** un juego, si no tiene carátula se busca una.
 - Durante `scan_library`, para los juegos que encuentren archivos.
-- Con el botón **Update covers** de cada plataforma, que rellena las que faltan
-  y comprueba las existentes: las imágenes rotas o punteros de Git LFS se
-  eliminan y se intentan sustituir por otra variante válida.
+- Con el botón **Update covers** de cada plataforma, que actualiza las
+  carátulas de los juegos visibles en la página actual: rellena las que faltan
+  y comprueba las existentes, eliminando imágenes rotas o punteros de Git LFS
+  y sustituyéndolos por otra variante válida cuando es posible.
 - Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
   **Force cover** (ignora la URL actual y vuelve a buscar).
 - Desde la línea de comandos para todas las plataformas:
@@ -344,7 +350,7 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, dashboard, ajustes, navegación por plataformas, filtros de catálogo, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
+Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, API, escaneo de biblioteca y normalización de títulos.
 
 ## Roadmap
 

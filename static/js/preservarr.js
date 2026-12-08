@@ -100,6 +100,80 @@
       setupToast(toast, 0);
     }
 
+    function buildJobRow(job) {
+      const row = document.createElement("div");
+      row.className = "job-progress";
+      row.setAttribute("data-job-id", String(job.id));
+
+      const head = document.createElement("div");
+      head.className = "job-progress-head";
+      const label = document.createElement("span");
+      label.textContent = job.label;
+      const percent = document.createElement("small");
+      percent.setAttribute("data-job-percent", "");
+      head.appendChild(label);
+      head.appendChild(percent);
+
+      const bar = document.createElement("div");
+      bar.className = "progress";
+      const fill = document.createElement("span");
+      fill.setAttribute("data-job-bar", "");
+      bar.appendChild(fill);
+
+      const meta = document.createElement("div");
+      meta.className = "job-progress-meta";
+      const status = document.createElement("span");
+      status.setAttribute("data-job-status", "");
+      const count = document.createElement("span");
+      count.setAttribute("data-job-count", "");
+      meta.appendChild(status);
+      meta.appendChild(count);
+
+      row.appendChild(head);
+      row.appendChild(bar);
+      row.appendChild(meta);
+      return row;
+    }
+
+    function updateActiveJobs(jobs) {
+      const containers = document.querySelectorAll("[data-active-jobs]");
+      if (!containers.length) return;
+      const pending = jobs || [];
+
+      containers.forEach(function (container) {
+        const seen = new Set();
+        pending.forEach(function (job) {
+          const key = String(job.id);
+          seen.add(key);
+          let row = container.querySelector('[data-job-id="' + key + '"]');
+          if (!row) {
+            row = buildJobRow(job);
+            container.appendChild(row);
+          }
+          const percent = row.querySelector("[data-job-percent]");
+          const bar = row.querySelector("[data-job-bar]");
+          const status = row.querySelector("[data-job-status]");
+          const count = row.querySelector("[data-job-count]");
+          const value = Number(job.percent || 0);
+          if (percent) percent.textContent = value + "%";
+          if (bar) bar.style.width = value + "%";
+          if (status) {
+            status.textContent =
+              job.status === "queued" ? "Queued" : "Working…";
+          }
+          if (count) {
+            count.textContent = job.total
+              ? job.current + " / " + job.total
+              : "";
+          }
+        });
+        container.querySelectorAll("[data-job-id]").forEach(function (row) {
+          if (!seen.has(row.getAttribute("data-job-id"))) row.remove();
+        });
+        container.classList.toggle("is-hidden", pending.length === 0);
+      });
+    }
+
     async function pollNotifications() {
       if (!pollUrl || document.hidden) return;
       try {
@@ -109,6 +183,7 @@
         if (!response.ok) return;
         const data = await response.json();
         updateBadge(Number(data.count || 0));
+        updateActiveJobs(data.jobs || []);
         if (data.latest && Number(data.latest.id) > latestId) {
           latestId = Number(data.latest.id);
           showNotificationToast(data.latest);

@@ -1,7 +1,9 @@
 """Root URL configuration for Preservarr."""
 
+from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 urlpatterns = [
     path("", include("apps.core.urls")),
@@ -14,6 +16,12 @@ urlpatterns = [
     path("history/", include("apps.history.urls")),
     path("api/<version>/", include("apps.api.urls")),
     path("admin/", admin.site.urls),
+    re_path(
+        r"^media/(?P<path>.*)$",
+        serve,
+        {"document_root": settings.MEDIA_ROOT},
+        name="media",
+    ),
 ]
 
 admin.site.site_header = "Preservarr administration"

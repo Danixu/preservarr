@@ -1,0 +1,16 @@
+<div class="active-jobs{% if not active_jobs %} is-hidden{% endif %}" data-active-jobs>
+  <p class="active-jobs-title">Active tasks</p>
+  {% for job in active_jobs %}
+  <div class="job-progress" data-job-id="{{ job.pk }}">
+    <div class="job-progress-head">
+      <span>{{ job.label }}</span>
+      <small data-job-percent>{{ job.percent }}%</small>
+    </div>
+    <div class="progress"><span data-job-bar style="width: {{ job.percent }}%"></span></div>
+    <div class="job-progress-meta">
+      <span data-job-status>{% if job.status == 'queued' %}Queued{% else %}Working…{% endif %}</span>
+      <span data-job-count>{% if job.progress_total %}{{ job.progress_current }} / {{ job.progress_total }}{% endif %}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>

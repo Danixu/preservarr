@@ -2828,3 +2828,59 @@ a.list-row:hover {
     width: auto;
   }
 }
+
+/* ---------- Queued tasks & progress ---------- */
+
+.active-jobs {
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--panel-2) 55%, transparent);
+}
+
+.active-jobs-title {
+  margin: 0 0 9px;
+  color: var(--muted-2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.job-progress + .job-progress {
+  margin-top: 10px;
+}
+
+.job-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.job-progress-head small {
+  color: var(--accent);
+  font-size: 10.5px;
+}
+
+.job-progress .progress {
+  margin: 6px 0 4px;
+}
+
+.job-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.notification-page .active-jobs {
+  padding: 14px 18px;
+}
+
+.notification-panel .active-jobs {
+  max-height: 250px;
+  overflow-y: auto;
+}

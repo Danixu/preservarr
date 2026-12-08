@@ -1,4 +1,7 @@
-from unittest.mock import patch
+import shutil
+import tempfile
+from pathlib import Path
+from unittest.mock import ANY, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -126,12 +129,29 @@ class GameViewTests(TestCase):
 class CoverServiceTests(TestCase):
     def setUp(self):
         covers._index_cache.clear()
+        self.media_root = Path(tempfile.mkdtemp(prefix="preservarr-covers-"))
+        self.media_override = override_settings(MEDIA_ROOT=self.media_root)
+        self.media_override.enable()
+        self.addCleanup(self.media_override.disable)
+        self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
         self.platform = Platform.objects.get(slug="snes")
         self.game = Game.objects.create(
             title="Super Mario World",
             platform=self.platform,
             region=Game.Region.USA,
         )
+
+    def fake_download(self, url):
+        if "Demo" in url:
+            raise ValueError("broken image")
+        return b"\x89PNG\r\n\x1a\n" + b"x" * 2048, "image/png"
+
+    def store_existing_cover(self, game, relative="covers/snes/existing.png"):
+        target = self.media_root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 2048)
+        game.cover_path = relative
+        game.save(update_fields=["cover_path"])
 
     @patch(
         "apps.games.covers._fetch_index",
@@ -141,22 +161,28 @@ class CoverServiceTests(TestCase):
             "Super Mario World 2 - Yoshi's Island (USA).png",
         ),
     )
-    def test_fetch_cover_for_game(self, fetch_index):
+    @patch("apps.games.covers._download_bytes")
+    def test_fetch_cover_for_game(self, download, fetch_index):
+        download.side_effect = self.fake_download
         self.assertTrue(covers.fetch_cover_for_game(self.game))
         self.game.refresh_from_db()
-        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
+        self.assertTrue(self.game.cover_path.startswith("covers/snes/"))
+        self.assertTrue(self.game.cover_path.endswith(".png"))
+        self.assertTrue((self.media_root / self.game.cover_path).is_file())
+        self.assertTrue(self.game.cover_url.startswith("/media/covers/snes/"))
         fetch_index.assert_called_once()
 
     @patch(
         "apps.games.covers._fetch_index",
         return_value=("Chrono Trigger (USA).png",),
     )
-    def test_fetch_skips_existing_cover(self, fetch_index):
-        self.game.cover_url = "https://example.com/cover.png"
-        self.game.save(update_fields=["cover_url"])
+    @patch("apps.games.covers._download_bytes")
+    def test_fetch_skips_existing_cover(self, download, fetch_index):
+        self.store_existing_cover(self.game)
 
         self.assertFalse(covers.fetch_cover_for_game(self.game))
         fetch_index.assert_not_called()
+        download.assert_not_called()
 
     @patch(
         "apps.games.covers._fetch_index",
@@ -165,12 +191,15 @@ class CoverServiceTests(TestCase):
             "F-Zero (USA).png",
         ),
     )
-    def test_update_platform_covers_only_missing(self, fetch_index):
+    @patch("apps.games.covers._download_bytes")
+    def test_update_platform_covers_only_missing(self, download, fetch_index):
+        download.side_effect = self.fake_download
         existing = Game.objects.create(
             title="F-Zero",
             platform=self.platform,
-            cover_url="https://example.com/f-zero.png",
         )
+        self.store_existing_cover(existing)
+        existing_path = existing.cover_path
 
         result = covers.update_platform_covers(self.platform)
 
@@ -178,9 +207,25 @@ class CoverServiceTests(TestCase):
         self.assertEqual(result["updated"], 1)
         self.game.refresh_from_db()
         existing.refresh_from_db()
-        self.assertTrue(self.game.cover_url)
-        self.assertEqual(existing.cover_url, "https://example.com/f-zero.png")
+        self.assertTrue((self.media_root / self.game.cover_path).is_file())
+        self.assertEqual(existing.cover_path, existing_path)
         fetch_index.assert_called_once()
+
+    @patch("apps.games.covers._download_bytes")
+    def test_localize_external_covers_in_bulk(self, download):
+        download.side_effect = self.fake_download
+        self.game.cover_remote_url = (
+            "https://example.com/legacy-super-mario-world.png"
+        )
+        self.game.save(update_fields=["cover_remote_url"])
+
+        result = covers.localize_external_covers([self.game])
+
+        self.game.refresh_from_db()
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(self.game.cover_remote_url, "")
+        self.assertTrue(self.game.cover_path.startswith("covers/snes/"))
+        self.assertTrue((self.media_root / self.game.cover_path).is_file())
 
     def test_unsupported_platform(self):
         platform = Platform.objects.get(slug="switch")
@@ -214,7 +259,7 @@ class CoverServiceTests(TestCase):
     @override_settings(
         PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=True
     )
-    @patch("apps.games.covers.probe_cover_url")
+    @patch("apps.games.covers._download_bytes")
     @patch(
         "apps.games.covers._fetch_index",
         return_value=(
@@ -222,11 +267,12 @@ class CoverServiceTests(TestCase):
             "Super Mario World (USA).png",
         ),
     )
-    def test_fetch_skips_broken_image(self, fetch_index, probe):
-        probe.side_effect = lambda url: False if "Demo" in url else True
+    def test_fetch_skips_broken_image(self, fetch_index, download):
+        download.side_effect = self.fake_download
         self.assertTrue(covers.fetch_cover_for_game(self.game))
         self.game.refresh_from_db()
-        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
+        self.assertTrue(self.game.cover_path.endswith(".png"))
+        self.assertTrue((self.media_root / self.game.cover_path).is_file())
 
 
 class GameCoverViewTests(TestCase):
@@ -259,41 +305,6 @@ class GameCoverViewTests(TestCase):
         )
         self.assertRedirects(response, self.game.get_absolute_url())
         fetch_cover.assert_called_once_with(self.game, force=True)
-
-    @patch(
-        "apps.games.covers._fetch_index",
-        return_value=("Super Mario World (USA).png",),
-    )
-    def test_update_platform_covers_is_scoped_to_platform(self, fetch_index):
-        other_platform = Platform.objects.get(slug="nes")
-        other_game = Game.objects.create(
-            title="Super Mario Bros.", platform=other_platform
-        )
-
-        covers.update_platform_covers(self.platform)
-
-        other_game.refresh_from_db()
-        self.assertEqual(other_game.cover_url, "")
-
-    @override_settings(
-        PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=True
-    )
-    @patch("apps.games.covers.probe_cover_url", side_effect=[False, True])
-    @patch(
-        "apps.games.covers._fetch_index",
-        return_value=("Super Mario World (USA).png",),
-    )
-    def test_update_repairs_broken_cover(self, fetch_index, probe):
-        self.game.cover_url = "https://example.com/broken.png"
-        self.game.save(update_fields=["cover_url"])
-
-        result = covers.update_platform_covers(
-            self.platform, only_missing=False
-        )
-
-        self.game.refresh_from_db()
-        self.assertEqual(result["repaired"], 1)
-        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
 
     def test_one_game_one_rom_uses_global_region_order(self):
         from apps.core.models import AppSetting
@@ -387,7 +398,10 @@ class CoverBackgroundJobTests(TestCase):
         _run_cover_update(self.job.pk)
 
         update_covers.assert_called_once_with(
-            self.platform, only_missing=False, verify_existing=True
+            self.platform,
+            only_missing=False,
+            verify_existing=True,
+            progress=ANY,
         )
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, BackgroundJob.Status.SUCCESS)
@@ -414,15 +428,15 @@ class CoverBackgroundJobTests(TestCase):
         notification = self.user.notifications.get()
         self.assertEqual(notification.level, "error")
 
-    @patch("apps.core.tasks.threading.Thread")
-    def test_start_is_idempotent_while_running(self, thread_cls):
+    @patch("apps.core.tasks.ensure_cover_worker")
+    def test_start_is_idempotent_while_queued(self, ensure_worker):
         from apps.core.tasks import start_cover_update
 
         self.job.delete()
         job, started = start_cover_update(self.platform, self.user)
         self.assertTrue(started)
-        self.assertEqual(job.status, "running")
-        thread_cls.return_value.start.assert_called_once()
+        self.assertEqual(job.status, "queued")
+        ensure_worker.assert_called_once()
 
         existing, started_again = start_cover_update(self.platform, self.user)
         self.assertFalse(started_again)

@@ -13,6 +13,7 @@ def preservarr(request):
     unread_count = 0
     recent_notifications = []
     latest_notification_id = 0
+    active_jobs = []
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         try:
@@ -24,6 +25,15 @@ def preservarr(request):
             latest_notification_id = latest.pk if latest else 0
         except Exception:  # database not migrated yet
             pass
+        try:
+            from apps.core.tasks import active_cover_jobs, ensure_cover_worker
+
+            active_jobs = list(active_cover_jobs())
+            if any(job.status == "queued" for job in active_jobs):
+                # Resume queued work after a server restart.
+                ensure_cover_worker()
+        except Exception:  # database not migrated yet
+            pass
 
     return {
         "app_settings": app_settings,
@@ -31,4 +41,5 @@ def preservarr(request):
         "notifications_unread_count": unread_count,
         "recent_notifications": recent_notifications,
         "latest_notification_id": latest_notification_id,
+        "active_jobs": active_jobs,
     }

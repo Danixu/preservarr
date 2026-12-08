@@ -136,13 +136,14 @@ class BackgroundJob(models.Model):
         COVERS = "covers", "Cover update"
 
     class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
         RUNNING = "running", "Running"
         SUCCESS = "success", "Success"
         ERROR = "error", "Error"
 
     kind = models.CharField(max_length=30, choices=Kind.choices)
     status = models.CharField(
-        max_length=20, choices=Status.choices, default=Status.RUNNING
+        max_length=20, choices=Status.choices, default=Status.QUEUED
     )
     platform = models.ForeignKey(
         "platforms.Platform",
@@ -160,7 +161,10 @@ class BackgroundJob(models.Model):
     )
     message = models.TextField(blank=True)
     data = models.JSONField(default=dict, blank=True)
+    progress_current = models.PositiveIntegerField(default=0)
+    progress_total = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -173,8 +177,27 @@ class BackgroundJob(models.Model):
         return f"{self.get_kind_display()} ({self.status})"
 
     @property
+    def is_active(self) -> bool:
+        return self.status in {self.Status.QUEUED, self.Status.RUNNING}
+
+    @property
     def is_running(self) -> bool:
         return self.status == self.Status.RUNNING
+
+    @property
+    def label(self) -> str:
+        if self.platform_id:
+            return f"{self.get_kind_display()}: {self.platform.name}"
+        return self.get_kind_display()
+
+    @property
+    def percent(self) -> int:
+        if not self.progress_total:
+            return 0
+        return min(
+            100,
+            round(self.progress_current / self.progress_total * 100),
+        )
 
 
 class Notification(models.Model):

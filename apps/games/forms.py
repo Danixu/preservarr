@@ -18,7 +18,6 @@ class GameForm(StyledModelForm):
             "genre",
             "status",
             "monitored",
-            "cover_url",
             "description",
         ]
 

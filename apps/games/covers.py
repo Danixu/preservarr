@@ -1,22 +1,24 @@
-"""Common cover-art lookup used by web views, imports and the scanner.
+"""Cover-art lookup and local storage.
 
 Covers come from the Libretro thumbnails collection, which mirrors the same
-No-Intro naming that RomM uses.  The module keeps a small in-process cache of
-the file lists so filling a whole platform only downloads the index once.
+No-Intro naming that RomM uses.  Preservarr downloads each image into
+``MEDIA_ROOT/covers`` and never renders the remote URL: the database stores a
+relative path and the UI links to the local media file.
 
-Network failures are never fatal: callers get ``None``/``False`` and the game
-simply keeps its initials placeholder.
+The module keeps a small in-process cache of the file lists so filling a whole
+platform only downloads the index once.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from urllib.error import HTTPError
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import quote, unquote, urlparse
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -93,8 +95,23 @@ LIBRETRO_REPOS = {
 }
 
 INDEX_TTL_SECONDS = 60 * 60
+COVERS_SUBDIR = "covers"
+MIN_COVER_BYTES = 1024
 _index_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
 _TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+CONTENT_TYPE_EXTENSIONS = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+IMAGE_SIGNATURES = (
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF87a",
+    b"GIF89a",
+)
 
 
 def normalize_cover_title(value: str) -> str:
@@ -196,11 +213,7 @@ def _request_json(url: str):
 
 
 def _fetch_index(repo: str) -> tuple[str, ...]:
-    """List boxarts by fetching only the ``Named_Boxarts`` tree.
-
-    Using the repository root to find the directory SHA avoids the huge
-    recursive tree that GitHub rejects for platforms like PlayStation or DS.
-    """
+    """List boxarts by fetching only the ``Named_Boxarts`` tree."""
     root = _request_json(GITHUB_ROOT_URL.format(repo=repo))
     directory = next(
         (
@@ -222,7 +235,7 @@ def _fetch_index(repo: str) -> tuple[str, ...]:
         if (
             item.get("type") == "blob"
             and item.get("mode") != "120000"  # skip git symlink pointers
-            and path.lower().endswith((".png", ".jpg", ".jpeg"))
+            and path.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
         ):
             names.append(path)
     return tuple(names)
@@ -242,104 +255,252 @@ def _cover_url(repo: str, filename: str) -> str:
     return RAW_BOXART_URL.format(repo=repo, name=quote(filename))
 
 
-def probe_cover_url(url: str) -> bool | None:
-    """Check whether a cover URL serves a real image.
+def _platform_folder(platform_slug: str) -> str:
+    slug = re.sub(r"[^a-z0-9._-]+", "-", (platform_slug or "platform").lower())
+    return slug.strip("-") or "platform"
 
-    Returns ``True`` for a valid image, ``False`` for a broken/symlink pointer
-    and ``None`` when the network cannot be reached (unknown, keep the URL).
-    """
-    if not url:
+
+def _extension_for(filename: str, content_type: str) -> str:
+    suffix = Path(unquote(filename or "")).suffix.lower()
+    if suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        return ".jpg" if suffix == ".jpeg" else suffix
+    return CONTENT_TYPE_EXTENSIONS.get(content_type, ".png")
+
+
+def _relative_cover_path(
+    platform_slug: str, game_pk: int, filename: str, content_type: str
+) -> str:
+    digest = hashlib.sha1(
+        f"{platform_slug}:{filename}".encode("utf-8")
+    ).hexdigest()[:12]
+    extension = _extension_for(filename, content_type)
+    folder = _platform_folder(platform_slug)
+    return f"{COVERS_SUBDIR}/{folder}/{game_pk}-{digest}{extension}"
+
+
+def _media_path(relative: str) -> Path:
+    root = Path(settings.MEDIA_ROOT).resolve()
+    path = (root / relative).resolve()
+    if path != root and root not in path.parents:
+        raise ValueError("Cover path escapes the media directory.")
+    return path
+
+
+def local_cover_is_valid(relative: str) -> bool:
+    """Return whether a stored cover exists and is a usable image."""
+    if not relative:
         return False
+    try:
+        path = _media_path(relative)
+        return path.is_file() and path.stat().st_size >= MIN_COVER_BYTES
+    except (OSError, ValueError):
+        return False
+
+
+def delete_cover_file(relative: str) -> None:
+    if not relative:
+        return
+    try:
+        _media_path(relative).unlink()
+    except (OSError, ValueError):
+        pass
+
+
+def _looks_like_image(data: bytes) -> bool:
+    return data.startswith(IMAGE_SIGNATURES) or (
+        data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    )
+
+
+def _download_bytes(url: str) -> tuple[bytes, str]:
+    """Download a cover and reject HTML errors or Git LFS pointers."""
     request = Request(
         url,
-        method="HEAD",
         headers={"User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}"},
     )
-    try:
-        with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
-            content_type = response.headers.get_content_type()
-            length = response.headers.get("Content-Length")
-            if content_type.startswith("image/"):
-                return True if not length or int(length) > 1024 else False
-            if content_type in {"text/plain", "text/html"}:
-                return False
-            return None
-    except HTTPError as exc:
-        if exc.code in {404, 410}:
-            return False
-        return None
-    except Exception:
-        return None
+    with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
+        content_type = response.headers.get_content_type()
+        data = response.read()
+    if settings.PRESERVARR_VALIDATE_COVERS:
+        if len(data) < MIN_COVER_BYTES:
+            raise ValueError("Cover image is empty or too small.")
+        if not content_type.startswith("image/") and not _looks_like_image(data):
+            raise ValueError("Cover source did not return an image.")
+    return data, content_type
 
 
-def _valid_cover_url(repo: str, filename: str) -> str | None:
-    url = _cover_url(repo, filename)
-    status = probe_cover_url(url) if settings.PRESERVARR_VALIDATE_COVERS else True
-    return url if status is not False else None
-
-
-def resolve_cover_url(game: Game, index=None, validate: bool = False) -> str | None:
-    """Return the cover URL for a game without touching the database."""
-    repo = LIBRETRO_REPOS.get(game.platform.slug)
-    if not repo:
-        return None
-    filenames = index if index is not None else _cached_index(repo)
-    candidates = _rank_candidates(
-        game.title, game.get_region_display(), filenames
+def _write_cover(
+    platform_slug: str,
+    game_pk: int,
+    filename: str,
+    data: bytes,
+    content_type: str,
+) -> str:
+    relative = _relative_cover_path(
+        platform_slug, game_pk, filename, content_type
     )
-    if not candidates:
-        return None
-    if not validate:
-        return _cover_url(repo, candidates[0])
-    for filename in candidates:
-        url = _valid_cover_url(repo, filename)
-        if url:
-            return url
-    return None
+    target = _media_path(relative)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f"{target.name}.tmp")
+    temporary.write_bytes(data)
+    temporary.replace(target)
+    return relative
+
+
+def store_cover_from_url(
+    platform_slug: str,
+    game_pk: int,
+    url: str,
+    *,
+    filename: str = "",
+) -> str:
+    """Download a remote cover into the media directory and return its path."""
+    data, content_type = _download_bytes(url)
+    name = filename or Path(unquote(urlparse(url).path)).name
+    return _write_cover(platform_slug, game_pk, name, data, content_type)
 
 
 def fetch_cover_for_game(game: Game, force: bool = False) -> bool:
-    """Fill ``game.cover_url`` when missing. Safe to call anywhere."""
+    """Download a local cover for one game, when missing or forced."""
     if not settings.PRESERVARR_FETCH_COVERS:
         return False
-    original = game.cover_url
+
+    platform_slug = game.platform.slug
+    original = game.cover_path
+    original_valid = local_cover_is_valid(original)
     if original and not force:
-        return False
+        if original_valid:
+            return False
+        delete_cover_file(original)
+        game.cover_path = ""
+    if force and original and not original_valid:
+        delete_cover_file(original)
+        game.cover_path = ""
+        original = ""
 
-    cleared = False
-    if force and original and settings.PRESERVARR_VALIDATE_COVERS:
-        if probe_cover_url(original) is False:
-            game.cover_url = ""
-            cleared = True
+    new_path = ""
+    if game.cover_remote_url:
+        try:
+            new_path = store_cover_from_url(
+                platform_slug, game.pk, game.cover_remote_url
+            )
+        except Exception:
+            new_path = ""
 
-    try:
-        url = resolve_cover_url(game, validate=settings.PRESERVARR_VALIDATE_COVERS)
-    except Exception:
-        url = None
-    if not url:
-        if cleared:
-            game.save(update_fields=["cover_url", "updated_at"])
-        return False
-    game.cover_url = url
-    game.save(update_fields=["cover_url", "updated_at"])
-    return True
+    if not new_path:
+        repo = LIBRETRO_REPOS.get(platform_slug)
+        if repo:
+            try:
+                index = _cached_index(repo)
+            except Exception:
+                index = ()
+            candidates = _rank_candidates(
+                game.title, game.get_region_display(), index
+            )
+            for filename in candidates:
+                try:
+                    new_path = store_cover_from_url(
+                        platform_slug,
+                        game.pk,
+                        _cover_url(repo, filename),
+                        filename=filename,
+                    )
+                    break
+                except Exception:
+                    continue
 
+    if new_path:
+        game.cover_path = new_path
+        game.cover_remote_url = ""
+        game.updated_at = timezone.now()
+        game.save(
+            update_fields=[
+                "cover_path",
+                "cover_remote_url",
+                "updated_at",
+            ]
+        )
+        if original and original != new_path:
+            delete_cover_file(original)
+        return True
+
+    # The old file was broken and no replacement was found.
+    if original != game.cover_path:
+        game.updated_at = timezone.now()
+        game.save(update_fields=["cover_path", "updated_at"])
+    return False
+
+
+
+def localize_external_covers(games, progress=None) -> dict:
+    """Download games that still point at external cover URLs.
+
+    Downloads happen in parallel but database writes are batched in the
+    calling thread, which keeps SQLite happy.
+    """
+    result = {"checked": 0, "updated": 0, "failed": 0}
+    game_list = [game for game in games if game.cover_remote_url]
+    result["checked"] = len(game_list)
+    if progress is not None:
+        progress.set_total(len(game_list))
+    if not game_list:
+        return result
+
+    def choose(game):
+        try:
+            relative = store_cover_from_url(
+                game.platform.slug, game.pk, game.cover_remote_url
+            )
+        except Exception:
+            relative = ""
+        if progress is not None:
+            progress.advance()
+        return game, relative
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        selected = list(executor.map(choose, game_list))
+
+    now = timezone.now()
+    changed = []
+    for game, relative in selected:
+        if not relative:
+            result["failed"] += 1
+            continue
+        old_path = game.cover_path
+        game.cover_path = relative
+        game.cover_remote_url = ""
+        game.updated_at = now
+        changed.append(game)
+        result["updated"] += 1
+        if old_path and old_path != relative:
+            delete_cover_file(old_path)
+
+    if changed:
+        Game.objects.bulk_update(
+            changed,
+            ["cover_path", "cover_remote_url", "updated_at"],
+            batch_size=1000,
+        )
+    return result
 
 def update_platform_covers(
     platform,
     only_missing: bool = True,
     verify_existing: bool = True,
+    progress=None,
 ) -> dict:
-    """Fill missing covers and repair broken ones for a single platform.
+    """Download local covers for every game on a platform.
 
-    The Libretro index is downloaded only once. Existing URLs are probed in
-    parallel; broken ones are cleared and matched again.
+    Existing local files are validated on disk. External URLs from older
+    versions are downloaded and converted to local files. ``progress`` may
+    implement ``set_total``/``advance`` to report live status.
     """
     result = {
         "checked": 0,
         "updated": 0,
         "repaired": 0,
         "broken": 0,
+        "failed": 0,
         "error": None,
     }
     if not settings.PRESERVARR_FETCH_COVERS:
@@ -353,11 +514,33 @@ def update_platform_covers(
 
     games = list(Game.objects.filter(platform=platform))
     if only_missing:
-        games = [game for game in games if not game.cover_url]
+        games = [game for game in games if not game.cover_path]
         verify_existing = False
     result["checked"] = len(games)
     if not games:
+        if progress is not None:
+            progress.set_total(0)
         return result
+
+    broken_games: list[Game] = []
+    valid_existing = 0
+    if verify_existing:
+        for game in games:
+            if not game.cover_path:
+                continue
+            if local_cover_is_valid(game.cover_path):
+                valid_existing += 1
+            else:
+                delete_cover_file(game.cover_path)
+                game.cover_path = ""
+                broken_games.append(game)
+
+    targets = [game for game in games if not game.cover_path]
+    total = valid_existing + len(targets)
+    if progress is not None:
+        progress.set_total(total)
+        if valid_existing:
+            progress.advance(valid_existing)
 
     try:
         index = _cached_index(repo)
@@ -365,54 +548,71 @@ def update_platform_covers(
         result["error"] = str(exc)
         return result
 
-    broken_games = []
-    if verify_existing and settings.PRESERVARR_VALIDATE_COVERS:
-        with ThreadPoolExecutor(max_workers=8) as executor:
-            statuses = dict(
-                zip(
-                    [game.pk for game in games if game.cover_url],
-                    executor.map(
-                        probe_cover_url,
-                        [game.cover_url for game in games if game.cover_url],
-                    ),
-                )
-            )
-        for game in games:
-            if game.cover_url and statuses.get(game.pk) is False:
-                game.cover_url = ""
-                broken_games.append(game)
-
-    targets = [game for game in games if not game.cover_url]
-
     def choose_cover(game):
+        platform_slug = platform.slug
+        if game.cover_remote_url:
+            try:
+                relative = store_cover_from_url(
+                    platform_slug, game.pk, game.cover_remote_url
+                )
+                if progress is not None:
+                    progress.advance()
+                return game, relative
+            except Exception:
+                pass
         candidates = _rank_candidates(
             game.title, game.get_region_display(), index
         )
         for filename in candidates:
-            url = _valid_cover_url(repo, filename)
-            if url:
-                return game, url
-        return game, None
+            try:
+                relative = store_cover_from_url(
+                    platform_slug,
+                    game.pk,
+                    _cover_url(repo, filename),
+                    filename=filename,
+                )
+                if progress is not None:
+                    progress.advance()
+                return game, relative
+            except Exception:
+                continue
+        if progress is not None:
+            progress.advance()
+        return game, ""
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         selected = list(executor.map(choose_cover, targets))
 
-    changed = []
     now = timezone.now()
     broken_ids = {game.pk for game in broken_games}
-    for game, url in selected:
-        if url:
-            game.cover_url = url
+    changed: dict[int, Game] = {
+        game.pk: game
+        for game in broken_games
+        if not game.cover_path
+    }
+    for game, relative in selected:
+        if relative:
+            old_path = game.cover_path
+            game.cover_path = relative
+            game.cover_remote_url = ""
             game.updated_at = now
-            changed.append(game)
+            changed[game.pk] = game
+            if old_path and old_path != relative:
+                delete_cover_file(old_path)
+            result["updated"] += 1
             if game.pk in broken_ids:
                 result["repaired"] += 1
         elif game.pk in broken_ids:
             game.updated_at = now
-            changed.append(game)
+            changed[game.pk] = game
             result["broken"] += 1
+        else:
+            result["failed"] += 1
 
     if changed:
-        Game.objects.bulk_update(changed, ["cover_url", "updated_at"])
-    result["updated"] = sum(1 for _, url in selected if url)
+        Game.objects.bulk_update(
+            list(changed.values()),
+            ["cover_path", "cover_remote_url", "updated_at"],
+            batch_size=1000,
+        )
     return result

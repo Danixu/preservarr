@@ -155,3 +155,27 @@ class NotificationTests(AuthenticatedTestCase):
         Notification.objects.create(user=other, title="Not yours")
         response = self.client.get(reverse("core:notifications"))
         self.assertNotContains(response, "Not yours")
+
+
+class BackgroundJobPollTests(AuthenticatedTestCase):
+    def test_poll_includes_active_job_progress(self):
+        from apps.core.models import BackgroundJob
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.get(slug="snes")
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.COVERS,
+            status=BackgroundJob.Status.RUNNING,
+            platform=platform,
+            user=self.user,
+            progress_current=5,
+            progress_total=20,
+        )
+
+        response = self.client.get(reverse("core:notifications_poll"))
+
+        payload = response.json()
+        self.assertEqual(len(payload["jobs"]), 1)
+        self.assertEqual(payload["jobs"][0]["percent"], 25)
+        self.assertEqual(payload["jobs"][0]["current"], 5)
+        self.assertEqual(payload["jobs"][0]["total"], 20)

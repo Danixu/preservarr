@@ -22,11 +22,23 @@ class PlatformSerializer(serializers.ModelSerializer):
 class GameSerializer(serializers.ModelSerializer):
     platform_name = serializers.CharField(source="platform.name", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    cover_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Game
         fields = "__all__"
-        read_only_fields = ["sort_title", "slug", "added_at", "updated_at"]
+        read_only_fields = [
+            "sort_title",
+            "slug",
+            "cover_url",
+            "cover_path",
+            "cover_remote_url",
+            "added_at",
+            "updated_at",
+        ]
+
+    def get_cover_url(self, obj) -> str:
+        return obj.cover_url
 
 
 class RootFolderSerializer(serializers.ModelSerializer):

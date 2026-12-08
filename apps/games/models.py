@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
@@ -42,7 +43,15 @@ class Game(models.Model):
     publisher = models.CharField(max_length=150, blank=True)
     genre = models.CharField(max_length=100, blank=True)
     description = models.TextField(blank=True)
-    cover_url = models.URLField(blank=True, help_text="Optional cover art URL.")
+    cover_path = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Local cover file, relative to the media directory.",
+    )
+    cover_remote_url = models.URLField(
+        blank=True,
+        help_text="External cover waiting to be downloaded into the library.",
+    )
     variant_group = models.CharField(
         max_length=255,
         blank=True,
@@ -55,6 +64,13 @@ class Game(models.Model):
     )
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def cover_url(self) -> str:
+        """Public URL of the locally stored cover, if there is one."""
+        if not self.cover_path:
+            return ""
+        return f"{settings.MEDIA_URL.rstrip('/')}/{self.cover_path}"
 
     class Meta:
         ordering = ["sort_title", "title"]

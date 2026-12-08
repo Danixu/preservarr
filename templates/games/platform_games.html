@@ -5,7 +5,7 @@
   <a class="btn btn-ghost" href="{% url 'games:list' %}">All platforms</a>
   {% if cover_job %}
     <span class="pill" title="This runs in the background; you will be notified when it finishes.">
-      Updating covers…
+      {% if cover_job.status == "queued" %}Covers queued…{% else %}Updating covers…{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_covers' platform.pk %}">

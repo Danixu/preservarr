@@ -1,16 +1,21 @@
-"""Small in-process background jobs for long-running web actions.
+"""In-process background jobs for long-running web actions.
 
-Preservarr is a single-instance self-hosted app, so a daemon thread is enough
-for cover updates: the request returns immediately and the user gets an
-in-app notification when the work finishes.
+Requests only enqueue a ``BackgroundJob``.  A daemon worker drains the queue
+one platform at a time and updates a progress counter that the notification
+panel can display.  A file lock keeps the queue serialised even when the app
+runs with several Gunicorn workers.
 """
 
 from __future__ import annotations
 
+import fcntl
 import logging
+import os
 import threading
 from datetime import timedelta
+from pathlib import Path
 
+from django.conf import settings
 from django.db import close_old_connections
 from django.urls import reverse
 from django.utils import timezone
@@ -20,6 +25,9 @@ from apps.core.models import BackgroundJob, Notification
 logger = logging.getLogger(__name__)
 
 STALE_JOB_HOURS = 6
+_worker_lock = threading.Lock()
+_worker_thread: threading.Thread | None = None
+_worker_wakeup = threading.Event()
 
 
 def notify(
@@ -42,6 +50,61 @@ def notify(
     )
 
 
+class ProgressTracker:
+    """Thread-safe progress counter that flushes to the job every second."""
+
+    def __init__(self, job_id: int):
+        self.job_id = job_id
+        self._current = 0
+        self._total = 0
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(
+            target=self._tick,
+            name=f"preservarr-progress-{self.job_id}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+        self.flush()
+
+    def set_total(self, total: int) -> None:
+        with self._lock:
+            self._total = max(0, int(total))
+            self._current = min(self._current, self._total)
+
+    def advance(self, amount: int = 1) -> None:
+        with self._lock:
+            self._current += max(0, int(amount))
+            if self._total:
+                self._current = min(self._current, self._total)
+
+    def _tick(self) -> None:
+        while not self._stop.wait(1):
+            self.flush()
+
+    def flush(self) -> None:
+        with self._lock:
+            current = self._current
+            total = self._total
+        try:
+            close_old_connections()
+            BackgroundJob.objects.filter(pk=self.job_id).update(
+                progress_current=current, progress_total=total
+            )
+        except Exception:  # the database may be busy or shutting down
+            logger.debug("Could not flush progress for job %s", self.job_id)
+        finally:
+            close_old_connections()
+
+
 def _cover_result_message(result: dict) -> str:
     parts = []
     if result.get("updated"):
@@ -54,14 +117,20 @@ def _cover_result_message(result: dict) -> str:
             f"{result['broken']} broken cover"
             f"{'' if result['broken'] == 1 else 's'} removed"
         )
+    if result.get("failed"):
+        parts.append(
+            f"{result['failed']} cover"
+            f"{'' if result['failed'] == 1 else 's'} could not be downloaded"
+        )
     if not parts:
         return "No missing or broken covers were found."
     return ", ".join(parts) + "."
 
 
 def _run_cover_update(job_id: int) -> None:
-    """Worker executed in a background thread."""
+    """Run one claimed cover job and record its result."""
     close_old_connections()
+    tracker = ProgressTracker(job_id)
     try:
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -74,11 +143,23 @@ def _run_cover_update(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = f"Updating covers for {platform.name}…"
+        job.save(update_fields=["status", "started_at", "message"])
+
+        tracker.start()
         from apps.games.covers import update_platform_covers
 
         result = update_platform_covers(
-            platform, only_missing=False, verify_existing=True
+            platform,
+            only_missing=False,
+            verify_existing=True,
+            progress=tracker,
         )
+        tracker.stop()
+
         if result.get("error") == "unsupported":
             job.status = BackgroundJob.Status.ERROR
             job.message = f"No cover source is available for {platform.name}."
@@ -100,9 +181,18 @@ def _run_cover_update(job_id: int) -> None:
             level = Notification.Level.SUCCESS
 
         job.data = result
+        job.progress_current = result.get("checked", 0)
+        job.progress_total = result.get("checked", 0)
         job.finished_at = timezone.now()
         job.save(
-            update_fields=["status", "message", "data", "finished_at"]
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
         )
         notify(
             job.user,
@@ -113,6 +203,10 @@ def _run_cover_update(job_id: int) -> None:
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Cover update job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
@@ -131,15 +225,39 @@ def _run_cover_update(job_id: int) -> None:
         close_old_connections()
 
 
-def running_cover_job(platform) -> BackgroundJob | None:
-    """Return the active cover job for a platform, ignoring stale ones."""
+def active_cover_job(platform) -> BackgroundJob | None:
+    """Return a queued/running cover job for a platform, ignoring stale ones."""
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     return BackgroundJob.objects.filter(
         kind=BackgroundJob.Kind.COVERS,
         platform=platform,
-        status=BackgroundJob.Status.RUNNING,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
         created_at__gte=cutoff,
     ).first()
+
+
+# Kept for callers and tests written before the queue existed.
+running_cover_job = active_cover_job
+
+
+def active_cover_jobs():
+    """All queued or running jobs, oldest first."""
+    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
+    return (
+        BackgroundJob.objects.filter(
+            kind=BackgroundJob.Kind.COVERS,
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ],
+            created_at__gte=cutoff,
+        )
+        .select_related("platform")
+        .order_by("created_at")
+    )
 
 
 def _expire_stale_cover_jobs(platform) -> None:
@@ -147,7 +265,10 @@ def _expire_stale_cover_jobs(platform) -> None:
     stale = BackgroundJob.objects.filter(
         kind=BackgroundJob.Kind.COVERS,
         platform=platform,
-        status=BackgroundJob.Status.RUNNING,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
         created_at__lt=cutoff,
     )
     for job in stale:
@@ -163,28 +284,109 @@ def _expire_stale_cover_jobs(platform) -> None:
         )
 
 
+def _lock_path() -> Path:
+    return Path(settings.DATA_DIR) / "cover_queue.lock"
+
+
+def _try_queue_lock():
+    try:
+        descriptor = os.open(_lock_path(), os.O_CREAT | os.O_RDWR, 0o644)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(descriptor)
+        return None
+    return descriptor
+
+
+def _release_queue_lock(descriptor) -> None:
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+    finally:
+        os.close(descriptor)
+
+
+def _claim_next_job() -> int | None:
+    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
+    while True:
+        job = (
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.COVERS,
+                status=BackgroundJob.Status.QUEUED,
+                created_at__gte=cutoff,
+            )
+            .order_by("created_at")
+            .first()
+        )
+        if job is None:
+            return None
+        updated = BackgroundJob.objects.filter(
+            pk=job.pk, status=BackgroundJob.Status.QUEUED
+        ).update(
+            status=BackgroundJob.Status.RUNNING,
+            started_at=timezone.now(),
+        )
+        if updated:
+            return job.pk
+
+
+def _queue_loop() -> None:
+    while True:
+        descriptor = _try_queue_lock()
+        if descriptor is None:
+            _worker_wakeup.wait(5)
+            _worker_wakeup.clear()
+            continue
+
+        job_id = None
+        try:
+            job_id = _claim_next_job()
+            if job_id is not None:
+                _run_cover_update(job_id)
+        except Exception:  # pragma: no cover - keep the worker alive
+            logger.exception("Cover queue worker failed")
+        finally:
+            _release_queue_lock(descriptor)
+
+        if job_id is None:
+            _worker_wakeup.wait(15)
+            _worker_wakeup.clear()
+
+
+def ensure_cover_worker() -> None:
+    """Start the single queue worker for this process if needed."""
+    global _worker_thread
+    with _worker_lock:
+        if _worker_thread is not None and _worker_thread.is_alive():
+            return
+        _worker_thread = threading.Thread(
+            target=_queue_loop,
+            name="preservarr-cover-queue",
+            daemon=True,
+        )
+        _worker_thread.start()
+
+
 def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
     """Queue a cover update for the whole platform.
 
-    Returns the job and whether it was newly started.  A second click while
-    the same platform is running reuses the existing job.
+    Returns the job and whether it was newly queued.  A second click while
+    the same platform is queued or running reuses the existing job.
     """
     _expire_stale_cover_jobs(platform)
-    running = running_cover_job(platform)
-    if running is not None:
-        return running, False
+    active = active_cover_job(platform)
+    if active is not None:
+        return active, False
 
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.COVERS,
         platform=platform,
         user=user,
-        message=f"Updating covers for {platform.name}…",
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to update covers for {platform.name}…",
     )
-    thread = threading.Thread(
-        target=_run_cover_update,
-        args=(job.pk,),
-        name=f"preservarr-covers-{platform.pk}",
-        daemon=True,
-    )
-    thread.start()
+    ensure_cover_worker()
+    _worker_wakeup.set()
     return job, True

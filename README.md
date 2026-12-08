@@ -14,8 +14,8 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
 - **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
-- **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma; además se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
-- **Tareas en segundo plano y notificaciones**: la actualización de carátulas de una plataforma se ejecuta sin bloquear la web y avisa en la campana de notificaciones al terminar.
+- **Carátulas automáticas locales**: se descargan a `data/media/covers/` al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
+- **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
@@ -56,7 +56,7 @@ preservarr/
 ├── preservarr/           # Configuración del proyecto Django
 ├── templates/            # Plantillas (base, dashboard, CRUD, detalles)
 ├── static/               # CSS, JS y favicon
-├── data/                 # SQLite y biblioteca local (ignorado por git)
+├── data/                 # SQLite, biblioteca y carátulas locales (ignorado por git)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── Makefile
@@ -239,7 +239,12 @@ El escáner:
 
 Las carátulas se obtienen de la colección
 [Libretro thumbnails](https://github.com/libretro-thumbnails), que usa nombres
-No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
+No-Intro compatibles con RomM. **Cada imagen se descarga y se guarda dentro de
+`data/media/covers/<plataforma>/`**; la base de datos solo guarda la ruta
+relativa y la web sirve la imagen local desde `/media/`. No se enlaza al
+exterior en ningún listado.
+
+La misma función se usa en todos los flujos:
 
 - Al **añadir o editar** un juego, si no tiene carátula se busca una.
 - Durante `scan_library`, para los juegos que encuentren archivos.
@@ -247,8 +252,10 @@ No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
   plataforma**, no solo la página visible: rellena las que faltan y comprueba
   las existentes, eliminando imágenes rotas o punteros de Git LFS y
   sustituyéndolos por otra variante válida cuando es posible. El trabajo se
-  ejecuta en segundo plano y muestra el aviso **Updating covers…** mientras
-  está en marcha.
+  encola y se ejecuta en segundo plano, de una plataforma en una, mostrando el
+  aviso **Covers queued…** o **Updating covers…** mientras está en marcha. Las
+  URLs externas de versiones anteriores se descargan y se convierten en
+  archivos locales automáticamente.
 - Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
   **Force cover** (ignora la URL actual y vuelve a buscar).
 - Desde la línea de comandos para todas las plataformas:
@@ -259,15 +266,20 @@ python manage.py update_covers
 python manage.py update_covers --platform snes
 # refrescar también las que ya tienen carátula
 python manage.py update_covers --all
+# convertir URLs externas antiguas en archivos locales, sin buscar nuevas
+python manage.py localize_covers
 ```
 
-El botón de una plataforma solo modifica los juegos de esa plataforma. El
-comando `update_covers` sin `--platform` sí recorre todas las plataformas
-gestionadas; usa `--platform <slug>` para limitarlo.
+El botón de una plataforma solo modifica los juegos de esa plataforma y no
+permite encolar dos trabajos para la misma plataforma. El comando
+`update_covers` sin `--platform` sí recorre todas las plataformas gestionadas;
+usa `--platform <slug>` para limitarlo. Las tareas de varias plataformas se
+procesan en cola, nunca todas a la vez.
 
-Al terminar, la tarea crea una notificación en la campana situada junto al
-usuario. La campana muestra el número de notificaciones sin leer, permite
-marcarlas todas como leídas y enlaza de vuelta a la plataforma. La página
+Mientras hay tareas activas, la campana de notificaciones muestra una barra de
+progreso con los juegos procesados. Al terminar, la tarea crea una notificación
+con el resultado y enlaza de vuelta a la plataforma. La campana muestra el
+número de notificaciones sin leer, permite marcarlas todas como leídas y
 comprueba periódicamente si hay novedades, así que también avisa con un toast
 si terminas navegando en otra sección.
 

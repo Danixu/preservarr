@@ -14,6 +14,7 @@
         <button class="link-btn" type="submit">Mark all read</button>
       </form>
     </div>
+    {% include "includes/active_jobs.html" %}
     <div class="notification-list">
       {% for notification in recent_notifications %}
       <a class="notification-item{% if not notification.read_at %} is-unread{% endif %}" href="{% url 'core:notification_open' notification.pk %}">

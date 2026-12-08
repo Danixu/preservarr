@@ -13,6 +13,8 @@
     {% endif %}
   </div>
 
+  {% include "includes/active_jobs.html" %}
+
   <div class="notification-page-list">
     {% for notification in object_list %}
     <a class="notification-item notification-page-item{% if not notification.read_at %} is-unread{% endif %}" href="{% url 'core:notification_open' notification.pk %}">

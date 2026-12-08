@@ -164,10 +164,13 @@ class NotificationsListView(PageMixin, ListView):
         return Notification.objects.filter(user=self.request.user)
 
     def get_context_data(self, **kwargs):
+        from apps.core.tasks import active_cover_jobs
+
         context = super().get_context_data(**kwargs)
         context["unread_count"] = self.get_queryset().filter(
             read_at__isnull=True
         ).count()
+        context["active_jobs"] = list(active_cover_jobs())
         return context
 
 
@@ -214,8 +217,21 @@ class NotificationPollView(View):
     http_method_names = ["get"]
 
     def get(self, request):
+        from apps.core.tasks import active_cover_jobs
+
         unread = request.user.notifications.filter(read_at__isnull=True)
         latest = unread.first()
+        jobs = [
+            {
+                "id": job.pk,
+                "label": job.label,
+                "status": job.status,
+                "current": job.progress_current,
+                "total": job.progress_total,
+                "percent": job.percent,
+            }
+            for job in active_cover_jobs()
+        ]
         return JsonResponse(
             {
                 "count": unread.count(),
@@ -229,5 +245,6 @@ class NotificationPollView(View):
                     if latest
                     else None
                 ),
+                "jobs": jobs,
             }
         )

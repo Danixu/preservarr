@@ -5,6 +5,7 @@ from apps.games.regions import REGION_LABELS
 register = template.Library()
 
 BADGE_MAP = {
+    "owned": "success",
     "imported": "success",
     "completed": "success",
     "enabled": "success",

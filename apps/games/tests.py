@@ -26,7 +26,7 @@ class GameViewTests(TestCase):
             title="Super Mario World",
             platform=self.platform,
             release_year=1990,
-            status=Game.Status.IMPORTED,
+            status=Game.Status.OWNED,
         )
 
     def test_game_slug_and_sort_title_are_generated(self):
@@ -69,6 +69,13 @@ class GameViewTests(TestCase):
     def test_add_game_option_is_removed(self):
         with self.assertRaises(NoReverseMatch):
             reverse("games:add")
+
+    def test_game_form_does_not_expose_status(self):
+        response = self.client.get(
+            reverse("games:edit", args=[self.game.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("status", response.context["form"].fields)
 
     def test_platform_catalogue_table_view(self):
         response = self.client.get(

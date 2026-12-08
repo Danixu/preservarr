@@ -10,7 +10,7 @@ class Game(models.Model):
 
     class Status(models.TextChoices):
         DOWNLOADING = "downloading", "Downloading"
-        IMPORTED = "imported", "Imported"
+        OWNED = "owned", "Owned"
         MISSING = "missing", "Missing"
         IGNORED = "ignored", "Ignored"
 
@@ -117,6 +117,7 @@ class Game(models.Model):
             "monitored": "info",
             "missing": "warning",
             "downloading": "info",
+            "owned": "success",
             "imported": "success",
             "ignored": "muted",
         }.get(self.display_status, "muted")

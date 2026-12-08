@@ -33,6 +33,7 @@ class GameSerializer(serializers.ModelSerializer):
             "cover_url",
             "cover_path",
             "cover_remote_url",
+            "status",
             "added_at",
             "updated_at",
         ]

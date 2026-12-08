@@ -35,7 +35,7 @@ GAMES = [
         "developer": "Nintendo R&D4",
         "publisher": "Nintendo",
         "genre": "Platformer",
-        "status": "imported",
+        "status": "owned",
         "file": ("Super Mario Bros. (USA).nes", 40976, "5cf548d3"),
     },
     {
@@ -46,7 +46,7 @@ GAMES = [
         "developer": "Nintendo EAD",
         "publisher": "Nintendo",
         "genre": "Platformer",
-        "status": "imported",
+        "status": "owned",
         "description": "Mario's 16-bit debut, introducing Yoshi and the Cape Feather.",
         "file": ("Super Mario World (USA).sfc", 524288, "b19e8a10"),
     },
@@ -68,7 +68,7 @@ GAMES = [
         "developer": "Sonic Team",
         "publisher": "Sega",
         "genre": "Platformer",
-        "status": "imported",
+        "status": "owned",
         "file": ("Sonic the Hedgehog (USA).md", 524288, "6ddb1e2a"),
     },
     {
@@ -79,7 +79,7 @@ GAMES = [
         "developer": "Nintendo EAD",
         "publisher": "Nintendo",
         "genre": "Action-adventure",
-        "status": "imported",
+        "status": "owned",
         "file": ("Legend of Zelda, The - Ocarina of Time (USA).z64", 33554432, "ec7011b7"),
     },
     {
@@ -90,7 +90,7 @@ GAMES = [
         "developer": "Konami Computer Entertainment Japan",
         "publisher": "Konami",
         "genre": "Stealth",
-        "status": "imported",
+        "status": "owned",
         "file": ("Metal Gear Solid (USA) (Disc 1).chd", 681574400, "a4f2c901"),
     },
     {

@@ -55,7 +55,7 @@ class ScanServiceTests(TestCase):
         self.assertEqual(game_file.extension, ".sfc")
         self.assertTrue(game_file.crc32)
         self.game.refresh_from_db()
-        self.assertEqual(self.game.status, Game.Status.IMPORTED)
+        self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
 
     def test_scan_removes_files_that_disappeared(self):
@@ -91,7 +91,7 @@ class ScanServiceTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(scan.files_removed, 1)
         self.assertEqual(GameFile.objects.count(), 1)
-        self.assertEqual(self.game.status, Game.Status.IMPORTED)
+        self.assertEqual(self.game.status, Game.Status.OWNED)
 
     @patch("apps.library.management.commands.scan_library.scan_root")
     def test_recent_scan_is_skipped_by_due_mode(self, scan):

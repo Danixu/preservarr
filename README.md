@@ -206,7 +206,10 @@ confirmación ofrece dos opciones:
 
 El estado *Wanted* se ha eliminado: **Monitored** lo sustituye en la interfaz.
 Un juego monitorizado sin archivos aparece como *Monitored*; uno no monitorizado
-aparece como *Missing*.
+aparece como *Missing*, y el que tiene archivos se muestra como **Owned**.
+
+El estado es interno y lo gestiona el programa (escáner, descargas y
+monitorización): no se puede editar desde la ficha del juego ni desde la API.
 
 En el catálogo de una plataforma, la **vista de tabla** muestra un icono de ojo
 a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
@@ -274,7 +277,7 @@ El escáner:
 - Recorre la carpeta respetando las extensiones configuradas en la plataforma.
 - Registra cada archivo como `GameFile` con tamaño y CRC32.
 - Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
-- Marca el juego como `Imported` cuando encuentra una coincidencia.
+- Marca el juego como `Owned` cuando encuentra una coincidencia.
 - Elimina los `GameFile` cuyo archivo ya no está en disco. Si el juego se queda
   sin archivos vuelve a `Missing` y, con **Unmonitor deleted** activo, se
   desmonitoriza.

@@ -147,14 +147,14 @@ class DatImportTests(TestCase):
         game = Game.objects.get(
             platform=self.platform, title="Chrono Trigger (USA)"
         )
-        game.status = Game.Status.IMPORTED
+        game.status = Game.Status.OWNED
         game.save(update_fields=["status"])
 
         result = sync_games_from_dat(self.platform)
 
         self.assertEqual(result["created"], 0)
         game.refresh_from_db()
-        self.assertEqual(game.status, Game.Status.IMPORTED)
+        self.assertEqual(game.status, Game.Status.OWNED)
         self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
 
 

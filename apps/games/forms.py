@@ -16,7 +16,6 @@ class GameForm(StyledModelForm):
             "developer",
             "publisher",
             "genre",
-            "status",
             "monitored",
             "description",
         ]

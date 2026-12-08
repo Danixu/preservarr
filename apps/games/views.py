@@ -51,7 +51,7 @@ class GamePlatformIndexView(PageMixin, ListView):
                 game_count=Count("games", distinct=True),
                 owned_count=Count(
                     "games",
-                    filter=Q(games__status=Game.Status.IMPORTED),
+                    filter=Q(games__status=Game.Status.OWNED),
                     distinct=True,
                 ),
                 missing_count=Count(
@@ -131,7 +131,7 @@ class PlatformGamesView(PageMixin, ListView):
         active_filter = self.get_active_filter()
 
         if active_filter == "owned":
-            queryset = queryset.filter(status=Game.Status.IMPORTED)
+            queryset = queryset.filter(status=Game.Status.OWNED)
         elif active_filter == "missing":
             queryset = queryset.filter(status__in=MISSING_STATUSES)
         elif active_filter == "downloading":
@@ -150,7 +150,7 @@ class PlatformGamesView(PageMixin, ListView):
         context = super().get_context_data(**kwargs)
         counts = self.base_queryset().aggregate(
             total=Count("id"),
-            owned=Count("id", filter=Q(status=Game.Status.IMPORTED)),
+            owned=Count("id", filter=Q(status=Game.Status.OWNED)),
             missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
             downloading=Count("id", filter=Q(status=Game.Status.DOWNLOADING)),
         )

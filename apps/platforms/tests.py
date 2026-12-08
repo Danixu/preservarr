@@ -60,7 +60,7 @@ class PlatformCatalogTests(TestCase):
             title="Pac-Man", platform=platform, status=Game.Status.MISSING
         )
         owned = Game.objects.create(
-            title="Galaga", platform=platform, status=Game.Status.IMPORTED
+            title="Galaga", platform=platform, status=Game.Status.OWNED
         )
 
         response = self.client.post(
@@ -88,7 +88,7 @@ class PlatformCatalogTests(TestCase):
             title="Pac-Man", platform=platform, status=Game.Status.MISSING
         )
         owned = Game.objects.create(
-            title="Galaga", platform=platform, status=Game.Status.IMPORTED
+            title="Galaga", platform=platform, status=Game.Status.OWNED
         )
 
         self.client.post(
@@ -109,7 +109,7 @@ class PlatformCatalogTests(TestCase):
         self.assertTrue(owned.monitored)
         self.assertEqual(missing.status, Game.Status.MISSING)
         self.assertEqual(missing.display_status_label, "Monitored")
-        self.assertEqual(owned.status, Game.Status.IMPORTED)
+        self.assertEqual(owned.status, Game.Status.OWNED)
 
     def test_platform_list_only_shows_managed_platforms(self):
         managed = Platform.objects.get(slug="nes")

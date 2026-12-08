@@ -128,7 +128,7 @@
         <span class="cover-initials">{{ game.title|slice:":2" }}</span>
       {% endif %}
       <span class="badge badge-{{ game.display_status_badge }} game-status">{{ game.display_status_label }}</span>
-      {% if game.status == "imported" %}
+      {% if game.status == "owned" %}
       <span class="owned-mark" title="In library">✓</span>
       {% endif %}
     </div>

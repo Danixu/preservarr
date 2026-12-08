@@ -181,9 +181,9 @@ def scan_root(
                 files_imported += 1
             if game:
                 matched_games[game.pk] = game
-                if game.status != Game.Status.IMPORTED:
+                if game.status != Game.Status.OWNED:
                     Game.objects.filter(pk=game.pk).update(
-                        status=Game.Status.IMPORTED
+                        status=Game.Status.OWNED
                     )
             if progress is not None:
                 progress.advance()

@@ -63,9 +63,9 @@ class DashboardView(PageMixin, TemplateView):
                 "count": status_counts.get(Game.Status.DOWNLOADING, 0),
             },
             {
-                "value": "imported",
-                "label": "Imported",
-                "count": status_counts.get(Game.Status.IMPORTED, 0),
+                "value": "owned",
+                "label": "Owned",
+                "count": status_counts.get(Game.Status.OWNED, 0),
             },
             {
                 "value": "ignored",
@@ -84,7 +84,7 @@ class DashboardView(PageMixin, TemplateView):
                 "status_breakdown": status_breakdown,
                 "game_count": game_count,
                 "monitored_count": Game.objects.filter(monitored=True).count(),
-                "imported_count": status_counts.get(Game.Status.IMPORTED, 0),
+                "owned_count": status_counts.get(Game.Status.OWNED, 0),
                 "monitored_missing_count": monitored_missing,
                 "platform_count": Platform.objects.filter(managed=True).count(),
                 "file_count": library_stats["files"] or 0,

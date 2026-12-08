@@ -9,6 +9,7 @@ from django.views.generic import DetailView, ListView
 from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
 from apps.core.models import AppSetting
 from apps.dats.sync import sync_platform_dat
+from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
     REGION_CHOICES,
@@ -213,6 +214,28 @@ class PlatformDatSyncView(View):
         return redirect("platforms:list")
 
 
+class PlatformAddView(PageMixin, DetailView):
+    """Confirmation page shown before adding a platform to the library."""
+
+    model = Platform
+    template_name = "platforms/add.html"
+    nav = "platforms"
+    page_subtitle = "Choose what to monitor and search"
+
+    def get_queryset(self):
+        return Platform.objects.filter(managed=False)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "page_title": f"Add {self.object.name}",
+                "cancel_url": reverse("platforms:catalog"),
+            }
+        )
+        return context
+
+
 class PlatformToggleView(View):
     """Enable or disable a platform from the predefined catalogue."""
 
@@ -221,13 +244,49 @@ class PlatformToggleView(View):
     def post(self, request, pk, action):
         platform = get_object_or_404(Platform, pk=pk)
         enable = action == "enable"
-        platform.managed = enable
-        platform.save(update_fields=["managed"])
         if enable:
+            # The add form always sends the hidden marker, so an unchecked
+            # box means "do not monitor". Older one-click forms had no
+            # checkboxes and defaulted to monitoring everything.
+            if "monitor_confirmed" in request.POST:
+                monitor_all = request.POST.get("monitor_all") == "on"
+            else:
+                monitor_all = True
+            search_missing = request.POST.get("search_missing") == "on"
+            platform.managed = True
+            platform.monitored = monitor_all
+            platform.search_missing = search_missing
+            platform.save(
+                update_fields=["managed", "monitored", "search_missing"]
+            )
             ensure_platform_root(platform)
-            messages.success(request, f"{platform.name} added to managed platforms.")
+            platform.games.update(monitored=monitor_all)
+
+            wanted = 0
+            if monitor_all and search_missing:
+                wanted = (
+                    platform.games.filter(monitored=True)
+                    .filter(
+                        status__in=[Game.Status.MISSING, Game.Status.WANTED]
+                    )
+                    .exclude(files__isnull=False)
+                    .update(status=Game.Status.WANTED)
+                )
+
+            message = f"{platform.name} added to managed platforms."
+            if monitor_all:
+                message += " All games are monitored."
+            else:
+                message += " Games are not monitored."
+            if wanted:
+                message += f" {wanted} game{'' if wanted == 1 else 's'} queued for search."
+            messages.success(request, message)
         else:
-            messages.success(request, f"{platform.name} removed from managed platforms.")
+            platform.managed = False
+            platform.save(update_fields=["managed"])
+            messages.success(
+                request, f"{platform.name} removed from managed platforms."
+            )
 
         target = request.POST.get("next")
         if target and url_has_allowed_host_and_scheme(

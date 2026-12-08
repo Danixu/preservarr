@@ -78,9 +78,19 @@
     <tbody>
       {% for game in object_list %}
       <tr>
-        <td>
-          <a class="row-title" href="{{ game.get_absolute_url }}">{{ game.title }}</a>
-          {% if game.developer %}<div class="row-sub">{{ game.developer }}</div>{% endif %}
+        <td class="game-name-cell">
+          <form method="post" action="{% url 'games:monitor' game.pk %}" class="monitor-form" data-monitor-form>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="monitor-btn {% if game.monitored %}is-monitored{% endif %}" data-monitor-toggle aria-pressed="{% if game.monitored %}true{% else %}false{% endif %}" title="{% if game.monitored %}Monitored — click to stop monitoring{% else %}Unmonitored — click to monitor{% endif %}">
+              <span class="monitor-on">{% include "includes/icon.html" with name="eye" %}</span>
+              <span class="monitor-off">{% include "includes/icon.html" with name="eye-off" %}</span>
+            </button>
+          </form>
+          <div class="game-name-text">
+            <a class="row-title" href="{{ game.get_absolute_url }}">{{ game.title }}</a>
+            {% if game.developer %}<div class="row-sub">{{ game.developer }}</div>{% endif %}
+          </div>
         </td>
         <td>{{ game.get_region_display }}</td>
         <td>{{ game.release_year|default:"—" }}</td>

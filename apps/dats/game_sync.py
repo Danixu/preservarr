@@ -94,8 +94,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
                 slug=_unique_slug(entry.name, used_slugs),
                 platform=platform,
                 region=map_region(entry.region),
-                monitored=True,
-                status=Game.Status.MISSING,
+                monitored=platform.monitored,
+                status=(
+                    Game.Status.WANTED
+                    if platform.search_missing
+                    else Game.Status.MISSING
+                ),
                 variant_group=entry.variant_group,
             )
         )

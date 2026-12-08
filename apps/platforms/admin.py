@@ -12,6 +12,7 @@ class PlatformAdmin(admin.ModelAdmin):
         "generation",
         "managed",
         "monitored",
+        "search_missing",
         "sort_order",
     )
     list_filter = ("managed", "monitored", "bios_required")

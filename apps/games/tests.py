@@ -83,6 +83,37 @@ class GameViewTests(TestCase):
         self.assertEqual(response.context["view_mode"], "table")
         self.assertContains(response, "data-table")
 
+    def test_table_shows_monitoring_toggle(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(response, "data-monitor-toggle")
+        self.assertContains(response, "is-monitored")
+        self.assertContains(response, reverse("games:monitor", args=[self.game.pk]))
+
+    def test_monitor_toggle_flips_game_and_redirects(self):
+        url = reverse("games:monitor", args=[self.game.pk])
+        page = reverse("games:platform", args=[self.platform.pk])
+
+        self.client.post(url, {"next": page})
+        self.game.refresh_from_db()
+        self.assertFalse(self.game.monitored)
+
+        response = self.client.post(url)
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.game.refresh_from_db()
+        self.assertTrue(self.game.monitored)
+
+    def test_monitor_toggle_returns_json_for_ajax(self):
+        url = reverse("games:monitor", args=[self.game.pk])
+        response = self.client.post(
+            url, HTTP_X_REQUESTED_WITH="XMLHttpRequest"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["monitored"], False)
+
     def test_platform_catalogue_remembers_poster_view(self):
         url = reverse("games:platform", args=[self.platform.pk])
 

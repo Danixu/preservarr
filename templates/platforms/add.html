@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block content %}
+<div class="form-layout">
+  <form method="post" action="{% url 'platforms:enable' object.pk %}" class="panel form-panel">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'platforms:catalog' %}">
+    <input type="hidden" name="monitor_confirmed" value="1">
+
+    <div class="add-platform-head">
+      {% include "platforms/_platform_art.html" with platform=object %}
+      <div>
+        <h2>{{ object.name }}</h2>
+        <p class="muted">{{ object.manufacturer|default:"Unknown manufacturer" }}</p>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field field-check">
+        <input class="checkbox" type="checkbox" id="id_monitor_all" name="monitor_all" checked>
+        <label for="id_monitor_all">Monitor all games</label>
+        <p class="help">Mark every game on this platform as monitored, including games added later by the DAT catalogue.</p>
+      </div>
+
+      <div class="field field-check">
+        <input class="checkbox" type="checkbox" id="id_search_missing" name="search_missing">
+        <label for="id_search_missing">Search them when accepting</label>
+        <p class="help">Queue unowned games for search now and mark future catalogue additions as Wanted.</p>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Add platform</button>
+      <a class="btn btn-ghost" href="{{ cancel_url }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

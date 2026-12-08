@@ -27,6 +27,13 @@ class Platform(models.Model):
     )
     bios_required = models.BooleanField(default=False)
     monitored = models.BooleanField(default=True)
+    search_missing = models.BooleanField(
+        default=False,
+        help_text=(
+            "Mark unowned games as Wanted so they can be searched "
+            "automatically when indexers are configured."
+        ),
+    )
     managed = models.BooleanField(
         default=True,
         db_index=True,

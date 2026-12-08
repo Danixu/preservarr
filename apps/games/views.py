@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import DetailView, ListView
 
@@ -327,3 +329,26 @@ class GameDeleteView(PreservarrDeleteView):
     page_title = "Delete game"
     success_url = reverse_lazy("games:list")
     success_message = "Game deleted."
+
+
+class GameMonitorToggleView(View):
+    """Toggle monitoring for a single game from the catalogue table."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        game = get_object_or_404(Game, pk=pk)
+        game.monitored = not game.monitored
+        game.save(update_fields=["monitored"])
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"monitored": game.monitored})
+
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:platform", pk=game.platform_id)

@@ -43,6 +43,73 @@ class PlatformCatalogTests(TestCase):
         platform.refresh_from_db()
         self.assertFalse(platform.managed)
 
+    def test_add_platform_confirmation_asks_about_monitoring(self):
+        platform = Platform.objects.get(slug="arcade")
+        response = self.client.get(
+            reverse("platforms:add_confirm", args=[platform.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Monitor all games")
+        self.assertContains(response, "Search them when accepting")
+
+    def test_add_platform_applies_monitoring_and_search_choices(self):
+        from apps.games.models import Game
+
+        platform = Platform.objects.get(slug="arcade")
+        missing = Game.objects.create(
+            title="Pac-Man", platform=platform, status=Game.Status.MISSING
+        )
+        owned = Game.objects.create(
+            title="Galaga", platform=platform, status=Game.Status.IMPORTED
+        )
+
+        response = self.client.post(
+            reverse("platforms:enable", args=[platform.pk]),
+            {"monitor_confirmed": "1", "search_missing": "on"},
+        )
+        self.assertRedirects(response, reverse("platforms:catalog"))
+
+        platform.refresh_from_db()
+        missing.refresh_from_db()
+        owned.refresh_from_db()
+        self.assertTrue(platform.managed)
+        self.assertFalse(platform.monitored)
+        self.assertTrue(platform.search_missing)
+        self.assertFalse(missing.monitored)
+        self.assertFalse(owned.monitored)
+        # Nothing was monitored, so nothing is queued for search either.
+        self.assertEqual(missing.status, Game.Status.MISSING)
+
+    def test_add_platform_monitors_and_searches_every_game(self):
+        from apps.games.models import Game
+
+        platform = Platform.objects.get(slug="arcade")
+        missing = Game.objects.create(
+            title="Pac-Man", platform=platform, status=Game.Status.MISSING
+        )
+        owned = Game.objects.create(
+            title="Galaga", platform=platform, status=Game.Status.IMPORTED
+        )
+
+        self.client.post(
+            reverse("platforms:enable", args=[platform.pk]),
+            {
+                "monitor_confirmed": "1",
+                "monitor_all": "on",
+                "search_missing": "on",
+            },
+        )
+
+        platform.refresh_from_db()
+        missing.refresh_from_db()
+        owned.refresh_from_db()
+        self.assertTrue(platform.monitored)
+        self.assertTrue(platform.search_missing)
+        self.assertTrue(missing.monitored)
+        self.assertTrue(owned.monitored)
+        self.assertEqual(missing.status, Game.Status.WANTED)
+        self.assertEqual(owned.status, Game.Status.IMPORTED)
+
     def test_platform_list_only_shows_managed_platforms(self):
         managed = Platform.objects.get(slug="nes")
         managed.managed = True

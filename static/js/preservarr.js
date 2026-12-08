@@ -314,6 +314,33 @@
     }
   }
 
+  document.querySelectorAll("[data-monitor-form]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const button = form.querySelector("[data-monitor-toggle]");
+      if (!button) return;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) throw new Error("Request failed");
+        const data = await response.json();
+        button.classList.toggle("is-monitored", Boolean(data.monitored));
+        button.setAttribute(
+          "aria-pressed",
+          data.monitored ? "true" : "false"
+        );
+        button.title = data.monitored
+          ? "Monitored — click to stop monitoring"
+          : "Unmonitored — click to monitor";
+      } catch (error) {
+        form.submit();
+      }
+    });
+  });
+
   document.querySelectorAll("form[data-confirm]").forEach(function (form) {
     form.addEventListener("submit", function (event) {
       if (!window.confirm(form.getAttribute("data-confirm"))) {

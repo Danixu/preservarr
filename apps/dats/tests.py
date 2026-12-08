@@ -151,6 +151,23 @@ class DatImportTests(TestCase):
         self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
 
 
+    def test_new_games_follow_platform_monitoring_policy(self):
+        dat_path = self._write("test.dat", TEXT_DAT)
+        Game.objects.filter(platform=self.platform).delete()
+        self.platform.monitored = False
+        self.platform.search_missing = True
+        self.platform.save(update_fields=["monitored", "search_missing"])
+
+        import_dat_file(self.platform, dat_path)
+
+        games = Game.objects.filter(platform=self.platform)
+        self.assertEqual(games.count(), 3)
+        self.assertFalse(games.filter(monitored=True).exists())
+        self.assertEqual(
+            games.filter(status=Game.Status.WANTED).count(), 3
+        )
+
+
 class DatSyncTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

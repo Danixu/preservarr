@@ -2884,3 +2884,81 @@ a.list-row:hover {
   max-height: 250px;
   overflow-y: auto;
 }
+
+/* ---------- Game monitoring ---------- */
+
+.game-name-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.game-name-text {
+  min-width: 0;
+}
+
+.monitor-form {
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+}
+
+.monitor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.monitor-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.monitor-btn .monitor-off {
+  display: inline-flex;
+}
+
+.monitor-btn .monitor-on {
+  display: none;
+}
+
+.monitor-btn.is-monitored {
+  color: var(--accent);
+}
+
+.monitor-btn.is-monitored .monitor-on {
+  display: inline-flex;
+}
+
+.monitor-btn.is-monitored .monitor-off {
+  display: none;
+}
+
+.monitor-btn:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--accent);
+}
+
+.add-platform-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.add-platform-head h2 {
+  margin: 0 0 3px;
+}
+
+.add-platform-head p {
+  margin: 0;
+}

@@ -14,6 +14,7 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
 - **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
+- **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si buscarlos; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
@@ -177,6 +178,24 @@ ver una sola variante por grupo parent/clone (según la prioridad configurada) o
 todas las variantes del DAT. La agrupación usa `variant_group` de Retool y, como
 respaldo, el título normalizado.
 
+### Monitorización selectiva
+
+Al añadir una plataforma desde **Platform catalog**, la pantalla de
+confirmación ofrece dos opciones:
+
+- **Monitor all games**: marca todos los juegos de la plataforma como
+  monitorizados y hace que los juegos nuevos del DAT también nazcan
+  monitorizados.
+- **Search them when accepting**: pone los juegos no poseídos en estado
+  *Wanted* para que entren en la cola de búsqueda, y marca las futuras
+  incorporaciones del DAT como *Wanted*. Requiere tener indexers y clientes de
+  descarga configurados para que la descarga se realice.
+
+En el catálogo de una plataforma, la **vista de tabla** muestra un icono de ojo
+a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
+tachado si no. Pulsarlo activa o desactiva la monitorización al instante, sin
+recargar la página.
+
 ## Plataformas prefijadas
 
 Preservarr no permite crear plataformas personalizadas. El catálogo se carga
@@ -186,8 +205,9 @@ mantiene sincronizado en cada `migrate`.
 - **Platforms** muestra solo las plataformas que has decidido gestionar.
 - **Platform catalog** muestra todo el catálogo con búsqueda y filtros
   *All / Managed / Available*.
-- **Add** marca una plataforma como gestionada; **Remove** deja de gestionarla
-  sin borrar juegos ni archivos.
+- **Add** abre una confirmación que pregunta si monitorizar todos los juegos y
+  si buscarlos al aceptar; al confirmar, la plataforma pasa a gestionada.
+  **Remove** deja de gestionarla sin borrar juegos ni archivos.
 - El `slug` y la carpeta de cada plataforma coinciden con los de RomM, lo que
   facilita reutilizar la misma estructura de biblioteca.
 - La **carpeta de destino** se configura una sola vez en *Settings*. Cada

@@ -22,10 +22,13 @@ class PlatformForm(StyledModelForm):
             "extensions",
             "bios_required",
             "monitored",
+            "search_missing",
             "use_global_one_game_one_rom",
         ]
         labels = {
             "folder_name": "Subfolder",
+            "monitored": "Monitor all games",
+            "search_missing": "Search missing games",
             "use_global_one_game_one_rom": "Use global 1G1R regions",
         }
         help_texts = {

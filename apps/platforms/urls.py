@@ -13,6 +13,11 @@ urlpatterns = [
         name="sync_dats",
     ),
     path("<int:pk>/", views.PlatformDetailView.as_view(), name="detail"),
+    path(
+        "<int:pk>/add/",
+        views.PlatformAddView.as_view(),
+        name="add_confirm",
+    ),
     path("<int:pk>/edit/", views.PlatformUpdateView.as_view(), name="edit"),
     path(
         "<int:pk>/enable/",

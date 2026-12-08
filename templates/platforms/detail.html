@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">Back to platforms</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">Edit</a>
+  <a class="btn btn-danger" href="{% url 'platforms:delete' object.pk %}">Delete</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel game-hero">
+  <div class="cover" style="width:84px;height:84px;border-radius:20px;">
+    {% include "includes/icon.html" with name="platforms" %}
+  </div>
+  <div class="hero-main">
+    <h2>{{ object.name }}</h2>
+    <div class="hero-sub">{{ object.manufacturer|default:"Unknown manufacturer" }}{% if object.release_year %} · {{ object.release_year }}{% endif %}</div>
+    <div class="hero-meta">
+      {% if object.monitored %}<span class="badge badge-info">Monitored</span>{% else %}<span class="badge badge-muted">Unmonitored</span>{% endif %}
+      {% if object.bios_required %}<span class="badge badge-warning">BIOS required</span>{% endif %}
+      <span class="badge badge-muted">{{ games|length }} game{{ games|length|pluralize }}</span>
+      <span class="badge badge-muted">{{ file_count }} file{{ file_count|pluralize }}</span>
+    </div>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}">Add game</a>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <div class="stack">
+    <section class="panel">
+      <div class="section-title"><h2>Games</h2><a href="{% url 'games:list' %}?q={{ object.name|urlencode }}">Search</a></div>
+      {% if games %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Game</th><th>Region</th><th>Year</th><th>Status</th><th>Files</th></tr></thead>
+          <tbody>
+            {% for game in games %}
+            <tr>
+              <td><a class="cell-link" href="{{ game.get_absolute_url }}"><div class="cell-main">{{ game.title }}</div></a></td>
+              <td>{{ game.get_region_display }}</td>
+              <td>{{ game.release_year|default:"—" }}</td>
+              <td><span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span></td>
+              <td class="mono">{{ game.files.count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:38px 24px;">
+        <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
+        <h3>No games yet</h3>
+        <p>Add a game for {{ object.name }} to start tracking its ROMs.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'games:add' %}">Add game</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="section-title"><h2>Details</h2></div>
+      <div class="panel-body">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="label">Manufacturer</div><div class="value">{{ object.manufacturer|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Generation</div><div class="value">{{ object.generation|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Release year</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Folder</div><div class="value mono">{{ object.folder_name|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">ROM extensions</div><div class="value mono">{{ object.extensions|default:"Any" }}</div></div>
+          <div class="meta-item"><div class="label">BIOS required</div><div class="value">{{ object.bios_required|yesno:"Yes,No" }}</div></div>
+        </div>
+        {% if object.description %}
+        <p class="description mt-3">{{ object.description }}</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="section-title"><h2>Root folders</h2><a href="{% url 'library:list' %}">Manage</a></div>
+      {% if root_folders %}
+      <div class="info-list">
+        {% for root in root_folders %}
+        <div class="info-row">
+          <span class="info-label">
+            <span style="display:block;color:var(--text-soft);">{{ root.path }}</span>
+            <span class="row-sub">{% if root.free_space %}{{ root.free_space|human_bytes }} free{% else %}Not scanned{% endif %}</span>
+          </span>
+          <span>{% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Missing</span>{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel-body"><p class="muted">No root folders assigned to this platform.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Metadata</h2></div>
+      <div class="info-list">
+        <div class="info-row"><span class="info-label">Slug</span><span class="info-value mono">{{ object.slug }}</span></div>
+        <div class="info-row"><span class="info-label">Added</span><span class="info-value">{{ object.created_at|date:"M j, Y H:i" }}</span></div>
+        <div class="info-row"><span class="info-label">Sort order</span><span class="info-value">{{ object.sort_order }}</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

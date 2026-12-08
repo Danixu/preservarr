@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-layout">
+  <form method="post" class="panel form-panel" novalidate>
+    {% csrf_token %}
+    <div class="form-grid">
+      {% include "crud/_fields.html" %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+      {% if cancel_url %}<a class="btn btn-ghost" href="{{ cancel_url }}">Cancel</a>{% endif %}
+      <span class="spacer"></span>
+      <span class="muted" style="font-size:11.5px;">Fields marked <span style="color:var(--accent)">*</span> are required</span>
+    </div>
+  </form>
+</div>
+{% endblock %}

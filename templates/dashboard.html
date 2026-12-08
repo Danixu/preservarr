@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'library:scans' %}">{% include "includes/icon.html" with name="scans" %}Scans</a>
+  <a class="btn btn-primary" href="{% url 'games:add' %}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-label">{% include "includes/icon.html" with name="games" %}Games</div>
+    <div class="stat-value">{{ game_count }}</div>
+    <div class="stat-sub">{{ monitored_count }} monitored</div>
+  </div>
+  <div class="stat-card accent-success">
+    <div class="stat-label">{% include "includes/icon.html" with name="files" %}Imported</div>
+    <div class="stat-value">{{ imported_count }}</div>
+    <div class="stat-sub">{{ file_count }} ROM file{{ file_count|pluralize }}</div>
+  </div>
+  <div class="stat-card accent-warning">
+    <div class="stat-label">{% include "includes/icon.html" with name="search" %}Wanted</div>
+    <div class="stat-value">{{ wanted_count }}</div>
+    <div class="stat-sub">games missing or wanted</div>
+  </div>
+  <div class="stat-card accent-info">
+    <div class="stat-label">{% include "includes/icon.html" with name="platforms" %}Platforms</div>
+    <div class="stat-value">{{ platform_count }}</div>
+    <div class="stat-sub">monitored systems</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">{% include "includes/icon.html" with name="library" %}Library size</div>
+    <div class="stat-value">{{ library_size|human_bytes }}</div>
+    <div class="stat-sub">across all root folders</div>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Recently added games</h2>
+      <a href="{% url 'games:list' %}">View all</a>
+    </div>
+    {% if recent_games %}
+    <div class="list-rows">
+      {% for game in recent_games %}
+      <a class="list-row" href="{{ game.get_absolute_url }}">
+        <span class="row-art">{% include "includes/icon.html" with name="gamepad" %}</span>
+        <span class="row-main">
+          <span class="row-title">{{ game.title }}</span>
+          <span class="row-sub">{{ game.platform.name }}{% if game.release_year %} · {{ game.release_year }}{% endif %}</span>
+        </span>
+        <span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
+      <h3>Your library is empty</h3>
+      <p>Add your first game to start building the preservation library.</p>
+      <a class="btn btn-primary" href="{% url 'games:add' %}">{% include "includes/icon.html" with name="plus" %}Add game</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Library status</h2>
+      <span class="muted">{{ game_count }} game{{ game_count|pluralize }}</span>
+    </div>
+    <div class="status-list">
+      {% for row in status_breakdown %}
+      <div class="status-row">
+        <span>{{ row.label }}</span>
+        <span class="track"><span class="fill" style="width: {{ row.percent }}%"></span></span>
+        <strong>{{ row.count }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="panel-head" style="border-top:1px solid var(--border-soft);border-bottom:0;">
+      <h2>Sources</h2>
+      <a href="{% url 'core:settings' %}">Configure</a>
+    </div>
+    <div class="info-list" style="padding-bottom:6px;">
+      <div class="info-row">
+        <span class="info-label">Indexers</span>
+        <span class="info-value">{{ indexer_count }} enabled</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Download clients</span>
+        <span class="info-value">{{ client_count }} enabled</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Queue</span>
+        <span class="info-value">{{ queue_count }} item{{ queue_count|pluralize }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Quality profiles</span>
+        <span class="info-value">{{ profile_count }}</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Recent activity</h2>
+      <a href="{% url 'history:list' %}">Full history</a>
+    </div>
+    {% if recent_history %}
+    <div class="timeline">
+      {% for event in recent_history %}
+      <div class="timeline-item">
+        <div class="timeline-time">{{ event.created_at|date:"M j, Y H:i" }} · <span class="badge badge-{{ event.event_type|badge_class }}" style="height:18px;padding:0 7px;">{{ event.get_event_type_display }}</span></div>
+        <div class="timeline-text">{{ event.message }}{% if event.game %} — <a href="{{ event.game.get_absolute_url }}">{{ event.game.title }}</a>{% endif %}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">{% include "includes/icon.html" with name="history" %}</div>
+      <h3>No activity yet</h3>
+      <p>Library scans, imports and configuration changes will show up here.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Library folders</h2>
+        <a href="{% url 'library:list' %}">Manage</a>
+      </div>
+      {% if root_folders %}
+      <div class="info-list">
+        {% for root in root_folders %}
+        <div class="info-row">
+          <span class="info-label">
+            <span class="row-title" style="display:block;">{{ root.platform.name|default:"All platforms" }}</span>
+            <span class="row-sub" style="display:block;">{{ root.path }}</span>
+          </span>
+          <span class="info-value nowrap">{% if root.free_space %}{{ root.free_space|human_bytes }} free{% else %}Not scanned{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px 20px;">
+        <div class="empty-icon">{% include "includes/icon.html" with name="library" %}</div>
+        <h3>No root folders</h3>
+        <p>Add a folder so Preservarr can index your ROMs.</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'library:root_add' %}">Add root folder</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Last scan</h2>
+        <a href="{% url 'library:scans' %}">History</a>
+      </div>
+      {% if last_scan %}
+      <div class="panel-body">
+        <div class="hero-meta">
+          <span class="badge badge-{{ last_scan.status|badge_class }}">{{ last_scan.get_status_display }}</span>
+          <span class="muted">{{ last_scan.started_at|date:"M j, Y H:i" }}</span>
+        </div>
+        <p class="muted mt-1">{{ last_scan.message|default:"No details available." }}</p>
+        <p class="mt-2" style="font-size:12.5px;">
+          Found <strong>{{ last_scan.files_found }}</strong> files ·
+          <strong>{{ last_scan.files_imported }}</strong> new
+        </p>
+      </div>
+      {% else %}
+      <div class="panel-body">
+        <p class="muted">No scans have run yet. Configure a root folder and run <code>python manage.py scan_library</code>.</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+from django.db import models
+from django.urls import reverse
+from django.utils.text import slugify
+
+from apps.core.utils import unique_slugify
+
+
+class Platform(models.Model):
+    """A console, computer or handheld supported by the library."""
+
+    name = models.CharField(max_length=120, unique=True)
+    slug = models.SlugField(max_length=160, unique=True, blank=True)
+    manufacturer = models.CharField(max_length=100, blank=True)
+    generation = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Console generation, e.g. 4 for 16-bit."
+    )
+    release_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    extensions = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Comma separated ROM extensions, e.g. .sfc,.smc",
+    )
+    folder_name = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text="Folder name used inside root folders when importing.",
+    )
+    bios_required = models.BooleanField(default=False)
+    monitored = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=100)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "platform"
+        verbose_name_plural = "platforms"
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = unique_slugify(self, self.name)
+        if not self.folder_name:
+            self.folder_name = slugify(self.name)
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("platforms:detail", args=[self.pk])
+
+    @property
+    def extension_list(self) -> list[str]:
+        return [item.strip() for item in self.extensions.split(",") if item.strip()]

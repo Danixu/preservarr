@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+
+# Django
+*.log
+db.sqlite3
+data/
+media/
+staticfiles/
+.env
+.env.*
+!.env.example
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Tooling
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/

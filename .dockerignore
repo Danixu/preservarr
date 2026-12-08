@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.log
+.env
+.env.*
+!.env.example
+data
+media
+staticfiles
+.idea
+.vscode
+.coverage
+htmlcov

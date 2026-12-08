@@ -1,0 +1,127 @@
+from django.conf import settings
+from django.contrib import messages
+from django.db import connection
+from django.db.models import Count, Sum
+from django.http import JsonResponse
+from django.urls import reverse_lazy
+from django.views.generic import TemplateView, UpdateView
+
+from apps.core.forms import AppSettingForm
+from apps.core.mixins import PageMixin
+from apps.core.models import ApiKey, AppSetting
+from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.games.models import Game
+from apps.history.models import HistoryEvent
+from apps.indexers.models import Indexer
+from apps.library.models import GameFile, LibraryScan, RootFolder
+from apps.platforms.models import Platform
+from apps.quality.models import QualityProfile
+
+
+class DashboardView(PageMixin, TemplateView):
+    template_name = "dashboard.html"
+    nav = "dashboard"
+    page_title = "Dashboard"
+    page_subtitle = "Your game preservation library at a glance"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        status_counts = {
+            row["status"]: row["total"]
+            for row in Game.objects.values("status").annotate(total=Count("id"))
+        }
+        library_stats = GameFile.objects.aggregate(
+            files=Count("id"), size=Sum("size_bytes")
+        )
+
+        game_count = Game.objects.count()
+        status_breakdown = [
+            {
+                "value": value,
+                "label": label,
+                "count": status_counts.get(value, 0),
+                "percent": round(status_counts.get(value, 0) / game_count * 100)
+                if game_count
+                else 0,
+            }
+            for value, label in Game.Status.choices
+        ]
+
+        context.update(
+            {
+                "status_counts": status_counts,
+                "status_breakdown": status_breakdown,
+                "game_count": game_count,
+                "monitored_count": Game.objects.filter(monitored=True).count(),
+                "imported_count": status_counts.get(Game.Status.IMPORTED, 0),
+                "wanted_count": status_counts.get(Game.Status.WANTED, 0)
+                + status_counts.get(Game.Status.MISSING, 0),
+                "platform_count": Platform.objects.filter(monitored=True).count(),
+                "file_count": library_stats["files"] or 0,
+                "library_size": library_stats["size"] or 0,
+                "root_folders": RootFolder.objects.select_related("platform")[:6],
+                "recent_games": Game.objects.select_related("platform")[:8],
+                "recent_history": HistoryEvent.objects.select_related("game")[:8],
+                "last_scan": LibraryScan.objects.select_related("root").first(),
+                "indexer_count": Indexer.objects.filter(enabled=True).count(),
+                "client_count": DownloadClient.objects.filter(enabled=True).count(),
+                "queue_count": DownloadItem.objects.exclude(
+                    status=DownloadItem.Status.COMPLETED
+                ).count(),
+                "profile_count": QualityProfile.objects.count(),
+            }
+        )
+        return context
+
+
+class SettingsView(PageMixin, UpdateView):
+    model = AppSetting
+    form_class = AppSettingForm
+    template_name = "settings.html"
+    success_url = reverse_lazy("core:settings")
+    nav = "settings"
+    page_title = "Settings"
+    page_subtitle = "Instance preferences and system information"
+
+    def get_object(self, queryset=None):
+        return AppSetting.get_solo()
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Settings saved.")
+        return response
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "api_keys": ApiKey.objects.all(),
+                "db_path": settings.DATABASES["default"]["NAME"],
+                "media_root": settings.MEDIA_ROOT,
+                "debug": settings.DEBUG,
+                "django_version": __import__("django").get_version(),
+                "queue_count": DownloadItem.objects.count(),
+                "scan_count": LibraryScan.objects.count(),
+            }
+        )
+        return context
+
+
+class HealthView(TemplateView):
+    def get(self, request, *args, **kwargs):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+        except Exception as exc:  # pragma: no cover - defensive
+            return JsonResponse(
+                {"status": "error", "database": False, "error": str(exc)}, status=503
+            )
+
+        return JsonResponse(
+            {
+                "status": "ok",
+                "version": settings.PRESERVARR_VERSION,
+                "database": True,
+            }
+        )

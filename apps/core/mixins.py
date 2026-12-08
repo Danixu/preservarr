@@ -1,0 +1,116 @@
+from django.contrib import messages
+from django.db.models import Q
+from django.urls import reverse
+from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+
+
+class PageMixin:
+    """Shared context for page titles and sidebar highlighting."""
+
+    nav = ""
+    page_title = ""
+    page_subtitle = ""
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.setdefault("nav", self.nav)
+        context.setdefault("page_title", self.page_title)
+        context.setdefault("page_subtitle", self.page_subtitle)
+        return context
+
+
+class SearchListView(PageMixin, ListView):
+    """List view with optional search, declared columns and action links."""
+
+    template_name = "crud/list.html"
+    paginate_by = 50
+    search_fields: list[str] = []
+    columns: list[dict] = []
+    add_url_name: str | None = None
+    add_label = "Add"
+    row_url_name: str | None = None
+    edit_url_name: str | None = None
+    delete_url_name: str | None = None
+    empty_message = "Nothing here yet."
+    select_related: list[str] = []
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.select_related:
+            queryset = queryset.select_related(*self.select_related)
+        query = self.request.GET.get("q", "").strip()
+        if query and self.search_fields:
+            filters = Q()
+            for field in self.search_fields:
+                filters |= Q(**{f"{field}__icontains": query})
+            queryset = queryset.filter(filters)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "columns": self.columns,
+                "search_query": self.request.GET.get("q", ""),
+                "search_enabled": bool(self.search_fields),
+                "add_url": reverse(self.add_url_name) if self.add_url_name else None,
+                "add_label": self.add_label,
+                "row_url_name": self.row_url_name,
+                "edit_url_name": self.edit_url_name,
+                "delete_url_name": self.delete_url_name,
+                "empty_message": self.empty_message,
+                "total_count": self.get_queryset().count(),
+            }
+        )
+        return context
+
+
+class FormContextMixin(PageMixin):
+    template_name = "crud/form.html"
+    submit_label = "Save"
+    cancel_url_name: str | None = None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "submit_label": self.submit_label,
+                "cancel_url": (
+                    reverse(self.cancel_url_name) if self.cancel_url_name else None
+                ),
+            }
+        )
+        return context
+
+
+class PreservarrCreateView(FormContextMixin, CreateView):
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"{self.object} created.")
+        return response
+
+
+class PreservarrUpdateView(FormContextMixin, UpdateView):
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, f"{self.object} updated.")
+        return response
+
+
+class PreservarrDeleteView(PageMixin, DeleteView):
+    template_name = "crud/confirm_delete.html"
+    success_message = "Entry deleted."
+    cancel_url_name: str | None = None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.cancel_url_name:
+            context["cancel_url"] = reverse(self.cancel_url_name)
+        elif self.success_url:
+            context["cancel_url"] = str(self.success_url)
+        return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, self.success_message)
+        return response

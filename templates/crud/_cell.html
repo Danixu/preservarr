@@ -1,0 +1,24 @@
+{% load preservarr %}
+{% if col.kind == "badge" %}
+  <span class="badge badge-{{ obj|display_of:col.field|badge_class }}">{{ obj|display_of:col.field|default:"—" }}</span>
+{% elif col.kind == "bool" %}
+  {% if obj|value_of:col.field %}<span class="bool yes" title="Yes">✓</span>{% else %}<span class="bool no" title="No">—</span>{% endif %}
+{% elif col.kind == "bytes" %}
+  <span class="nowrap">{{ obj|value_of:col.field|human_bytes }}</span>
+{% elif col.kind == "number" %}
+  <span class="mono">{{ obj|value_of:col.field|default:"0" }}</span>
+{% elif col.kind == "progress" %}
+  <div class="progress-cell">
+    <div class="progress"><span style="width: {{ obj|value_of:col.field|percentage }}%"></span></div>
+    <small>{{ obj|value_of:col.field|default:"0" }}%</small>
+  </div>
+{% elif col.kind == "mono" %}
+  <code>{{ obj|value_of:col.field|default:"—" }}</code>
+{% elif col.kind == "datetime" %}
+  <span class="nowrap">{{ obj|value_of:col.field|date:"M j, Y H:i"|default:"—" }}</span>
+{% else %}
+  <div class="cell-main">{{ obj|display_of:col.field|default:"—" }}</div>
+  {% if col.subfield %}
+    <div class="cell-sub">{{ obj|display_of:col.subfield|default:"" }}</div>
+  {% endif %}
+{% endif %}

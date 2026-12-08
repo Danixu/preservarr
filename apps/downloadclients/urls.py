@@ -1,0 +1,15 @@
+from django.urls import path
+
+from apps.downloadclients import views
+
+app_name = "downloads"
+
+urlpatterns = [
+    path("", views.DownloadClientListView.as_view(), name="clients"),
+    path("add/", views.DownloadClientCreateView.as_view(), name="client_add"),
+    path("<int:pk>/edit/", views.DownloadClientUpdateView.as_view(), name="client_edit"),
+    path("<int:pk>/delete/", views.DownloadClientDeleteView.as_view(), name="client_delete"),
+    path("queue/", views.DownloadQueueListView.as_view(), name="queue"),
+    path("queue/add/", views.DownloadItemCreateView.as_view(), name="queue_add"),
+    path("queue/<int:pk>/delete/", views.DownloadItemDeleteView.as_view(), name="queue_delete"),
+]

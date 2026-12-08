@@ -1,0 +1,85 @@
+from django.db import models
+from django.urls import reverse
+
+from apps.core.utils import unique_slugify
+
+
+class Game(models.Model):
+    """A game tracked by Preservarr, independent from its ROM files."""
+
+    class Status(models.TextChoices):
+        WANTED = "wanted", "Wanted"
+        DOWNLOADING = "downloading", "Downloading"
+        IMPORTED = "imported", "Imported"
+        MISSING = "missing", "Missing"
+        IGNORED = "ignored", "Ignored"
+
+    class Region(models.TextChoices):
+        WORLD = "world", "World"
+        USA = "usa", "USA"
+        EUROPE = "europe", "Europe"
+        JAPAN = "japan", "Japan"
+        GERMANY = "germany", "Germany"
+        FRANCE = "france", "France"
+        SPAIN = "spain", "Spain"
+        ITALY = "italy", "Italy"
+        BRAZIL = "brazil", "Brazil"
+        KOREA = "korea", "Korea"
+        AUSTRALIA = "australia", "Australia"
+        OTHER = "other", "Other"
+
+    title = models.CharField(max_length=255)
+    sort_title = models.CharField(max_length=255, blank=True, editable=False)
+    slug = models.SlugField(max_length=255, blank=True)
+    platform = models.ForeignKey(
+        "platforms.Platform", on_delete=models.CASCADE, related_name="games"
+    )
+    region = models.CharField(
+        max_length=20, choices=Region.choices, default=Region.WORLD
+    )
+    release_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    developer = models.CharField(max_length=150, blank=True)
+    publisher = models.CharField(max_length=150, blank=True)
+    genre = models.CharField(max_length=100, blank=True)
+    description = models.TextField(blank=True)
+    cover_url = models.URLField(blank=True, help_text="Optional cover art URL.")
+    monitored = models.BooleanField(default=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.WANTED
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_title", "title"]
+        verbose_name = "game"
+        verbose_name_plural = "games"
+        indexes = [
+            models.Index(fields=["status"]),
+            models.Index(fields=["monitored"]),
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+    def save(self, *args, **kwargs):
+        # Keep a sortable title that ignores leading articles.
+        sort_title = self.title.lower().strip()
+        for article in ("the ", "a ", "an "):
+            if sort_title.startswith(article):
+                sort_title = sort_title[len(article) :]
+                break
+        self.sort_title = sort_title
+        if not self.slug:
+            self.slug = unique_slugify(self, self.title, max_length=255)
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("games:detail", args=[self.pk])
+
+    @property
+    def primary_file(self):
+        files = list(self.files.all())
+        if not files:
+            return None
+        return next((f for f in files if f.is_primary), files[0])

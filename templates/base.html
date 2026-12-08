@@ -1,0 +1,119 @@
+{% load static preservarr %}<!doctype html>
+<html lang="{{ app_settings.language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title|default:"Preservarr" }} · {{ app_settings.instance_name|default:"Preservarr" }}{% endblock %}</title>
+  <meta name="theme-color" content="#10131a">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="{% url 'core:home' %}">
+        <span class="brand-mark">P</span>
+        <span class="brand-text">
+          <strong>{{ app_settings.instance_name|default:"Preservarr" }}</strong>
+          <small>ROM library</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        <p class="nav-section">Library</p>
+        <a class="nav-link {% exact_nav_class 'home' %}" href="{% url 'core:home' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="dashboard" %}</span>Dashboard
+        </a>
+        <a class="nav-link {% nav_class 'games' %}" href="{% url 'games:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="games" %}</span>Games
+        </a>
+        <a class="nav-link {% nav_class 'platforms' %}" href="{% url 'platforms:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="platforms" %}</span>Platforms
+        </a>
+        <a class="nav-link {% nav_class 'library' %}" href="{% url 'library:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="library" %}</span>Library
+        </a>
+        <a class="nav-link {% exact_nav_class 'files' %}" href="{% url 'library:files' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>Files
+        </a>
+        <a class="nav-link {% exact_nav_class 'scans' %}" href="{% url 'library:scans' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="scans" %}</span>Scans
+        </a>
+
+        <p class="nav-section">Sources</p>
+        <a class="nav-link {% nav_class 'indexers' %}" href="{% url 'indexers:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="indexers" %}</span>Indexers
+        </a>
+        <a class="nav-link {% exact_nav_class 'clients' %}" href="{% url 'downloads:clients' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="downloads" %}</span>Download clients
+        </a>
+        <a class="nav-link {% exact_nav_class 'queue' %}" href="{% url 'downloads:queue' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>Queue
+        </a>
+        <a class="nav-link {% nav_class 'quality' %}" href="{% url 'quality:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="quality" %}</span>Quality profiles
+        </a>
+
+        <p class="nav-section">System</p>
+        <a class="nav-link {% nav_class 'history' %}" href="{% url 'history:list' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="history" %}</span>History
+        </a>
+        <a class="nav-link {% exact_nav_class 'settings' %}" href="{% url 'core:settings' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="settings" %}</span>Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span>v{{ preservarr_version }}</span>
+        <a href="/api/v1/">API</a>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="Toggle navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <form class="global-search" method="get" action="{% url 'games:list' %}">
+          <span class="search-icon">{% include "includes/icon.html" with name="search" %}</span>
+          <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search games…" aria-label="Search games">
+        </form>
+        <div class="topbar-meta">
+          <span class="pill">v{{ preservarr_version }}</span>
+          <a class="btn btn-ghost btn-sm" href="/api/v1/" target="_blank" rel="noopener">
+            API {% include "includes/icon.html" with name="external" %}
+          </a>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="page-head">
+          <div>
+            <h1>{{ page_title|default:"Preservarr" }}</h1>
+            {% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}
+          </div>
+          <div class="page-actions">{% block page_actions %}{% endblock %}</div>
+        </div>
+
+        {% if messages %}
+        <div class="toast-stack" id="toast-stack">
+          {% for message in messages %}
+          <div class="toast toast-{{ message.tags|default:'info' }}">
+            <span>{{ message }}</span>
+            <button type="button" class="toast-close" aria-label="Dismiss">&times;</button>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <script src="{% static 'js/preservarr.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

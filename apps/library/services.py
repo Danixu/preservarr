@@ -1,0 +1,118 @@
+"""Library scanning helpers.
+
+The scanner is intentionally conservative: it indexes files, computes a
+CRC32 checksum and tries to match each file to a tracked game by title.
+Metadata providers and full hashing can be plugged in later.
+"""
+
+import re
+import shutil
+import zlib
+from pathlib import Path
+
+from django.utils import timezone
+
+from apps.games.models import Game
+from apps.history.models import HistoryEvent
+from apps.library.models import GameFile, LibraryScan, RootFolder
+
+TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+
+def normalize_title(value: str) -> str:
+    value = TAG_RE.sub(" ", value)
+    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
+    return " ".join(value.split())
+
+
+def crc32_checksum(path: Path) -> str:
+    checksum = 0
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            checksum = zlib.crc32(chunk, checksum)
+    return f"{checksum & 0xFFFFFFFF:08x}"
+
+
+def _game_index(platform) -> dict[str, Game]:
+    index: dict[str, Game] = {}
+    if not platform:
+        return index
+    for game in Game.objects.filter(platform=platform):
+        index.setdefault(normalize_title(game.title), game)
+    return index
+
+
+def scan_root(root: RootFolder, compute_hashes: bool = True) -> LibraryScan:
+    """Walk ``root.path`` and persist the ROM files that are found."""
+    scan = LibraryScan.objects.create(root=root, status=LibraryScan.Status.RUNNING)
+    path = Path(root.path)
+    files_found = 0
+    files_imported = 0
+
+    try:
+        if not path.is_dir():
+            raise FileNotFoundError(f"Root folder does not exist: {path}")
+
+        extensions = {
+            extension.lower() if extension.startswith(".") else f".{extension.lower()}"
+            for extension in (root.platform.extension_list if root.platform else [])
+        }
+        game_index = _game_index(root.platform)
+
+        for file_path in sorted(path.rglob("*")):
+            if not file_path.is_file():
+                continue
+            if extensions and file_path.suffix.lower() not in extensions:
+                continue
+
+            relative = file_path.relative_to(path)
+            checksum = crc32_checksum(file_path) if compute_hashes else ""
+            game = game_index.get(normalize_title(file_path.stem))
+
+            defaults = {
+                "file_name": file_path.name,
+                "extension": file_path.suffix.lower(),
+                "size_bytes": file_path.stat().st_size,
+                "crc32": checksum,
+            }
+            if game:
+                defaults["game"] = game
+
+            _, created = GameFile.objects.update_or_create(
+                root=root, relative_path=str(relative), defaults=defaults
+            )
+            files_found += 1
+            if created:
+                files_imported += 1
+            if game and game.status != Game.Status.IMPORTED:
+                Game.objects.filter(pk=game.pk).update(status=Game.Status.IMPORTED)
+
+        usage = shutil.disk_usage(path)
+        RootFolder.objects.filter(pk=root.pk).update(
+            accessible=True,
+            free_space=usage.free,
+            total_space=usage.total,
+        )
+        scan.status = LibraryScan.Status.COMPLETED
+        scan.message = f"Indexed {files_found} files ({files_imported} new)."
+    except Exception as exc:
+        scan.status = LibraryScan.Status.FAILED
+        scan.message = str(exc)
+        RootFolder.objects.filter(pk=root.pk).update(accessible=False)
+    finally:
+        scan.files_found = files_found
+        scan.files_imported = files_imported
+        scan.finished_at = timezone.now()
+        scan.save()
+
+    HistoryEvent.objects.create(
+        event_type=(
+            HistoryEvent.EventType.SCANNED
+            if scan.status == LibraryScan.Status.COMPLETED
+            else HistoryEvent.EventType.FAILED
+        ),
+        source="library",
+        message=f"Scan of {root.path}: {scan.message}",
+        data={"scan_id": scan.pk, "root_id": root.pk},
+    )
+    return scan

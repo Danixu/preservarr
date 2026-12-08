@@ -1,0 +1,48 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.core.models import AppSetting
+
+
+class DashboardTests(TestCase):
+    def test_dashboard_renders(self):
+        response = self.client.get(reverse("core:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Preservarr")
+
+    def test_health_endpoint(self):
+        response = self.client.get(reverse("core:health"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertTrue(response.json()["database"])
+
+
+class SettingsTests(TestCase):
+    def test_settings_page_renders(self):
+        response = self.client.get(reverse("core:settings"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_settings_update(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "My Preservarr",
+                "url_base": "",
+                "language": "en",
+                "theme": "light",
+                "log_level": "debug",
+                "rename_files": "on",
+            },
+        )
+        self.assertRedirects(response, reverse("core:settings"))
+        settings_obj = AppSetting.get_solo()
+        self.assertEqual(settings_obj.instance_name, "My Preservarr")
+        self.assertEqual(settings_obj.theme, "light")
+        self.assertTrue(settings_obj.rename_files)
+
+    def test_singleton_is_always_pk_one(self):
+        first = AppSetting.get_solo()
+        second = AppSetting.get_solo()
+        self.assertEqual(first.pk, 1)
+        self.assertEqual(second.pk, 1)
+        self.assertEqual(AppSetting.objects.count(), 1)

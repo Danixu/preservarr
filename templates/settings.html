@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="settings-grid">
+  <form method="post" class="panel form-panel" novalidate>
+    {% csrf_token %}
+    <div class="panel-head" style="margin:-22px -22px 20px;border-bottom:1px solid var(--border-soft);">
+      <h2>Instance preferences</h2>
+      <span class="muted">Updated {{ object.updated_at|date:"M j, Y H:i" }}</span>
+    </div>
+    <div class="form-grid">
+      {% include "crud/_fields.html" %}
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save changes</button>
+      <span class="spacer"></span>
+      <span class="muted" style="font-size:11.5px;">Environment variables override some settings</span>
+    </div>
+  </form>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>System information</h2>
+      </div>
+      <div class="info-list">
+        <div class="info-row"><span class="info-label">Preservarr</span><span class="info-value">v{{ preservarr_version }}</span></div>
+        <div class="info-row"><span class="info-label">Django</span><span class="info-value">{{ django_version }}</span></div>
+        <div class="info-row"><span class="info-label">Debug mode</span><span class="info-value">{% if debug %}<span class="badge badge-warning">Enabled</span>{% else %}<span class="badge badge-success">Disabled</span>{% endif %}</span></div>
+        <div class="info-row"><span class="info-label">Database</span><span class="info-value mono" style="font-size:11px;">{{ db_path }}</span></div>
+        <div class="info-row"><span class="info-label">Media root</span><span class="info-value mono" style="font-size:11px;">{{ media_root }}</span></div>
+        <div class="info-row"><span class="info-label">Scans</span><span class="info-value">{{ scan_count }}</span></div>
+        <div class="info-row"><span class="info-label">Health check</span><span class="info-value"><a href="{% url 'core:health' %}" target="_blank" rel="noopener">/health/</a></span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>API keys</h2>
+        <a href="/admin/core/apikey/add/">Create key</a>
+      </div>
+      {% if api_keys %}
+      <div class="key-list">
+        {% for key in api_keys %}
+        <div class="key-row">
+          <span>
+            <span class="key-name">{{ key.name }}</span>
+            {% if key.enabled %}<span class="badge badge-success" style="height:19px;margin-left:6px;">Active</span>{% else %}<span class="badge badge-danger" style="height:19px;margin-left:6px;">Disabled</span>{% endif %}
+          </span>
+          <span class="key-value">{{ key.masked_key }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel-body">
+        <p class="muted">No API keys yet. Create one in the admin to access <code>/api/v1/</code>.</p>
+        <a class="btn btn-ghost btn-sm mt-1" href="/admin/core/apikey/add/">Create API key</a>
+      </div>
+      {% endif %}
+      <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+        <p class="muted" style="font-size:11.5px;">Send keys as an <code>X-Api-Key</code> header. The API requires a key (or a staff session) for every request.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

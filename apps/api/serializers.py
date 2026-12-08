@@ -1,0 +1,119 @@
+from rest_framework import serializers
+
+from apps.core.models import ApiKey, AppSetting
+from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.games.models import Game
+from apps.history.models import HistoryEvent
+from apps.indexers.models import Indexer
+from apps.library.models import GameFile, LibraryScan, RootFolder
+from apps.platforms.models import Platform
+from apps.quality.models import QualityProfile
+
+
+class PlatformSerializer(serializers.ModelSerializer):
+    game_count = serializers.IntegerField(read_only=True, required=False, default=0)
+
+    class Meta:
+        model = Platform
+        fields = "__all__"
+        read_only_fields = ["slug", "created_at"]
+
+
+class GameSerializer(serializers.ModelSerializer):
+    platform_name = serializers.CharField(source="platform.name", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = Game
+        fields = "__all__"
+        read_only_fields = ["sort_title", "slug", "added_at", "updated_at"]
+
+
+class RootFolderSerializer(serializers.ModelSerializer):
+    platform_name = serializers.CharField(
+        source="platform.name", read_only=True, default=""
+    )
+
+    class Meta:
+        model = RootFolder
+        fields = "__all__"
+        read_only_fields = ["created_at", "updated_at"]
+
+
+class GameFileSerializer(serializers.ModelSerializer):
+    game_title = serializers.CharField(source="game.title", read_only=True, default="")
+    root_path = serializers.CharField(source="root.path", read_only=True)
+
+    class Meta:
+        model = GameFile
+        fields = "__all__"
+        read_only_fields = ["imported_at"]
+
+
+class LibraryScanSerializer(serializers.ModelSerializer):
+    root_path = serializers.CharField(source="root.path", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = LibraryScan
+        fields = "__all__"
+        read_only_fields = ["started_at", "finished_at"]
+
+
+class QualityProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = QualityProfile
+        fields = "__all__"
+        read_only_fields = ["created_at"]
+
+
+class IndexerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Indexer
+        fields = "__all__"
+        read_only_fields = ["added_at", "updated_at"]
+        extra_kwargs = {"api_key": {"write_only": True, "required": False}}
+
+
+class DownloadClientSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DownloadClient
+        fields = "__all__"
+        read_only_fields = ["added_at", "updated_at"]
+        extra_kwargs = {"password": {"write_only": True, "required": False}}
+
+
+class DownloadItemSerializer(serializers.ModelSerializer):
+    game_title = serializers.CharField(source="game.title", read_only=True, default="")
+    client_name = serializers.CharField(source="client.name", read_only=True)
+
+    class Meta:
+        model = DownloadItem
+        fields = "__all__"
+        read_only_fields = ["added_at", "updated_at"]
+
+
+class HistoryEventSerializer(serializers.ModelSerializer):
+    game_title = serializers.CharField(source="game.title", read_only=True, default="")
+    event_type_display = serializers.CharField(
+        source="get_event_type_display", read_only=True
+    )
+
+    class Meta:
+        model = HistoryEvent
+        fields = "__all__"
+        read_only_fields = ["created_at"]
+
+
+class AppSettingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AppSetting
+        fields = "__all__"
+        read_only_fields = ["updated_at"]
+
+
+class ApiKeySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ApiKey
+        fields = "__all__"
+        read_only_fields = ["key", "created_at", "last_used_at"]

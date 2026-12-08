@@ -1,0 +1,12 @@
+from django.urls import path
+
+from apps.indexers import views
+
+app_name = "indexers"
+
+urlpatterns = [
+    path("", views.IndexerListView.as_view(), name="list"),
+    path("add/", views.IndexerCreateView.as_view(), name="add"),
+    path("<int:pk>/edit/", views.IndexerUpdateView.as_view(), name="edit"),
+    path("<int:pk>/delete/", views.IndexerDeleteView.as_view(), name="delete"),
+]

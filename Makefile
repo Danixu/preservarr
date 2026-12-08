@@ -1,0 +1,50 @@
+PYTHON ?= .venv/bin/python
+
+.PHONY: help install migrate seed superuser run test check scan docker-build docker-up docker-down
+
+help:
+	@echo "Preservarr commands"
+	@echo "  make install       Create .venv and install dependencies"
+	@echo "  make migrate       Apply database migrations"
+	@echo "  make seed          Load demo platforms, games and sources"
+	@echo "  make superuser     Create an admin user"
+	@echo "  make run           Run the development server on :8787"
+	@echo "  make test          Run the test suite"
+	@echo "  make scan          Scan all configured root folders"
+	@echo "  make docker-build  Build the Docker image"
+	@echo "  make docker-up     Start the stack with Docker Compose"
+
+install:
+	python3 -m venv .venv
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r requirements.txt
+
+migrate:
+	$(PYTHON) manage.py migrate
+
+seed:
+	$(PYTHON) manage.py seed_demo
+
+superuser:
+	$(PYTHON) manage.py createsuperuser
+
+run:
+	$(PYTHON) manage.py runserver 0.0.0.0:8787
+
+test:
+	$(PYTHON) manage.py test
+
+check:
+	$(PYTHON) manage.py check --deploy
+
+scan:
+	$(PYTHON) manage.py scan_library
+
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up -d
+
+docker-down:
+	docker compose down

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'games:list' %}">Back to games</a>
+  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}">Edit</a>
+  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel game-hero">
+  <div class="cover">
+    {% if object.cover_url %}
+      <img src="{{ object.cover_url }}" alt="{{ object.title }} cover">
+    {% else %}
+      {% include "includes/icon.html" with name="gamepad" %}
+    {% endif %}
+  </div>
+  <div class="hero-main">
+    <h2>{{ object.title }}</h2>
+    <div class="hero-sub">
+      <a href="{{ object.platform.get_absolute_url }}">{{ object.platform.name }}</a>
+      · {{ object.get_region_display }}{% if object.release_year %} · {{ object.release_year }}{% endif %}
+    </div>
+    <div class="hero-meta">
+      <span class="badge badge-{{ object.status|badge_class }}">{{ object.get_status_display }}</span>
+      {% if object.monitored %}
+      <span class="badge badge-info">Monitored</span>
+      {% else %}
+      <span class="badge badge-muted">Unmonitored</span>
+      {% endif %}
+      <span class="badge badge-muted">{{ files|length }} file{{ files|length|pluralize }}</span>
+    </div>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-ghost btn-sm" href="{% url 'games:edit' object.pk %}">Edit metadata</a>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <div class="stack">
+    <section class="panel">
+      <div class="section-title"><h2>Overview</h2></div>
+      <div class="panel-body">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="label">Platform</div><div class="value">{{ object.platform.name }}</div></div>
+          <div class="meta-item"><div class="label">Region</div><div class="value">{{ object.get_region_display }}</div></div>
+          <div class="meta-item"><div class="label">Release year</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Developer</div><div class="value">{{ object.developer|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Publisher</div><div class="value">{{ object.publisher|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">Genre</div><div class="value">{{ object.genre|default:"—" }}</div></div>
+        </div>
+        <div class="mt-3">
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">Description</div>
+          <p class="description mt-1">{% if object.description %}{{ object.description }}{% else %}<span class="muted">No description has been added yet.</span>{% endif %}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>ROM files</h2>
+        <a href="{% url 'library:files' %}?q={{ object.title|urlencode }}">All files</a>
+      </div>
+      {% if files %}
+      <div class="table-wrap">
+        <table class="data-table file-table">
+          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>CRC32</th><th>Primary</th></tr></thead>
+          <tbody>
+            {% for file in files %}
+            <tr>
+              <td><div class="cell-main">{{ file.file_name }}</div><div class="cell-sub">{{ file.relative_path }}</div></td>
+              <td><span class="path-truncate" title="{{ file.root.path }}">{{ file.root.path }}</span></td>
+              <td class="nowrap">{{ file.size_bytes|human_bytes }}</td>
+              <td><code>{{ file.crc32|default:"—" }}</code></td>
+              <td>{% if file.is_primary %}<span class="bool yes">✓</span>{% else %}<span class="bool no">—</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:36px 24px;">
+        <div class="empty-icon">{% include "includes/icon.html" with name="files" %}</div>
+        <h3>No ROM files linked</h3>
+        <p>Add a root folder and scan the library to match ROM files to this game.</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'library:list' %}">Configure library</a>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="section-title"><h2>History</h2></div>
+      {% if history %}
+      <div class="timeline">
+        {% for event in history %}
+        <div class="timeline-item">
+          <div class="timeline-time">{{ event.created_at|date:"M j, Y H:i" }} · {{ event.get_event_type_display }}</div>
+          <div class="timeline-text">{{ event.message }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel-body"><p class="muted">No events recorded for this game yet.</p></div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="section-title"><h2>More on {{ object.platform.name }}</h2></div>
+      {% if related_games %}
+      <div class="related-list">
+        {% for game in related_games %}
+        <a href="{{ game.get_absolute_url }}">
+          {% include "includes/icon.html" with name="gamepad" %}
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ game.title }}</span>
+          <span class="badge badge-{{ game.status|badge_class }}">{{ game.get_status_display }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel-body"><p class="muted">No other games tracked for this platform.</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

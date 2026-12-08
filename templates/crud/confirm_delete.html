@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel danger-panel">
+  <h2>Delete this entry?</h2>
+  <p>This action cannot be undone. Related data may be removed as well.</p>
+  <div class="object-name">{{ object }}</div>
+  <form method="post" data-confirm="Delete “{{ object }}”?">
+    {% csrf_token %}
+    <div class="form-actions" style="margin-top:0;padding-top:0;border-top:0;">
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-ghost" href="{% if cancel_url %}{{ cancel_url }}{% else %}javascript:history.back(){% endif %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

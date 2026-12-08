@@ -1,0 +1,177 @@
+# Preservarr
+
+**Preservarr** es un gestor de ROMs y biblioteca de juegos con la misma filosofía que la familia *arr* (Sonarr, Radarr, Lidarr): una aplicación web autoalojada que centraliza el catálogo, las fuentes, las descargas y el estado de tu colección.
+
+> Este repositorio contiene el **esqueleto funcional** de la aplicación: modelos, CRUD web, API REST, escáner de biblioteca, datos de demostración, tests y despliegue con Docker. Las integraciones reales con indexers y clientes de descarga quedan planteadas como siguientes pasos.
+
+---
+
+## Características
+
+- **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
+- **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
+- **Root folders** y escáner de archivos (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
+- **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
+- **Indexers** (torrent, Usenet, descarga directa) y **clientes de descarga** (qBittorrent, Transmission, SABnzbd…) con cola de descargas.
+- **Historial** de actividad y panel de control con estadísticas.
+- **API REST versionada** (`/api/v1/`) protegida con API keys.
+- **Admin de Django** en `/admin/` para gestión avanzada.
+- Interfaz oscura inspirada en las aplicaciones *arr*.
+- Docker y Docker Compose listos para usar.
+
+## Stack
+
+| Componente | Versión |
+|---|---|
+| Python | 3.11+ (probado con 3.14) |
+| Django | 5.2 |
+| Django REST Framework | 3.15+ |
+| Base de datos | SQLite (por defecto) |
+| Servidor WSGI | Gunicorn + WhiteNoise |
+
+## Estructura del proyecto
+
+```
+preservarr/
+├── apps/
+│   ├── api/              # API REST (serializers, viewsets, router)
+│   ├── core/             # Ajustes de instancia, API keys, dashboard, health
+│   ├── downloadclients/  # Clientes y cola de descargas
+│   ├── games/            # Juegos y metadatos
+│   ├── history/          # Auditoría de actividad
+│   ├── indexers/         # Fuentes de ROMs
+│   ├── library/          # Root folders, archivos y escáner
+│   ├── platforms/        # Consolas y sistemas
+│   └── quality/          # Perfiles de calidad
+├── preservarr/           # Configuración del proyecto Django
+├── templates/            # Plantillas (base, dashboard, CRUD, detalles)
+├── static/               # CSS, JS y favicon
+├── data/                 # SQLite y biblioteca local (ignorado por git)
+├── Dockerfile
+├── docker-compose.yml
+├── Makefile
+├── manage.py
+└── requirements.txt
+```
+
+## Inicio rápido
+
+### 1. Entorno local
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+python manage.py migrate
+python manage.py seed_demo          # datos de ejemplo (opcional)
+python manage.py createsuperuser    # acceso al admin (opcional)
+python manage.py runserver 0.0.0.0:8787
+```
+
+Abre <http://localhost:8787>. El panel es accesible sin login; `/admin/` y la API usan autenticación.
+
+También puedes usar el Makefile:
+
+```bash
+make install
+make migrate
+make seed
+make run
+```
+
+### 2. Docker
+
+```bash
+cp .env.example .env
+# Edita DJANGO_SECRET_KEY antes de exponer la instancia
+docker compose up -d --build
+```
+
+El contenedor aplica las migraciones al arrancar y guarda la base de datos y la biblioteca en `./data`.
+
+## Configuración
+
+La configuración se lee de variables de entorno (ver `.env.example`):
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | clave insegura de desarrollo | Cámbiala en producción |
+| `DJANGO_DEBUG` | `true` | Desactívala en producción |
+| `DJANGO_ALLOWED_HOSTS` | `*` si DEBUG | Hosts permitidos, separados por comas |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | vacío | Orígenes de confianza para CSRF |
+| `PRESERVARR_DATA_DIR` | `./data` | Base de datos y biblioteca |
+| `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Ruta alternativa de SQLite |
+| `PRESERVARR_PORT` | `8787` | Puerto de referencia |
+| `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
+| `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
+| `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
+
+Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
+
+## Escanear la biblioteca
+
+1. Añade una **root folder** en *Library* y asígnala a una plataforma.
+2. Ejecuta el escáner:
+
+```bash
+python manage.py scan_library
+# o solo una carpeta concreta
+python manage.py scan_library --root 3
+# sin calcular CRC32 (más rápido)
+python manage.py scan_library --no-hash
+```
+
+El escáner:
+
+- Recorre la carpeta respetando las extensiones configuradas en la plataforma.
+- Registra cada archivo como `GameFile` con tamaño y CRC32.
+- Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
+- Marca el juego como `Imported` cuando encuentra una coincidencia.
+- Guarda un registro en `LibraryScan` y otro en `History`.
+
+## API REST
+
+Crea una API key:
+
+```bash
+python manage.py create_api_key "Mi script" --user admin
+```
+
+La clave se muestra una sola vez en la salida del comando (también puedes crearla desde `/admin/core/apikey/`).
+
+```bash
+curl -H "X-Api-Key: TU_CLAVE" http://localhost:8787/api/v1/status/
+curl -H "X-Api-Key: TU_CLAVE" http://localhost:8787/api/v1/games/?search=mario
+```
+
+Recursos disponibles en `/api/v1/`:
+
+`platforms`, `games`, `rootfolders`, `files`, `scans`, `qualityprofiles`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
+
+La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=wanted`) y ordenación (`?ordering=title`). Las peticiones requieren una API key válida o una sesión de staff.
+
+## Tests
+
+```bash
+python manage.py test
+```
+
+Cubren dashboard, ajustes, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
+
+## Roadmap
+
+Ideas naturales para continuar el proyecto:
+
+1. **Metadatos**: integración con IGDB, ScreenScraper, TheGamesDB y MobyGames.
+2. **Indexers reales**: implementar clientes Torznab/Newznab y búsqueda en Myrient, Internet Archive, etc.
+3. **Clientes de descarga**: API real de qBittorrent/Transmission/SABnzbd y sincronización de cola.
+4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.
+5. **Tareas en segundo plano**: Celery + Redis para búsquedas, escaneos y refrescos periódicos.
+6. **Notificaciones** y webhooks.
+7. **Autenticación de la interfaz** con usuarios/roles y API keys por usuario.
+8. **Frontend enriquecido**: portadas, filtros avanzados, vistas por plataforma y colecciones.
+
+## Aviso
+
+Preservarr no incluye ni distribuye ROMs. Úsalo únicamente con contenido que tengas derecho a conservar y respeta la legislación de tu país.

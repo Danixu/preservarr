@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: help install migrate seed superuser run test check scan docker-build docker-up docker-down
+.PHONY: help install migrate seed superuser run test check scan sync-dats docker-build docker-up docker-down
 
 help:
 	@echo "Preservarr commands"
@@ -11,6 +11,7 @@ help:
 	@echo "  make run           Run the development server on :8787"
 	@echo "  make test          Run the test suite"
 	@echo "  make scan          Scan all configured root folders"
+	@echo "  make sync-dats     Refresh DAT catalogues for managed platforms"
 	@echo "  make docker-build  Build the Docker image"
 	@echo "  make docker-up     Start the stack with Docker Compose"
 
@@ -39,6 +40,9 @@ check:
 
 scan:
 	$(PYTHON) manage.py scan_library
+
+sync-dats:
+	$(PYTHON) manage.py sync_dats
 
 docker-build:
 	docker compose build

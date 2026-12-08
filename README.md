@@ -14,6 +14,7 @@
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
 - **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma.
+- **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
 - **Escáner de archivos** (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
@@ -123,6 +124,9 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
 | `PRESERVARR_FETCH_COVERS` | `true` | Descargar carátulas desde Libretro thumbnails |
 | `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
+| `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
+| `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
+| `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout en segundos para descargar un DAT |
 | `PRESERVARR_ADMIN_USERNAME` | `admin` | Usuario administrador creado por las migraciones |
 | `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Contraseña inicial; cámbiala en producción |
 | `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Email del administrador inicial |
@@ -234,6 +238,73 @@ así que actualizar una colección completa descarga el índice una sola vez. Si
 la instancia no tiene salida a internet, desactiva la función con
 `PRESERVARR_FETCH_COVERS=false`; los juegos mantienen sus iniciales como
 respaldo.
+
+## Catálogos DAT
+
+Preservarr puede cachear localmente los listados verificados de ROMs (CRC,
+MD5, SHA1, región, serial y relaciones parent/clone). Solo se descargan las
+plataformas que estén marcadas como gestionadas.
+
+### Fuentes legales
+
+- **Libretro Database** (`libretro/libretro-database`, licencia CC BY-SA 4.0):
+  espejo público de los DAT de No-Intro y Redump. Es la fuente automática por
+  defecto y se descarga desde `raw.githubusercontent.com`, sin cuentas ni
+  scraping.
+- **No-Intro DAT-o-MATIC** (<https://datomatic.no-intro.org/>): fuente oficial.
+  Sus paquetes **P/C XML** incluyen `cloneof`/`romof`. La descarga automática
+  masiva no se realiza para respetar sus términos; puedes descargar el P/C XML
+  y ejecutar `import_dat` para incorporarlo.
+- **Redump** (<http://redump.org/dats/>): DAT oficiales de sistemas en disco.
+  También se pueden importar manualmente con `import_dat`.
+- **Retool clone lists**
+  (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): grupos de
+  variantes regionales parent/clone que se descargan junto al DAT y se guardan
+  en `DatGame.variant_group`. Es la base para aplicar 1G1R con prioridad de
+  región.
+
+No se descarga ni distribuye ningún ROM: solo metadatos y hashes.
+
+### Caché y actualizaciones
+
+Los archivos se guardan en `data/dats/<plataforma>.dat` y
+`data/dats/<plataforma>.clones.json`. Cada comprobación usa `ETag` y
+`If-Modified-Since`, de modo que si el listado no ha cambiado el servidor
+responde `304` y no se vuelve a descargar.
+
+```bash
+# comprobar y actualizar solo las plataformas gestionadas
+python manage.py sync_dats
+
+# solo las que llevan más de PRESERVARR_DAT_SYNC_INTERVAL_HOURS sin revisar
+python manage.py sync_dats --due
+
+# una plataforma concreta, forzando la descarga
+python manage.py sync_dats --platform snes --force
+
+# importar un P/C XML oficial descargado a mano
+python manage.py import_dat --platform snes --file "Nintendo - SNES (P/C).xml"
+
+# importar también una lista de clones de Retool
+python manage.py import_dat --platform psx --file "Sony - PlayStation.dat" \
+  --clone-list "Sony - PlayStation (Redump).json"
+```
+
+En Docker, el contenedor arranca un comprobador cada hora que ejecuta
+`sync_dats --due` cuando `PRESERVARR_DAT_SYNC=true`. Fuera de Docker puedes
+usar cron:
+
+```cron
+0 3 * * * cd /ruta/preservarr && .venv/bin/python manage.py sync_dats --due
+```
+
+Los modelos `DatFile` y `DatGame` quedan disponibles para la futura selección
+1G1R: agrupa por `variant_group`, elige la región preferida y conserva una sola
+copia por grupo.
+
+Un DAT importado manualmente se conserva: `sync_dats` no lo sobrescribe salvo
+que se ejecute con `--force`. Así puedes usar un P/C XML oficial con
+`cloneof`/`romof` y seguir actualizando el resto de plataformas automáticamente.
 
 ## API REST
 

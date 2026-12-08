@@ -54,6 +54,13 @@ PRESERVARR_ADMIN_EMAIL = os.environ.get("PRESERVARR_ADMIN_EMAIL", "admin@localho
 PRESERVARR_FETCH_COVERS = env_bool("PRESERVARR_FETCH_COVERS", True)
 PRESERVARR_COVER_TIMEOUT = int(os.environ.get("PRESERVARR_COVER_TIMEOUT", "10"))
 
+# ROM catalogue (DAT) synchronisation. Only managed platforms are fetched.
+PRESERVARR_DAT_SYNC = env_bool("PRESERVARR_DAT_SYNC", True)
+PRESERVARR_DAT_SYNC_INTERVAL_HOURS = int(
+    os.environ.get("PRESERVARR_DAT_SYNC_INTERVAL_HOURS", "24")
+)
+PRESERVARR_DAT_TIMEOUT = int(os.environ.get("PRESERVARR_DAT_TIMEOUT", "60"))
+
 # --- Applications -------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -69,6 +76,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.platforms",
     "apps.games",
+    "apps.dats",
     "apps.library",
     "apps.quality",
     "apps.indexers",

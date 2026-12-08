@@ -1,0 +1,203 @@
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from apps.dats.models import DatFile, DatGame
+from apps.dats.parsers import parse_clone_list, parse_dat
+from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.platforms.models import Platform
+
+TEXT_DAT = """clrmamepro (
+    name "Nintendo - Super Nintendo Entertainment System"
+    description "Test DAT"
+    version "2026.12.08"
+    extensions "sfc"
+)
+
+game (
+    name "Super Mario World (USA)"
+    region "USA"
+    rom ( name "Super Mario World (USA).sfc" size 524288 crc 5A9E3B79 md5 AABB sha1 CCDD )
+)
+
+game (
+    name "Super Mario World (Japan)"
+    cloneof "Super Mario World (USA)"
+    region "Japan"
+    rom ( name "Super Mario World (Japan).sfc" size 524288 crc 11223344 )
+)
+
+game (
+    name "Chrono Trigger (USA)"
+    region "USA"
+    rom ( name "Chrono Trigger (USA).sfc" size 4194304 crc 2D206BF7 )
+)
+"""
+
+XML_DAT = """<?xml version="1.0"?>
+<datafile>
+  <header>
+    <name>Nintendo - Super Nintendo Entertainment System</name>
+    <version>2026.12.08</version>
+  </header>
+  <game name="Super Mario World (USA)" region="USA">
+    <description>Super Mario World (USA)</description>
+    <rom name="Super Mario World (USA).sfc" size="524288" crc="5A9E3B79"/>
+  </game>
+  <game name="Super Mario World (Japan)" cloneof="Super Mario World (USA)">
+    <rom name="Super Mario World (Japan).sfc" size="524288" crc="11223344"/>
+  </game>
+</datafile>
+"""
+
+CLONE_LIST = json.dumps(
+    {
+        "description": {"name": "Nintendo - Super Nintendo Entertainment System"},
+        "variants": [
+            {
+                "group": "Super Mario World",
+                "titles": [
+                    {"searchTerm": "Super Mario World"},
+                    {"searchTerm": "Super Mario World (Japan)"},
+                ],
+            }
+        ],
+    }
+)
+
+
+class DatParserTests(TestCase):
+    def test_parse_text_dat_with_crc_and_cloneof(self):
+        parsed = parse_dat(TEXT_DAT)
+        self.assertEqual(parsed.version, "2026.12.08")
+        self.assertEqual(len(parsed.entries), 3)
+        entry = parsed.entries[0]
+        self.assertEqual(entry.crc, "5A9E3B79")
+        self.assertEqual(entry.region, "USA")
+        clone = parsed.entries[1]
+        self.assertEqual(clone.cloneof, "Super Mario World (USA)")
+
+    def test_parse_xml_pc_dat(self):
+        parsed = parse_dat(XML_DAT)
+        self.assertEqual(len(parsed.entries), 2)
+        self.assertEqual(parsed.entries[0].crc, "5A9E3B79")
+        self.assertEqual(parsed.entries[1].cloneof, "Super Mario World (USA)")
+
+    def test_parse_clone_list(self):
+        mapping = parse_clone_list(CLONE_LIST)
+        self.assertEqual(mapping["super mario world"], "Super Mario World")
+
+
+class DatImportTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.platform = Platform.objects.get(slug="snes")
+        override = override_settings(DATA_DIR=self.tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, name, content):
+        path = Path(self.tmp.name) / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_import_dat_with_clone_list(self):
+        dat_path = self._write("test.dat", TEXT_DAT)
+        clone_path = self._write("clones.json", CLONE_LIST)
+
+        result = import_dat_file(
+            self.platform, dat_path, clone_list_path=clone_path
+        )
+
+        self.assertEqual(result["status"], "imported")
+        self.assertEqual(result["entries"], 3)
+        dat_file = DatFile.objects.get(platform=self.platform)
+        self.assertEqual(dat_file.entry_count, 3)
+        entry = DatGame.objects.get(dat=dat_file, name="Super Mario World (USA)")
+        self.assertEqual(entry.crc, "5A9E3B79")
+        self.assertEqual(entry.variant_group, "Super Mario World")
+
+
+class DatSyncTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.platform = Platform.objects.get(slug="snes")
+        override = override_settings(DATA_DIR=self.tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @patch("apps.dats.sync._request")
+    def test_sync_downloads_and_then_uses_conditional_request(self, request):
+        request.side_effect = [
+            {
+                "content": TEXT_DAT.encode(),
+                "etag": '"dat"',
+                "last_modified": "Wed, 08 Dec 2026 10:00:00 GMT",
+            },
+            {
+                "content": CLONE_LIST.encode(),
+                "etag": '"clone"',
+                "last_modified": "",
+            },
+        ]
+
+        result = sync_platform_dat(self.platform)
+
+        self.assertEqual(result["status"], "updated")
+        self.assertEqual(result["entries"], 3)
+        dat_file = DatFile.objects.get(platform=self.platform)
+        self.assertEqual(dat_file.version, "2026.12.08")
+        self.assertEqual(dat_file.etag, '"dat"')
+        self.assertEqual(dat_file.clone_list_etag, '"clone"')
+        self.assertEqual(DatGame.objects.filter(dat=dat_file).count(), 3)
+
+        request.reset_mock()
+        request.side_effect = None
+        request.return_value = {
+            "content": None,
+            "etag": '"dat"',
+            "last_modified": "Wed, 08 Dec 2026 10:00:00 GMT",
+        }
+        result = sync_platform_dat(self.platform)
+        self.assertEqual(result["status"], "unchanged")
+        self.assertEqual(result["entries"], 3)
+
+    def test_platforms_without_source_are_unsupported(self):
+        platform = Platform.objects.get(slug="switch")
+        DatFile.objects.filter(platform=platform).delete()
+        result = sync_platform_dat(platform)
+        self.assertEqual(result["status"], "unsupported")
+
+    def test_dat_file_records_last_check(self):
+        dat_file = DatFile.objects.create(
+            platform=self.platform,
+            name="Cached",
+            checksum="abc",
+            entry_count=10,
+            checked_at=timezone.now(),
+        )
+        self.assertEqual(dat_file.entry_count, 10)
+        self.assertIsNotNone(dat_file.checked_at)
+
+    @patch("apps.dats.sync._request")
+    def test_manual_import_is_not_overwritten(self, request):
+        DatFile.objects.create(
+            platform=self.platform,
+            name="Official P/C XML",
+            source=DatFile.Source.MANUAL,
+            entry_count=42,
+        )
+        result = sync_platform_dat(self.platform)
+        self.assertEqual(result["status"], "manual")
+        self.assertEqual(result["entries"], 42)
+        request.assert_not_called()

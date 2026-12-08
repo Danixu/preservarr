@@ -1,0 +1,300 @@
+"""Download, cache and parse DAT catalogues for managed platforms."""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import timedelta
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.dats.models import DatFile, DatGame
+from apps.dats.parsers import (
+    ParsedDat,
+    apply_variant_groups,
+    normalize_name,
+    parse_clone_list,
+    parse_dat,
+)
+from apps.dats.sources import source_for
+from apps.platforms.models import Platform
+
+
+def _dat_directory() -> Path:
+    directory = Path(settings.DATA_DIR) / "dats"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def dat_storage_path(platform) -> Path:
+    return _dat_directory() / f"{platform.slug}.dat"
+
+
+def clone_storage_path(platform) -> Path:
+    return _dat_directory() / f"{platform.slug}.clones.json"
+
+
+def _request(url: str, etag: str = "", last_modified: str = ""):
+    headers = {
+        "User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}",
+        "Accept": "application/json, text/plain, */*",
+    }
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+    request = Request(url, headers=headers)
+    try:
+        with urlopen(request, timeout=settings.PRESERVARR_DAT_TIMEOUT) as response:
+            return {
+                "content": response.read(),
+                "etag": response.headers.get("ETag", ""),
+                "last_modified": response.headers.get("Last-Modified", ""),
+            }
+    except HTTPError as exc:
+        if exc.code == 304:
+            return {"content": None, "etag": etag, "last_modified": last_modified}
+        raise
+
+
+def _save_file(path: Path, content: bytes) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_bytes(content)
+    temporary.replace(path)
+
+
+def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
+    entries = [
+        DatGame(
+            dat=dat_file,
+            name=entry.name,
+            rom_name=entry.rom_name,
+            size=entry.size,
+            crc=entry.crc,
+            md5=entry.md5,
+            sha1=entry.sha1,
+            region=entry.region,
+            serial=entry.serial,
+            cloneof=entry.cloneof,
+            romof=entry.romof,
+            variant_group=entry.variant_group,
+        )
+        for entry in parsed.entries
+    ]
+    dat_file.entries.all().delete()
+    DatGame.objects.bulk_create(entries, batch_size=1000)
+
+
+def _load_clone_mapping(platform) -> dict[str, str]:
+    path = clone_storage_path(platform)
+    if not path.exists():
+        return {}
+    try:
+        return parse_clone_list(path.read_bytes())
+    except Exception:
+        return {}
+
+
+def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
+    """Download the optional Retool clone list and save it locally.
+
+    Returns ``True`` when the local clone list changed.
+    """
+    if not source.clone_list:
+        return False
+    try:
+        response = _request(
+            source.clone_list_url,
+            "" if force else dat_file.clone_list_etag,
+        )
+        if response["content"] is None:
+            return False
+        checksum = hashlib.sha256(response["content"]).hexdigest()
+        if checksum == dat_file.clone_list_checksum and clone_storage_path(
+            platform
+        ).exists():
+            dat_file.clone_list_etag = response["etag"] or dat_file.clone_list_etag
+            return False
+        parse_clone_list(response["content"])  # validate before accepting it
+        _save_file(clone_storage_path(platform), response["content"])
+        dat_file.clone_list_etag = response["etag"]
+        dat_file.clone_list_checksum = checksum
+        dat_file.clone_list_updated_at = timezone.now()
+        return True
+    except Exception:
+        # Clone lists are optional; DAT syncing must keep working without them.
+        return False
+
+
+def _apply_clone_groups(dat_file: DatFile) -> None:
+    mapping = _load_clone_mapping(dat_file.platform)
+    if not mapping:
+        return
+    updates = []
+    for entry in dat_file.entries.all():
+        group = mapping.get(normalize_name(entry.name))
+        if group and entry.variant_group != group:
+            entry.variant_group = group
+            updates.append(entry)
+    if updates:
+        DatGame.objects.bulk_update(updates, ["variant_group"], batch_size=1000)
+
+
+def sync_platform_dat(
+    platform,
+    force: bool = False,
+    include_clones: bool = True,
+) -> dict:
+    """Synchronise one platform DAT and return a status dictionary."""
+    result = {
+        "platform": platform.name,
+        "slug": platform.slug,
+        "status": "unsupported",
+        "entries": 0,
+        "error": None,
+    }
+    source = source_for(platform.slug)
+    if not source:
+        return result
+
+    dat_file = DatFile.objects.filter(platform=platform).first()
+    if dat_file is None:
+        dat_file = DatFile(platform=platform)
+    elif dat_file.source == DatFile.Source.MANUAL and not force:
+        # Respect a manually imported P/C XML instead of replacing it.
+        result.update(status="manual", entries=dat_file.entry_count)
+        return result
+
+    try:
+        response = _request(
+            source.dat_url,
+            "" if force else dat_file.etag,
+            "" if force else dat_file.last_modified,
+        )
+    except Exception as exc:
+        result.update(status="error", error=str(exc))
+        return result
+
+    now = timezone.now()
+    if response["content"] is None:
+        if include_clones and _sync_clone_list(platform, dat_file, source, force):
+            _apply_clone_groups(dat_file)
+        dat_file.checked_at = now
+        dat_file.save()
+        result.update(status="unchanged", entries=dat_file.entry_count)
+        return result
+
+    content = response["content"]
+    checksum = hashlib.sha256(content).hexdigest()
+    if checksum == dat_file.checksum and dat_storage_path(platform).exists():
+        dat_file.checked_at = now
+        dat_file.etag = response["etag"] or dat_file.etag
+        dat_file.last_modified = response["last_modified"] or dat_file.last_modified
+        if include_clones and _sync_clone_list(platform, dat_file, source, force):
+            _apply_clone_groups(dat_file)
+        dat_file.save()
+        result.update(status="unchanged", entries=dat_file.entry_count)
+        return result
+
+    try:
+        parsed = parse_dat(content)
+    except Exception as exc:
+        result.update(status="error", error=f"Invalid DAT: {exc}")
+        return result
+
+    if include_clones:
+        _sync_clone_list(platform, dat_file, source, force)
+        apply_variant_groups(parsed.entries, _load_clone_mapping(platform))
+
+    _save_file(dat_storage_path(platform), content)
+
+    with transaction.atomic():
+        dat_file.name = parsed.name or dat_file.name
+        dat_file.version = parsed.version or dat_file.version
+        dat_file.source = source.source
+        dat_file.source_url = source.dat_url
+        dat_file.local_path = str(dat_storage_path(platform))
+        dat_file.etag = response["etag"]
+        dat_file.last_modified = response["last_modified"]
+        dat_file.checksum = checksum
+        dat_file.entry_count = len(parsed.entries)
+        dat_file.checked_at = now
+        dat_file.updated_at = now
+        dat_file.save()
+        _replace_entries(dat_file, parsed)
+
+    result.update(status="updated", entries=len(parsed.entries))
+    return result
+
+
+def import_dat_file(
+    platform,
+    path,
+    source="manual",
+    clone_list_path=None,
+) -> dict:
+    """Import a DAT downloaded manually (for example official P/C XML)."""
+    path = Path(path)
+    content = path.read_bytes()
+    parsed = parse_dat(content)
+    checksum = hashlib.sha256(content).hexdigest()
+
+    dat_file = DatFile.objects.filter(platform=platform).first()
+    if dat_file is None:
+        dat_file = DatFile(platform=platform)
+
+    mapping = {}
+    clone_content = None
+    if clone_list_path:
+        clone_content = Path(clone_list_path).read_bytes()
+        mapping = parse_clone_list(clone_content)
+        apply_variant_groups(parsed.entries, mapping)
+
+    with transaction.atomic():
+        dat_file.name = parsed.name or path.stem
+        dat_file.version = parsed.version
+        dat_file.source = source
+        dat_file.local_path = str(dat_storage_path(platform))
+        dat_file.checksum = checksum
+        dat_file.entry_count = len(parsed.entries)
+        dat_file.checked_at = timezone.now()
+        dat_file.updated_at = timezone.now()
+        if clone_content is not None:
+            dat_file.clone_list_checksum = hashlib.sha256(
+                clone_content
+            ).hexdigest()
+            dat_file.clone_list_updated_at = timezone.now()
+        dat_file.save()
+        _replace_entries(dat_file, parsed)
+
+    _save_file(dat_storage_path(platform), content)
+    if clone_content is not None:
+        _save_file(clone_storage_path(platform), clone_content)
+
+    return {
+        "platform": platform.name,
+        "status": "imported",
+        "entries": len(parsed.entries),
+        "name": parsed.name,
+        "version": parsed.version,
+    }
+
+
+def platforms_due_for_sync():
+    """Managed platforms whose DAT has not been checked recently."""
+    cutoff = timezone.now() - timedelta(
+        hours=settings.PRESERVARR_DAT_SYNC_INTERVAL_HOURS
+    )
+    platforms = Platform.objects.filter(managed=True).order_by("sort_order", "name")
+    due = []
+    for platform in platforms:
+        dat_file = DatFile.objects.filter(platform=platform).first()
+        if dat_file is None or dat_file.checked_at is None:
+            due.append(platform)
+        elif dat_file.checked_at <= cutoff:
+            due.append(platform)
+    return due

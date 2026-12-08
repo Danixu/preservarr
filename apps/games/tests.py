@@ -76,6 +76,31 @@ class GameViewTests(TestCase):
         )
         self.assertContains(response, "data-table")
         self.assertNotContains(response, "game-grid")
+        self.assertEqual(response.cookies["preservarr_games_view"].value, "table")
+
+    def test_platform_catalogue_defaults_to_table(self):
+        response = self.client.get(reverse("games:platform", args=[self.platform.pk]))
+        self.assertEqual(response.context["view_mode"], "table")
+        self.assertContains(response, "data-table")
+
+    def test_platform_catalogue_remembers_poster_view(self):
+        url = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.get(url, {"view": "posters"})
+        self.assertEqual(response.context["view_mode"], "posters")
+        self.assertContains(response, "game-grid")
+
+        other_platform = Platform.objects.create(
+            name="Sega Mega Drive", manufacturer="Sega"
+        )
+        Game.objects.create(
+            title="Sonic the Hedgehog", platform=other_platform
+        )
+        remembered = self.client.get(
+            reverse("games:platform", args=[other_platform.pk])
+        )
+        self.assertEqual(remembered.context["view_mode"], "posters")
+        self.assertContains(remembered, "game-grid")
 
     def test_game_detail(self):
         response = self.client.get(self.game.get_absolute_url())

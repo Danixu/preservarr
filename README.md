@@ -12,7 +12,7 @@
 - **Catálogo por plataforma** con filtros por **All / Owned / Missing / Downloading** y búsqueda dentro de la plataforma.
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
-- **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vistas de posters y tabla.
+- **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
 - **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.

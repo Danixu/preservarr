@@ -26,6 +26,10 @@ from apps.platforms.models import Platform
 # "Missing" groups wanted and missing games, since both mean "not in the library".
 MISSING_STATUSES = (Game.Status.WANTED, Game.Status.MISSING)
 
+# Remember the poster/table choice across platforms and sessions.
+VIEW_COOKIE = "preservarr_games_view"
+VIEW_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
 
 class GamePlatformIndexView(PageMixin, ListView):
     """Games section landing page: browse the catalogue by platform."""
@@ -109,8 +113,22 @@ class PlatformGamesView(PageMixin, ListView):
         return status if status in {"all", "owned", "missing", "downloading"} else "all"
 
     def get_view_mode(self) -> str:
-        view = self.request.GET.get("view", "posters")
-        return view if view in {"posters", "table"} else "posters"
+        view = self.request.GET.get("view")
+        if view not in {"posters", "table"}:
+            view = self.request.COOKIES.get(VIEW_COOKIE, "table")
+        return view if view in {"posters", "table"} else "table"
+
+    def render_to_response(self, context, **response_kwargs):
+        response = super().render_to_response(context, **response_kwargs)
+        view = self.request.GET.get("view")
+        if view in {"posters", "table"}:
+            response.set_cookie(
+                VIEW_COOKIE,
+                view,
+                max_age=VIEW_COOKIE_MAX_AGE,
+                samesite="Lax",
+            )
+        return response
 
     def get_queryset(self):
         queryset = (

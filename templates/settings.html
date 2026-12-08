@@ -13,7 +13,10 @@
     </div>
     <div class="form-section">
       <h3>1G1R region priority</h3>
-      <p>Every managed platform uses this order unless it defines its own override in <em>Edit</em>.</p>
+      <p>Every managed platform uses this order unless it defines its own override in <em>Edit</em>.
+        With <strong>Enforce 1G1R (hard filter)</strong> enabled, only the winning
+        release of each variant group is stored; changing this order rebuilds the
+        stored catalogue immediately.</p>
       {% include "includes/region_priority.html" with selected_regions=selected_regions region_choices=region_choices input_name="regions_order" %}
     </div>
     <div class="form-actions">

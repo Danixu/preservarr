@@ -59,6 +59,47 @@ STATUS_ORDER = {
 }
 
 
+def one_game_one_rom_enabled() -> bool:
+    """Whether stored games should be hard-filtered by 1G1R."""
+    from apps.core.models import AppSetting
+
+    return bool(AppSetting.get_solo().one_game_one_rom_enabled)
+
+
+def apply_one_game_one_rom(platform) -> int:
+    """Delete stored games that the hard 1G1R filter would not keep.
+
+    Games with files on disk are never removed: losing the catalogue entry
+    would orphan an owned ROM. Returns the number of deleted games.
+    """
+    if not one_game_one_rom_enabled():
+        return 0
+    priority = effective_region_priority(platform)
+    if not priority:
+        return 0
+    keep = one_game_one_rom_ids(platform, priority)
+    if keep is None:
+        return 0
+
+    from apps.games.covers import delete_cover_file
+    from apps.games.models import Game
+
+    removable = (
+        Game.objects.filter(platform=platform)
+        .exclude(pk__in=keep)
+        .exclude(files__isnull=False)
+    )
+    cover_paths = [
+        path
+        for path in removable.values_list("cover_path", flat=True)
+        if path
+    ]
+    removed, _details = removable.delete()
+    for path in cover_paths:
+        delete_cover_file(path)
+    return removed
+
+
 def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     """Return the Game IDs kept by 1G1R, or ``None`` when it is disabled."""
     priority = normalize_region_priority(priority)

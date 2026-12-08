@@ -388,8 +388,9 @@ class GameCoverViewTests(TestCase):
         self.assertRedirects(response, self.game.get_absolute_url())
         fetch_cover.assert_called_once_with(self.game, force=True)
 
-    def test_one_game_one_rom_uses_global_region_order(self):
+    def test_one_game_one_rom_prunes_stored_games(self):
         from apps.core.models import AppSetting
+        from apps.games.regions import apply_one_game_one_rom
 
         app_settings = AppSetting.get_solo()
         app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
@@ -406,19 +407,22 @@ class GameCoverViewTests(TestCase):
                 variant_group="Same Game",
             )
 
-        url = reverse("games:platform", args=[self.platform.pk])
-        response = self.client.get(url)
-        self.assertContains(response, "Same Game (Spain)")
-        self.assertNotContains(response, "Same Game (Europe)")
-        self.assertNotContains(response, "Same Game (USA)")
+        removed = apply_one_game_one_rom(self.platform)
 
-        response = self.client.get(url, {"variants": "all"})
-        self.assertContains(response, "Same Game (Spain)")
-        self.assertContains(response, "Same Game (Europe)")
-        self.assertContains(response, "Same Game (USA)")
+        # self.game uses the World region, which is outside the priority list.
+        self.assertEqual(removed, 3)
+        self.assertEqual(
+            list(
+                Game.objects.filter(platform=self.platform).values_list(
+                    "title", flat=True
+                )
+            ),
+            ["Same Game (Spain)"],
+        )
 
-    def test_platform_region_override(self):
+    def test_platform_region_override_prunes_stored_games(self):
         from apps.core.models import AppSetting
+        from apps.games.regions import apply_one_game_one_rom
 
         app_settings = AppSetting.get_solo()
         app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
@@ -443,12 +447,71 @@ class GameCoverViewTests(TestCase):
                 variant_group="Override Game",
             )
 
+        apply_one_game_one_rom(self.platform)
+
+        self.assertEqual(
+            list(
+                Game.objects.filter(platform=self.platform).values_list(
+                    "title", flat=True
+                )
+            ),
+            ["Override Game (USA)"],
+        )
+
+    def test_games_with_files_are_never_pruned(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import apply_one_game_one_rom
+        from apps.library.models import GameFile, RootFolder
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_regions = ["spain"]
+        app_settings.save(update_fields=["one_game_one_rom_regions"])
+        owned = Game.objects.create(
+            title="Owned Game (USA)",
+            platform=self.platform,
+            variant_group="Owned Game",
+        )
+        root = RootFolder.objects.create(path="/tmp/preservarr-roots")
+        GameFile.objects.create(
+            root=root,
+            game=owned,
+            relative_path="Owned Game (USA).sfc",
+            file_name="Owned Game (USA).sfc",
+        )
+        Game.objects.create(
+            title="Owned Game (Spain)",
+            platform=self.platform,
+            region=Game.Region.SPAIN,
+            variant_group="Owned Game",
+        )
+
+        removed = apply_one_game_one_rom(self.platform)
+
+        self.assertEqual(removed, 1)  # only the World demo game
+        self.assertTrue(Game.objects.filter(pk=owned.pk).exists())
+
+    def test_disabling_hard_filter_keeps_every_game(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import apply_one_game_one_rom
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = False
+        app_settings.save(update_fields=["one_game_one_rom_enabled"])
+        Game.objects.create(
+            title="Same Game (Europe)",
+            platform=self.platform,
+            variant_group="Same Game",
+        )
+
+        self.assertEqual(apply_one_game_one_rom(self.platform), 0)
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
+
+    def test_release_selector_is_gone(self):
         response = self.client.get(
             reverse("games:platform", args=[self.platform.pk])
         )
-        self.assertContains(response, "Override Game (USA)")
-        self.assertNotContains(response, "Override Game (Spain)")
-        self.assertNotContains(response, "Override Game (Europe)")
+        self.assertNotContains(response, "All releases")
+        self.assertNotContains(response, "variants=all")
 
 
 @override_settings(PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=False)

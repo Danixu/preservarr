@@ -11,6 +11,11 @@ from django.utils.text import slugify
 
 from apps.games.covers import normalize_cover_title
 from apps.games.models import Game
+from apps.games.regions import (
+    apply_one_game_one_rom,
+    effective_region_priority,
+    one_game_one_rom_enabled,
+)
 
 REGION_MAP = {
     "usa": Game.Region.USA,
@@ -56,27 +61,78 @@ def _unique_slug(title: str, used: set[str]) -> str:
     return slug
 
 
+def _selected_dat_entry_names(entries, priority) -> set[str]:
+    """Entry names that win 1G1R for their variant group.
+
+    Only one entry per normalised title is kept, even when the DAT puts the
+    regional variants in different clone groups (or in none at all).
+    """
+    best: dict[str, tuple] = {}
+    for entry in entries:
+        region = map_region(entry.region)
+        if region not in priority:
+            continue
+        normalized = normalize_cover_title(entry.name)
+        group = entry.variant_group or (
+            f"title:{normalized}" if normalized else entry.name
+        )
+        rank = priority.index(region)
+        key = (rank, _sort_title(entry.name), entry.name)
+        current = best.get(group)
+        if current is None or key < current[0]:
+            best[group] = (key, entry.name, normalized)
+
+    winners: dict[str, tuple] = {}
+    for key, name, normalized in best.values():
+        current = winners.get(normalized)
+        if current is None or key < current[0]:
+            winners[normalized] = (key, name)
+    return {value[1] for value in winners.values()}
+
+
 def sync_games_from_dat(platform, dat_file=None) -> dict:
-    """Create missing Game rows for the platform's DAT entries."""
+    """Create missing Game rows for the platform's DAT entries.
+
+    When the hard 1G1R filter is enabled only the winning release of each
+    variant group is stored, and games that stopped matching the filter are
+    removed from the database.
+    """
     if dat_file is None:
         dat_file = getattr(platform, "dat_file", None)
     if dat_file is None:
-        return {"created": 0, "dat_entries": 0}
+        return {"created": 0, "dat_entries": 0, "removed": 0}
 
-    existing_by_title: dict[str, list[Game]] = {}
+    priority = (
+        effective_region_priority(platform)
+        if one_game_one_rom_enabled()
+        else []
+    )
+    entries = list(dat_file.entries.all().order_by("pk"))
+    selected_names = (
+        _selected_dat_entry_names(entries, priority) if priority else None
+    )
+
+    existing_by_title: dict[tuple[str, str], list[Game]] = {}
     for game in Game.objects.filter(platform=platform):
-        key = normalize_cover_title(game.title)
+        key = (normalize_cover_title(game.title), game.region)
         existing_by_title.setdefault(key, []).append(game)
     used_slugs = set(Game.objects.values_list("slug", flat=True))
+
+    # Pair selected entries first so an out-of-priority regional variant does
+    # not consume the stored game that the filter wants to keep.
+    if selected_names is not None:
+        entries = [
+            entry for entry in entries if entry.name in selected_names
+        ] + [entry for entry in entries if entry.name not in selected_names]
 
     seen: set[str] = set()
     to_create = []
     to_update = []
-    for entry in dat_file.entries.all().order_by("pk"):
+    for entry in entries:
         if entry.name in seen:
             continue
         seen.add(entry.name)
-        key = normalize_cover_title(entry.name)
+        key = (normalize_cover_title(entry.name), map_region(entry.region))
         matches = existing_by_title.get(key)
         if matches:
             # Pair the DAT entry with an existing game (for example a demo
@@ -86,6 +142,8 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
             if entry.variant_group and game.variant_group != entry.variant_group:
                 game.variant_group = entry.variant_group
                 to_update.append(game)
+            continue
+        if selected_names is not None and entry.name not in selected_names:
             continue
         to_create.append(
             Game(
@@ -108,4 +166,35 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         Game.objects.bulk_create(to_create, batch_size=1000)
     if to_update:
         Game.objects.bulk_update(to_update, ["variant_group"], batch_size=1000)
-    return {"created": len(to_create), "dat_entries": len(seen)}
+
+    removed = apply_one_game_one_rom(platform) if priority else 0
+    return {
+        "created": len(to_create),
+        "dat_entries": len(seen),
+        "removed": removed,
+    }
+
+
+def reapply_one_game_one_rom(platform) -> dict:
+    """Recompute the stored catalogue for a platform from its cached DAT."""
+    dat_file = getattr(platform, "dat_file", None)
+    if dat_file is None:
+        return {
+            "created": 0,
+            "dat_entries": 0,
+            "removed": apply_one_game_one_rom(platform),
+        }
+    return sync_games_from_dat(platform, dat_file)
+
+
+def reapply_all_one_game_one_rom() -> dict:
+    """Reapply 1G1R to every managed platform with a cached DAT."""
+    from apps.platforms.models import Platform
+
+    totals = {"created": 0, "removed": 0, "platforms": 0}
+    for platform in Platform.objects.filter(managed=True):
+        result = reapply_one_game_one_rom(platform)
+        totals["created"] += result.get("created", 0)
+        totals["removed"] += result.get("removed", 0)
+        totals["platforms"] += 1
+    return totals

@@ -106,10 +106,31 @@ class SettingsView(PageMixin, UpdateView):
         return AppSetting.get_solo()
 
     def form_valid(self, form):
+        old_regions = list(
+            normalize_region_priority(self.object.one_game_one_rom_regions)
+        )
+        old_enabled = self.object.one_game_one_rom_enabled
         response = super().form_valid(form)
         from apps.library.services import sync_platform_roots
 
         sync_platform_roots()
+
+        new_regions = list(
+            normalize_region_priority(self.object.one_game_one_rom_regions)
+        )
+        if (
+            old_enabled != self.object.one_game_one_rom_enabled
+            or old_regions != new_regions
+        ):
+            from apps.dats.game_sync import reapply_all_one_game_one_rom
+
+            totals = reapply_all_one_game_one_rom()
+            messages.info(
+                self.request,
+                f"1G1R catalogue updated: {totals['created']} added, "
+                f"{totals['removed']} removed.",
+            )
+
         messages.success(self.request, "Settings saved.")
         return response
 

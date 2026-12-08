@@ -68,4 +68,5 @@ class AppSettingForm(StyledModelForm):
             "rename_files",
             "unmonitor_deleted",
             "delete_empty_folders",
+            "one_game_one_rom_enabled",
         ]

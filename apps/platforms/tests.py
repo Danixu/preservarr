@@ -157,6 +157,25 @@ class PlatformCatalogTests(TestCase):
         response = self.client.get(reverse("platforms:sync_dats"))
         self.assertEqual(response.status_code, 405)
 
+    @patch("apps.dats.game_sync.reapply_one_game_one_rom")
+    def test_platform_edit_rebuilds_stored_catalogue(self, reapply):
+        reapply.return_value = {"created": 0, "removed": 0}
+        platform = Platform.objects.get(slug="snes")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "snes",
+                "extensions": ".sfc,.smc",
+                "monitored": "on",
+                "regions_order": "usa,europe",
+            },
+        )
+
+        reapply.assert_called_once()
+
     def test_platform_region_override_is_saved(self):
         platform = Platform.objects.get(slug="snes")
         platform.managed = True

@@ -174,6 +174,15 @@ class PlatformUpdateView(PreservarrUpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         ensure_platform_root(self.object)
+        from apps.dats.game_sync import reapply_one_game_one_rom
+
+        result = reapply_one_game_one_rom(self.object)
+        if result.get("created") or result.get("removed"):
+            messages.info(
+                self.request,
+                f"1G1R catalogue updated: {result.get('created', 0)} added, "
+                f"{result.get('removed', 0)} removed.",
+            )
         return response
 
 

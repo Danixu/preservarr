@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -93,6 +95,25 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
             AppSetting.get_solo().one_game_one_rom_regions,
             ["spain", "europe", "usa"],
         )
+
+    @patch("apps.dats.game_sync.reapply_all_one_game_one_rom")
+    def test_region_change_rebuilds_stored_catalogue(self, reapply):
+        reapply.return_value = {"created": 1, "removed": 2, "platforms": 1}
+
+        self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "regions_order": "japan,usa",
+            },
+        )
+
+        reapply.assert_called_once()
 
 
 class NotificationTests(AuthenticatedTestCase):

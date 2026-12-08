@@ -125,12 +125,19 @@ class DatImportTests(TestCase):
         entry = DatGame.objects.get(dat=dat_file, name="Super Mario World (USA)")
         self.assertEqual(entry.crc, "5A9E3B79")
         self.assertEqual(entry.variant_group, "Super Mario World")
-        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
+        # 1G1R is a hard filter: only the USA release of Mario World is stored.
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
         self.assertTrue(
             Game.objects.filter(
                 platform=self.platform,
                 title="Super Mario World (USA)",
                 status=Game.Status.MISSING,
+            ).exists()
+        )
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform,
+                title="Super Mario World (Japan)",
             ).exists()
         )
 
@@ -148,7 +155,7 @@ class DatImportTests(TestCase):
         self.assertEqual(result["created"], 0)
         game.refresh_from_db()
         self.assertEqual(game.status, Game.Status.IMPORTED)
-        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
 
 
     def test_new_games_follow_platform_monitoring_policy(self):
@@ -161,11 +168,84 @@ class DatImportTests(TestCase):
         import_dat_file(self.platform, dat_path)
 
         games = Game.objects.filter(platform=self.platform)
-        self.assertEqual(games.count(), 3)
+        self.assertEqual(games.count(), 2)
         self.assertFalse(games.filter(monitored=True).exists())
         self.assertEqual(
-            games.filter(status=Game.Status.WANTED).count(), 3
+            games.filter(status=Game.Status.WANTED).count(), 2
         )
+
+    def test_changing_priority_updates_stored_games(self):
+        from apps.core.models import AppSetting
+
+        dat_path = self._write("test.dat", TEXT_DAT)
+        clone_path = self._write("clones.json", CLONE_LIST)
+        import_dat_file(
+            self.platform, dat_path, clone_list_path=clone_path
+        )
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, title="Super Mario World (Japan)"
+            ).exists()
+        )
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_regions = [
+            "japan",
+            "usa",
+            "europe",
+            "world",
+        ]
+        settings.save(update_fields=["one_game_one_rom_regions"])
+
+        result = sync_games_from_dat(self.platform)
+
+        self.assertGreaterEqual(result["removed"], 1)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform, title="Super Mario World (Japan)"
+            ).exists()
+        )
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, title="Super Mario World (USA)"
+            ).exists()
+        )
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform, title="Chrono Trigger (USA)"
+            ).exists()
+        )
+
+    def test_reapplying_filter_is_idempotent(self):
+        dat_path = self._write("test.dat", TEXT_DAT)
+        clone_path = self._write("clones.json", CLONE_LIST)
+        import_dat_file(
+            self.platform, dat_path, clone_list_path=clone_path
+        )
+
+        result = sync_games_from_dat(self.platform)
+
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["removed"], 0)
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
+
+    def test_disabling_filter_restores_full_catalogue(self):
+        from apps.core.models import AppSetting
+
+        dat_path = self._write("test.dat", TEXT_DAT)
+        clone_path = self._write("clones.json", CLONE_LIST)
+        import_dat_file(
+            self.platform, dat_path, clone_list_path=clone_path
+        )
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = False
+        settings.save(update_fields=["one_game_one_rom_enabled"])
+
+        sync_games_from_dat(self.platform)
+
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
 
 
 class DatSyncTests(TestCase):

@@ -13,7 +13,7 @@
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
-- **1G1R global y por plataforma**: prioridad de regiones configurable arrastrando y soltando, con override por plataforma.
+- **1G1R como filtro duro**: solo se guarda una variante por juego según la prioridad de regiones (global o por plataforma); al cambiarla, el catálogo se recalcula automáticamente.
 - **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si buscarlos; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
@@ -173,8 +173,15 @@ usan esa lista global por defecto.
 En el **Edit** de cada plataforma se puede desmarcar
 **Use global 1G1R regions** y definir un orden propio para esa plataforma.
 
-En el listado de una plataforma, el selector **1G1R / All releases** permite
-ver una sola variante por grupo parent/clone (según la prioridad configurada) o
+1G1R es un **filtro duro**: cuando está activo, la base de datos solo guarda
+la variante ganadora de cada grupo parent/clone según la prioridad configurada;
+no se almacenan todas las variantes. Al cambiar la prioridad de regiones
+(global o de una plataforma), el catálogo se recalcula: se añaden las variantes
+que ahora ganan y se eliminan las que dejan de superar el filtro. Los juegos
+que tienen archivos en disco nunca se eliminan.
+
+El filtro se activa o desactiva con **Enforce 1G1R (hard filter)** en
+**Settings**. Al desactivarlo, la siguiente sincronización vuelve a guardar
 todas las variantes del DAT. La agrupación usa `variant_group` de Retool y, como
 respaldo, el título normalizado.
 
@@ -292,6 +299,8 @@ python manage.py update_covers --all
 python manage.py localize_covers
 # recomprimir las carátulas locales existentes a WebP
 python manage.py optimize_covers
+# recalcular el catálogo guardado según el filtro 1G1R actual
+python manage.py apply_one_game_one_rom
 ```
 
 El botón de una plataforma solo modifica los juegos de esa plataforma y no

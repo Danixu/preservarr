@@ -64,6 +64,14 @@ class AppSetting(models.Model):
         default=True,
         help_text="Remove empty platform folders after a library scan.",
     )
+    one_game_one_rom_enabled = models.BooleanField(
+        default=True,
+        verbose_name="Enforce 1G1R (hard filter)",
+        help_text=(
+            "Store only one release per game variant group. Disable it to "
+            "keep every regional variant in the database."
+        ),
+    )
     one_game_one_rom_regions = models.JSONField(
         default=default_region_priority,
         blank=True,

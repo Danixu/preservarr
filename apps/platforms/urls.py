@@ -7,6 +7,11 @@ app_name = "platforms"
 urlpatterns = [
     path("", views.PlatformListView.as_view(), name="list"),
     path("catalog/", views.PlatformCatalogView.as_view(), name="catalog"),
+    path(
+        "sync-dats/",
+        views.PlatformDatSyncView.as_view(),
+        name="sync_dats",
+    ),
     path("<int:pk>/", views.PlatformDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.PlatformUpdateView.as_view(), name="edit"),
     path(

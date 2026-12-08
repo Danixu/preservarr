@@ -133,7 +133,7 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 405)
 
 
-@override_settings(PRESERVARR_FETCH_COVERS=True)
+@override_settings(PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=False)
 class CoverServiceTests(TestCase):
     def setUp(self):
         covers._index_cache.clear()
@@ -221,3 +221,85 @@ class CoverServiceTests(TestCase):
         self.assertEqual(
             match, "Legend of Zelda, The - Ocarina of Time (USA).png"
         )
+
+    @override_settings(
+        PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=True
+    )
+    @patch("apps.games.covers.probe_cover_url")
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=(
+            "Super Mario World (USA) (Demo).png",
+            "Super Mario World (USA).png",
+        ),
+    )
+    def test_fetch_skips_broken_image(self, fetch_index, probe):
+        probe.side_effect = lambda url: False if "Demo" in url else True
+        self.assertTrue(covers.fetch_cover_for_game(self.game))
+        self.game.refresh_from_db()
+        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)
+
+
+class GameCoverViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="cover-tester", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+
+    @patch("apps.games.views.fetch_cover_for_game")
+    def test_game_cover_button(self, fetch_cover):
+        fetch_cover.return_value = True
+        response = self.client.post(
+            reverse("games:cover", args=[self.game.pk]), {"force": "0"}
+        )
+        self.assertRedirects(response, self.game.get_absolute_url())
+        fetch_cover.assert_called_once_with(self.game, force=False)
+
+    @patch("apps.games.views.fetch_cover_for_game")
+    def test_force_cover_button(self, fetch_cover):
+        fetch_cover.return_value = True
+        response = self.client.post(
+            reverse("games:cover", args=[self.game.pk]), {"force": "1"}
+        )
+        self.assertRedirects(response, self.game.get_absolute_url())
+        fetch_cover.assert_called_once_with(self.game, force=True)
+
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=("Super Mario World (USA).png",),
+    )
+    def test_update_platform_covers_is_scoped_to_platform(self, fetch_index):
+        other_platform = Platform.objects.get(slug="nes")
+        other_game = Game.objects.create(
+            title="Super Mario Bros.", platform=other_platform
+        )
+
+        covers.update_platform_covers(self.platform)
+
+        other_game.refresh_from_db()
+        self.assertEqual(other_game.cover_url, "")
+
+    @override_settings(
+        PRESERVARR_FETCH_COVERS=True, PRESERVARR_VALIDATE_COVERS=True
+    )
+    @patch("apps.games.covers.probe_cover_url", side_effect=[False, True])
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=("Super Mario World (USA).png",),
+    )
+    def test_update_repairs_broken_cover(self, fetch_index, probe):
+        self.game.cover_url = "https://example.com/broken.png"
+        self.game.save(update_fields=["cover_url"])
+
+        result = covers.update_platform_covers(
+            self.platform, only_missing=False
+        )
+
+        self.game.refresh_from_db()
+        self.assertEqual(result["repaired"], 1)
+        self.assertIn("Super%20Mario%20World%20%28USA%29.png", self.game.cover_url)

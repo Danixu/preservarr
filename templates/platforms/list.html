@@ -2,6 +2,13 @@
 {% load preservarr %}
 
 {% block page_actions %}
+  <form method="post" action="{% url 'platforms:sync_dats' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+    <button class="btn btn-ghost" type="submit" title="Refresh DAT catalogues for managed platforms">
+      {% include "includes/icon.html" with name="scans" %}Update DATs
+    </button>
+  </form>
   <a class="btn btn-primary" href="{{ catalog_url }}">
     {% include "includes/icon.html" with name="platforms" %}
     Platform catalog

@@ -14,6 +14,8 @@ import json
 import re
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -134,15 +136,14 @@ def _token_set(value: str) -> set[str]:
     return {token for token in value.split() if token not in STOPWORDS}
 
 
-def _match_filename(title: str, region: str, filenames) -> str | None:
-    """Pick the best boxart filename for a title/region pair."""
+def _rank_candidates(title: str, region: str, filenames, limit: int = 4):
+    """Return the best boxart filenames for a title/region pair."""
     title_norm = normalize_cover_title(title)
     if not title_norm:
-        return None
+        return []
     title_tokens = _token_set(title_norm)
 
-    best_name = None
-    best_score = -1.0
+    ranked: list[tuple[float, str]] = []
     for filename in filenames:
         stem = filename.rsplit(".", 1)[0]
         candidate = normalize_cover_title(stem)
@@ -171,12 +172,15 @@ def _match_filename(title: str, region: str, filenames) -> str | None:
         score -= max(len(candidate) - len(title_norm), 0) * 0.05
         score -= stem.count("(") * 1.5
         score -= len(stem) * 0.01
-        if score > best_score or (
-            score == best_score and best_name and filename < best_name
-        ):
-            best_score = score
-            best_name = filename
-    return best_name
+        ranked.append((score, filename))
+
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    return [filename for _, filename in ranked[:limit]]
+
+
+def _match_filename(title: str, region: str, filenames) -> str | None:
+    candidates = _rank_candidates(title, region, filenames, limit=1)
+    return candidates[0] if candidates else None
 
 
 def _request_json(url: str):
@@ -215,8 +219,10 @@ def _fetch_index(repo: str) -> tuple[str, ...]:
     names = []
     for item in payload.get("tree", []):
         path = item.get("path", "")
-        if item.get("type") == "blob" and path.lower().endswith(
-            (".png", ".jpg", ".jpeg")
+        if (
+            item.get("type") == "blob"
+            and item.get("mode") != "120000"  # skip git symlink pointers
+            and path.lower().endswith((".png", ".jpg", ".jpeg"))
         ):
             names.append(path)
     return tuple(names)
@@ -236,42 +242,106 @@ def _cover_url(repo: str, filename: str) -> str:
     return RAW_BOXART_URL.format(repo=repo, name=quote(filename))
 
 
-def resolve_cover_url(game: Game, index=None) -> str | None:
+def probe_cover_url(url: str) -> bool | None:
+    """Check whether a cover URL serves a real image.
+
+    Returns ``True`` for a valid image, ``False`` for a broken/symlink pointer
+    and ``None`` when the network cannot be reached (unknown, keep the URL).
+    """
+    if not url:
+        return False
+    request = Request(
+        url,
+        method="HEAD",
+        headers={"User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}"},
+    )
+    try:
+        with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
+            content_type = response.headers.get_content_type()
+            length = response.headers.get("Content-Length")
+            if content_type.startswith("image/"):
+                return True if not length or int(length) > 1024 else False
+            if content_type in {"text/plain", "text/html"}:
+                return False
+            return None
+    except HTTPError as exc:
+        if exc.code in {404, 410}:
+            return False
+        return None
+    except Exception:
+        return None
+
+
+def _valid_cover_url(repo: str, filename: str) -> str | None:
+    url = _cover_url(repo, filename)
+    status = probe_cover_url(url) if settings.PRESERVARR_VALIDATE_COVERS else True
+    return url if status is not False else None
+
+
+def resolve_cover_url(game: Game, index=None, validate: bool = False) -> str | None:
     """Return the cover URL for a game without touching the database."""
     repo = LIBRETRO_REPOS.get(game.platform.slug)
     if not repo:
         return None
     filenames = index if index is not None else _cached_index(repo)
-    filename = _match_filename(game.title, game.get_region_display(), filenames)
-    if not filename:
+    candidates = _rank_candidates(
+        game.title, game.get_region_display(), filenames
+    )
+    if not candidates:
         return None
-    return _cover_url(repo, filename)
+    if not validate:
+        return _cover_url(repo, candidates[0])
+    for filename in candidates:
+        url = _valid_cover_url(repo, filename)
+        if url:
+            return url
+    return None
 
 
 def fetch_cover_for_game(game: Game, force: bool = False) -> bool:
     """Fill ``game.cover_url`` when missing. Safe to call anywhere."""
     if not settings.PRESERVARR_FETCH_COVERS:
         return False
-    if game.cover_url and not force:
+    original = game.cover_url
+    if original and not force:
         return False
+
+    cleared = False
+    if force and original and settings.PRESERVARR_VALIDATE_COVERS:
+        if probe_cover_url(original) is False:
+            game.cover_url = ""
+            cleared = True
+
     try:
-        url = resolve_cover_url(game)
+        url = resolve_cover_url(game, validate=settings.PRESERVARR_VALIDATE_COVERS)
     except Exception:
-        return False
+        url = None
     if not url:
+        if cleared:
+            game.save(update_fields=["cover_url", "updated_at"])
         return False
     game.cover_url = url
     game.save(update_fields=["cover_url", "updated_at"])
     return True
 
 
-def update_platform_covers(platform, only_missing: bool = True) -> dict:
-    """Fill covers for a whole platform, downloading its index only once.
+def update_platform_covers(
+    platform,
+    only_missing: bool = True,
+    verify_existing: bool = True,
+) -> dict:
+    """Fill missing covers and repair broken ones for a single platform.
 
-    Returns counters plus an ``error`` key: ``unsupported`` when the platform
-    has no Libretro collection, or the exception message on network failure.
+    The Libretro index is downloaded only once. Existing URLs are probed in
+    parallel; broken ones are cleared and matched again.
     """
-    result = {"checked": 0, "updated": 0, "error": None}
+    result = {
+        "checked": 0,
+        "updated": 0,
+        "repaired": 0,
+        "broken": 0,
+        "error": None,
+    }
     if not settings.PRESERVARR_FETCH_COVERS:
         result["error"] = "disabled"
         return result
@@ -281,10 +351,10 @@ def update_platform_covers(platform, only_missing: bool = True) -> dict:
         result["error"] = "unsupported"
         return result
 
-    games = Game.objects.filter(platform=platform)
+    games = list(Game.objects.filter(platform=platform))
     if only_missing:
-        games = games.filter(cover_url="")
-    games = list(games)
+        games = [game for game in games if not game.cover_url]
+        verify_existing = False
     result["checked"] = len(games)
     if not games:
         return result
@@ -295,17 +365,54 @@ def update_platform_covers(platform, only_missing: bool = True) -> dict:
         result["error"] = str(exc)
         return result
 
+    broken_games = []
+    if verify_existing and settings.PRESERVARR_VALIDATE_COVERS:
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            statuses = dict(
+                zip(
+                    [game.pk for game in games if game.cover_url],
+                    executor.map(
+                        probe_cover_url,
+                        [game.cover_url for game in games if game.cover_url],
+                    ),
+                )
+            )
+        for game in games:
+            if game.cover_url and statuses.get(game.pk) is False:
+                game.cover_url = ""
+                broken_games.append(game)
+
+    targets = [game for game in games if not game.cover_url]
+
+    def choose_cover(game):
+        candidates = _rank_candidates(
+            game.title, game.get_region_display(), index
+        )
+        for filename in candidates:
+            url = _valid_cover_url(repo, filename)
+            if url:
+                return game, url
+        return game, None
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        selected = list(executor.map(choose_cover, targets))
+
     changed = []
     now = timezone.now()
-    for game in games:
-        filename = _match_filename(game.title, game.get_region_display(), index)
-        if not filename:
-            continue
-        game.cover_url = _cover_url(repo, filename)
-        game.updated_at = now
-        changed.append(game)
+    broken_ids = {game.pk for game in broken_games}
+    for game, url in selected:
+        if url:
+            game.cover_url = url
+            game.updated_at = now
+            changed.append(game)
+            if game.pk in broken_ids:
+                result["repaired"] += 1
+        elif game.pk in broken_ids:
+            game.updated_at = now
+            changed.append(game)
+            result["broken"] += 1
 
     if changed:
         Game.objects.bulk_update(changed, ["cover_url", "updated_at"])
-    result["updated"] = len(changed)
+    result["updated"] = sum(1 for _, url in selected if url)
     return result

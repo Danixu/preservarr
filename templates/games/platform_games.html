@@ -51,7 +51,7 @@
   <a class="game-card" href="{{ game.get_absolute_url }}">
     <div class="game-cover">
       {% if game.cover_url %}
-        <img src="{{ game.cover_url }}" alt="{{ game.title }} cover" loading="lazy">
+        <img src="{{ game.cover_url }}" alt="{{ game.title }} cover" loading="lazy" onerror="this.style.display='none'">
       {% else %}
         <span class="cover-initials">{{ game.title|slice:":2" }}</span>
       {% endif %}

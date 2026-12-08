@@ -3,6 +3,15 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
+  <form method="post" action="{% url 'games:cover' object.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" name="force" value="0">
+      {% include "includes/icon.html" with name="scans" %}Update cover
+    </button>
+    <button class="btn btn-ghost" type="submit" name="force" value="1" title="Ignore the current URL and search again">
+      Force cover
+    </button>
+  </form>
   <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}">Edit</a>
   <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
 {% endblock %}
@@ -11,7 +20,7 @@
 <section class="panel game-hero">
   <div class="cover">
     {% if object.cover_url %}
-      <img src="{{ object.cover_url }}" alt="{{ object.title }} cover">
+      <img src="{{ object.cover_url }}" alt="{{ object.title }} cover" onerror="this.style.display='none'">
     {% else %}
       {% include "includes/icon.html" with name="gamepad" %}
     {% endif %}

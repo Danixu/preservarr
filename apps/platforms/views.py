@@ -7,6 +7,7 @@ from django.views import View
 from django.views.generic import DetailView, ListView
 
 from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
+from apps.dats.sync import sync_platform_dat
 from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.forms import PlatformForm
 from apps.platforms.models import Platform
@@ -132,6 +133,43 @@ class PlatformUpdateView(PreservarrUpdateView):
         response = super().form_valid(form)
         ensure_platform_root(self.object)
         return response
+
+
+class PlatformDatSyncView(View):
+    """Refresh the cached DAT catalogues for all managed platforms."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        platforms = Platform.objects.filter(managed=True).order_by(
+            "sort_order", "name"
+        )
+        counts = {"updated": 0, "unchanged": 0, "unsupported": 0, "error": 0, "manual": 0}
+        for platform in platforms:
+            result = sync_platform_dat(platform)
+            status = result["status"]
+            counts[status] = counts.get(status, 0) + 1
+
+        if counts["error"]:
+            messages.error(
+                request,
+                f"DAT sync finished with {counts['error']} error(s): "
+                f"{counts['updated']} updated, {counts['unchanged']} unchanged.",
+            )
+        else:
+            messages.success(
+                request,
+                f"DAT sync finished: {counts['updated']} updated, "
+                f"{counts['unchanged']} unchanged, "
+                f"{counts['unsupported']} without source.",
+            )
+
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(target)
+        return redirect("platforms:list")
 
 
 class PlatformToggleView(View):

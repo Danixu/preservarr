@@ -195,6 +195,42 @@ class GameDetailView(PageMixin, DetailView):
         return context
 
 
+class GameCoverUpdateView(View):
+    """Download or force-refresh the cover of a single game."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        game = get_object_or_404(Game, pk=pk)
+        force = request.POST.get("force") == "1"
+        had_cover = bool(game.cover_url)
+        updated = fetch_cover_for_game(game, force=force)
+
+        if updated:
+            messages.success(
+                request,
+                f"Cover updated for {game.title}."
+                if force
+                else f"Cover added for {game.title}.",
+            )
+        elif force and had_cover and not game.cover_url:
+            messages.warning(
+                request,
+                "The broken cover was removed, but no replacement was found.",
+            )
+        elif force:
+            messages.info(
+                request, f"No alternative cover found for {game.title}."
+            )
+        elif game.cover_url:
+            messages.info(request, f"{game.title} already has a cover.")
+        else:
+            messages.warning(
+                request, f"No cover found for {game.title}."
+            )
+        return redirect("games:detail", pk=game.pk)
+
+
 class GameCreateView(PreservarrCreateView):
     model = Game
     form_class = GameForm
@@ -236,7 +272,7 @@ class PlatformCoverUpdateView(View):
 
     def post(self, request, pk):
         platform = get_object_or_404(Platform, pk=pk, managed=True)
-        result = update_platform_covers(platform)
+        result = update_platform_covers(platform, only_missing=False)
 
         if result["error"] == "unsupported":
             messages.warning(
@@ -250,16 +286,26 @@ class PlatformCoverUpdateView(View):
                 request,
                 f"Could not download covers for {platform.name}: {result['error']}",
             )
-        elif result["updated"]:
+        elif result.get("updated") or result.get("broken"):
+            details = []
+            if result.get("updated"):
+                details.append(
+                    f"{result['updated']} cover"
+                    f"{'' if result['updated'] == 1 else 's'} added/repaired"
+                )
+            if result.get("broken"):
+                details.append(
+                    f"{result['broken']} broken cover"
+                    f"{'' if result['broken'] == 1 else 's'} removed"
+                )
             messages.success(
                 request,
-                f"Added {result['updated']} cover"
-                f"{'' if result['updated'] == 1 else 's'} to {platform.name}.",
+                f"{platform.name}: " + ", ".join(details) + ".",
             )
         else:
             messages.info(
                 request,
-                f"No missing covers found for {platform.name}.",
+                f"No missing or broken covers found for {platform.name}.",
             )
         return redirect("games:platform", pk=platform.pk)
 

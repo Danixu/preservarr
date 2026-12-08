@@ -52,6 +52,7 @@ PRESERVARR_ADMIN_EMAIL = os.environ.get("PRESERVARR_ADMIN_EMAIL", "admin@localho
 
 # Cover art lookup (Libretro thumbnails). Disable for fully offline instances.
 PRESERVARR_FETCH_COVERS = env_bool("PRESERVARR_FETCH_COVERS", True)
+PRESERVARR_VALIDATE_COVERS = env_bool("PRESERVARR_VALIDATE_COVERS", True)
 PRESERVARR_COVER_TIMEOUT = int(os.environ.get("PRESERVARR_COVER_TIMEOUT", "10"))
 
 # ROM catalogue (DAT) synchronisation. Only managed platforms are fetched.

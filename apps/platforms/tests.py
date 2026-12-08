@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import NoReverseMatch, reverse
@@ -66,3 +68,24 @@ class PlatformCatalogTests(TestCase):
         sync_catalog()
         platform.refresh_from_db()
         self.assertEqual(platform.folder_name, "mi-super-nintendo")
+
+    @patch("apps.platforms.views.sync_platform_dat")
+    def test_platform_dat_sync_button(self, sync_platform):
+        Platform.objects.filter(slug="nes").update(managed=True)
+        sync_platform.return_value = {
+            "platform": "Test",
+            "slug": "test",
+            "status": "updated",
+            "entries": 10,
+            "error": None,
+        }
+        response = self.client.post(
+            reverse("platforms:sync_dats"),
+            {"next": reverse("platforms:list")},
+        )
+        self.assertRedirects(response, reverse("platforms:list"))
+        self.assertTrue(sync_platform.called)
+
+    def test_platform_dat_sync_requires_post(self):
+        response = self.client.get(reverse("platforms:sync_dats"))
+        self.assertEqual(response.status_code, 405)

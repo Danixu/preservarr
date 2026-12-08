@@ -13,7 +13,7 @@
 - **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
 - **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
-- **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma.
+- **Carátulas automáticas**: se buscan al añadir un juego, al escanear la biblioteca y con el botón **Update covers** de cada plataforma; además se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
@@ -123,6 +123,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
 | `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
 | `PRESERVARR_FETCH_COVERS` | `true` | Descargar carátulas desde Libretro thumbnails |
+| `PRESERVARR_VALIDATE_COVERS` | `true` | Comprobar que las carátulas devuelven una imagen real |
 | `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
 | `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
@@ -221,8 +222,11 @@ No-Intro compatibles con RomM. La misma función se usa en todos los flujos:
 
 - Al **añadir o editar** un juego, si no tiene carátula se busca una.
 - Durante `scan_library`, para los juegos que encuentren archivos.
-- Con el botón **Update covers** de cada plataforma, que rellena solo las que
-  faltan.
+- Con el botón **Update covers** de cada plataforma, que rellena las que faltan
+  y comprueba las existentes: las imágenes rotas o punteros de Git LFS se
+  eliminan y se intentan sustituir por otra variante válida.
+- Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
+  **Force cover** (ignora la URL actual y vuelve a buscar).
 - Desde la línea de comandos para todas las plataformas:
 
 ```bash
@@ -232,6 +236,10 @@ python manage.py update_covers --platform snes
 # refrescar también las que ya tienen carátula
 python manage.py update_covers --all
 ```
+
+El botón de una plataforma solo modifica los juegos de esa plataforma. El
+comando `update_covers` sin `--platform` sí recorre todas las plataformas
+gestionadas; usa `--platform <slug>` para limitarlo.
 
 La lista de archivos de cada plataforma se cachea en memoria durante una hora,
 así que actualizar una colección completa descarga el índice una sola vez. Si
@@ -271,6 +279,9 @@ Los archivos se guardan en `data/dats/<plataforma>.dat` y
 `data/dats/<plataforma>.clones.json`. Cada comprobación usa `ETag` y
 `If-Modified-Since`, de modo que si el listado no ha cambiado el servidor
 responde `304` y no se vuelve a descargar.
+
+También puedes lanzarlo manualmente con el botón **Update DATs** de la sección
+*Platforms* (afecta solo a las plataformas gestionadas).
 
 ```bash
 # comprobar y actualizar solo las plataformas gestionadas

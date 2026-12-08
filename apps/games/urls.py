@@ -16,5 +16,10 @@ urlpatterns = [
     path("add/", views.GameCreateView.as_view(), name="add"),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.GameUpdateView.as_view(), name="edit"),
+    path(
+        "<int:pk>/cover/",
+        views.GameCoverUpdateView.as_view(),
+        name="cover",
+    ),
     path("<int:pk>/delete/", views.GameDeleteView.as_view(), name="delete"),
 ]

@@ -34,3 +34,13 @@ class ApiTests(TestCase):
     def test_invalid_key_is_rejected(self):
         response = self.client.get("/api/v1/games/", HTTP_X_API_KEY="wrong")
         self.assertEqual(response.status_code, 401)
+
+    def test_platforms_are_read_only(self):
+        response = self.client.post(
+            "/api/v1/platforms/",
+            {"name": "Custom console"},
+            content_type="application/json",
+            HTTP_X_API_KEY=self.api_key.key,
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(Platform.objects.filter(name="Custom console").exists())

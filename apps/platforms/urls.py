@@ -6,8 +6,19 @@ app_name = "platforms"
 
 urlpatterns = [
     path("", views.PlatformListView.as_view(), name="list"),
-    path("add/", views.PlatformCreateView.as_view(), name="add"),
+    path("catalog/", views.PlatformCatalogView.as_view(), name="catalog"),
     path("<int:pk>/", views.PlatformDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.PlatformUpdateView.as_view(), name="edit"),
-    path("<int:pk>/delete/", views.PlatformDeleteView.as_view(), name="delete"),
+    path(
+        "<int:pk>/enable/",
+        views.PlatformToggleView.as_view(),
+        {"action": "enable"},
+        name="enable",
+    ),
+    path(
+        "<int:pk>/disable/",
+        views.PlatformToggleView.as_view(),
+        {"action": "disable"},
+        name="disable",
+    ),
 ]

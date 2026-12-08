@@ -33,10 +33,18 @@ class SearchViewSet(viewsets.ModelViewSet):
     ordering_fields = "__all__"
 
 
-class PlatformViewSet(SearchViewSet):
-    queryset = Platform.objects.annotate(game_count=Count("games")).all()
+class PlatformViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only: platforms come from the predefined RomM catalogue."""
+
+    queryset = (
+        Platform.objects.filter(managed=True)
+        .annotate(game_count=Count("games"))
+        .order_by("sort_order", "name")
+    )
     serializer_class = PlatformSerializer
-    search_fields = ["name", "manufacturer"]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["name", "manufacturer", "slug"]
+    ordering_fields = "__all__"
 
 
 class GameViewSet(SearchViewSet):
@@ -159,7 +167,7 @@ def system_status(request, version=None, **kwargs):
             "version": request.version,
             "games": Game.objects.count(),
             "monitored": Game.objects.filter(monitored=True).count(),
-            "platforms": Platform.objects.count(),
+            "platforms": Platform.objects.filter(managed=True).count(),
             "files": GameFile.objects.count(),
             "library_size": GameFile.objects.aggregate(total=Sum("size_bytes"))["total"]
             or 0,

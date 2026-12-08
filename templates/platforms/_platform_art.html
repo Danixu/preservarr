@@ -1,0 +1,8 @@
+{% load static %}
+<div class="platform-art">
+  {% if platform.icon %}
+    <img src="{% static platform.icon %}" alt="{{ platform.name }}" loading="lazy">
+  {% else %}
+    <span class="platform-initial">{{ platform.name|slice:":1" }}</span>
+  {% endif %}
+</div>

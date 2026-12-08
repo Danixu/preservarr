@@ -31,7 +31,8 @@ class GamePlatformIndexView(PageMixin, ListView):
 
     def get_queryset(self):
         queryset = (
-            Platform.objects.annotate(
+            Platform.objects.filter(managed=True)
+            .annotate(
                 game_count=Count("games", distinct=True),
                 owned_count=Count(
                     "games",
@@ -79,7 +80,7 @@ class PlatformGamesView(PageMixin, ListView):
     nav = "games"
 
     def dispatch(self, request, *args, **kwargs):
-        self.platform = get_object_or_404(Platform, pk=kwargs["pk"])
+        self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
         return super().dispatch(request, *args, **kwargs)
 
     def get_active_filter(self) -> str:

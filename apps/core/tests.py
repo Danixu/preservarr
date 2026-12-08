@@ -15,6 +15,13 @@ class AuthenticatedTestCase(TestCase):
         self.client.force_login(self.user)
 
 
+class BootstrapAdminTests(TestCase):
+    def test_default_admin_is_created_after_migrations(self):
+        self.assertTrue(
+            get_user_model().objects.filter(username="admin", is_superuser=True).exists()
+        )
+
+
 class DashboardTests(AuthenticatedTestCase):
     def test_dashboard_requires_login(self):
         self.client.logout()

@@ -1,0 +1,57 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import NoReverseMatch, reverse
+
+from apps.platforms.models import Platform
+
+
+class PlatformCatalogTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="tester", password="secret"
+        )
+        self.client.force_login(self.user)
+
+    def test_romm_catalog_is_loaded_by_migrations(self):
+        self.assertGreaterEqual(Platform.objects.count(), 450)
+        nes = Platform.objects.get(slug="nes")
+        self.assertEqual(nes.name, "Nintendo Entertainment System")
+        self.assertEqual(nes.folder_name, "nes")
+        self.assertFalse(nes.managed)
+        self.assertTrue(nes.icon)
+
+    def test_custom_platform_creation_is_not_available(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse("platforms:add")
+
+    def test_catalog_enables_and_disables_platforms(self):
+        platform = Platform.objects.get(slug="arcade")
+        self.assertFalse(platform.managed)
+
+        response = self.client.post(reverse("platforms:enable", args=[platform.pk]))
+        self.assertRedirects(response, reverse("platforms:catalog"))
+        platform.refresh_from_db()
+        self.assertTrue(platform.managed)
+
+        response = self.client.post(
+            reverse("platforms:disable", args=[platform.pk]),
+            {"next": reverse("platforms:list")},
+        )
+        self.assertRedirects(response, reverse("platforms:list"))
+        platform.refresh_from_db()
+        self.assertFalse(platform.managed)
+
+    def test_platform_list_only_shows_managed_platforms(self):
+        managed = Platform.objects.get(slug="nes")
+        managed.managed = True
+        managed.save(update_fields=["managed"])
+
+        response = self.client.get(reverse("platforms:list"))
+        self.assertContains(response, "Nintendo Entertainment System")
+        self.assertNotContains(response, "Atari 2600")
+
+    def test_catalog_search(self):
+        response = self.client.get(reverse("platforms:catalog"), {"q": "atari"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Atari 2600")
+        self.assertNotContains(response, "Nintendo Entertainment System")

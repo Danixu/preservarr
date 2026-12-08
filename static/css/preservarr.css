@@ -1308,10 +1308,12 @@ tr:hover .row-actions {
 }
 
 .platform-body h2 {
+  display: -webkit-box;
   overflow: hidden;
-  font-size: 14.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 13.5px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .platform-manufacturer {
@@ -2248,5 +2250,256 @@ a.list-row:hover {
   *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- Predefined platform catalogue ---------- */
+
+.platform-logo {
+  width: 66px;
+  height: 66px;
+  padding: 7px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #f7f9fd, #d5deec);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.28);
+  object-fit: contain;
+}
+
+.platform-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: linear-gradient(145deg, #f7f9fd, #d5deec);
+}
+
+.platform-art img {
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  object-fit: contain;
+}
+
+.platform-art .platform-initial {
+  color: var(--text-soft);
+  font-size: 32px;
+}
+
+.game-hero .platform-art {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+}
+
+.managed-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.managed-platform-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.managed-platform-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px 12px;
+  color: inherit;
+}
+
+.managed-platform-main:hover {
+  color: inherit;
+}
+
+.managed-platform-main:hover .managed-platform-text strong {
+  color: var(--accent);
+}
+
+.managed-platform-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+
+.managed-platform-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  transition: color 0.15s ease;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.managed-platform-text small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.managed-platform-count {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  text-align: right;
+}
+
+.managed-platform-count strong {
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.managed-platform-count small {
+  color: var(--muted-2);
+  font-size: 10px;
+}
+
+.managed-platform-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 0 16px 12px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.managed-platform-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--panel-2);
+}
+
+.managed-platform-actions form {
+  margin: 0 0 0 auto;
+}
+
+.catalog-toolbar {
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+
+.catalog-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.catalog-summary strong {
+  color: var(--text);
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 13px;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.catalog-card.is-managed {
+  border-color: rgba(62, 207, 142, 0.28);
+}
+
+.catalog-card-body {
+  display: grid;
+  gap: 3px;
+}
+
+.catalog-card-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.catalog-card-title strong {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.catalog-card-title .badge {
+  flex: none;
+  height: 19px;
+  padding: 0 7px;
+  font-size: 9.5px;
+}
+
+.catalog-card-body p {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.catalog-slug {
+  color: var(--muted-2);
+  font-size: 10px;
+}
+
+.catalog-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.catalog-card-actions form {
+  margin: 0 0 0 auto;
+}
+
+.catalog-card.is-managed .catalog-card-actions form {
+  margin-left: auto;
+}
+
+.btn-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .managed-platform-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

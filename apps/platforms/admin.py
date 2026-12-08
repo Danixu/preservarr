@@ -5,7 +5,22 @@ from apps.platforms.models import Platform
 
 @admin.register(Platform)
 class PlatformAdmin(admin.ModelAdmin):
-    list_display = ("name", "manufacturer", "generation", "monitored", "sort_order")
-    list_filter = ("monitored", "bios_required")
-    search_fields = ("name", "manufacturer")
-    prepopulated_fields = {"slug": ("name",)}
+    list_display = (
+        "name",
+        "slug",
+        "manufacturer",
+        "generation",
+        "managed",
+        "monitored",
+        "sort_order",
+    )
+    list_filter = ("managed", "monitored", "bios_required")
+    search_fields = ("name", "manufacturer", "slug")
+    readonly_fields = ("name", "slug", "folder_name", "icon", "sort_order")
+
+    def has_add_permission(self, request):
+        # The catalogue is created by migrations; custom platforms are not allowed.
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

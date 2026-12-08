@@ -59,7 +59,7 @@ class DashboardView(PageMixin, TemplateView):
                 "imported_count": status_counts.get(Game.Status.IMPORTED, 0),
                 "wanted_count": status_counts.get(Game.Status.WANTED, 0)
                 + status_counts.get(Game.Status.MISSING, 0),
-                "platform_count": Platform.objects.filter(monitored=True).count(),
+                "platform_count": Platform.objects.filter(managed=True).count(),
                 "file_count": library_stats["files"] or 0,
                 "library_size": library_stats["size"] or 0,
                 "root_folders": RootFolder.objects.select_related("platform")[:6],

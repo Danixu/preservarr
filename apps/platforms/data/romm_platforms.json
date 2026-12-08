@@ -1,0 +1,2752 @@
+[
+  {
+    "name": "1292 Advanced Programmable Video System",
+    "slug": "1292-advanced-programmable-video-system",
+    "sort_order": 1000
+  },
+  {
+    "name": "3DO Interactive Multiplayer",
+    "slug": "3do",
+    "manufacturer": "3DO",
+    "generation": 5,
+    "release_year": 1993,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "sort_order": 630,
+    "description": "The 3DO Interactive Multiplayer.",
+    "aliases": [
+      "3DO"
+    ]
+  },
+  {
+    "name": "8-Bit Productions Commander X16",
+    "slug": "commander-x16",
+    "sort_order": 1000
+  },
+  {
+    "name": "Aamber Pegasus",
+    "slug": "pegasus",
+    "sort_order": 1000
+  },
+  {
+    "name": "ABC 80",
+    "slug": "abc-80",
+    "sort_order": 1000
+  },
+  {
+    "name": "Acorn Archimedes",
+    "slug": "acorn-archimedes",
+    "sort_order": 1000
+  },
+  {
+    "name": "Acorn Electron",
+    "slug": "acorn-electron",
+    "sort_order": 1000
+  },
+  {
+    "name": "Advanced Pico Beena",
+    "slug": "advanced-pico-beena",
+    "sort_order": 1000
+  },
+  {
+    "name": "Adventure Vision",
+    "slug": "adventure-vision",
+    "sort_order": 1000
+  },
+  {
+    "name": "AirConsole",
+    "slug": "airconsole",
+    "sort_order": 1000
+  },
+  {
+    "name": "Alice 32/90",
+    "slug": "alice-3290",
+    "sort_order": 1000
+  },
+  {
+    "name": "Altair 680",
+    "slug": "altair-680",
+    "sort_order": 1000
+  },
+  {
+    "name": "Altair 8800",
+    "slug": "altair-8800",
+    "sort_order": 1000
+  },
+  {
+    "name": "Amazon Alexa",
+    "slug": "amazon-alexa",
+    "sort_order": 1000
+  },
+  {
+    "name": "Amazon Fire TV",
+    "slug": "amazon-fire-tv",
+    "sort_order": 1000
+  },
+  {
+    "name": "Amiga",
+    "slug": "amiga",
+    "manufacturer": "Commodore",
+    "generation": 4,
+    "release_year": 1985,
+    "extensions": ".adf,.adz,.dms,.ipf,.hdf,.lha",
+    "sort_order": 400,
+    "description": "Commodore's 16-bit home computer platform.",
+    "aliases": [
+      "Commodore Amiga"
+    ]
+  },
+  {
+    "name": "Amiga CD",
+    "slug": "amiga-cd",
+    "sort_order": 1000
+  },
+  {
+    "name": "Amiga CD32",
+    "slug": "amiga-cd32",
+    "sort_order": 1000
+  },
+  {
+    "name": "Amstrad CPC",
+    "slug": "acpc",
+    "manufacturer": "Amstrad",
+    "generation": 3,
+    "release_year": 1984,
+    "extensions": ".dsk,.cdt,.sna",
+    "sort_order": 440,
+    "description": "Amstrad's 8-bit home computer."
+  },
+  {
+    "name": "Amstrad GX4000",
+    "slug": "amstrad-gx4000",
+    "manufacturer": "Amstrad",
+    "generation": 3,
+    "release_year": 1990,
+    "extensions": ".cpr,.bin",
+    "sort_order": 450,
+    "description": "Console version of the Amstrad CPC."
+  },
+  {
+    "name": "Amstrad PCW",
+    "slug": "amstrad-pcw",
+    "sort_order": 1000
+  },
+  {
+    "name": "Analogue electronics",
+    "slug": "analogueelectronics",
+    "sort_order": 1000
+  },
+  {
+    "name": "Android",
+    "slug": "android",
+    "sort_order": 1000
+  },
+  {
+    "name": "Antstream",
+    "slug": "antstream",
+    "sort_order": 1000
+  },
+  {
+    "name": "APF MP1000/Imagination Machine",
+    "slug": "apf",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apogee BK-01",
+    "slug": "bk-01",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apple I",
+    "slug": "apple",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apple II",
+    "slug": "appleii",
+    "manufacturer": "Apple",
+    "generation": 2,
+    "release_year": 1977,
+    "extensions": ".dsk,.do,.po,.nib,.woz",
+    "sort_order": 620,
+    "description": "Apple's pioneering 8-bit home computer.",
+    "aliases": [
+      "Apple II"
+    ]
+  },
+  {
+    "name": "Apple IIGS",
+    "slug": "apple-iigs",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apple III",
+    "slug": "appleiii",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apple Lisa",
+    "slug": "apple-lisa",
+    "sort_order": 1000
+  },
+  {
+    "name": "Apple Pippin",
+    "slug": "apple-pippin",
+    "sort_order": 1000
+  },
+  {
+    "name": "Arcade",
+    "slug": "arcade",
+    "manufacturer": "Arcade",
+    "generation": null,
+    "release_year": null,
+    "extensions": ".zip,.7z,.chd",
+    "sort_order": 590,
+    "description": "Arcade boards and emulation sets.",
+    "aliases": [
+      "Arcade"
+    ]
+  },
+  {
+    "name": "Arcadia 2001",
+    "slug": "arcadia-2001",
+    "sort_order": 1000
+  },
+  {
+    "name": "Arduboy",
+    "slug": "arduboy",
+    "sort_order": 1000
+  },
+  {
+    "name": "Astral 2000",
+    "slug": "astral-2000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Atari 2600",
+    "slug": "atari2600",
+    "manufacturer": "Atari",
+    "generation": 2,
+    "release_year": 1977,
+    "extensions": ".a26,.bin",
+    "sort_order": 330,
+    "description": "The console that popularised home video games.",
+    "aliases": [
+      "Atari 2600"
+    ]
+  },
+  {
+    "name": "Atari 5200",
+    "slug": "atari5200",
+    "manufacturer": "Atari",
+    "generation": 2,
+    "release_year": 1982,
+    "extensions": ".a52,.bin",
+    "sort_order": 340,
+    "description": "Atari's follow-up to the 2600."
+  },
+  {
+    "name": "Atari 7800",
+    "slug": "atari7800",
+    "manufacturer": "Atari",
+    "generation": 3,
+    "release_year": 1986,
+    "extensions": ".a78,.bin",
+    "sort_order": 350,
+    "description": "Atari's 8-bit console.",
+    "aliases": [
+      "Atari 7800"
+    ]
+  },
+  {
+    "name": "Atari 8-bit",
+    "slug": "atari8bit",
+    "manufacturer": "Atari",
+    "generation": 2,
+    "release_year": 1979,
+    "extensions": ".atr,.xex,.xfd,.car",
+    "sort_order": 390,
+    "description": "Atari's 8-bit home computer family."
+  },
+  {
+    "name": "Atari 800",
+    "slug": "atari800",
+    "sort_order": 1000
+  },
+  {
+    "name": "Atari Jaguar",
+    "slug": "jaguar",
+    "manufacturer": "Atari",
+    "generation": 5,
+    "release_year": 1993,
+    "extensions": ".j64,.jag,.rom,.bin",
+    "sort_order": 360,
+    "description": "Atari's 64-bit console."
+  },
+  {
+    "name": "Atari Jaguar CD",
+    "slug": "atari-jaguar-cd",
+    "sort_order": 1000
+  },
+  {
+    "name": "Atari Lynx",
+    "slug": "lynx",
+    "manufacturer": "Atari",
+    "generation": 4,
+    "release_year": 1989,
+    "extensions": ".lnx",
+    "sort_order": 370,
+    "description": "Atari's colour handheld."
+  },
+  {
+    "name": "Atari ST/STE",
+    "slug": "atari-st",
+    "manufacturer": "Atari",
+    "generation": 4,
+    "release_year": 1985,
+    "extensions": ".st,.stx,.ipf,.img",
+    "sort_order": 380,
+    "description": "Atari's 16-bit home computer line."
+  },
+  {
+    "name": "Atari VCS",
+    "slug": "atari-vcs",
+    "sort_order": 1000
+  },
+  {
+    "name": "Atari XEGS",
+    "slug": "atari-xegs",
+    "sort_order": 1000
+  },
+  {
+    "name": "Atom",
+    "slug": "atom",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8500",
+    "slug": "ay-3-8500",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8603",
+    "slug": "ay-3-8603",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8605",
+    "slug": "ay-3-8605",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8606",
+    "slug": "ay-3-8606",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8607",
+    "slug": "ay-3-8607",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8610",
+    "slug": "ay-3-8610",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8710",
+    "slug": "ay-3-8710",
+    "sort_order": 1000
+  },
+  {
+    "name": "AY-3-8760",
+    "slug": "ay-3-8760",
+    "sort_order": 1000
+  },
+  {
+    "name": "Bada",
+    "slug": "bada",
+    "sort_order": 1000
+  },
+  {
+    "name": "Bally Astrocade",
+    "slug": "astrocade",
+    "sort_order": 1000
+  },
+  {
+    "name": "BBC Microcomputer System",
+    "slug": "bbcmicro",
+    "sort_order": 1000
+  },
+  {
+    "name": "Benesse Pocket Challenge V2",
+    "slug": "pocket-challenge-v2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Benesse Pocket Challenge W",
+    "slug": "pocket-challenge-w",
+    "sort_order": 1000
+  },
+  {
+    "name": "BeOS",
+    "slug": "beos",
+    "sort_order": 1000
+  },
+  {
+    "name": "BGR Computers Excalibur 64",
+    "slug": "excalibur-64",
+    "sort_order": 1000
+  },
+  {
+    "name": "Bit Corporation BIT 90",
+    "slug": "bit-90",
+    "sort_order": 1000
+  },
+  {
+    "name": "Black Point",
+    "slug": "black-point",
+    "sort_order": 1000
+  },
+  {
+    "name": "BlackBerry OS",
+    "slug": "blackberry",
+    "sort_order": 1000
+  },
+  {
+    "name": "Blacknut",
+    "slug": "blacknut",
+    "sort_order": 1000
+  },
+  {
+    "name": "Blu-ray Player",
+    "slug": "blu-ray-player",
+    "sort_order": 1000
+  },
+  {
+    "name": "BREW",
+    "slug": "brew",
+    "sort_order": 1000
+  },
+  {
+    "name": "Browser (Flash/HTML5)",
+    "slug": "browser",
+    "sort_order": 1000
+  },
+  {
+    "name": "Bubble",
+    "slug": "bubble",
+    "sort_order": 1000
+  },
+  {
+    "name": "Call-A-Computer time-shared mainframe computer system",
+    "slug": "call-a-computer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Cambridge Computer Z88",
+    "slug": "z88",
+    "sort_order": 1000
+  },
+  {
+    "name": "Camputers Lynx",
+    "slug": "camputers-lynx",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio CFX-9850",
+    "slug": "casio-cfx-9850",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio FP-1000 & FP-1100",
+    "slug": "casio-fp-1000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio Loopy",
+    "slug": "casio-loopy",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio PB-1000",
+    "slug": "casio-pb-1000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio Programmable Calculator",
+    "slug": "casio-programmable-calculator",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio PV-1000",
+    "slug": "casio-pv-1000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Casio PV-2000",
+    "slug": "casio-pv-2000",
+    "sort_order": 1000
+  },
+  {
+    "name": "CDC Cyber 70",
+    "slug": "cdccyber70",
+    "sort_order": 1000
+  },
+  {
+    "name": "Champion 2711",
+    "slug": "champion-2711",
+    "sort_order": 1000
+  },
+  {
+    "name": "ClickStart",
+    "slug": "clickstart",
+    "sort_order": 1000
+  },
+  {
+    "name": "Coleco Adam",
+    "slug": "colecoadam",
+    "sort_order": 1000
+  },
+  {
+    "name": "ColecoVision",
+    "slug": "colecovision",
+    "manufacturer": "Coleco",
+    "generation": 2,
+    "release_year": 1982,
+    "extensions": ".col,.bin,.rom",
+    "sort_order": 660,
+    "description": "Coleco's 8-bit console.",
+    "aliases": [
+      "ColecoVision"
+    ]
+  },
+  {
+    "name": "Colour Genie",
+    "slug": "colour-genie",
+    "sort_order": 1000
+  },
+  {
+    "name": "Commodore 128",
+    "slug": "c128",
+    "sort_order": 1000
+  },
+  {
+    "name": "Commodore 16",
+    "slug": "c16",
+    "sort_order": 1000
+  },
+  {
+    "name": "Commodore C64/128/MAX",
+    "slug": "c64",
+    "manufacturer": "Commodore",
+    "generation": 2,
+    "release_year": 1982,
+    "extensions": ".d64,.t64,.tap,.prg,.crt",
+    "sort_order": 410,
+    "description": "The best-selling home computer of all time.",
+    "aliases": [
+      "Commodore 64",
+      "C64"
+    ]
+  },
+  {
+    "name": "Commodore CDTV",
+    "slug": "commodore-cdtv",
+    "sort_order": 1000
+  },
+  {
+    "name": "Commodore PET",
+    "slug": "cpet",
+    "sort_order": 1000
+  },
+  {
+    "name": "Commodore Plus/4",
+    "slug": "c-plus-4",
+    "manufacturer": "Commodore",
+    "generation": 3,
+    "release_year": 1984,
+    "extensions": ".prg,.tap,.crt",
+    "sort_order": 430,
+    "description": "Commodore's successor to the VIC-20."
+  },
+  {
+    "name": "Commodore VIC-20",
+    "slug": "vic-20",
+    "manufacturer": "Commodore",
+    "generation": 2,
+    "release_year": 1980,
+    "extensions": ".prg,.tap,.crt",
+    "sort_order": 420,
+    "description": "Commodore's early home computer."
+  },
+  {
+    "name": "Compal 80",
+    "slug": "compal-80",
+    "sort_order": 1000
+  },
+  {
+    "name": "Compucolor I",
+    "slug": "compucolor-i",
+    "sort_order": 1000
+  },
+  {
+    "name": "Compucolor II",
+    "slug": "compucolor-ii",
+    "sort_order": 1000
+  },
+  {
+    "name": "Compucorp Programmable Calculator",
+    "slug": "compucorp-programmable-calculator",
+    "sort_order": 1000
+  },
+  {
+    "name": "COSMAC",
+    "slug": "fred-cosmac",
+    "sort_order": 1000
+  },
+  {
+    "name": "CP/M",
+    "slug": "cpm",
+    "sort_order": 1000
+  },
+  {
+    "name": "CreatiVision",
+    "slug": "creativision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Cybervision",
+    "slug": "cybervision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Danger OS",
+    "slug": "danger-os",
+    "sort_order": 1000
+  },
+  {
+    "name": "Daydream",
+    "slug": "daydream",
+    "sort_order": 1000
+  },
+  {
+    "name": "DEC GT40",
+    "slug": "gt40",
+    "sort_order": 1000
+  },
+  {
+    "name": "Dedicated console",
+    "slug": "dedicated-console",
+    "sort_order": 1000
+  },
+  {
+    "name": "Dedicated handheld",
+    "slug": "dedicated-handheld",
+    "sort_order": 1000
+  },
+  {
+    "name": "Didj",
+    "slug": "didj",
+    "sort_order": 1000
+  },
+  {
+    "name": "Digiblast",
+    "slug": "digiblast",
+    "sort_order": 1000
+  },
+  {
+    "name": "DoJa",
+    "slug": "doja",
+    "sort_order": 1000
+  },
+  {
+    "name": "Donner Model 30",
+    "slug": "donner30",
+    "sort_order": 1000
+  },
+  {
+    "name": "DOS",
+    "slug": "dos",
+    "manufacturer": "Microsoft",
+    "generation": null,
+    "release_year": 1981,
+    "extensions": ".zip,.dosz,.exe,.com,.iso",
+    "sort_order": 610,
+    "description": "MS-DOS games and program collections.",
+    "aliases": [
+      "MS-DOS"
+    ]
+  },
+  {
+    "name": "Dragon 32/64",
+    "slug": "dragon-32-slash-64",
+    "sort_order": 1000
+  },
+  {
+    "name": "Dreamcast",
+    "slug": "dc",
+    "manufacturer": "Sega",
+    "generation": 6,
+    "release_year": 1998,
+    "extensions": ".gdi,.cdi,.chd,.cue",
+    "sort_order": 190,
+    "description": "Sega's final home console.",
+    "aliases": [
+      "Sega Dreamcast"
+    ]
+  },
+  {
+    "name": "DVD Player",
+    "slug": "dvd-player",
+    "sort_order": 1000
+  },
+  {
+    "name": "e-Reader / Card-e Reader",
+    "slug": "e-reader-slash-card-e-reader",
+    "sort_order": 1000
+  },
+  {
+    "name": "ECD Micromind",
+    "slug": "ecd-micromind",
+    "sort_order": 1000
+  },
+  {
+    "name": "EDSAC",
+    "slug": "edsac",
+    "sort_order": 1000
+  },
+  {
+    "name": "Elektor TV Games Computer",
+    "slug": "elektor",
+    "sort_order": 1000
+  },
+  {
+    "name": "Elektronika BK",
+    "slug": "bk",
+    "sort_order": 1000
+  },
+  {
+    "name": "Enterprise",
+    "slug": "enterprise",
+    "sort_order": 1000
+  },
+  {
+    "name": "Epoch Cassette Vision",
+    "slug": "epoch-cassette-vision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Epoch Game Pocket Computer",
+    "slug": "epoch-game-pocket-computer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Epoch Super Cassette Vision",
+    "slug": "epoch-super-cassette-vision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Evercade",
+    "slug": "evercade",
+    "sort_order": 1000
+  },
+  {
+    "name": "Exelvision",
+    "slug": "exelvision",
+    "sort_order": 1000
+  },
+  {
+    "name": "ExEn",
+    "slug": "exen",
+    "sort_order": 1000
+  },
+  {
+    "name": "Exidy Sorcerer",
+    "slug": "exidy-sorcerer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Fairchild Channel F",
+    "slug": "fairchild-channel-f",
+    "manufacturer": "Fairchild",
+    "generation": 1,
+    "release_year": 1976,
+    "extensions": ".bin,.rom",
+    "sort_order": 680,
+    "description": "The first programmable ROM cartridge console."
+  },
+  {
+    "name": "Family Computer",
+    "slug": "famicom",
+    "sort_order": 1000
+  },
+  {
+    "name": "Family Computer Disk System",
+    "slug": "fds",
+    "manufacturer": "Nintendo",
+    "generation": 3,
+    "release_year": 1986,
+    "extensions": ".fds",
+    "sort_order": 140,
+    "description": "Disk-based add-on for the Famicom."
+  },
+  {
+    "name": "Feature phone",
+    "slug": "mobile-custom",
+    "sort_order": 1000
+  },
+  {
+    "name": "Ferranti Nimrod Computer",
+    "slug": "nimrod",
+    "sort_order": 1000
+  },
+  {
+    "name": "FM Towns",
+    "slug": "fm-towns",
+    "sort_order": 1000
+  },
+  {
+    "name": "FM-7",
+    "slug": "fm-7",
+    "sort_order": 1000
+  },
+  {
+    "name": "Freebox",
+    "slug": "freebox",
+    "sort_order": 1000
+  },
+  {
+    "name": "G-cluster",
+    "slug": "g-cluster",
+    "sort_order": 1000
+  },
+  {
+    "name": "Galaksija",
+    "slug": "galaksija",
+    "sort_order": 1000
+  },
+  {
+    "name": "Gamate",
+    "slug": "gamate",
+    "sort_order": 1000
+  },
+  {
+    "name": "Game & Watch",
+    "slug": "g-and-w",
+    "sort_order": 1000
+  },
+  {
+    "name": "Game Boy",
+    "slug": "gb",
+    "manufacturer": "Nintendo",
+    "generation": 4,
+    "release_year": 1989,
+    "extensions": ".gb",
+    "sort_order": 80,
+    "description": "The original Game Boy handheld."
+  },
+  {
+    "name": "Game Boy Advance",
+    "slug": "gba",
+    "manufacturer": "Nintendo",
+    "generation": 6,
+    "release_year": 2001,
+    "extensions": ".gba",
+    "sort_order": 100,
+    "description": "32-bit handheld with a huge 2D catalogue.",
+    "aliases": [
+      "Nintendo Game Boy Advance",
+      "GBA"
+    ]
+  },
+  {
+    "name": "Game Boy Color",
+    "slug": "gbc",
+    "manufacturer": "Nintendo",
+    "generation": 5,
+    "release_year": 1998,
+    "extensions": ".gbc",
+    "sort_order": 90,
+    "description": "Game Boy with colour graphics and backwards compatibility."
+  },
+  {
+    "name": "Game Master",
+    "slug": "hartung",
+    "sort_order": 1000
+  },
+  {
+    "name": "Game Wave",
+    "slug": "game-wave",
+    "sort_order": 1000
+  },
+  {
+    "name": "Game.com",
+    "slug": "game-dot-com",
+    "sort_order": 1000
+  },
+  {
+    "name": "GameStick",
+    "slug": "gamestick",
+    "sort_order": 1000
+  },
+  {
+    "name": "Gear VR",
+    "slug": "gear-vr",
+    "sort_order": 1000
+  },
+  {
+    "name": "GIMINI",
+    "slug": "gimini",
+    "sort_order": 1000
+  },
+  {
+    "name": "Gizmondo",
+    "slug": "gizmondo",
+    "sort_order": 1000
+  },
+  {
+    "name": "Gloud",
+    "slug": "gloud",
+    "sort_order": 1000
+  },
+  {
+    "name": "Glulx",
+    "slug": "glulx",
+    "sort_order": 1000
+  },
+  {
+    "name": "GNEX",
+    "slug": "gnex",
+    "sort_order": 1000
+  },
+  {
+    "name": "Google Stadia",
+    "slug": "stadia",
+    "sort_order": 1000
+  },
+  {
+    "name": "GP2X",
+    "slug": "gp2x",
+    "sort_order": 1000
+  },
+  {
+    "name": "GP2X Wiz",
+    "slug": "gp2x-wiz",
+    "sort_order": 1000
+  },
+  {
+    "name": "GP32",
+    "slug": "gp32",
+    "sort_order": 1000
+  },
+  {
+    "name": "GVM",
+    "slug": "gvm",
+    "sort_order": 1000
+  },
+  {
+    "name": "Handheld Electronic LCD",
+    "slug": "handheld-electronic-lcd",
+    "sort_order": 1000
+  },
+  {
+    "name": "HD DVD Player",
+    "slug": "hd-dvd-player",
+    "sort_order": 1000
+  },
+  {
+    "name": "Heath/Zenith H8/H89",
+    "slug": "heathzenith",
+    "sort_order": 1000
+  },
+  {
+    "name": "Heathkit H11",
+    "slug": "heathkit-h11",
+    "sort_order": 1000
+  },
+  {
+    "name": "Hector HRX",
+    "slug": "hrx",
+    "sort_order": 1000
+  },
+  {
+    "name": "Hitachi S1",
+    "slug": "hitachi-s1",
+    "sort_order": 1000
+  },
+  {
+    "name": "HP 2100",
+    "slug": "hp2100",
+    "sort_order": 1000
+  },
+  {
+    "name": "HP 3000",
+    "slug": "hp3000",
+    "sort_order": 1000
+  },
+  {
+    "name": "HP 9800",
+    "slug": "hp-9800",
+    "sort_order": 1000
+  },
+  {
+    "name": "HP Programmable Calculator",
+    "slug": "hp-programmable-calculator",
+    "sort_order": 1000
+  },
+  {
+    "name": "Hugo",
+    "slug": "hugo",
+    "sort_order": 1000
+  },
+  {
+    "name": "Hyper Neo Geo 64",
+    "slug": "hyper-neo-geo-64",
+    "sort_order": 1000
+  },
+  {
+    "name": "HyperScan",
+    "slug": "hyperscan",
+    "sort_order": 1000
+  },
+  {
+    "name": "IBM 5100",
+    "slug": "ibm-5100",
+    "sort_order": 1000
+  },
+  {
+    "name": "IBM PCjr",
+    "slug": "pc-jr",
+    "sort_order": 1000
+  },
+  {
+    "name": "Ideal-Computer",
+    "slug": "ideal-computer",
+    "sort_order": 1000
+  },
+  {
+    "name": "iiRcade",
+    "slug": "iircade",
+    "sort_order": 1000
+  },
+  {
+    "name": "Imlac PDS-1",
+    "slug": "imlac-pds1",
+    "sort_order": 1000
+  },
+  {
+    "name": "Intel 8008",
+    "slug": "intel-8008",
+    "sort_order": 1000
+  },
+  {
+    "name": "Intel 8080",
+    "slug": "intel-8080",
+    "sort_order": 1000
+  },
+  {
+    "name": "Intel 8086 / 8088",
+    "slug": "intel-8086",
+    "sort_order": 1000
+  },
+  {
+    "name": "Intellivision",
+    "slug": "intellivision",
+    "manufacturer": "Mattel",
+    "generation": 2,
+    "release_year": 1979,
+    "extensions": ".int,.bin,.rom",
+    "sort_order": 650,
+    "description": "Mattel's early 16-bit console.",
+    "aliases": [
+      "Mattel Intellivision"
+    ]
+  },
+  {
+    "name": "Intellivision Amico",
+    "slug": "intellivision-amico",
+    "sort_order": 1000
+  },
+  {
+    "name": "Interact Model One",
+    "slug": "interact-model-one",
+    "sort_order": 1000
+  },
+  {
+    "name": "Interton VC 4000",
+    "slug": "interton-vc-4000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Interton Video 2000",
+    "slug": "interton-video-2000",
+    "sort_order": 1000
+  },
+  {
+    "name": "iOS",
+    "slug": "ios",
+    "sort_order": 1000
+  },
+  {
+    "name": "iPad",
+    "slug": "ipad",
+    "sort_order": 1000
+  },
+  {
+    "name": "iPod Classic",
+    "slug": "ipod-classic",
+    "sort_order": 1000
+  },
+  {
+    "name": "J2ME",
+    "slug": "j2me",
+    "sort_order": 1000
+  },
+  {
+    "name": "Jolt",
+    "slug": "jolt",
+    "sort_order": 1000
+  },
+  {
+    "name": "Jupiter Ace",
+    "slug": "jupiter-ace",
+    "sort_order": 1000
+  },
+  {
+    "name": "KaiOS",
+    "slug": "kaios",
+    "sort_order": 1000
+  },
+  {
+    "name": "KIM-1",
+    "slug": "kim-1",
+    "sort_order": 1000
+  },
+  {
+    "name": "Kindle Classic",
+    "slug": "kindle",
+    "sort_order": 1000
+  },
+  {
+    "name": "Laser 200",
+    "slug": "laser200",
+    "sort_order": 1000
+  },
+  {
+    "name": "LaserActive",
+    "slug": "laseractive",
+    "sort_order": 1000
+  },
+  {
+    "name": "LeapFrog Explorer",
+    "slug": "leapfrog-explorer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Leapster",
+    "slug": "leapster",
+    "sort_order": 1000
+  },
+  {
+    "name": "Leapster Explorer/LeadPad Explorer",
+    "slug": "leapster-explorer-slash-leadpad-explorer",
+    "sort_order": 1000
+  },
+  {
+    "name": "LeapTV",
+    "slug": "leaptv",
+    "sort_order": 1000
+  },
+  {
+    "name": "Legacy Computer",
+    "slug": "legacy-computer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Legacy Mobile Device",
+    "slug": "mobile",
+    "sort_order": 1000
+  },
+  {
+    "name": "Linux",
+    "slug": "linux",
+    "sort_order": 1000
+  },
+  {
+    "name": "Luna",
+    "slug": "luna",
+    "sort_order": 1000
+  },
+  {
+    "name": "Mac",
+    "slug": "mac",
+    "sort_order": 1000
+  },
+  {
+    "name": "Maemo",
+    "slug": "maemo",
+    "sort_order": 1000
+  },
+  {
+    "name": "Magnavox Odyssey",
+    "slug": "odyssey",
+    "sort_order": 1000
+  },
+  {
+    "name": "Mainframe",
+    "slug": "mainframe",
+    "sort_order": 1000
+  },
+  {
+    "name": "Matsushita/Panasonic JR",
+    "slug": "matsushitapanasonic-jr",
+    "sort_order": 1000
+  },
+  {
+    "name": "Mattel Aquarius",
+    "slug": "aquarius",
+    "sort_order": 1000
+  },
+  {
+    "name": "MeeGo",
+    "slug": "meego",
+    "sort_order": 1000
+  },
+  {
+    "name": "Mega Duck/Cougar Boy",
+    "slug": "mega-duck-slash-cougar-boy",
+    "sort_order": 1000
+  },
+  {
+    "name": "Memotech MTX",
+    "slug": "memotech-mtx",
+    "sort_order": 1000
+  },
+  {
+    "name": "Memotech MTX512",
+    "slug": "mtx512",
+    "sort_order": 1000
+  },
+  {
+    "name": "Meritum",
+    "slug": "meritum",
+    "sort_order": 1000
+  },
+  {
+    "name": "Meta Quest 2",
+    "slug": "meta-quest-2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Meta Quest 3",
+    "slug": "meta-quest-3",
+    "sort_order": 1000
+  },
+  {
+    "name": "Microbee",
+    "slug": "microbee",
+    "sort_order": 1000
+  },
+  {
+    "name": "Microcomputer",
+    "slug": "microcomputer",
+    "sort_order": 1000
+  },
+  {
+    "name": "Microsoft MSX2+",
+    "slug": "msx2plus",
+    "sort_order": 1000
+  },
+  {
+    "name": "Microtan 65",
+    "slug": "microtan-65",
+    "sort_order": 1000
+  },
+  {
+    "name": "Microvision",
+    "slug": "microvision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Mophun",
+    "slug": "mophun",
+    "sort_order": 1000
+  },
+  {
+    "name": "MOS Technology 6502",
+    "slug": "mos-technology-6502",
+    "sort_order": 1000
+  },
+  {
+    "name": "Motorola 6800",
+    "slug": "motorola-6800",
+    "sort_order": 1000
+  },
+  {
+    "name": "Motorola 68k",
+    "slug": "motorola-68k",
+    "sort_order": 1000
+  },
+  {
+    "name": "MRE",
+    "slug": "mre",
+    "sort_order": 1000
+  },
+  {
+    "name": "MSX",
+    "slug": "msx",
+    "manufacturer": "Microsoft",
+    "generation": 3,
+    "release_year": 1983,
+    "extensions": ".rom,.mx1,.dsk",
+    "sort_order": 470,
+    "description": "Japanese standard for 8-bit home computers."
+  },
+  {
+    "name": "MSX Turbo R",
+    "slug": "msx-turbo",
+    "sort_order": 1000
+  },
+  {
+    "name": "MSX2",
+    "slug": "msx2",
+    "manufacturer": "Microsoft",
+    "generation": 4,
+    "release_year": 1985,
+    "extensions": ".rom,.mx2,.dsk",
+    "sort_order": 480,
+    "description": "Second-generation MSX standard."
+  },
+  {
+    "name": "MUGEN",
+    "slug": "mugen",
+    "sort_order": 1000
+  },
+  {
+    "name": "N-Gage",
+    "slug": "ngage",
+    "sort_order": 1000
+  },
+  {
+    "name": "N-Gage (service)",
+    "slug": "ngage2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Namco System 22",
+    "slug": "system-32",
+    "sort_order": 1000
+  },
+  {
+    "name": "Nascom",
+    "slug": "nascom",
+    "sort_order": 1000
+  },
+  {
+    "name": "NEC PC-6000 Series",
+    "slug": "nec-pc-6000-series",
+    "sort_order": 1000
+  },
+  {
+    "name": "Neo Geo AES",
+    "slug": "neogeoaes",
+    "manufacturer": "SNK",
+    "generation": 4,
+    "release_year": 1990,
+    "extensions": ".zip,.7z",
+    "sort_order": 520,
+    "description": "SNK's home version of its Neo Geo arcade hardware.",
+    "aliases": [
+      "Neo Geo AES"
+    ]
+  },
+  {
+    "name": "Neo Geo CD",
+    "slug": "neo-geo-cd",
+    "manufacturer": "SNK",
+    "generation": 5,
+    "release_year": 1994,
+    "extensions": ".cue,.bin,.chd,.iso",
+    "sort_order": 540,
+    "description": "CD-based Neo Geo console."
+  },
+  {
+    "name": "Neo Geo MVS",
+    "slug": "neogeomvs",
+    "manufacturer": "SNK",
+    "generation": 4,
+    "release_year": 1990,
+    "extensions": ".zip,.7z",
+    "sort_order": 530,
+    "description": "SNK's multi-game arcade system.",
+    "aliases": [
+      "Neo Geo MVS"
+    ]
+  },
+  {
+    "name": "Neo Geo Pocket",
+    "slug": "neo-geo-pocket",
+    "manufacturer": "SNK",
+    "generation": 5,
+    "release_year": 1998,
+    "extensions": ".ngp",
+    "sort_order": 550,
+    "description": "SNK's monochrome handheld."
+  },
+  {
+    "name": "Neo Geo Pocket Color",
+    "slug": "neo-geo-pocket-color",
+    "manufacturer": "SNK",
+    "generation": 6,
+    "release_year": 1999,
+    "extensions": ".ngc",
+    "sort_order": 560,
+    "description": "Colour version of the Neo Geo Pocket."
+  },
+  {
+    "name": "Neo Geo X",
+    "slug": "neo-geo-x",
+    "sort_order": 1000
+  },
+  {
+    "name": "New Nintendo 3DS",
+    "slug": "new-nintendo-3ds",
+    "sort_order": 1000
+  },
+  {
+    "name": "NewBrain",
+    "slug": "newbrain",
+    "sort_order": 1000
+  },
+  {
+    "name": "Newton",
+    "slug": "newton",
+    "sort_order": 1000
+  },
+  {
+    "name": "Nintendo 3DS",
+    "slug": "3ds",
+    "manufacturer": "Nintendo",
+    "generation": 8,
+    "release_year": 2011,
+    "extensions": ".3ds,.cia",
+    "sort_order": 120,
+    "description": "Stereoscopic 3D handheld.",
+    "aliases": [
+      "Nintendo 3DS"
+    ]
+  },
+  {
+    "name": "Nintendo 64",
+    "slug": "n64",
+    "manufacturer": "Nintendo",
+    "generation": 5,
+    "release_year": 1996,
+    "extensions": ".z64,.n64,.v64",
+    "sort_order": 30,
+    "description": "Nintendo's 64-bit console and home of many 3D genre landmarks.",
+    "aliases": [
+      "N64"
+    ]
+  },
+  {
+    "name": "Nintendo 64DD",
+    "slug": "64dd",
+    "sort_order": 1000
+  },
+  {
+    "name": "Nintendo DS",
+    "slug": "nds",
+    "manufacturer": "Nintendo",
+    "generation": 7,
+    "release_year": 2004,
+    "extensions": ".nds",
+    "sort_order": 110,
+    "description": "Dual-screen handheld with touch controls.",
+    "aliases": [
+      "NDS",
+      "DS",
+      "Nintendo DS"
+    ]
+  },
+  {
+    "name": "Nintendo DSi",
+    "slug": "nintendo-dsi",
+    "sort_order": 1000
+  },
+  {
+    "name": "Nintendo Entertainment System",
+    "slug": "nes",
+    "manufacturer": "Nintendo",
+    "generation": 3,
+    "release_year": 1983,
+    "extensions": ".nes,.unf,.fds",
+    "sort_order": 10,
+    "description": "Nintendo's 8-bit home console, the foundation of many long-running franchises.",
+    "aliases": [
+      "NES",
+      "Famicom"
+    ]
+  },
+  {
+    "name": "Nintendo GameCube",
+    "slug": "ngc",
+    "manufacturer": "Nintendo",
+    "generation": 6,
+    "release_year": 2001,
+    "extensions": ".iso,.gcm,.rvz,.ciso",
+    "sort_order": 40,
+    "description": "Nintendo's first disc-based home console.",
+    "aliases": [
+      "GameCube",
+      "Nintendo GameCube"
+    ]
+  },
+  {
+    "name": "Nintendo Switch",
+    "slug": "switch",
+    "manufacturer": "Nintendo",
+    "generation": 9,
+    "release_year": 2017,
+    "extensions": ".nsp,.xci",
+    "sort_order": 70,
+    "description": "Hybrid home/handheld console."
+  },
+  {
+    "name": "Nintendo Switch 2",
+    "slug": "switch-2",
+    "sort_order": 1000
+  },
+  {
+    "name": "North Star",
+    "slug": "northstar",
+    "sort_order": 1000
+  },
+  {
+    "name": "Noval 760",
+    "slug": "noval-760",
+    "sort_order": 1000
+  },
+  {
+    "name": "Nuon",
+    "slug": "nuon",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oculus Go",
+    "slug": "oculus-go",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oculus Quest",
+    "slug": "oculus-quest",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oculus Rift",
+    "slug": "oculus-rift",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oculus VR",
+    "slug": "oculus-vr",
+    "sort_order": 1000
+  },
+  {
+    "name": "Odyssey 2",
+    "slug": "odyssey-2",
+    "manufacturer": "Magnavox",
+    "generation": 2,
+    "release_year": 1978,
+    "extensions": ".bin",
+    "sort_order": 670,
+    "description": "Magnavox's second-generation console.",
+    "aliases": [
+      "Magnavox Odyssey2",
+      "Odyssey2"
+    ]
+  },
+  {
+    "name": "Ohio Scientific",
+    "slug": "ohio-scientific",
+    "sort_order": 1000
+  },
+  {
+    "name": "OnLive Game System",
+    "slug": "onlive-game-system",
+    "sort_order": 1000
+  },
+  {
+    "name": "OOParts",
+    "slug": "ooparts",
+    "sort_order": 1000
+  },
+  {
+    "name": "OpenBOR",
+    "slug": "openbor",
+    "sort_order": 1000
+  },
+  {
+    "name": "Orao",
+    "slug": "orao",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oric",
+    "slug": "oric",
+    "sort_order": 1000
+  },
+  {
+    "name": "Oric Atmos",
+    "slug": "atmos",
+    "sort_order": 1000
+  },
+  {
+    "name": "OS/2",
+    "slug": "os2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Othello Multivision",
+    "slug": "multivision",
+    "sort_order": 1000
+  },
+  {
+    "name": "Ouya",
+    "slug": "ouya",
+    "sort_order": 1000
+  },
+  {
+    "name": "Palm OS",
+    "slug": "palm-os",
+    "sort_order": 1000
+  },
+  {
+    "name": "Palmtex",
+    "slug": "palmtex",
+    "sort_order": 1000
+  },
+  {
+    "name": "Panasonic Jungle",
+    "slug": "panasonic-jungle",
+    "sort_order": 1000
+  },
+  {
+    "name": "Panasonic M2",
+    "slug": "panasonic-m2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pandora",
+    "slug": "pandora",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC Booter",
+    "slug": "pc-booter",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC Engine SuperGrafx",
+    "slug": "supergrafx",
+    "manufacturer": "NEC",
+    "generation": 4,
+    "release_year": 1989,
+    "extensions": ".pce",
+    "sort_order": 510,
+    "description": "Upgraded PC Engine model."
+  },
+  {
+    "name": "PC-50X Family",
+    "slug": "pc-50x-family",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC-6001",
+    "slug": "pc-6001",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC-8000",
+    "slug": "pc-8000",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC-8800 Series",
+    "slug": "pc-8800-series",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC-9800 Series",
+    "slug": "pc-9800-series",
+    "sort_order": 1000
+  },
+  {
+    "name": "PC-FX",
+    "slug": "pc-fx",
+    "sort_order": 1000
+  },
+  {
+    "name": "PDP-1",
+    "slug": "pdp1",
+    "sort_order": 1000
+  },
+  {
+    "name": "PDP-10",
+    "slug": "pdp10",
+    "sort_order": 1000
+  },
+  {
+    "name": "PDP-11",
+    "slug": "pdp11",
+    "sort_order": 1000
+  },
+  {
+    "name": "PDP-7",
+    "slug": "pdp-7",
+    "sort_order": 1000
+  },
+  {
+    "name": "PDP-8",
+    "slug": "pdp-8",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pebble",
+    "slug": "pebble",
+    "sort_order": 1000
+  },
+  {
+    "name": "Philips CD-i",
+    "slug": "philips-cd-i",
+    "manufacturer": "Philips",
+    "generation": 4,
+    "release_year": 1991,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "sort_order": 640,
+    "description": "Philips' CD-based multimedia console.",
+    "aliases": [
+      "CD-i",
+      "Philips CD-i"
+    ]
+  },
+  {
+    "name": "Philips VG 5000",
+    "slug": "philips-vg-5000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Photo CD",
+    "slug": "photocd",
+    "sort_order": 1000
+  },
+  {
+    "name": "PICO",
+    "slug": "pico",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pinball",
+    "slug": "pinball",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pippin",
+    "slug": "pippin",
+    "sort_order": 1000
+  },
+  {
+    "name": "PLATO",
+    "slug": "plato",
+    "sort_order": 1000
+  },
+  {
+    "name": "Playdate",
+    "slug": "playdate",
+    "sort_order": 1000
+  },
+  {
+    "name": "Playdia",
+    "slug": "playdia",
+    "sort_order": 1000
+  },
+  {
+    "name": "PlayStation",
+    "slug": "psx",
+    "manufacturer": "Sony",
+    "generation": 5,
+    "release_year": 1994,
+    "extensions": ".cue,.bin,.chd,.iso,.pbp",
+    "sort_order": 230,
+    "description": "Sony's first CD-based console; a huge catalogue of 32-bit titles.",
+    "aliases": [
+      "PlayStation",
+      "PS1",
+      "PSX",
+      "Sony PlayStation"
+    ]
+  },
+  {
+    "name": "PlayStation 2",
+    "slug": "ps2",
+    "manufacturer": "Sony",
+    "generation": 6,
+    "release_year": 2000,
+    "extensions": ".iso,.chd,.bin",
+    "sort_order": 240,
+    "description": "The best-selling console of all time.",
+    "aliases": [
+      "PS2"
+    ]
+  },
+  {
+    "name": "PlayStation 3",
+    "slug": "ps3",
+    "manufacturer": "Sony",
+    "generation": 7,
+    "release_year": 2006,
+    "extensions": ".iso,.pkg",
+    "sort_order": 250,
+    "description": "Sony's Blu-ray era console.",
+    "aliases": [
+      "PS3"
+    ]
+  },
+  {
+    "name": "PlayStation 4",
+    "slug": "ps4",
+    "manufacturer": "Sony",
+    "generation": 8,
+    "release_year": 2013,
+    "extensions": ".iso,.pkg",
+    "sort_order": 260,
+    "description": "Sony's eighth-generation home console."
+  },
+  {
+    "name": "PlayStation 5",
+    "slug": "ps5",
+    "sort_order": 1000
+  },
+  {
+    "name": "PlayStation Now",
+    "slug": "playstation-now",
+    "sort_order": 1000
+  },
+  {
+    "name": "PlayStation Portable",
+    "slug": "psp",
+    "manufacturer": "Sony",
+    "generation": 6,
+    "release_year": 2004,
+    "extensions": ".iso,.cso,.chd",
+    "sort_order": 270,
+    "description": "Sony's first portable console.",
+    "aliases": [
+      "PlayStation Portable",
+      "PSP"
+    ]
+  },
+  {
+    "name": "PlayStation Vita",
+    "slug": "psvita",
+    "manufacturer": "Sony",
+    "generation": 8,
+    "release_year": 2011,
+    "extensions": ".vpk",
+    "sort_order": 280,
+    "description": "Sony's second handheld.",
+    "aliases": [
+      "PS Vita",
+      "Vita"
+    ]
+  },
+  {
+    "name": "PlayStation VR",
+    "slug": "psvr",
+    "sort_order": 1000
+  },
+  {
+    "name": "PlayStation VR2",
+    "slug": "psvr2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Plex Arcade",
+    "slug": "plex-arcade",
+    "sort_order": 1000
+  },
+  {
+    "name": "Plug & Play",
+    "slug": "plug-and-play",
+    "sort_order": 1000
+  },
+  {
+    "name": "PocketStation",
+    "slug": "pocketstation",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pokitto",
+    "slug": "pokitto",
+    "sort_order": 1000
+  },
+  {
+    "name": "Pokémon mini",
+    "slug": "pokemon-mini",
+    "sort_order": 1000
+  },
+  {
+    "name": "Poly-88",
+    "slug": "poly-88",
+    "sort_order": 1000
+  },
+  {
+    "name": "Polymega",
+    "slug": "polymega",
+    "sort_order": 1000
+  },
+  {
+    "name": "R-Zone",
+    "slug": "r-zone",
+    "sort_order": 1000
+  },
+  {
+    "name": "RCA Studio II",
+    "slug": "rca-studio-ii",
+    "sort_order": 1000
+  },
+  {
+    "name": "Research Machines 380Z",
+    "slug": "research-machines-380z",
+    "sort_order": 1000
+  },
+  {
+    "name": "Roku",
+    "slug": "roku",
+    "sort_order": 1000
+  },
+  {
+    "name": "SAM Coupé",
+    "slug": "sam-coupe",
+    "sort_order": 1000
+  },
+  {
+    "name": "Satellaview",
+    "slug": "satellaview",
+    "sort_order": 1000
+  },
+  {
+    "name": "SC/MP",
+    "slug": "scmp",
+    "sort_order": 1000
+  },
+  {
+    "name": "ScummVM",
+    "slug": "scummvm",
+    "sort_order": 1000
+  },
+  {
+    "name": "SD-200/270/290",
+    "slug": "sd-200270290",
+    "sort_order": 1000
+  },
+  {
+    "name": "SDS Sigma 7",
+    "slug": "sdssigma7",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega 32X",
+    "slug": "sega32",
+    "manufacturer": "Sega",
+    "generation": 4,
+    "release_year": 1994,
+    "extensions": ".32x",
+    "sort_order": 160,
+    "description": "32-bit add-on for the Mega Drive/Genesis.",
+    "aliases": [
+      "32X"
+    ]
+  },
+  {
+    "name": "Sega Advanced Pico Beena",
+    "slug": "beena",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega CD",
+    "slug": "segacd",
+    "manufacturer": "Sega",
+    "generation": 4,
+    "release_year": 1991,
+    "extensions": ".cue,.bin,.chd,.iso",
+    "sort_order": 170,
+    "description": "CD-ROM add-on for the Mega Drive/Genesis.",
+    "aliases": [
+      "Sega CD",
+      "Mega CD"
+    ]
+  },
+  {
+    "name": "Sega CD 32X",
+    "slug": "segacd32",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Dreamcast VMU",
+    "slug": "vmu",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Game Gear",
+    "slug": "gamegear",
+    "manufacturer": "Sega",
+    "generation": 4,
+    "release_year": 1990,
+    "extensions": ".gg",
+    "sort_order": 200,
+    "description": "Colour handheld based on Master System hardware.",
+    "aliases": [
+      "Game Gear"
+    ]
+  },
+  {
+    "name": "Sega Hikaru",
+    "slug": "hikaru",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Master System/Mark III",
+    "slug": "sms",
+    "manufacturer": "Sega",
+    "generation": 3,
+    "release_year": 1985,
+    "extensions": ".sms",
+    "sort_order": 210,
+    "description": "Sega's 8-bit home console.",
+    "aliases": [
+      "Master System",
+      "Sega Master System"
+    ]
+  },
+  {
+    "name": "Sega Mega Drive/Genesis",
+    "slug": "genesis",
+    "manufacturer": "Sega",
+    "generation": 4,
+    "release_year": 1988,
+    "extensions": ".md,.gen,.bin",
+    "sort_order": 150,
+    "description": "Sega's 16-bit flagship, known as Mega Drive outside North America.",
+    "aliases": [
+      "Sega Mega Drive / Genesis",
+      "Mega Drive",
+      "Genesis"
+    ]
+  },
+  {
+    "name": "Sega Model 1",
+    "slug": "model1",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Model 2",
+    "slug": "model2",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Model 3",
+    "slug": "model3",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega Pico",
+    "slug": "sega-pico",
+    "manufacturer": "Sega",
+    "generation": 5,
+    "release_year": 1993,
+    "extensions": ".bin,.iso",
+    "sort_order": 700,
+    "description": "Sega's educational console for children."
+  },
+  {
+    "name": "Sega Saturn",
+    "slug": "saturn",
+    "manufacturer": "Sega",
+    "generation": 5,
+    "release_year": 1994,
+    "extensions": ".cue,.bin,.chd,.iso",
+    "sort_order": 180,
+    "description": "Sega's 32-bit CD console."
+  },
+  {
+    "name": "Sega SC-3000",
+    "slug": "sc3000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega ST-V",
+    "slug": "stv",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega System 16",
+    "slug": "system16",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sega System 32",
+    "slug": "system32",
+    "sort_order": 1000
+  },
+  {
+    "name": "SG-1000",
+    "slug": "sg1000",
+    "manufacturer": "Sega",
+    "generation": 2,
+    "release_year": 1983,
+    "extensions": ".sg",
+    "sort_order": 220,
+    "description": "Sega's first home console."
+  },
+  {
+    "name": "Sharp MZ-2200",
+    "slug": "sharp-mz-2200",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sharp MZ-80B/2000/2500",
+    "slug": "sharp-mz-80b20002500",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sharp MZ-80K/700/800/1500",
+    "slug": "sharp-mz-80k7008001500",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sharp X1",
+    "slug": "x1",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sharp X68000",
+    "slug": "sharp-x68000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sharp Zaurus",
+    "slug": "sharp-zaurus",
+    "sort_order": 1000
+  },
+  {
+    "name": "Signetics 2650",
+    "slug": "signetics-2650",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sinclair QL",
+    "slug": "sinclair-ql",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sinclair ZX81",
+    "slug": "zx81",
+    "sort_order": 1000
+  },
+  {
+    "name": "SK-VM",
+    "slug": "sk-vm",
+    "sort_order": 1000
+  },
+  {
+    "name": "SMC-777",
+    "slug": "smc-777",
+    "sort_order": 1000
+  },
+  {
+    "name": "Socrates",
+    "slug": "socrates",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sol-20",
+    "slug": "sol-20",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sony PSP Minis",
+    "slug": "psp-minis",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sord M5",
+    "slug": "sord-m5",
+    "sort_order": 1000
+  },
+  {
+    "name": "Spectravideo",
+    "slug": "spectravideo",
+    "sort_order": 1000
+  },
+  {
+    "name": "SRI-500/1000",
+    "slug": "sri-5001000",
+    "sort_order": 1000
+  },
+  {
+    "name": "SteamVR",
+    "slug": "steam-vr",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sufami Turbo",
+    "slug": "sufami-turbo",
+    "sort_order": 1000
+  },
+  {
+    "name": "Super A'Can",
+    "slug": "super-acan",
+    "sort_order": 1000
+  },
+  {
+    "name": "Super Famicom",
+    "slug": "sfam",
+    "sort_order": 1000
+  },
+  {
+    "name": "Super NES CD-ROM System",
+    "slug": "super-nes-cd-rom-system",
+    "sort_order": 1000
+  },
+  {
+    "name": "Super Nintendo Entertainment System",
+    "slug": "snes",
+    "manufacturer": "Nintendo",
+    "generation": 4,
+    "release_year": 1990,
+    "extensions": ".sfc,.smc,.fig,.swc",
+    "sort_order": 20,
+    "description": "16-bit console famous for its RPGs, platformers and Mode 7 effects.",
+    "aliases": [
+      "Super Nintendo",
+      "SNES",
+      "Super Famicom"
+    ]
+  },
+  {
+    "name": "Super Vision 8000",
+    "slug": "super-vision-8000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Sure Shot HD",
+    "slug": "sure-shot-hd",
+    "sort_order": 1000
+  },
+  {
+    "name": "SwanCrystal",
+    "slug": "swancrystal",
+    "sort_order": 1000
+  },
+  {
+    "name": "SWTPC 6800",
+    "slug": "swtpc-6800",
+    "sort_order": 1000
+  },
+  {
+    "name": "Symbian",
+    "slug": "symbian",
+    "sort_order": 1000
+  },
+  {
+    "name": "TADS",
+    "slug": "tads",
+    "sort_order": 1000
+  },
+  {
+    "name": "Taito Type X",
+    "slug": "type-x",
+    "sort_order": 1000
+  },
+  {
+    "name": "Taito X-55",
+    "slug": "taito-x-55",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tandy Vis",
+    "slug": "tandy-vis",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tapwave Zodiac",
+    "slug": "zod",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tatung Einstein",
+    "slug": "tatung-einstein",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tektronix 4050",
+    "slug": "tektronix-4050",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tele-Spiel ES-2201",
+    "slug": "tele-spiel",
+    "sort_order": 1000
+  },
+  {
+    "name": "Telstar Arcade",
+    "slug": "telstar-arcade",
+    "sort_order": 1000
+  },
+  {
+    "name": "Terebikko / See 'n Say Video Phone",
+    "slug": "terebikko-slash-see-n-say-video-phone",
+    "sort_order": 1000
+  },
+  {
+    "name": "Terminal",
+    "slug": "terminal",
+    "sort_order": 1000
+  },
+  {
+    "name": "Texas Instruments TI-82",
+    "slug": "ti-82",
+    "sort_order": 1000
+  },
+  {
+    "name": "Texas Instruments TI-83",
+    "slug": "ti-83",
+    "sort_order": 1000
+  },
+  {
+    "name": "Texas Instruments TI-99",
+    "slug": "ti-99",
+    "sort_order": 1000
+  },
+  {
+    "name": "Thomson MO5",
+    "slug": "thomson-mo5",
+    "sort_order": 1000
+  },
+  {
+    "name": "Thomson TO",
+    "slug": "thomson-to",
+    "sort_order": 1000
+  },
+  {
+    "name": "TI Programmable Calculator",
+    "slug": "ti-programmable-calculator",
+    "sort_order": 1000
+  },
+  {
+    "name": "TI-99/4A",
+    "slug": "ti-994a",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tiki 100",
+    "slug": "tiki-100",
+    "sort_order": 1000
+  },
+  {
+    "name": "TIM",
+    "slug": "tim",
+    "sort_order": 1000
+  },
+  {
+    "name": "Timex Sinclair 2068",
+    "slug": "timex-sinclair-2068",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tizen",
+    "slug": "tizen",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tomahawk F1",
+    "slug": "tomahawk-f1",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tomy Tutor",
+    "slug": "tomy-tutor",
+    "sort_order": 1000
+  },
+  {
+    "name": "Tomy Tutor / Pyuta / Grandstand Tutor",
+    "slug": "tomy-tutor-slash-pyuta-slash-grandstand-tutor",
+    "sort_order": 1000
+  },
+  {
+    "name": "Triton",
+    "slug": "triton",
+    "sort_order": 1000
+  },
+  {
+    "name": "TRS-80",
+    "slug": "trs-80",
+    "sort_order": 1000
+  },
+  {
+    "name": "TRS-80 Color Computer",
+    "slug": "trs-80-color-computer",
+    "sort_order": 1000
+  },
+  {
+    "name": "TRS-80 MC-10",
+    "slug": "trs-80-mc-10",
+    "sort_order": 1000
+  },
+  {
+    "name": "TRS-80 Model 100",
+    "slug": "trs-80-model-100",
+    "sort_order": 1000
+  },
+  {
+    "name": "TurboGrafx-16/PC Engine",
+    "slug": "tg16",
+    "manufacturer": "NEC",
+    "generation": 4,
+    "release_year": 1987,
+    "extensions": ".pce",
+    "sort_order": 490,
+    "description": "NEC's 8-bit console, known as PC Engine in Japan.",
+    "aliases": [
+      "TurboGrafx-16",
+      "PC Engine"
+    ]
+  },
+  {
+    "name": "Turbografx-16/PC Engine CD",
+    "slug": "turbografx-cd",
+    "manufacturer": "NEC",
+    "generation": 4,
+    "release_year": 1988,
+    "extensions": ".cue,.bin,.chd,.iso",
+    "sort_order": 500,
+    "description": "CD-ROM add-on for the PC Engine/TurboGrafx-16.",
+    "aliases": [
+      "TurboGrafx CD",
+      "PC Engine CD"
+    ]
+  },
+  {
+    "name": "tvOS",
+    "slug": "tvos",
+    "sort_order": 1000
+  },
+  {
+    "name": "Uzebox",
+    "slug": "uzebox",
+    "sort_order": 1000
+  },
+  {
+    "name": "V.Flash",
+    "slug": "vflash",
+    "sort_order": 1000
+  },
+  {
+    "name": "V.Smile",
+    "slug": "vsmile",
+    "sort_order": 1000
+  },
+  {
+    "name": "VC 4000",
+    "slug": "vc-4000",
+    "sort_order": 1000
+  },
+  {
+    "name": "Vector-06C",
+    "slug": "06c",
+    "sort_order": 1000
+  },
+  {
+    "name": "Vectrex",
+    "slug": "vectrex",
+    "manufacturer": "GCE",
+    "generation": 2,
+    "release_year": 1982,
+    "extensions": ".vec,.bin",
+    "sort_order": 690,
+    "description": "Vector-display console."
+  },
+  {
+    "name": "Versatile",
+    "slug": "versatile",
+    "sort_order": 1000
+  },
+  {
+    "name": "VideoBrain",
+    "slug": "videobrain",
+    "sort_order": 1000
+  },
+  {
+    "name": "Videopac+ G7400",
+    "slug": "videopac-g7400",
+    "sort_order": 1000
+  },
+  {
+    "name": "Virtual Boy",
+    "slug": "virtualboy",
+    "manufacturer": "Nintendo",
+    "generation": 5,
+    "release_year": 1995,
+    "extensions": ".vb",
+    "sort_order": 130,
+    "description": "Nintendo's short-lived stereoscopic console."
+  },
+  {
+    "name": "Virtual Console",
+    "slug": "vc",
+    "sort_order": 1000
+  },
+  {
+    "name": "VIS",
+    "slug": "vis",
+    "sort_order": 1000
+  },
+  {
+    "name": "visionOS",
+    "slug": "visionos",
+    "sort_order": 1000
+  },
+  {
+    "name": "Visual Memory Unit / Visual Memory System",
+    "slug": "visual-memory-unit-slash-visual-memory-system",
+    "sort_order": 1000
+  },
+  {
+    "name": "Wang 2200",
+    "slug": "wang2200",
+    "sort_order": 1000
+  },
+  {
+    "name": "WASM-4",
+    "slug": "wasm-4",
+    "sort_order": 1000
+  },
+  {
+    "name": "Watara/QuickShot Supervision",
+    "slug": "supervision",
+    "sort_order": 1000
+  },
+  {
+    "name": "watchOS",
+    "slug": "watchos",
+    "sort_order": 1000
+  },
+  {
+    "name": "webOS",
+    "slug": "webos",
+    "sort_order": 1000
+  },
+  {
+    "name": "Wii",
+    "slug": "wii",
+    "manufacturer": "Nintendo",
+    "generation": 7,
+    "release_year": 2006,
+    "extensions": ".iso,.wbfs,.rvz",
+    "sort_order": 50,
+    "description": "Motion-controlled console with full backwards compatibility with the GameCube."
+  },
+  {
+    "name": "Wii U",
+    "slug": "wiiu",
+    "manufacturer": "Nintendo",
+    "generation": 8,
+    "release_year": 2012,
+    "extensions": ".wud,.wux,.rpx,.iso",
+    "sort_order": 60,
+    "description": "Nintendo's HD console with a tablet-style GamePad."
+  },
+  {
+    "name": "Windows",
+    "slug": "win",
+    "sort_order": 1000
+  },
+  {
+    "name": "Windows 3\\.x",
+    "slug": "win3x",
+    "sort_order": 1000
+  },
+  {
+    "name": "Windows Apps",
+    "slug": "windows-apps",
+    "sort_order": 1000
+  },
+  {
+    "name": "Windows Mixed Reality",
+    "slug": "windows-mixed-reality",
+    "sort_order": 1000
+  },
+  {
+    "name": "Windows Mobile",
+    "slug": "windows-mobile",
+    "sort_order": 1000
+  },
+  {
+    "name": "Windows Phone",
+    "slug": "winphone",
+    "sort_order": 1000
+  },
+  {
+    "name": "WIPI",
+    "slug": "wipi",
+    "sort_order": 1000
+  },
+  {
+    "name": "WonderSwan",
+    "slug": "wonderswan",
+    "manufacturer": "Bandai",
+    "generation": 5,
+    "release_year": 1999,
+    "extensions": ".ws",
+    "sort_order": 570,
+    "description": "Bandai's monochrome handheld."
+  },
+  {
+    "name": "WonderSwan Color",
+    "slug": "wonderswan-color",
+    "manufacturer": "Bandai",
+    "generation": 6,
+    "release_year": 2000,
+    "extensions": ".wsc",
+    "sort_order": 580,
+    "description": "Colour version of the WonderSwan."
+  },
+  {
+    "name": "WoW Action Max",
+    "slug": "action-max",
+    "sort_order": 1000
+  },
+  {
+    "name": "XaviXPORT",
+    "slug": "xavixport",
+    "sort_order": 1000
+  },
+  {
+    "name": "Xbox",
+    "slug": "xbox",
+    "manufacturer": "Microsoft",
+    "generation": 6,
+    "release_year": 2001,
+    "extensions": ".iso,.xiso",
+    "sort_order": 290,
+    "description": "Microsoft's first home console."
+  },
+  {
+    "name": "Xbox 360",
+    "slug": "xbox360",
+    "manufacturer": "Microsoft",
+    "generation": 7,
+    "release_year": 2005,
+    "extensions": ".iso,.god",
+    "sort_order": 300,
+    "description": "Microsoft's HD-era console.",
+    "aliases": [
+      "Xbox 360"
+    ]
+  },
+  {
+    "name": "Xbox Cloud Gaming",
+    "slug": "xboxcloudgaming",
+    "sort_order": 1000
+  },
+  {
+    "name": "Xbox One",
+    "slug": "xboxone",
+    "manufacturer": "Microsoft",
+    "generation": 8,
+    "release_year": 2013,
+    "extensions": ".iso",
+    "sort_order": 310,
+    "description": "Microsoft's eighth-generation console.",
+    "aliases": [
+      "Xbox One"
+    ]
+  },
+  {
+    "name": "Xbox Series X/S",
+    "slug": "series-x-s",
+    "manufacturer": "Microsoft",
+    "generation": 9,
+    "release_year": 2020,
+    "extensions": ".iso",
+    "sort_order": 320,
+    "description": "Microsoft's current-generation consoles.",
+    "aliases": [
+      "Xbox Series X/S"
+    ]
+  },
+  {
+    "name": "Xerox Alto",
+    "slug": "xerox-alto",
+    "sort_order": 1000
+  },
+  {
+    "name": "Z-machine",
+    "slug": "z-machine",
+    "sort_order": 1000
+  },
+  {
+    "name": "Zeebo",
+    "slug": "zeebo",
+    "sort_order": 1000
+  },
+  {
+    "name": "Zilog Z80",
+    "slug": "z80",
+    "sort_order": 1000
+  },
+  {
+    "name": "Zilog Z8000",
+    "slug": "zilog-z8000",
+    "sort_order": 1000
+  },
+  {
+    "name": "ZiNc",
+    "slug": "zinc",
+    "sort_order": 1000
+  },
+  {
+    "name": "Zodiac",
+    "slug": "zodiac",
+    "sort_order": 1000
+  },
+  {
+    "name": "Zune",
+    "slug": "zune",
+    "sort_order": 1000
+  },
+  {
+    "name": "ZX Spectrum",
+    "slug": "zxs",
+    "manufacturer": "Sinclair",
+    "generation": 2,
+    "release_year": 1982,
+    "extensions": ".tzx,.tap,.z80,.sna,.dsk",
+    "sort_order": 460,
+    "description": "Sinclair's iconic 8-bit home computer.",
+    "aliases": [
+      "ZX Spectrum"
+    ]
+  },
+  {
+    "name": "ZX Spectrum Next",
+    "slug": "zx-spectrum-next",
+    "sort_order": 1000
+  },
+  {
+    "name": "ZX80",
+    "slug": "zx80",
+    "sort_order": 1000
+  }
+]

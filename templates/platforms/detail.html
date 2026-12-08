@@ -5,14 +5,16 @@
   <a class="btn btn-ghost" href="{% url 'platforms:list' %}">Back to platforms</a>
   <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">Browse games</a>
   <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">Edit</a>
-  <a class="btn btn-danger" href="{% url 'platforms:delete' object.pk %}">Delete</a>
+  <form method="post" action="{% url 'platforms:disable' object.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+    <button class="btn btn-danger" type="submit">Stop managing</button>
+  </form>
 {% endblock %}
 
 {% block content %}
 <section class="panel game-hero">
-  <div class="cover" style="width:84px;height:84px;border-radius:20px;">
-    {% include "includes/icon.html" with name="platforms" %}
-  </div>
+  {% include "platforms/_platform_art.html" with platform=object %}
   <div class="hero-main">
     <h2>{{ object.name }}</h2>
     <div class="hero-sub">{{ object.manufacturer|default:"Unknown manufacturer" }}{% if object.release_year %} · {{ object.release_year }}{% endif %}</div>
@@ -85,7 +87,7 @@
         {% for root in root_folders %}
         <div class="info-row">
           <span class="info-label">
-            <span style="display:block;color:var(--text-soft);">{{ root.path }}</span>
+            <span class="path-truncate" style="color:var(--text-soft);">{{ root.path }}</span>
             <span class="row-sub">{% if root.free_space %}{{ root.free_space|human_bytes }} free{% else %}Not scanned{% endif %}</span>
           </span>
           <span>{% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Missing</span>{% endif %}</span>

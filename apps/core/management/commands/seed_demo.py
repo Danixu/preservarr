@@ -15,81 +15,21 @@ from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
 from apps.quality.models import QualityProfile
 
-PLATFORMS = [
-    {
-        "name": "Nintendo Entertainment System",
-        "manufacturer": "Nintendo",
-        "generation": 3,
-        "release_year": 1983,
-        "extensions": ".nes,.unf,.fds",
-        "sort_order": 10,
-        "description": "Nintendo's 8-bit home console, the foundation of many long-running franchises.",
-    },
-    {
-        "name": "Super Nintendo",
-        "manufacturer": "Nintendo",
-        "generation": 4,
-        "release_year": 1990,
-        "extensions": ".sfc,.smc",
-        "sort_order": 20,
-        "description": "16-bit console famous for its RPGs, platformers and Mode 7 effects.",
-    },
-    {
-        "name": "Sega Mega Drive / Genesis",
-        "manufacturer": "Sega",
-        "generation": 4,
-        "release_year": 1988,
-        "extensions": ".md,.gen,.bin",
-        "sort_order": 30,
-    },
-    {
-        "name": "Nintendo 64",
-        "manufacturer": "Nintendo",
-        "generation": 5,
-        "release_year": 1996,
-        "extensions": ".z64,.n64,.v64",
-        "sort_order": 40,
-    },
-    {
-        "name": "PlayStation",
-        "manufacturer": "Sony",
-        "generation": 5,
-        "release_year": 1994,
-        "extensions": ".cue,.bin,.chd,.iso",
-        "sort_order": 50,
-        "description": "Sony's first CD-based console; a huge catalogue of 32-bit titles.",
-    },
-    {
-        "name": "Nintendo Game Boy Advance",
-        "manufacturer": "Nintendo",
-        "generation": 6,
-        "release_year": 2001,
-        "extensions": ".gba",
-        "sort_order": 60,
-        "bios_required": True,
-    },
-    {
-        "name": "PlayStation 2",
-        "manufacturer": "Sony",
-        "generation": 6,
-        "release_year": 2000,
-        "extensions": ".iso,.chd,.bin",
-        "sort_order": 70,
-    },
-    {
-        "name": "Nintendo DS",
-        "manufacturer": "Nintendo",
-        "generation": 7,
-        "release_year": 2004,
-        "extensions": ".nds",
-        "sort_order": 80,
-    },
+DEMO_PLATFORMS = [
+    "nes",
+    "snes",
+    "genesis",
+    "n64",
+    "psx",
+    "gba",
+    "ps2",
+    "nds",
 ]
 
 GAMES = [
     {
         "title": "Super Mario Bros.",
-        "platform": "Nintendo Entertainment System",
+        "platform": "nes",
         "region": "usa",
         "release_year": 1985,
         "developer": "Nintendo R&D4",
@@ -100,7 +40,7 @@ GAMES = [
     },
     {
         "title": "Super Mario World",
-        "platform": "Super Nintendo",
+        "platform": "snes",
         "region": "usa",
         "release_year": 1990,
         "developer": "Nintendo EAD",
@@ -112,7 +52,7 @@ GAMES = [
     },
     {
         "title": "Chrono Trigger",
-        "platform": "Super Nintendo",
+        "platform": "snes",
         "region": "usa",
         "release_year": 1995,
         "developer": "Square",
@@ -122,7 +62,7 @@ GAMES = [
     },
     {
         "title": "Sonic the Hedgehog",
-        "platform": "Sega Mega Drive / Genesis",
+        "platform": "genesis",
         "region": "usa",
         "release_year": 1991,
         "developer": "Sonic Team",
@@ -133,7 +73,7 @@ GAMES = [
     },
     {
         "title": "The Legend of Zelda: Ocarina of Time",
-        "platform": "Nintendo 64",
+        "platform": "n64",
         "region": "usa",
         "release_year": 1998,
         "developer": "Nintendo EAD",
@@ -144,7 +84,7 @@ GAMES = [
     },
     {
         "title": "Metal Gear Solid",
-        "platform": "PlayStation",
+        "platform": "psx",
         "region": "usa",
         "release_year": 1998,
         "developer": "Konami Computer Entertainment Japan",
@@ -155,7 +95,7 @@ GAMES = [
     },
     {
         "title": "Final Fantasy VII",
-        "platform": "PlayStation",
+        "platform": "psx",
         "region": "usa",
         "release_year": 1997,
         "developer": "Square",
@@ -165,7 +105,7 @@ GAMES = [
     },
     {
         "title": "Pokemon Emerald",
-        "platform": "Nintendo Game Boy Advance",
+        "platform": "gba",
         "region": "usa",
         "release_year": 2004,
         "developer": "Game Freak",
@@ -175,7 +115,7 @@ GAMES = [
     },
     {
         "title": "Shadow of the Colossus",
-        "platform": "PlayStation 2",
+        "platform": "ps2",
         "region": "usa",
         "release_year": 2005,
         "developer": "Team Ico",
@@ -185,7 +125,7 @@ GAMES = [
     },
     {
         "title": "Mario Kart DS",
-        "platform": "Nintendo DS",
+        "platform": "nds",
         "region": "usa",
         "release_year": 2005,
         "developer": "Nintendo EAD",
@@ -204,12 +144,11 @@ class Command(BaseCommand):
         settings_obj.instance_name = settings_obj.instance_name or "Preservarr"
         settings_obj.save()
 
-        platforms = {}
-        for data in PLATFORMS:
-            platform, _ = Platform.objects.update_or_create(
-                name=data["name"], defaults=data
-            )
-            platforms[platform.name] = platform
+        Platform.objects.filter(slug__in=DEMO_PLATFORMS).update(managed=True)
+        platforms = {
+            platform.slug: platform
+            for platform in Platform.objects.filter(slug__in=DEMO_PLATFORMS)
+        }
 
         QualityProfile.objects.update_or_create(
             name="No-Intro Standard",
@@ -239,12 +178,15 @@ class Command(BaseCommand):
         library_root = Path(settings.DATA_DIR) / "library"
         library_root.mkdir(parents=True, exist_ok=True)
         for platform in platforms.values():
-            platform_path = library_root / platform.folder_name
+            root = RootFolder.objects.filter(platform=platform).first()
+            if root:
+                platform_path = Path(root.path)
+            else:
+                platform_path = library_root / platform.folder_name
+                RootFolder.objects.create(
+                    path=str(platform_path), platform=platform, accessible=True
+                )
             platform_path.mkdir(parents=True, exist_ok=True)
-            RootFolder.objects.update_or_create(
-                path=str(platform_path),
-                defaults={"platform": platform, "accessible": True},
-            )
 
         now = timezone.now()
         for data in GAMES:
@@ -335,7 +277,7 @@ class Command(BaseCommand):
             )
 
         if not LibraryScan.objects.exists():
-            root = RootFolder.objects.filter(platform=platforms["Super Nintendo"]).first()
+            root = RootFolder.objects.filter(platform=platforms["snes"]).first()
             if root:
                 LibraryScan.objects.create(
                     root=root,
@@ -364,8 +306,11 @@ class Command(BaseCommand):
             )
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
-        self.stdout.write(f"  {Platform.objects.count()} platforms")
+        self.stdout.write(
+            f"  {Platform.objects.filter(managed=True).count()} managed platforms "
+            f"({Platform.objects.count()} in the RomM catalog)"
+        )
         self.stdout.write(f"  {Game.objects.count()} games")
         self.stdout.write(f"  {GameFile.objects.count()} files")
         self.stdout.write(f"  {RootFolder.objects.count()} root folders")
-        self.stdout.write("Run `python manage.py createsuperuser` to use the admin.")
+        self.stdout.write("Use the bootstrap admin created by migrations (see README).")

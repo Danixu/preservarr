@@ -8,8 +8,10 @@
 
 ## Características
 
-- **Navegación por plataformas**: la sección *Games* muestra un mosaico de consolas con el progreso de cada colección.
+- **Navegación por plataformas**: la sección *Games* muestra un mosaico de consolas con el progreso de cada colección y su imagen.
 - **Catálogo por plataforma** con filtros por **All / Owned / Missing / Downloading** y búsqueda dentro de la plataforma.
+- **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
+- **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
 - **Biblioteca de juegos** con metadatos por plataforma, región, año, desarrollador, editor y género.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Root folders** y escáner de archivos (`scan_library`) que indexa ROMs, calcula CRC32 y asocia archivos a juegos por título.
@@ -68,11 +70,19 @@ pip install -r requirements.txt
 
 python manage.py migrate
 python manage.py seed_demo          # datos de ejemplo (opcional)
-python manage.py createsuperuser    # crea el primer usuario
 python manage.py runserver 0.0.0.0:8787
 ```
 
-Abre <http://localhost:8787>. La interfaz redirige a `/login/` y requiere un usuario autenticado. El mismo usuario de Django sirve para acceder a `/admin/`.
+Abre <http://localhost:8787>. La interfaz redirige a `/login/` y requiere un usuario autenticado.
+
+Las migraciones crean automáticamente un administrador inicial:
+
+```text
+usuario: admin
+contraseña: preservarr
+```
+
+Cámbialo en producción con `PRESERVARR_ADMIN_USERNAME`, `PRESERVARR_ADMIN_PASSWORD` y `PRESERVARR_ADMIN_EMAIL`, o después desde `/admin/`. Si prefieres otro usuario, ejecuta `python manage.py createsuperuser`.
 
 También puedes usar el Makefile:
 
@@ -109,6 +119,9 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
 | `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
+| `PRESERVARR_ADMIN_USERNAME` | `admin` | Usuario administrador creado por las migraciones |
+| `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Contraseña inicial; cámbiala en producción |
+| `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Email del administrador inicial |
 
 Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
 
@@ -122,16 +135,41 @@ Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desd
   ```
 
 - `/login/`, `/logout/` y `/health/` son públicos; `/api/` queda fuera del login web y usa `X-Api-Key`.
-- El comando `seed_demo` **no** crea usuarios: la autenticación se configura aparte para no dejar credenciales por defecto.
+- Las migraciones aseguran que el administrador inicial exista. Configúralo con las variables `PRESERVARR_ADMIN_*`.
+- El comando `seed_demo` no crea usuarios: no sobrescribe la autenticación.
 
 ## Sección Games
 
 La sección *Games* funciona como navegador de catálogo:
 
-1. La portada lista las plataformas con juegos totales, poseídos, faltantes y descargando.
+1. La portada lista las plataformas gestionadas con juegos totales, poseídos, faltantes y descargando.
 2. Al entrar en una plataforma se muestran sus juegos en tarjetas con portada, región, año y estado.
 3. Los filtros **Owned / Missing / Downloading** afectan al listado y muestran contadores en tiempo real.
 4. La búsqueda global del encabezado busca en todas las plataformas.
+
+## Plataformas prefijadas
+
+Preservarr no permite crear plataformas personalizadas. El catálogo se carga
+desde la lista oficial de RomM (454 entradas) mediante las migraciones y se
+mantiene sincronizado en cada `migrate`.
+
+- **Platforms** muestra solo las plataformas que has decidido gestionar.
+- **Platform catalog** muestra todo el catálogo con búsqueda y filtros
+  *All / Managed / Available*.
+- **Add** marca una plataforma como gestionada; **Remove** deja de gestionarla
+  sin borrar juegos ni archivos.
+- El `slug` y la carpeta de cada plataforma coinciden con los de RomM, lo que
+  facilita reutilizar la misma estructura de biblioteca.
+- Puedes ajustar extensiones de ROM, requisito de BIOS y monitorización desde
+  la edición de la plataforma.
+- Los iconos de plataforma proceden del proyecto
+  [RomM](https://github.com/rommapp/romm) y de Libretro/RetroArch. La
+  atribución completa está en
+  [`static/platforms/icons/ATTRIBUTIONS.md`](static/platforms/icons/ATTRIBUTIONS.md).
+
+El catálogo vive en `apps/platforms/data/romm_platforms.json`. Si RomM añade
+plataformas nuevas, basta con ampliar ese archivo y ejecutar `migrate` para que
+aparezcan como disponibles.
 
 ## Escanear la biblioteca
 
@@ -181,7 +219,7 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren autenticación, dashboard, ajustes, navegación por plataformas, filtros de catálogo, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
+Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, dashboard, ajustes, navegación por plataformas, filtros de catálogo, CRUD de juegos, API, escaneo de biblioteca y normalización de títulos.
 
 ## Roadmap
 
@@ -195,6 +233,7 @@ Ideas naturales para continuar el proyecto:
 6. **Notificaciones** y webhooks.
 7. **Roles y permisos** (administrador, invitado) y API keys por usuario.
 8. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
+9. **Sincronización con RomM**: importar plataformas, juegos y archivos desde una instancia RomM existente.
 
 ## Aviso
 

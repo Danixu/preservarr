@@ -1,52 +1,103 @@
-from django.db.models import Count
-from django.urls import reverse_lazy
-from django.views.generic import DetailView
+from django.contrib import messages
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
+from django.views.generic import DetailView, ListView
 
-from apps.core.mixins import (
-    PageMixin,
-    PreservarrCreateView,
-    PreservarrDeleteView,
-    PreservarrUpdateView,
-    SearchListView,
-)
+from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
 from apps.platforms.forms import PlatformForm
 from apps.platforms.models import Platform
 
 
 class PlatformListView(SearchListView):
     model = Platform
+    template_name = "platforms/list.html"
     nav = "platforms"
     page_title = "Platforms"
-    page_subtitle = "Consoles and systems tracked by the library"
+    page_subtitle = "Consoles and systems managed by the library"
     search_fields = ["name", "manufacturer"]
-    add_url_name = "platforms:add"
-    add_label = "Add platform"
-    row_url_name = "platforms:detail"
-    edit_url_name = "platforms:edit"
-    delete_url_name = "platforms:delete"
-    empty_message = "No platforms yet. Add the consoles you want to preserve."
-    columns = [
-        {"label": "Platform", "field": "name"},
-        {"label": "Manufacturer", "field": "manufacturer"},
-        {"label": "Generation", "field": "generation"},
-        {"label": "ROM extensions", "field": "extensions"},
-        {"label": "Games", "field": "game_count", "kind": "number"},
-        {"label": "Monitored", "field": "monitored", "kind": "bool"},
-    ]
+    empty_message = "You are not managing any platform yet."
+    columns = []
 
     def get_queryset(self):
         return (
             super()
             .get_queryset()
-            .annotate(game_count=Count("games"))
+            .filter(managed=True)
+            .annotate(game_count=Count("games", distinct=True))
             .order_by("sort_order", "name")
         )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "catalog_url": reverse("platforms:catalog"),
+                "managed_count": Platform.objects.filter(managed=True).count(),
+                "available_count": Platform.objects.filter(managed=False).count(),
+            }
+        )
+        return context
+
+
+class PlatformCatalogView(PageMixin, ListView):
+    """All platforms supported by RomM, with an option to manage each one."""
+
+    model = Platform
+    template_name = "platforms/catalog.html"
+    paginate_by = 60
+    nav = "platforms"
+    page_title = "Platform catalog"
+    page_subtitle = "Every platform supported by RomM — add the ones you want to manage"
+
+    def get_active_filter(self) -> str:
+        status = self.request.GET.get("status", "all")
+        return status if status in {"all", "managed", "available"} else "all"
+
+    def get_queryset(self):
+        queryset = Platform.objects.all()
+        active_filter = self.get_active_filter()
+        if active_filter == "managed":
+            queryset = queryset.filter(managed=True)
+        elif active_filter == "available":
+            queryset = queryset.filter(managed=False)
+
+        query = self.request.GET.get("q", "").strip()
+        if query:
+            queryset = queryset.filter(
+                Q(name__icontains=query)
+                | Q(manufacturer__icontains=query)
+                | Q(slug__icontains=query)
+            )
+
+        if active_filter == "all":
+            return queryset.order_by("-managed", "sort_order", "name")
+        return queryset.order_by("sort_order", "name")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "active_filter": self.get_active_filter(),
+                "search_query": self.request.GET.get("q", ""),
+                "managed_count": Platform.objects.filter(managed=True).count(),
+                "available_count": Platform.objects.filter(managed=False).count(),
+                "total_count": Platform.objects.count(),
+                "list_url": reverse("platforms:list"),
+            }
+        )
+        return context
 
 
 class PlatformDetailView(PageMixin, DetailView):
     model = Platform
     template_name = "platforms/detail.html"
     nav = "platforms"
+
+    def get_queryset(self):
+        return Platform.objects.filter(managed=True)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -63,15 +114,6 @@ class PlatformDetailView(PageMixin, DetailView):
         return context
 
 
-class PlatformCreateView(PreservarrCreateView):
-    model = Platform
-    form_class = PlatformForm
-    nav = "platforms"
-    page_title = "Add platform"
-    page_subtitle = "Register a console or system"
-    cancel_url_name = "platforms:list"
-
-
 class PlatformUpdateView(PreservarrUpdateView):
     model = Platform
     form_class = PlatformForm
@@ -79,10 +121,28 @@ class PlatformUpdateView(PreservarrUpdateView):
     page_title = "Edit platform"
     cancel_url_name = "platforms:list"
 
+    def get_queryset(self):
+        return Platform.objects.filter(managed=True)
 
-class PlatformDeleteView(PreservarrDeleteView):
-    model = Platform
-    nav = "platforms"
-    page_title = "Delete platform"
-    success_url = reverse_lazy("platforms:list")
-    success_message = "Platform deleted."
+
+class PlatformToggleView(View):
+    """Enable or disable a platform from the predefined catalogue."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, action):
+        platform = get_object_or_404(Platform, pk=pk)
+        enable = action == "enable"
+        platform.managed = enable
+        platform.save(update_fields=["managed"])
+        if enable:
+            messages.success(request, f"{platform.name} added to managed platforms.")
+        else:
+            messages.success(request, f"{platform.name} removed from managed platforms.")
+
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(target)
+        return redirect("platforms:catalog")

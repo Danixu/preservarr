@@ -45,6 +45,11 @@ CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 PRESERVARR_VERSION = __version__
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 
+# Bootstrap administrator created after migrations on an empty database.
+PRESERVARR_ADMIN_USERNAME = os.environ.get("PRESERVARR_ADMIN_USERNAME", "admin")
+PRESERVARR_ADMIN_PASSWORD = os.environ.get("PRESERVARR_ADMIN_PASSWORD", "preservarr")
+PRESERVARR_ADMIN_EMAIL = os.environ.get("PRESERVARR_ADMIN_EMAIL", "admin@localhost")
+
 # --- Applications -------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",

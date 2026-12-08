@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load preservarr %}
+{% load static preservarr %}
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{{ manage_platforms_url }}">Manage platforms</a>
@@ -20,7 +20,11 @@
   {% for platform in object_list %}
   <a class="platform-card" href="{% url 'games:platform' platform.pk %}">
     <div class="platform-banner">
-      <span class="platform-initial">{{ platform.name|slice:":1" }}</span>
+      {% if platform.icon %}
+        <img class="platform-logo" src="{% static platform.icon %}" alt="{{ platform.name }}" loading="lazy">
+      {% else %}
+        <span class="platform-initial">{{ platform.name|slice:":1" }}</span>
+      {% endif %}
       <span class="platform-generation">
         {% if platform.generation %}{{ platform.generation }} gen{% else %}{{ platform.manufacturer|default:"Platform" }}{% endif %}
       </span>

@@ -27,6 +27,16 @@ class Platform(models.Model):
     )
     bios_required = models.BooleanField(default=False)
     monitored = models.BooleanField(default=True)
+    managed = models.BooleanField(
+        default=True,
+        db_index=True,
+        help_text="Managed platforms appear in Games and can be used by the library.",
+    )
+    icon = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Static artwork shipped with the predefined RomM catalogue.",
+    )
     sort_order = models.PositiveIntegerField(default=100)
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -43,7 +53,8 @@ class Platform(models.Model):
         if not self.slug:
             self.slug = unique_slugify(self, self.name)
         if not self.folder_name:
-            self.folder_name = slugify(self.name)
+            # Predefined platforms use the RomM folder name, which is the slug.
+            self.folder_name = self.slug or slugify(self.name)
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):

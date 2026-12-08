@@ -225,11 +225,11 @@ def _run_cover_update(job_id: int) -> None:
         close_old_connections()
 
 
-def active_cover_job(platform) -> BackgroundJob | None:
-    """Return a queued/running cover job for a platform, ignoring stale ones."""
+def active_job(platform, kind) -> BackgroundJob | None:
+    """Return a queued/running job of ``kind`` for a platform."""
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     return BackgroundJob.objects.filter(
-        kind=BackgroundJob.Kind.COVERS,
+        kind=kind,
         platform=platform,
         status__in=[
             BackgroundJob.Status.QUEUED,
@@ -239,16 +239,19 @@ def active_cover_job(platform) -> BackgroundJob | None:
     ).first()
 
 
+def active_cover_job(platform) -> BackgroundJob | None:
+    return active_job(platform, BackgroundJob.Kind.COVERS)
+
+
 # Kept for callers and tests written before the queue existed.
 running_cover_job = active_cover_job
 
 
-def active_cover_jobs():
+def active_jobs():
     """All queued or running jobs, oldest first."""
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     return (
         BackgroundJob.objects.filter(
-            kind=BackgroundJob.Kind.COVERS,
             status__in=[
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
@@ -260,10 +263,10 @@ def active_cover_jobs():
     )
 
 
-def _expire_stale_cover_jobs(platform) -> None:
+def _expire_stale_jobs(platform, kind) -> None:
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     stale = BackgroundJob.objects.filter(
-        kind=BackgroundJob.Kind.COVERS,
+        kind=kind,
         platform=platform,
         status__in=[
             BackgroundJob.Status.QUEUED,
@@ -271,6 +274,7 @@ def _expire_stale_cover_jobs(platform) -> None:
         ],
         created_at__lt=cutoff,
     )
+    label = "Cover update" if kind == BackgroundJob.Kind.COVERS else "Metadata update"
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
         job.message = "The job was interrupted or timed out."
@@ -278,7 +282,7 @@ def _expire_stale_cover_jobs(platform) -> None:
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
             job.user,
-            f"Cover update stopped: {platform.name}",
+            f"{label} stopped: {platform.name}",
             job.message,
             level=Notification.Level.WARNING,
         )
@@ -313,7 +317,6 @@ def _claim_next_job() -> int | None:
     while True:
         job = (
             BackgroundJob.objects.filter(
-                kind=BackgroundJob.Kind.COVERS,
                 status=BackgroundJob.Status.QUEUED,
                 created_at__gte=cutoff,
             )
@@ -332,6 +335,19 @@ def _claim_next_job() -> int | None:
             return job.pk
 
 
+def _run_job(job_id: int) -> None:
+    """Dispatch a claimed job to its runner."""
+    kind = (
+        BackgroundJob.objects.filter(pk=job_id)
+        .values_list("kind", flat=True)
+        .first()
+    )
+    if kind == BackgroundJob.Kind.METADATA:
+        _run_metadata_update(job_id)
+    else:
+        _run_cover_update(job_id)
+
+
 def _queue_loop() -> None:
     while True:
         descriptor = _try_queue_lock()
@@ -344,9 +360,9 @@ def _queue_loop() -> None:
         try:
             job_id = _claim_next_job()
             if job_id is not None:
-                _run_cover_update(job_id)
+                _run_job(job_id)
         except Exception:  # pragma: no cover - keep the worker alive
-            logger.exception("Cover queue worker failed")
+            logger.exception("Background queue worker failed")
         finally:
             _release_queue_lock(descriptor)
 
@@ -375,7 +391,7 @@ def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
     Returns the job and whether it was newly queued.  A second click while
     the same platform is queued or running reuses the existing job.
     """
-    _expire_stale_cover_jobs(platform)
+    _expire_stale_jobs(platform, BackgroundJob.Kind.COVERS)
     active = active_cover_job(platform)
     if active is not None:
         return active, False
@@ -386,6 +402,136 @@ def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=f"Waiting to update covers for {platform.name}…",
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _metadata_result_message(result: dict) -> str:
+    parts = []
+    if result.get("updated"):
+        parts.append(
+            f"{result['updated']} game"
+            f"{'' if result['updated'] == 1 else 's'} updated"
+        )
+    if result.get("failed"):
+        parts.append(
+            f"{result['failed']} could not be updated"
+        )
+    if not parts:
+        return "Metadata is already up to date."
+    return ", ".join(parts) + "."
+
+
+def _run_metadata_update(job_id: int) -> None:
+    """Refresh the text metadata of a whole platform."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        platform = job.platform
+        if platform is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "The platform no longer exists."
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = f"Updating metadata for {platform.name}…"
+        job.save(update_fields=["status", "started_at", "message"])
+
+        tracker.start()
+        from apps.games.metadata import update_platform_metadata
+
+        result = update_platform_metadata(platform, progress=tracker)
+        tracker.stop()
+
+        error = result.get("error")
+        if error == "not_configured":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "ScreenScraper credentials are not configured."
+            level = Notification.Level.WARNING
+        elif error == "unsupported":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = (
+                f"No ScreenScraper system matched {platform.name}."
+            )
+            level = Notification.Level.WARNING
+        elif error:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = (
+                f"Could not update metadata for {platform.name}: {error}"
+            )
+            level = Notification.Level.ERROR
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _metadata_result_message(result)
+            level = Notification.Level.SUCCESS
+
+        job.data = result
+        job.progress_current = result.get("checked", 0)
+        job.progress_total = result.get("checked", 0)
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            f"Metadata update finished: {platform.name}",
+            job.message,
+            level=level,
+            url=reverse("games:platform", args=[platform.pk]),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Metadata update job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Unexpected error: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Metadata update failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_metadata_update(platform, user) -> tuple[BackgroundJob, bool]:
+    """Queue a metadata refresh for every game on a platform."""
+    _expire_stale_jobs(platform, BackgroundJob.Kind.METADATA)
+    active = active_job(platform, BackgroundJob.Kind.METADATA)
+    if active is not None:
+        return active, False
+
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.METADATA,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to update metadata for {platform.name}…",
     )
     ensure_cover_worker()
     _worker_wakeup.set()

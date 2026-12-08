@@ -15,6 +15,18 @@
     </button>
   </form>
   {% endif %}
+  {% if metadata_job %}
+    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+      {% if metadata_job.status == "queued" %}Metadata queued…{% else %}Updating metadata…{% endif %}
+    </span>
+  {% else %}
+  <form method="post" action="{% url 'games:platform_metadata' platform.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" title="Download description, developer, publisher, genre and year for every game on this platform">
+      {% include "includes/icon.html" with name="search" %}Update metadata
+    </button>
+  </form>
+  {% endif %}
 {% endblock %}
 
 {% block content %}

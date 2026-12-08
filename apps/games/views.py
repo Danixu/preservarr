@@ -13,7 +13,13 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.tasks import running_cover_job, start_cover_update
+from apps.core.models import BackgroundJob
+from apps.core.tasks import (
+    active_cover_job,
+    active_job,
+    start_cover_update,
+    start_metadata_update,
+)
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
@@ -159,7 +165,10 @@ class PlatformGamesView(PageMixin, ListView):
                 "view_mode": self.get_view_mode(),
                 "query_string": params.urlencode(),
                 "search_query": self.request.GET.get("q", ""),
-                "cover_job": running_cover_job(self.platform),
+                "cover_job": active_cover_job(self.platform),
+                "metadata_job": active_job(
+                    self.platform, BackgroundJob.Kind.METADATA
+                ),
                 "page_title": self.platform.name,
                 "page_subtitle": "Browse the platform catalogue",
             }
@@ -293,6 +302,28 @@ class PlatformCoverUpdateView(View):
             messages.info(
                 request,
                 f"A cover update is already running for {platform.name}.",
+            )
+        return redirect("games:platform", pk=platform.pk)
+
+
+class PlatformMetadataUpdateView(View):
+    """Queue a metadata refresh for every game on a platform."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        job, started = start_metadata_update(platform, request.user)
+        if started:
+            messages.success(
+                request,
+                f"Updating metadata for every game on {platform.name} in the "
+                "background. You will be notified when it finishes.",
+            )
+        else:
+            messages.info(
+                request,
+                f"A metadata update is already running for {platform.name}.",
             )
         return redirect("games:platform", pk=platform.pk)
 

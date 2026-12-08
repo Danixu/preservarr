@@ -1,0 +1,421 @@
+"""Game metadata lookup and storage.
+
+ScreenScraper is the metadata source: it is the main ROM database that ships
+localised names, synopses, genres and release dates.  This module only reads
+text metadata; artwork keeps using the Libretro cover pipeline.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import logging
+import re
+import time
+import unicodedata
+from difflib import SequenceMatcher
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from django.conf import settings
+from django.utils import timezone
+from django.utils.html import strip_tags
+
+from apps.games.models import Game
+
+logger = logging.getLogger(__name__)
+
+API_ROOT = "https://api.screenscraper.fr/api2/"
+SYSTEMS_CACHE_HOURS = 24 * 7
+REQUEST_TIMEOUT = 20
+MATCH_THRESHOLD = 0.75
+_TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+# RomM slug -> names ScreenScraper uses for the same system.
+SYSTEM_ALIASES = {
+    "nes": ["nintendo entertainment system", "nes"],
+    "fds": ["family computer disk system", "famicom disk system"],
+    "snes": [
+        "super nintendo entertainment system",
+        "super nintendo",
+        "snes",
+        "super famicom",
+    ],
+    "n64": ["nintendo 64", "n64"],
+    "ngc": ["gamecube", "nintendo gamecube"],
+    "wii": ["wii"],
+    "wiiu": ["wii u"],
+    "gb": ["game boy", "nintendo game boy"],
+    "gbc": ["game boy color", "nintendo game boy color"],
+    "gba": ["game boy advance", "nintendo game boy advance"],
+    "nds": ["nintendo ds", "nds"],
+    "3ds": ["nintendo 3ds", "3ds"],
+    "virtualboy": ["virtual boy"],
+    "genesis": ["megadrive", "mega drive", "genesis", "sega mega drive"],
+    "sega32": ["sega 32x", "32x"],
+    "segacd": ["sega cd", "mega cd", "sega mega cd"],
+    "saturn": ["saturn", "sega saturn"],
+    "dc": ["dreamcast", "sega dreamcast"],
+    "gamegear": ["game gear", "sega game gear"],
+    "psx": ["playstation", "ps1"],
+    "ps2": ["playstation 2", "ps2"],
+    "psp": ["playstation portable", "psp"],
+    "atari2600": ["atari 2600"],
+    "atari7800": ["atari 7800"],
+    "lynx": ["atari lynx"],
+    "jaguar": ["atari jaguar"],
+    "turbografx16": ["pc engine", "turbografx-16", "turbografx 16"],
+    "pcengine": ["pc engine", "turbografx-16", "turbografx 16"],
+    "neogeo": ["neo geo", "neogeo"],
+    "neogeocd": ["neo geo cd", "neogeo cd"],
+    "msx": ["msx"],
+}
+
+# ScreenScraper region code used to pick the release date of a game.
+DATE_REGIONS = {
+    Game.Region.USA: "us",
+    Game.Region.EUROPE: "eu",
+    Game.Region.JAPAN: "jp",
+    Game.Region.WORLD: "wor",
+    Game.Region.GERMANY: "de",
+    Game.Region.FRANCE: "fr",
+    Game.Region.SPAIN: "sp",
+    Game.Region.ITALY: "it",
+    Game.Region.BRAZIL: "br",
+    Game.Region.KOREA: "kr",
+    Game.Region.AUSTRALIA: "au",
+}
+
+
+class MetadataError(Exception):
+    """Raised when ScreenScraper cannot be reached or returns bad data."""
+
+
+def _normalize(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value or "")
+    value = value.encode("ascii", "ignore").decode("ascii").casefold()
+    value = _TAG_RE.sub(" ", value)
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
+
+
+def _clean_text(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, dict):
+        value = value.get("text") or value.get("nom") or ""
+    text = html.unescape(strip_tags(str(value)))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def screen_scraper_configured() -> bool:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    return bool(
+        app_settings.screenscraper_devid
+        and app_settings.screenscraper_devpassword
+        and app_settings.screenscraper_softname
+    )
+
+
+def _auth_params() -> dict[str, str]:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    params = {
+        "devid": app_settings.screenscraper_devid,
+        "devpassword": app_settings.screenscraper_devpassword,
+        "softname": app_settings.screenscraper_softname or "preservarr",
+        "output": "json",
+    }
+    if app_settings.screenscraper_username:
+        params["ssid"] = app_settings.screenscraper_username
+    if app_settings.screenscraper_password:
+        params["sspassword"] = app_settings.screenscraper_password
+    return params
+
+
+def _request_json(endpoint: str, extra: dict[str, str]) -> dict:
+    params = _auth_params()
+    params.update(extra)
+    url = f"{API_ROOT}{endpoint}?{urlencode(params)}"
+    request = Request(
+        url,
+        headers={"User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}"},
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            payload = response.read()
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise MetadataError(f"ScreenScraper request failed: {exc}") from exc
+
+    try:
+        data = json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("ScreenScraper did not return JSON.") from exc
+
+    if isinstance(data, dict) and data.get("erreur"):
+        raise MetadataError(str(data["erreur"]))
+    if not isinstance(data, dict) or "response" not in data:
+        raise MetadataError("ScreenScraper returned an unexpected response.")
+    return data["response"]
+
+
+def _systems_cache_path() -> Path:
+    return Path(settings.DATA_DIR) / "screenscraper_systems.json"
+
+
+def _load_systems_cache() -> list[dict] | None:
+    path = _systems_cache_path()
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - cached.get("saved_at", 0) > SYSTEMS_CACHE_HOURS * 3600:
+        return None
+    systems = cached.get("systems")
+    return systems if isinstance(systems, list) else None
+
+
+def _save_systems_cache(systems: list[dict]) -> None:
+    path = _systems_cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"saved_at": time.time(), "systems": systems}),
+            encoding="utf-8",
+        )
+    except OSError:
+        logger.debug("Could not cache the ScreenScraper systems list")
+
+
+def _system_names(system: dict) -> list[str]:
+    names = []
+    for item in system.get("noms") or []:
+        text = _clean_text(item)
+        if text:
+            names.append(text)
+    for key in ("nom", "name"):
+        text = _clean_text(system.get(key))
+        if text:
+            names.append(text)
+    return names
+
+
+def _systems_list() -> list[dict]:
+    systems = _load_systems_cache()
+    if systems is not None:
+        return systems
+    response = _request_json("systemesListe.php", {})
+    systems = response.get("systemes") or []
+    if isinstance(systems, dict):
+        systems = list(systems.values())
+    if systems:
+        _save_systems_cache(systems)
+    return systems
+
+
+def screen_scraper_system_id(platform) -> str | None:
+    """Find the ScreenScraper system id for a Platform."""
+    candidates = SYSTEM_ALIASES.get(platform.slug, [])
+    wanted = {_normalize(name) for name in candidates}
+    wanted.add(_normalize(platform.name))
+
+    for system in _systems_list():
+        names = {_normalize(name) for name in _system_names(system)}
+        if wanted & names:
+            return str(system.get("id") or system.get("systemeid") or "")
+
+    # Fall back to substring matching for catalogue names with extra words.
+    for system in _systems_list():
+        for name in _system_names(system):
+            normalized = _normalize(name)
+            if normalized and normalized in wanted:
+                return str(system.get("id") or system.get("systemeid") or "")
+    return None
+
+
+def _localized_values(entries, language: str, key: str = "text") -> list[tuple[str, str]]:
+    values = []
+    if isinstance(entries, dict):
+        entries = [entries]
+    for item in entries or []:
+        if not isinstance(item, dict):
+            continue
+        lang = str(item.get("langue") or item.get("lang") or "").lower()
+        value = _clean_text(item.get(key))
+        if value:
+            values.append((lang, value))
+    return values
+
+
+def _pick_localized(values: list[tuple[str, str]], language: str) -> str:
+    by_language = {lang: value for lang, value in values}
+    return (
+        by_language.get(language)
+        or by_language.get("en")
+        or (values[0][1] if values else "")
+    )
+
+
+def _game_names(payload: dict) -> list[str]:
+    names = []
+    for item in payload.get("noms") or []:
+        text = _clean_text(item)
+        if text:
+            names.append(text)
+    for key in ("nom", "name"):
+        text = _clean_text(payload.get(key))
+        if text:
+            names.append(text)
+    return names
+
+
+def _pick_game(results: list[dict], title: str) -> dict | None:
+    normalized_title = _normalize(title)
+    best = None
+    best_score = 0.0
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        game = result.get("jeu") if isinstance(result.get("jeu"), dict) else result
+        names = _game_names(game) or [title]
+        score = max(
+            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            for name in names
+        )
+        if score > best_score:
+            best = game
+            best_score = score
+    if best is not None and best_score >= MATCH_THRESHOLD:
+        return best
+    return None
+
+
+def _release_year(payload: dict, game: Game) -> int | None:
+    dates = payload.get("dates") or []
+    if isinstance(dates, dict):
+        dates = [dates]
+    by_region = {}
+    for item in dates:
+        if not isinstance(item, dict):
+            continue
+        region = str(item.get("region") or "").lower()
+        text = _clean_text(item)
+        if text:
+            by_region[region] = text
+    preferred = DATE_REGIONS.get(game.region, "wor")
+    value = by_region.get(preferred) or by_region.get("wor")
+    if not value and by_region:
+        value = next(iter(by_region.values()))
+    match = re.search(r"(19|20)\d{2}", value or "")
+    return int(match.group(0)) if match else None
+
+
+def _genre(payload: dict, language: str) -> str:
+    genres = payload.get("genres") or []
+    if isinstance(genres, dict):
+        genres = [genres]
+    for genre in genres:
+        if not isinstance(genre, dict):
+            continue
+        values = _localized_values(genre.get("noms"), language)
+        if not values:
+            values = _localized_values(genre, language)
+        if values:
+            return _pick_localized(values, language)
+    return ""
+
+
+def extract_metadata(game: Game, payload: dict, language: str) -> dict:
+    """Build a metadata dict from a ScreenScraper game payload."""
+    synopsis = _localized_values(payload.get("synopsis"), language)
+    description = _pick_localized(synopsis, language)
+    return {
+        "description": description,
+        "developer": _clean_text(payload.get("developpeur")),
+        "publisher": _clean_text(payload.get("editeur")),
+        "genre": _genre(payload, language),
+        "release_year": _release_year(payload, game),
+    }
+
+
+def _fetch_payload(game: Game, system_id: str) -> dict | None:
+    title = _TAG_RE.sub(" ", game.title)
+    title = re.sub(r"\s+", " ", title).strip()
+    response = _request_json(
+        "jeuRecherche.php",
+        {"recherche": title, "plateforme": system_id},
+    )
+    results = response.get("jeux") or []
+    if isinstance(results, dict):
+        results = [results]
+    return _pick_game(results, game.title)
+
+
+def update_game_metadata(game: Game, system_id: str, language: str) -> bool:
+    """Refresh one game. Returns True when any stored field changed."""
+    payload = _fetch_payload(game, system_id)
+    if payload is None:
+        return False
+    metadata = extract_metadata(game, payload, language)
+
+    changed = []
+    for field in ("description", "developer", "publisher", "genre"):
+        value = metadata.get(field) or ""
+        if value and getattr(game, field) != value:
+            setattr(game, field, value)
+            changed.append(field)
+    year = metadata.get("release_year")
+    if year and game.release_year != year:
+        game.release_year = year
+        changed.append("release_year")
+
+    if changed:
+        game.updated_at = timezone.now()
+        game.save(update_fields=changed + ["updated_at"])
+        return True
+    return False
+
+
+def update_platform_metadata(platform, progress=None) -> dict:
+    """Refresh metadata for every game on a platform, one request per game."""
+    from apps.core.models import AppSetting
+
+    result = {"checked": 0, "updated": 0, "failed": 0, "error": None}
+    if not screen_scraper_configured():
+        result["error"] = "not_configured"
+        return result
+
+    games = list(Game.objects.filter(platform=platform).order_by("pk"))
+    result["checked"] = len(games)
+    if progress is not None:
+        progress.set_total(len(games))
+    if not games:
+        return result
+
+    try:
+        system_id = screen_scraper_system_id(platform)
+    except MetadataError as exc:
+        result["error"] = str(exc)
+        return result
+    if not system_id:
+        result["error"] = "unsupported"
+        return result
+
+    language = AppSetting.get_solo().metadata_language or "en"
+    for game in games:
+        try:
+            if update_game_metadata(game, system_id, language):
+                result["updated"] += 1
+        except MetadataError:
+            result["failed"] += 1
+        except Exception:
+            logger.exception("Could not update metadata for game %s", game.pk)
+            result["failed"] += 1
+        if progress is not None:
+            progress.advance()
+    return result

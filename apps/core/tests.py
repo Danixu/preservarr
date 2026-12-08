@@ -96,6 +96,33 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
             ["spain", "europe", "usa"],
         )
 
+    @patch("apps.games.metadata.screen_scraper_configured", return_value=True)
+    @patch("apps.core.tasks.start_metadata_update")
+    def test_language_change_queues_metadata_refresh(
+        self, start_metadata, configured
+    ):
+        from apps.platforms.models import Platform
+
+        start_metadata.return_value = (None, True)
+        Platform.objects.filter(slug="snes").update(managed=True)
+
+        self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "one_game_one_rom_enabled": "on",
+                "metadata_language": "es",
+            },
+        )
+
+        start_metadata.assert_called()
+        self.assertEqual(AppSetting.get_solo().metadata_language, "es")
+
     @patch("apps.dats.game_sync.reapply_all_one_game_one_rom")
     def test_region_change_rebuilds_stored_catalogue(self, reapply):
         reapply.return_value = {"created": 1, "removed": 2, "platforms": 1}

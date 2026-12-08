@@ -103,13 +103,20 @@ class SettingsView(PageMixin, UpdateView):
     page_subtitle = "Instance preferences and system information"
 
     def get_object(self, queryset=None):
-        return AppSetting.get_solo()
+        instance = AppSetting.get_solo()
+        # Form validation mutates the instance, so remember the values that
+        # were stored before the request.
+        self._old_regions = list(
+            normalize_region_priority(instance.one_game_one_rom_regions)
+        )
+        self._old_enabled = instance.one_game_one_rom_enabled
+        self._old_language = instance.metadata_language
+        return instance
 
     def form_valid(self, form):
-        old_regions = list(
-            normalize_region_priority(self.object.one_game_one_rom_regions)
-        )
-        old_enabled = self.object.one_game_one_rom_enabled
+        old_regions = getattr(self, "_old_regions", [])
+        old_enabled = getattr(self, "_old_enabled", True)
+        old_language = getattr(self, "_old_language", "en")
         response = super().form_valid(form)
         from apps.library.services import sync_platform_roots
 
@@ -130,6 +137,32 @@ class SettingsView(PageMixin, UpdateView):
                 f"1G1R catalogue updated: {totals['created']} added, "
                 f"{totals['removed']} removed.",
             )
+
+        if old_language != self.object.metadata_language:
+            from apps.games.metadata import screen_scraper_configured
+            from apps.platforms.models import Platform
+
+            if screen_scraper_configured():
+                from apps.core.tasks import start_metadata_update
+
+                queued = 0
+                for platform in Platform.objects.filter(managed=True):
+                    _job, started = start_metadata_update(
+                        platform, self.request.user
+                    )
+                    queued += int(started)
+                messages.info(
+                    self.request,
+                    f"Metadata language set to {self.get_object().get_metadata_language_display()}. "
+                    f"Refresh queued for {queued} platform"
+                    f"{'' if queued == 1 else 's'}.",
+                )
+            else:
+                messages.warning(
+                    self.request,
+                    "Metadata language saved, but ScreenScraper credentials "
+                    "are not configured yet.",
+                )
 
         messages.success(self.request, "Settings saved.")
         return response
@@ -185,13 +218,13 @@ class NotificationsListView(PageMixin, ListView):
         return Notification.objects.filter(user=self.request.user)
 
     def get_context_data(self, **kwargs):
-        from apps.core.tasks import active_cover_jobs
+        from apps.core.tasks import active_jobs
 
         context = super().get_context_data(**kwargs)
         context["unread_count"] = self.get_queryset().filter(
             read_at__isnull=True
         ).count()
-        context["active_jobs"] = list(active_cover_jobs())
+        context["active_jobs"] = list(active_jobs())
         return context
 
 
@@ -238,7 +271,7 @@ class NotificationPollView(View):
     http_method_names = ["get"]
 
     def get(self, request):
-        from apps.core.tasks import active_cover_jobs
+        from apps.core.tasks import active_jobs
 
         unread = request.user.notifications.filter(read_at__isnull=True)
         latest = unread.first()
@@ -251,7 +284,7 @@ class NotificationPollView(View):
                 "total": job.progress_total,
                 "percent": job.percent,
             }
-            for job in active_cover_jobs()
+            for job in active_jobs()
         ]
         return JsonResponse(
             {

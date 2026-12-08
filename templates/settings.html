@@ -19,6 +19,17 @@
         stored catalogue immediately.</p>
       {% include "includes/region_priority.html" with selected_regions=selected_regions region_choices=region_choices input_name="regions_order" %}
     </div>
+    <div class="form-section">
+      <h3>Metadata</h3>
+      <p>
+        Metadata language and ScreenScraper credentials are configured above.
+        Preservarr only stores one language at a time; when the language changes,
+        a metadata refresh is queued for every managed platform. Games without a
+        translation fall back to English or to the only text available.
+        Get free developer credentials at
+        <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">screenscraper.fr</a>.
+      </p>
+    </div>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Save changes</button>
       <span class="spacer"></span>

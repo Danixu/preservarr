@@ -64,6 +64,52 @@ class AppSetting(models.Model):
         default=True,
         help_text="Remove empty platform folders after a library scan.",
     )
+    metadata_language = models.CharField(
+        max_length=8,
+        default="en",
+        choices=[
+            ("en", "English"),
+            ("es", "Spanish"),
+            ("fr", "French"),
+            ("de", "German"),
+            ("it", "Italian"),
+            ("pt", "Portuguese"),
+            ("ja", "Japanese"),
+            ("ru", "Russian"),
+            ("nl", "Dutch"),
+            ("pl", "Polish"),
+            ("zh", "Chinese"),
+            ("ko", "Korean"),
+            ("tr", "Turkish"),
+            ("sv", "Swedish"),
+            ("da", "Danish"),
+            ("fi", "Finnish"),
+            ("no", "Norwegian"),
+        ],
+        verbose_name="Metadata language",
+    )
+    screenscraper_devid = models.CharField(
+        max_length=120, blank=True, verbose_name="ScreenScraper dev ID"
+    )
+    screenscraper_devpassword = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="ScreenScraper dev password",
+    )
+    screenscraper_softname = models.CharField(
+        max_length=120,
+        blank=True,
+        default="preservarr",
+        verbose_name="ScreenScraper software name",
+    )
+    screenscraper_username = models.CharField(
+        max_length=120, blank=True, verbose_name="ScreenScraper username"
+    )
+    screenscraper_password = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="ScreenScraper password",
+    )
     one_game_one_rom_enabled = models.BooleanField(
         default=True,
         verbose_name="Enforce 1G1R (hard filter)",
@@ -142,6 +188,7 @@ class BackgroundJob(models.Model):
 
     class Kind(models.TextChoices):
         COVERS = "covers", "Cover update"
+        METADATA = "metadata", "Metadata update"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

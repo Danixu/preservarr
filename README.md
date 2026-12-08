@@ -16,6 +16,7 @@
 - **1G1R como filtro duro**: solo se guarda una variante por juego según la prioridad de regiones (global o por plataforma); al cambiarla, el catálogo se recalcula automáticamente.
 - **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si buscarlos; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
+- **Metadatos multilingües con ScreenScraper**: descripción, desarrollador, editor, género y año, en el idioma elegido en *Settings*; al cambiarlo se refresca el catálogo automáticamente.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
@@ -316,6 +317,37 @@ número de notificaciones sin leer, permite marcarlas todas como leídas y
 comprueba periódicamente si hay novedades, así que también avisa con un toast
 si terminas navegando en otra sección.
 
+## Metadatos
+
+Los metadatos textuales (descripción, desarrollador, editor, género y año) se
+obtienen de [ScreenScraper](https://www.screenscraper.fr/). Para usarlo,
+configura en **Settings** las credenciales de desarrollador (`devid`,
+`devpassword` y nombre del software) y, opcionalmente, usuario y contraseña.
+ScreenScraper ofrece credenciales de desarrollador gratuitas; el
+**software name** debe coincidir con el nombre registrado en tu cuenta de
+desarrollador.
+
+- **Metadata language** elige el idioma de las sinopsis y géneros. Si un juego
+  no tiene traducción se usa inglés y, si tampoco existe, el único texto
+  disponible.
+- El botón **Update metadata** de cada plataforma refresca todos sus juegos en
+  segundo plano, con barra de progreso y notificación al terminar.
+- Al cambiar el idioma en *Settings* se encolan automáticamente las
+  plataformas gestionadas para volver a descargar los textos en el nuevo
+  idioma.
+- Solo se sobrescriben los campos que ScreenScraper devuelve; si un juego no
+  aparece o no tiene un dato, el valor local se conserva.
+
+```bash
+# actualizar metadatos de todas las plataformas gestionadas
+python manage.py update_metadata
+# solo una plataforma
+python manage.py update_metadata --platform snes
+```
+
+Las peticiones son secuenciales para respetar los límites de ScreenScraper;
+una plataforma grande puede tardar bastante. El trabajo queda en segundo plano.
+
 La lista de archivos de cada plataforma se cachea en memoria durante una hora,
 así que actualizar una colección completa descarga el índice una sola vez. Si
 la instancia no tiene salida a internet, desactiva la función con
@@ -425,7 +457,7 @@ Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de pla
 
 Ideas naturales para continuar el proyecto:
 
-1. **Metadatos**: integración con IGDB, ScreenScraper, TheGamesDB y MobyGames.
+1. **Más proveedores de metadatos**: IGDB, TheGamesDB y MobyGames además de ScreenScraper.
 2. **Indexers reales**: implementar clientes Torznab/Newznab y búsqueda en Myrient, Internet Archive, etc.
 3. **Clientes de descarga**: API real de qBittorrent/Transmission/SABnzbd y sincronización de cola.
 4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.

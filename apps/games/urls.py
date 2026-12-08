@@ -13,6 +13,11 @@ urlpatterns = [
         views.PlatformCoverUpdateView.as_view(),
         name="platform_covers",
     ),
+    path(
+        "platform/<int:pk>/metadata/",
+        views.PlatformMetadataUpdateView.as_view(),
+        name="platform_metadata",
+    ),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path("<int:pk>/edit/", views.GameUpdateView.as_view(), name="edit"),
     path(

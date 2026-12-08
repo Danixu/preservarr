@@ -41,6 +41,13 @@ class AppSettingForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["metadata_language"].required = False
+        for name in ("screenscraper_devpassword", "screenscraper_password"):
+            if name in self.fields:
+                self.fields[name].widget = forms.PasswordInput(
+                    render_value=True,
+                    attrs={"class": "input", "autocomplete": "new-password"},
+                )
         if not self.is_bound and self.instance.pk:
             self.fields["regions_order"].initial = ",".join(
                 normalize_region_priority(self.instance.one_game_one_rom_regions)
@@ -48,6 +55,8 @@ class AppSettingForm(StyledModelForm):
 
     def save(self, commit=True):
         instance = super().save(commit=False)
+        if not instance.metadata_language:
+            instance.metadata_language = "en"
         if "regions_order" in self.data:
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
@@ -69,4 +78,10 @@ class AppSettingForm(StyledModelForm):
             "unmonitor_deleted",
             "delete_empty_folders",
             "one_game_one_rom_enabled",
+            "metadata_language",
+            "screenscraper_devid",
+            "screenscraper_devpassword",
+            "screenscraper_softname",
+            "screenscraper_username",
+            "screenscraper_password",
         ]

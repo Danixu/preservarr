@@ -316,6 +316,29 @@ def _release_queue_lock(descriptor) -> None:
         os.close(descriptor)
 
 
+def recover_orphaned_jobs() -> int:
+    """Requeue jobs left RUNNING by a process that no longer holds the lock.
+
+    Called only while the queue lock is held, so any RUNNING job belongs to a
+    worker that died (for example after a server restart). Requeueing lets it
+    finish instead of appearing active forever.
+    """
+    orphaned = BackgroundJob.objects.filter(
+        status=BackgroundJob.Status.RUNNING
+    )
+    count = orphaned.count()
+    if count:
+        orphaned.update(
+            status=BackgroundJob.Status.QUEUED,
+            progress_current=0,
+            progress_total=0,
+            started_at=None,
+            message="Resuming the interrupted task…",
+        )
+        logger.warning("Requeued %s interrupted background job(s)", count)
+    return count
+
+
 def _claim_next_job() -> int | None:
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     while True:
@@ -364,6 +387,7 @@ def _queue_loop() -> None:
 
         job_id = None
         try:
+            recover_orphaned_jobs()
             job_id = _claim_next_job()
             if job_id is not None:
                 _run_job(job_id)

@@ -3,6 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AppSetting
 
@@ -141,6 +142,32 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
         )
 
         reapply.assert_called_once()
+
+
+class BackgroundJobRecoveryTests(TestCase):
+    def test_running_job_is_requeued_after_a_restart(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import recover_orphaned_jobs
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.get(slug="snes")
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.COVERS,
+            platform=platform,
+            status=BackgroundJob.Status.RUNNING,
+            progress_current=5,
+            progress_total=10,
+            started_at=timezone.now(),
+        )
+
+        self.assertEqual(recover_orphaned_jobs(), 1)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.progress_current, 0)
+        self.assertEqual(job.progress_total, 0)
+        self.assertIsNone(job.started_at)
+        self.assertIn("Resuming", job.message)
 
 
 class NotificationTests(AuthenticatedTestCase):

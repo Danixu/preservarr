@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import QBittorrentClient, QBittorrentError
+from apps.library.services import normalize_title
 
 COMPLETED_STATES = {
     "uploading",
@@ -78,6 +79,18 @@ def sync_client(client: DownloadClient) -> dict:
     now = timezone.now()
     for item in items:
         torrent = by_hash.get((item.external_id or "").lower())
+        if torrent is None and item.title:
+            target = normalize_title(item.title)
+            for candidate in torrents:
+                name = normalize_title(
+                    Path(str(candidate.get("name") or "")).stem
+                )
+                if target and name == target:
+                    torrent = candidate
+                    item.external_id = str(
+                        candidate.get("hash") or ""
+                    ).lower()[:255]
+                    break
         if torrent is None:
             if item.imported_at is not None:
                 continue
@@ -88,6 +101,14 @@ def sync_client(client: DownloadClient) -> dict:
                 failed += 1
             continue
 
+        before = (
+            item.status,
+            item.progress,
+            item.size_bytes,
+            item.content_path,
+            item.error,
+            item.imported_at,
+        )
         item.content_path = str(_path_for(item, torrent))[:1024]
         item.size_bytes = int(torrent.get("size") or item.size_bytes or 0)
         state = torrent.get("state") or ""
@@ -118,18 +139,27 @@ def sync_client(client: DownloadClient) -> dict:
         else:
             item.status = DownloadItem.Status.DOWNLOADING
             item.error = ""
-        item.save(
-            update_fields=[
-                "status",
-                "progress",
-                "size_bytes",
-                "content_path",
-                "error",
-                "imported_at",
-                "updated_at",
-            ]
+        after = (
+            item.status,
+            item.progress,
+            item.size_bytes,
+            item.content_path,
+            item.error,
+            item.imported_at,
         )
-        updated += 1
+        if after != before:
+            item.save(
+                update_fields=[
+                    "status",
+                    "progress",
+                    "size_bytes",
+                    "content_path",
+                    "error",
+                    "imported_at",
+                    "updated_at",
+                ]
+            )
+            updated += 1
     return {
         "tracked": len(items),
         "updated": updated,

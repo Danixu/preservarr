@@ -29,7 +29,7 @@ if [ "${PRESERVARR_DOWNLOAD_SYNC:-true}" = "true" ]; then
   (
     while true; do
       python manage.py sync_downloads || true
-      sleep "${PRESERVARR_DOWNLOAD_SYNC_INTERVAL:-60}"
+      sleep "${PRESERVARR_DOWNLOAD_SYNC_INTERVAL:-5}"
     done
   ) &
 fi

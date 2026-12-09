@@ -1,4 +1,3 @@
-import re
 import string
 from urllib.parse import unquote, urlsplit
 
@@ -30,12 +29,9 @@ from apps.core.tasks import (
     start_indexer_search,
     start_library_scan,
     start_metadata_update,
+    start_torrent_download,
 )
-from apps.downloadclients.models import DownloadClient, DownloadItem
-from apps.downloadclients.qbittorrent import (
-    QBittorrentClient,
-    QBittorrentError,
-)
+from apps.downloadclients.models import DownloadClient
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
@@ -480,32 +476,11 @@ class GameReleaseDownloadView(View):
                     "torrents.",
                 )
                 return redirect("games:releases", pk=game.pk)
-            try:
-                QBittorrentClient(client).add_torrent(
-                    release.url, category=client.category
-                )
-            except QBittorrentError as exc:
-                messages.error(
-                    request, f"qBittorrent rejected the torrent: {exc}"
-                )
-                return redirect("games:releases", pk=game.pk)
-
-            match = re.search(r"btih:([a-zA-Z0-9]+)", release.url)
-            DownloadItem.objects.create(
-                client=client,
-                game=game,
-                title=release.title[:255],
-                external_id=(match.group(1) if match else release.url)[:255],
-                status=DownloadItem.Status.QUEUED,
-                size_bytes=release.size or 0,
-            )
-            Game.objects.filter(pk=game.pk).update(
-                status=Game.Status.DOWNLOADING
-            )
+            start_torrent_download(game, release, client, request.user)
             messages.success(
                 request,
-                f"Torrent sent to qBittorrent for {game.title}. Keep its "
-                "save path pointed at the platform library folder.",
+                f"Torrent queued for {game.title}; qBittorrent will download "
+                "only the selected file.",
             )
             return redirect(game.get_absolute_url())
 

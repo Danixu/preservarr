@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import time
 from http.cookiejar import CookieJar
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -85,11 +87,16 @@ class QBittorrentClient:
         self.login()
         return self.version()
 
-    def add_torrent(self, torrent_url: str, category: str = "") -> None:
+    def add_torrent(
+        self, torrent_url: str, category: str = "", paused: bool = False
+    ) -> None:
         self.login()
         data = {"urls": torrent_url}
         if category:
             data["category"] = category
+        if paused:
+            data["paused"] = "true"
+            data["stopped"] = "true"
         self._request("/api/v2/torrents/add", data=data)
 
     def torrents(self, category: str = "") -> list[dict]:
@@ -101,6 +108,104 @@ class QBittorrentClient:
         except ValueError as exc:
             raise QBittorrentError("Invalid response from qBittorrent.") from exc
         return data if isinstance(data, list) else []
+
+    def torrent_info(self, torrent_hash: str) -> list[dict]:
+        self.login()
+        query = urlencode({"hashes": torrent_hash})
+        body = self._request(f"/api/v2/torrents/info?{query}")
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except ValueError as exc:
+            raise QBittorrentError("Invalid response from qBittorrent.") from exc
+        return data if isinstance(data, list) else []
+
+    def torrent_files(self, torrent_hash: str) -> list[dict]:
+        self.login()
+        query = urlencode({"hash": torrent_hash})
+        body = self._request(f"/api/v2/torrents/files?{query}")
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except ValueError as exc:
+            raise QBittorrentError("Invalid response from qBittorrent.") from exc
+        return data if isinstance(data, list) else []
+
+    def set_file_priorities(
+        self, torrent_hash: str, indices: list[int], priority: int
+    ) -> None:
+        if not indices:
+            return
+        self.login()
+        self._request(
+            "/api/v2/torrents/filePrio",
+            data={
+                "hash": torrent_hash,
+                "id": "|".join(str(index) for index in indices),
+                "priority": str(priority),
+            },
+        )
+
+    def resume(self, torrent_hash: str) -> None:
+        self.login()
+        self._request(
+            "/api/v2/torrents/resume",
+            data={"hashes": torrent_hash},
+        )
+
+    @staticmethod
+    def _hash_from_url(url: str) -> str:
+        match = re.search(r"btih:([a-zA-Z0-9]+)", url)
+        return match.group(1).lower() if match else ""
+
+    def add_torrent_selective(
+        self,
+        torrent_url: str,
+        filename: str,
+        category: str = "",
+        *,
+        timeout: float = 120.0,
+        interval: float = 2.0,
+    ) -> None:
+        """Add a torrent paused and enable only the requested file."""
+        torrent_hash = self._hash_from_url(torrent_url)
+        if not torrent_hash:
+            # Without a hash we cannot select files: add it normally.
+            self.add_torrent(torrent_url, category=category)
+            return
+
+        self.add_torrent(torrent_url, category=category, paused=True)
+        target = filename.casefold()
+        deadline = time.monotonic() + timeout
+        files: list[dict] = []
+        while time.monotonic() < deadline:
+            files = self.torrent_files(torrent_hash)
+            if files:
+                break
+            time.sleep(interval)
+        if not files:
+            raise QBittorrentError(
+                "qBittorrent did not return the torrent files in time."
+            )
+
+        selected = None
+        for item in files:
+            name = str(item.get("name") or "")
+            if name.casefold().rsplit("/", 1)[-1] == target:
+                selected = int(item.get("index", -1))
+                break
+        if selected is None or selected < 0:
+            raise QBittorrentError(
+                f"The torrent does not contain {filename}."
+            )
+
+        all_indices = [
+            int(item.get("index", -1))
+            for item in files
+            if int(item.get("index", -1)) >= 0
+        ]
+        others = [index for index in all_indices if index != selected]
+        self.set_file_priorities(torrent_hash, others, 0)
+        self.set_file_priorities(torrent_hash, [selected], 1)
+        self.resume(torrent_hash)
 
 
 def test_connection(client) -> str:

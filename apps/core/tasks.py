@@ -664,6 +664,86 @@ def _run_library_scan(job_id: int) -> None:
         close_old_connections()
 
 
+def _run_torrent_download(job_id: int) -> None:
+    """Add a torrent paused, select only the requested file and resume it."""
+    close_old_connections()
+    try:
+        from apps.downloadclients.models import DownloadClient, DownloadItem
+        from apps.downloadclients.qbittorrent import (
+            QBittorrentClient,
+            QBittorrentError,
+        )
+        from apps.games.models import Game
+        from apps.indexers.services import Release
+
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        data = job.data or {}
+        game = (
+            Game.objects.select_related("platform")
+            .filter(pk=data.get("game_id"))
+            .first()
+        )
+        item = DownloadItem.objects.filter(pk=data.get("item_id")).first()
+        client = DownloadClient.objects.filter(
+            pk=data.get("client_id"), enabled=True
+        ).first()
+        if game is None or item is None or client is None:
+            raise RuntimeError("The torrent job references missing data.")
+
+        release = Release(**data["release"])
+        job.status = BackgroundJob.Status.RUNNING
+        job.started_at = job.started_at or timezone.now()
+        job.message = f"Preparing torrent for {game.title}…"
+        job.save(update_fields=["status", "started_at", "message"])
+
+        try:
+            QBittorrentClient(client).add_torrent_selective(
+                release.url,
+                release.filename or release.title,
+                category=client.category,
+            )
+        except QBittorrentError as exc:
+            item.status = DownloadItem.Status.FAILED
+            item.error = str(exc)[:255]
+            item.save(update_fields=["status", "error", "updated_at"])
+            raise
+
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = (
+            f"Torrent added for {game.title}; only the selected file will "
+            "download."
+        )
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "message", "finished_at"])
+        notify(
+            job.user,
+            f"Torrent queued: {game.title}",
+            job.message,
+            level=Notification.Level.SUCCESS,
+            url=game.get_absolute_url(),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Torrent download job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Torrent preparation failed: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Torrent preparation failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed torrent %s", job_id)
+    finally:
+        close_old_connections()
+
+
 def _run_game_download(job_id: int) -> None:
     """Download one direct release and rescan the platform folder."""
     close_old_connections()
@@ -678,6 +758,9 @@ def _run_game_download(job_id: int) -> None:
             pk=job_id
         )
         data = job.data or {}
+        if data.get("mode") == "torrent":
+            _run_torrent_download(job_id)
+            return
         game = (
             Game.objects.select_related("platform")
             .filter(pk=data.get("game_id"))
@@ -794,6 +877,41 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
     ensure_cover_worker()
     _worker_wakeup.set()
     return job, True
+
+
+def start_torrent_download(game, release, client, user):
+    """Queue a torrent that will be prepared with only one selected file."""
+    from apps.downloadclients.models import DownloadItem
+    from apps.downloadclients.qbittorrent import QBittorrentClient
+    from apps.games.models import Game
+
+    torrent_hash = QBittorrentClient._hash_from_url(release.url).lower()
+    item = DownloadItem.objects.create(
+        client=client,
+        game=game,
+        title=release.title[:255],
+        external_id=(torrent_hash or release.url)[:255],
+        status=DownloadItem.Status.QUEUED,
+        size_bytes=release.size or 0,
+    )
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.DOWNLOAD,
+        platform=game.platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to prepare torrent for {game.title}…",
+        data={
+            "mode": "torrent",
+            "game_id": game.pk,
+            "release": release.as_dict(),
+            "item_id": item.pk,
+            "client_id": client.pk,
+        },
+    )
+    Game.objects.filter(pk=game.pk).update(status=Game.Status.DOWNLOADING)
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, item
 
 
 def _run_indexer_search(job_id: int) -> None:

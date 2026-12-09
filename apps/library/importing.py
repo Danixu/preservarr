@@ -233,7 +233,16 @@ def _write_payload(
         raise PackingError(f"Unsupported import format: {fmt}")
 
 
-def import_source(source: Path, game) -> ImportResult:
+def _payload_belongs_to_game(payload: Path, entry, game) -> bool:
+    target = normalize_title(game.title)
+    if entry is not None:
+        return normalize_title(entry.name) == target
+    return normalize_title(payload.stem) == target
+
+
+def import_source(
+    source: Path, game, *, restrict_to_game: bool = True
+) -> ImportResult:
     """Import one downloaded file or directory into the library."""
     result = ImportResult()
     platform = game.platform
@@ -251,6 +260,10 @@ def import_source(source: Path, game) -> ImportResult:
                 continue
             try:
                 entry = _match_entry(payload, by_name, by_crc)
+                if restrict_to_game and not _payload_belongs_to_game(
+                    payload, entry, game
+                ):
+                    continue
                 _write_payload(
                     payload, platform, destination_dir, entry, level, result
                 )

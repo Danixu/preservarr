@@ -166,7 +166,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout de búsquedas y conexión con indexers/qBittorrent |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Timeout máximo de una descarga directa |
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Sincronizar la cola de qBittorrent en Docker |
-| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `60` | Segundos entre consultas a qBittorrent |
+| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Segundos entre consultas a qBittorrent |
 | `PRESERVARR_LIBRARY_PATH` | vacío | Sobrescribe la carpeta de biblioteca (útil en Docker) |
 | `PRESERVARR_PORT` | `8787` | Puerto de referencia |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
@@ -310,7 +310,7 @@ puerto, SSL, usuario, contraseña, categoría y las rutas de descarga:
 Usa **Test connection** para comprobar el acceso a su Web API.
 
 qBittorrent no ofrece callbacks, así que Preservarr consulta su API
-periódicamente (`sync_downloads`, cada 60 s en Docker). La cola pasa de
+periódicamente (`sync_downloads`, cada 5 s en Docker). La cola pasa de
 *Queued* a *Downloading* y luego a *Completed*. Al terminar, el contenido se
 copia a la carpeta de la plataforma y se escanea automáticamente. También puedes
 forzarlo con **Refresh queue** o con:

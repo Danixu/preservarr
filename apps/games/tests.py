@@ -10,7 +10,7 @@ from django.urls import NoReverseMatch, reverse
 from PIL import Image
 
 from apps.core.models import BackgroundJob
-from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.models import DownloadClient
 from apps.games import covers
 from apps.games.models import Game
 from apps.indexers.models import Indexer
@@ -396,8 +396,8 @@ class GameViewTests(TestCase):
         self.assertEqual(release.size, 524288)
         self.assertEqual(user, self.user)
 
-    @patch("apps.games.views.QBittorrentClient.add_torrent")
-    def test_torrent_release_is_sent_to_qbittorrent(self, add_torrent):
+    @patch("apps.games.views.start_torrent_download")
+    def test_torrent_release_is_queued_for_selective_download(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent",
             host="localhost",
@@ -422,11 +422,13 @@ class GameViewTests(TestCase):
         )
 
         self.assertRedirects(response, self.game.get_absolute_url())
-        add_torrent.assert_called_once_with(magnet, category="preservarr")
-        item = DownloadItem.objects.get()
-        self.assertEqual(item.client, client)
-        self.assertEqual(item.game, self.game)
-        self.assertEqual(item.external_id, "0123456789abcdef")
+        start.assert_called_once()
+        game, release, selected_client, user = start.call_args.args
+        self.assertEqual(game, self.game)
+        self.assertEqual(release.url, magnet)
+        self.assertEqual(release.filename, "Super Mario World (USA).zip")
+        self.assertEqual(selected_client, client)
+        self.assertEqual(user, self.user)
 
     def test_find_download_is_disabled_when_game_has_files(self):
         root = RootFolder.objects.create(

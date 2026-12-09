@@ -97,6 +97,32 @@ class QBittorrentTests(TestCase):
             opener.requests[1].data.decode(),
         )
 
+    def test_selective_torrent_enables_only_the_requested_file(self):
+        files = [
+            {"index": 0, "name": "extras/readme.txt"},
+            {"index": 1, "name": "roms/Super Mario World (USA).zip"},
+        ]
+        client = QBittorrentClient(self.client)
+        with patch.object(client, "add_torrent") as add, patch.object(
+            client, "torrent_files", return_value=files
+        ), patch.object(client, "set_file_priorities") as priorities, patch.object(
+            client, "resume"
+        ) as resume:
+            client.add_torrent_selective(
+                "magnet:?xt=urn:btih:ABCDEF",
+                "Super Mario World (USA).zip",
+                category="preservarr",
+            )
+
+        add.assert_called_once_with(
+            "magnet:?xt=urn:btih:ABCDEF",
+            category="preservarr",
+            paused=True,
+        )
+        priorities.assert_any_call("abcdef", [0], 0)
+        priorities.assert_any_call("abcdef", [1], 1)
+        resume.assert_called_once_with("abcdef")
+
     def test_client_has_a_safe_absolute_url(self):
         self.assertEqual(self.client.get_absolute_url(), "/downloads/")
 

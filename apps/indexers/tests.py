@@ -12,6 +12,7 @@ from apps.core.tasks import (
     _run_game_download,
     _run_indexer_search,
     start_game_download,
+    start_torrent_download,
 )
 from apps.dats.models import DatFile, DatGame
 from apps.games.models import Game
@@ -376,6 +377,33 @@ class DirectDownloadTests(TestCase):
         self.assertEqual(job.data["release"]["url"], self.release.url)
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.DOWNLOADING)
+
+    def test_start_torrent_download_creates_selective_job(self):
+        from apps.downloadclients.models import DownloadClient, DownloadItem
+
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        release = Release(
+            indexer_id=1,
+            indexer_name="MiNERVA",
+            title="Super Mario World (USA).zip",
+            url="magnet:?xt=urn:btih:ABCDEF",
+            filename="Super Mario World (USA).zip",
+            protocol=Indexer.Protocol.TORRENT,
+        )
+        with patch(
+            "apps.core.tasks.ensure_cover_worker"
+        ), patch("apps.core.tasks._worker_wakeup.set"):
+            job, item = start_torrent_download(
+                self.game, release, client, None
+            )
+
+        self.assertEqual(job.data["mode"], "torrent")
+        self.assertEqual(job.data["item_id"], item.pk)
+        item.refresh_from_db()
+        self.assertEqual(item.external_id, "abcdef")
+        self.assertEqual(item.status, DownloadItem.Status.QUEUED)
 
     @patch("apps.library.importing.import_source")
     @patch(

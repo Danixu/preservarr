@@ -22,6 +22,7 @@ from apps.indexers.services import (
     IndexerError,
     Release,
     search_archive_org,
+    search_indexer,
     search_minerva,
     search_prowlarr,
     search_releases,
@@ -43,6 +44,7 @@ class IndexerSearchTests(TestCase):
             dat=self.dat,
             name="Super Mario World (USA)",
             rom_name="Super Mario World (USA).sfc",
+            size=2097152,
         )
         self.game = Game.objects.create(
             title="Super Mario World", platform=self.platform
@@ -78,6 +80,37 @@ class IndexerSearchTests(TestCase):
         self.assertIn(
             "https://archive.org/download/smw-item/", releases[0].url
         )
+
+    def test_search_filters_implausible_sizes(self):
+        archive = Indexer.objects.create(
+            name="Size archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        huge = Release(
+            indexer_id=archive.pk,
+            indexer_name=archive.name,
+            title="Super Mario World (USA).bin",
+            url="https://archive.org/download/item/huge.bin",
+            filename="Super Mario World (USA).bin",
+            size=400 * 1024 * 1024,
+        )
+        valid = Release(
+            indexer_id=archive.pk,
+            indexer_name=archive.name,
+            title="Super Mario World (USA).zip",
+            url="https://archive.org/download/item/game.zip",
+            filename="Super Mario World (USA).zip",
+            size=1024 * 1024,
+        )
+        with patch(
+            "apps.indexers.services.search_archive_org",
+            return_value=[huge, valid],
+        ):
+            releases = search_indexer(archive, self.game)
+
+        self.assertEqual(releases, [valid])
 
     def test_minerva_returns_matching_torrents(self):
         minerva = Indexer.objects.create(
@@ -152,7 +185,7 @@ class IndexerSearchTests(TestCase):
         self.assertTrue(urls)
         self.assertTrue(all("/v1/api/rom/search" in url for url in urls))
         self.assertFalse(any("advancedsearch" in url for url in urls))
-        self.assertTrue(any("MiNERVA" in error for error in errors))
+        self.assertEqual(errors, [])
 
     def test_prowlarr_search_returns_torrent_releases(self):
         prowlarr = Indexer.objects.create(

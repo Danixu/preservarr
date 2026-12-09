@@ -865,8 +865,11 @@ def _run_indexer_search(job_id: int) -> None:
                 if indexer is None:
                     raise RuntimeError("Indexer is no longer enabled.")
                 found = search_indexer(indexer, game)
-                releases.extend(release.as_dict() for release in found)
-                statuses[key] = "done"
+                if found:
+                    releases.extend(release.as_dict() for release in found)
+                    statuses[key] = "done"
+                else:
+                    statuses[key] = "empty"
             except Exception as exc:  # noqa: BLE001 - keep other indexers
                 errors.append(f"{name}: {exc}")
                 statuses[key] = "error"

@@ -558,12 +558,14 @@
     pending: "Pending",
     checking: "Checking…",
     done: "Done",
+    empty: "No releases",
     error: "Error",
   };
   const BADGES = {
     pending: "badge-muted",
     checking: "badge-info",
     done: "badge-success",
+    empty: "badge-muted",
     error: "badge-danger",
   };
 

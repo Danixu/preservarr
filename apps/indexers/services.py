@@ -10,58 +10,13 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from django.conf import settings
+from django.db.models import Max
 
+from apps.dats.models import DatGame
 from apps.indexers.models import Indexer
 from apps.library.services import normalize_title
 
 USER_AGENT = "Preservarr/1.0 (self-hosted ROM manager)"
-ARCHIVE_FILE_EXTENSIONS = {
-    ".zip",
-    ".7z",
-    ".iso",
-    ".bin",
-    ".cue",
-    ".chd",
-    ".cso",
-    ".zso",
-    ".gdi",
-    ".nes",
-    ".sfc",
-    ".smc",
-    ".n64",
-    ".z64",
-    ".v64",
-    ".gb",
-    ".gbc",
-    ".gba",
-    ".nds",
-    ".3ds",
-    ".cia",
-    ".md",
-    ".gen",
-    ".32x",
-    ".sms",
-    ".gg",
-    ".pce",
-    ".ws",
-    ".wsc",
-    ".ngp",
-    ".ngc",
-    ".a26",
-    ".a52",
-    ".a78",
-    ".j64",
-    ".lnx",
-    ".vb",
-    ".st",
-    ".adf",
-    ".dsk",
-    ".tap",
-    ".tzx",
-    ".rom",
-    ".rvz",
-    ".wbfs",
-}
 
 
 class IndexerError(Exception):
@@ -143,7 +98,43 @@ def _allowed_extensions(game) -> set[str]:
         for extension in (game.platform.extension_list or [])
         if extension.startswith(".")
     }
-    return extensions | ARCHIVE_FILE_EXTENSIONS
+    # Platforms without configured extensions fall back to archives.
+    return extensions or {".zip", ".7z"}
+
+
+def _max_release_size(game) -> int | None:
+    """Upper bound inferred from the game's DAT entries."""
+    dat_file = getattr(game.platform, "dat_file", None)
+    if dat_file is None:
+        return None
+
+    target = normalize_title(game.title)
+    entries = DatGame.objects.filter(
+        dat=dat_file, name__istartswith=game.title
+    ).values_list("name", "size")[:500]
+    expected = [
+        size
+        for name, size in entries
+        if size and normalize_title(name) == target
+    ]
+    if expected:
+        raw_size = sum(expected)
+    else:
+        raw_size = (
+            DatGame.objects.filter(dat=dat_file).aggregate(Max("size"))[
+                "size__max"
+            ]
+            or 0
+        )
+    if not raw_size:
+        return None
+    return int(raw_size * 2 + 10 * 1024 * 1024)
+
+
+def _size_is_plausible(release: Release, limit: int | None) -> bool:
+    if limit is None or not release.size:
+        return True
+    return release.size <= limit
 
 
 def _game_titles(game) -> list[str]:
@@ -256,10 +247,6 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
             break
 
     candidates.sort(key=lambda pair: pair[0], reverse=True)
-    if not candidates:
-        raise IndexerError(
-            f"Internet Archive has no file matching “{game.title}”."
-        )
     return [release for _score, release in candidates[:10]]
 
 
@@ -327,10 +314,6 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         if len(releases) >= 20:
             break
 
-    if not releases:
-        raise IndexerError(
-            f"MiNERVA has no torrent matching “{game.title}”."
-        )
     return releases
 
 
@@ -372,10 +355,6 @@ def search_prowlarr(indexer: Indexer, game) -> list[Release]:
                 protocol=Indexer.Protocol.TORRENT,
             )
         )
-    if not releases:
-        raise IndexerError(
-            f"Prowlarr returned no torrent releases for “{game.title}”."
-        )
     return releases[:25]
 
 
@@ -386,15 +365,19 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
     if implementation == Indexer.Implementation.ARCHIVE_ORG or (
         host == "archive.org" or host.endswith(".archive.org")
     ):
-        return search_archive_org(indexer, game)
-    if implementation == Indexer.Implementation.MINERVA or (
+        releases = search_archive_org(indexer, game)
+    elif implementation == Indexer.Implementation.MINERVA or (
         host == "minerva-archive.org"
         or host.endswith(".minerva-archive.org")
     ):
-        return search_minerva(indexer, game)
-    if implementation == Indexer.Implementation.PROWLARR:
-        return search_prowlarr(indexer, game)
-    raise IndexerError("Unsupported indexer implementation.")
+        releases = search_minerva(indexer, game)
+    elif implementation == Indexer.Implementation.PROWLARR:
+        releases = search_prowlarr(indexer, game)
+    else:
+        raise IndexerError("Unsupported indexer implementation.")
+
+    limit = _max_release_size(game)
+    return [release for release in releases if _size_is_plausible(release, limit)]
 
 
 def search_releases(game) -> tuple[list[Release], list[str]]:

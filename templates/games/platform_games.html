@@ -50,7 +50,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="panel collection-toolbar">
+<section class="panel collection-toolbar" data-game-filters="{{ platform.pk }}">
   <div class="collection-meter">
     <div class="collection-meter-text">
       <span><strong data-game-count="owned">{{ counts.owned }}</strong> of <strong data-game-count="total">{{ counts.total }}</strong> owned</span>

@@ -159,11 +159,12 @@ class PlatformGamesView(PageMixin, ListView):
             queryset = queryset.filter(status=Game.Status.DOWNLOADING)
         elif active_filter == "unverified":
             queryset = queryset.filter(
+                files__isnull=False,
                 files__validation__in=[
                     GameFile.Validation.INVALID,
                     GameFile.Validation.UNVERIFIED,
                     GameFile.Validation.UNSUPPORTED,
-                ]
+                ],
             ).distinct()
 
         query = self.request.GET.get("q", "").strip()

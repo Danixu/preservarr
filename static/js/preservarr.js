@@ -1723,6 +1723,81 @@ window.PreservarrReleaseSearchView = function (root, config) {
 (function () {
   "use strict";
 
+  const root = document.querySelector("[data-game-filters]");
+  if (!root) return;
+  const key = "preservarr:platform-filters:" + root.getAttribute(
+    "data-game-filters"
+  );
+
+  function read() {
+    try {
+      return JSON.parse(window.localStorage.getItem(key) || "null");
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function save(status, query) {
+    try {
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({ status: status || "all", q: query || "" })
+      );
+    } catch (error) {
+      /* Storage may be disabled; filters simply will not persist. */
+    }
+  }
+
+  function stateFromUrl(value) {
+    const url = new URL(value, window.location.href);
+    return {
+      status: url.searchParams.get("status") || "all",
+      q: url.searchParams.get("q") || "",
+    };
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const hasFilter = params.has("status") || params.has("q");
+  if (!hasFilter) {
+    const saved = read();
+    if (
+      saved &&
+      (saved.q || (saved.status && saved.status !== "all"))
+    ) {
+      const target = new URL(window.location.href);
+      if (saved.status && saved.status !== "all") {
+        target.searchParams.set("status", saved.status);
+      } else {
+        target.searchParams.delete("status");
+      }
+      if (saved.q) target.searchParams.set("q", saved.q);
+      else target.searchParams.delete("q");
+      window.location.replace(target.toString());
+      return;
+    }
+  } else {
+    save(params.get("status") || "all", params.get("q") || "");
+  }
+
+  root.querySelectorAll("a[href]").forEach(function (link) {
+    link.addEventListener("click", function () {
+      const state = stateFromUrl(link.href);
+      save(state.status, state.q);
+    });
+  });
+
+  const searchForm = root.querySelector("form.filter-search");
+  if (searchForm) {
+    searchForm.addEventListener("submit", function () {
+      const data = new FormData(searchForm);
+      save(String(data.get("status") || "all"), String(data.get("q") || ""));
+    });
+  }
+})();
+
+(function () {
+  "use strict";
+
   const modal = document.querySelector("[data-file-delete-modal]");
   if (!modal) return;
   const form = modal.querySelector("[data-file-delete-form]");

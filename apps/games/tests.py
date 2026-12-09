@@ -855,6 +855,11 @@ class GameViewTests(TestCase):
         )
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.MISSING)
+        filtered = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"status": "unverified"},
+        )
+        self.assertNotContains(filtered, self.game.title)
 
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))

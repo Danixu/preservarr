@@ -1411,3 +1411,36 @@ window.PreservarrReleaseSearchView = function (root, config) {
     });
   });
 })();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-game-edit-modal]");
+  if (!modal) return;
+
+  function close() {
+    if (window.location.pathname.endsWith("/edit/")) {
+      window.location.href = modal.getAttribute("data-detail-url");
+      return;
+    }
+    modal.hidden = true;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("edit") === "1") {
+      url.searchParams.delete("edit");
+      window.history.replaceState({}, "", url);
+    }
+  }
+
+  document.querySelectorAll("[data-game-edit-open]").forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      modal.hidden = false;
+    });
+  });
+  modal.querySelectorAll("[data-game-edit-close]").forEach(function (button) {
+    button.addEventListener("click", close);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();

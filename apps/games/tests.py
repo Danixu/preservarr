@@ -74,12 +74,43 @@ class GameViewTests(TestCase):
         with self.assertRaises(NoReverseMatch):
             reverse("games:add")
 
-    def test_game_form_does_not_expose_status(self):
+    def test_game_form_does_not_expose_status_or_platform(self):
         response = self.client.get(
             reverse("games:edit", args=[self.game.pk])
         )
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("status", response.context["form"].fields)
+        self.assertNotIn("platform", response.context["form"].fields)
+
+    def test_game_detail_has_one_edit_action_inside_a_modal(self):
+        response = self.client.get(self.game.get_absolute_url())
+
+        self.assertContains(response, "data-game-edit-modal")
+        self.assertContains(response, "data-game-edit-open")
+        self.assertEqual(response.content.count(b"data-game-edit-open"), 1)
+        self.assertNotContains(response, "Edit metadata")
+
+    def test_editing_a_game_keeps_the_platform(self):
+        other_platform = Platform.objects.create(name="Mega Drive")
+        response = self.client.post(
+            reverse("games:edit", args=[self.game.pk]),
+            {
+                "title": "Super Mario World 2",
+                "platform": other_platform.pk,
+                "region": Game.Region.USA,
+                "release_year": "1991",
+                "developer": "Nintendo",
+                "publisher": "Nintendo",
+                "genre": "Platform",
+                "monitored": "on",
+                "description": "Updated.",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.title, "Super Mario World 2")
+        self.assertEqual(self.game.platform, self.platform)
 
     def test_platform_catalogue_table_view(self):
         response = self.client.get(

@@ -31,7 +31,7 @@
       Force cover
     </button>
   </form>
-  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}">Edit</a>
+  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
   <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
 {% endblock %}
 
@@ -57,9 +57,6 @@
       {% endif %}
       <span class="badge badge-muted">{{ files|length }} file{{ files|length|pluralize }}</span>
     </div>
-  </div>
-  <div class="hero-actions">
-    <a class="btn btn-ghost btn-sm" href="{% url 'games:edit' object.pk %}">Edit metadata</a>
   </div>
 </section>
 
@@ -157,6 +154,31 @@
       <div class="panel-body"><p class="muted">No other games tracked for this platform.</p></div>
       {% endif %}
     </section>
+  </div>
+</div>
+
+<div class="modal" data-game-edit-modal data-detail-url="{{ object.get_absolute_url }}"{% if not edit_modal_open %} hidden{% endif %}>
+  <div class="modal-backdrop" data-game-edit-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="game-edit-title">
+    <form method="post" action="{% url 'games:edit' object.pk %}" novalidate>
+      {% csrf_token %}
+      <header class="modal-header">
+        <div>
+          <h2 id="game-edit-title">Edit {{ object.title }}</h2>
+          <p class="modal-subtitle">Update the game details. The platform cannot be changed.</p>
+        </div>
+        <button class="modal-close" type="button" data-game-edit-close aria-label="Close">&times;</button>
+      </header>
+      <div class="modal-body">
+        <div class="form-grid">
+          {% include "crud/_fields.html" with form=edit_form %}
+        </div>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-primary" type="submit">Save changes</button>
+        <button class="btn btn-ghost" type="button" data-game-edit-close>Cancel</button>
+      </footer>
+    </form>
   </div>
 </div>
 {% endblock %}

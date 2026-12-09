@@ -322,6 +322,18 @@ class GameSearchView(SearchListView):
         )
 
 
+def _game_detail_context(game: Game) -> dict:
+    return {
+        "files": game.files.select_related("root"),
+        "history": HistoryEvent.objects.filter(game=game).select_related(
+            "game"
+        )[:20],
+        "related_games": Game.objects.filter(platform=game.platform)
+        .exclude(pk=game.pk)
+        .select_related("platform")[:6],
+    }
+
+
 class GameDetailView(PageMixin, DetailView):
     model = Game
     template_name = "games/detail.html"
@@ -330,15 +342,13 @@ class GameDetailView(PageMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         game = self.object
+        context.update(_game_detail_context(game))
         context.update(
             {
                 "page_title": game.title,
                 "page_subtitle": f"{game.platform.name} · {game.get_region_display()}",
-                "files": game.files.select_related("root"),
-                "history": HistoryEvent.objects.filter(game=game).select_related("game")[:20],
-                "related_games": Game.objects.filter(platform=game.platform)
-                .exclude(pk=game.pk)
-                .select_related("platform")[:6],
+                "edit_form": GameForm(instance=game),
+                "edit_modal_open": self.request.GET.get("edit") == "1",
             }
         )
         return context
@@ -793,8 +803,24 @@ class GameUpdateView(PreservarrUpdateView):
     model = Game
     form_class = GameForm
     nav = "games"
-    page_title = "Edit game"
+    template_name = "games/detail.html"
     cancel_url_name = "games:list"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        game = self.object
+        context.update(_game_detail_context(game))
+        context.update(
+            {
+                "page_title": game.title,
+                "page_subtitle": (
+                    f"{game.platform.name} · {game.get_region_display()}"
+                ),
+                "edit_form": context.get("form"),
+                "edit_modal_open": True,
+            }
+        )
+        return context
 
     def form_valid(self, form):
         response = super().form_valid(form)

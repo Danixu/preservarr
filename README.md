@@ -306,10 +306,10 @@ recargar la página.
 
 ### Descargas directas e indexers
 
-En la ficha de un juego, **Interactive search** abre una página que lanza la
-búsqueda en segundo plano: muestra qué indexador está comprobando y va añadiendo
-los releases en cuanto cada fuente responde, sin bloquear la petición web. Al
-pulsar **Download**, Preservarr descarga el archivo en segundo plano, lo
+**Interactive search** abre un modal sobre la página actual (también desde los
+iconos del listado de ROMs), lanza la búsqueda en segundo plano y va añadiendo
+los releases en cuanto cada fuente responde. Al pulsar **Download**, la
+descarga se encola mediante AJAX sin navegar fuera de la página. Preservarr la
 importa con el formato configurado para la plataforma, vuelve a escanearla y
 avisa por notificación al terminar.
 

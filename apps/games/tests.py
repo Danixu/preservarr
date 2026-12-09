@@ -310,6 +310,34 @@ class GameViewTests(TestCase):
         )
         start_search.assert_called_once_with(self.game, self.user)
 
+    @patch("apps.games.views.start_indexer_search")
+    def test_release_search_start_returns_modal_urls(self, start_search):
+        job = BackgroundJob(
+            pk=12,
+            kind=BackgroundJob.Kind.SEARCH,
+            status=BackgroundJob.Status.QUEUED,
+            data={"indexers": []},
+        )
+        start_search.return_value = (job, True)
+
+        response = self.client.get(
+            reverse("games:release_search_start", args=[self.game.pk])
+        )
+
+        payload = response.json()
+        self.assertEqual(payload["job_id"], 12)
+        self.assertEqual(
+            payload["events_url"],
+            reverse(
+                "games:release_search_events",
+                args=[self.game.pk, 12],
+            ),
+        )
+        self.assertEqual(
+            payload["download_url"],
+            reverse("games:release_download", args=[self.game.pk]),
+        )
+
     def test_release_search_status_returns_partial_results(self):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080
@@ -413,6 +441,32 @@ class GameViewTests(TestCase):
         self.assertEqual(release.filename, "Super Mario World.sfc")
         self.assertEqual(release.size, 524288)
         self.assertEqual(user, self.user)
+
+    @patch("apps.games.views.start_game_download")
+    def test_release_download_ajax_returns_json(self, start_download):
+        indexer = Indexer.objects.create(
+            name="Internet Archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        start_download.return_value = (None, True)
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": indexer.pk,
+                "url": (
+                    "https://archive.org/download/item/"
+                    "Super%20Mario%20World.sfc"
+                ),
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        self.assertIn("Download queued", response.json()["message"])
 
     @patch("apps.games.views.start_torrent_download")
     def test_torrent_release_is_queued_for_selective_download(self, start):
@@ -578,7 +632,8 @@ class GameViewTests(TestCase):
             response, reverse("games:auto_search", args=[self.game.pk])
         )
         self.assertContains(
-            response, reverse("games:releases", args=[self.game.pk])
+            response,
+            reverse("games:release_search_start", args=[self.game.pk]),
         )
 
     def test_find_download_is_disabled_when_game_has_files(self):

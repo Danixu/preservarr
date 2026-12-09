@@ -13,7 +13,13 @@
       Automatic search
     </button>
   </form>
-  <a class="btn btn-ghost" href="{% url 'games:releases' object.pk %}">Interactive search</a>
+  <button
+    class="btn btn-ghost"
+    type="button"
+    data-release-open
+    data-start-url="{% url 'games:release_search_start' object.pk %}"
+    data-game-title="{{ object.title }}"
+  >Interactive search</button>
   {% endif %}
   <form method="post" action="{% url 'games:cover' object.pk %}">
     {% csrf_token %}

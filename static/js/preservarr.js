@@ -610,15 +610,16 @@
   }
 })();
 
-(function () {
+window.PreservarrReleaseSearchView = function (root, config) {
   "use strict";
 
-  const root = document.querySelector("[data-release-search]");
-  if (!root) return;
-
-  const statusUrl = root.getAttribute("data-status-url");
-  const eventsUrl = root.getAttribute("data-events-url");
-  const downloadUrl = root.getAttribute("data-download-url");
+  config = config || {};
+  const statusUrl =
+    config.statusUrl || root.getAttribute("data-status-url");
+  const eventsUrl =
+    config.eventsUrl || root.getAttribute("data-events-url");
+  const downloadUrl =
+    config.downloadUrl || root.getAttribute("data-download-url");
   const csrfInput = root.querySelector('input[name="csrfmiddlewaretoken"]');
   const csrfToken = csrfInput ? csrfInput.value : "";
   const bar = root.querySelector("[data-search-bar]");
@@ -669,7 +670,25 @@
     return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
   }
 
-  function updateStatuses(statuses) {
+  function updateStatuses(statuses, indexers) {
+    const list = root.querySelector("[data-indexer-list]");
+    if (list && indexers && indexers.length) {
+      indexers.forEach(function (indexer) {
+        const id = String(indexer.id);
+        if (list.querySelector('[data-indexer-id="' + id + '"]')) return;
+        const item = document.createElement("li");
+        item.setAttribute("data-indexer-id", id);
+        const name = document.createElement("span");
+        name.textContent = indexer.name;
+        const badge = document.createElement("span");
+        badge.className = "badge badge-muted";
+        badge.setAttribute("data-indexer-state", "");
+        badge.textContent = window.PreservarrT("Pending");
+        item.appendChild(name);
+        item.appendChild(badge);
+        list.appendChild(item);
+      });
+    }
     root.querySelectorAll("[data-indexer-id]").forEach(function (item) {
       const id = item.getAttribute("data-indexer-id");
       const state = (statuses || {})[id] || "pending";
@@ -754,6 +773,7 @@
     const form = document.createElement("form");
     form.method = "post";
     form.action = downloadUrl;
+    form.className = "release-download-form";
 
     function hidden(name, value) {
       const input = document.createElement("input");
@@ -812,7 +832,7 @@
       }
     }
 
-    updateStatuses(data.statuses);
+    updateStatuses(data.statuses, data.indexers);
 
     const existingDownloads = data.existing_downloads || [];
     existingByHash = new Map();
@@ -866,14 +886,46 @@
     }
   }
 
+  root.addEventListener("submit", async function (event) {
+    const form = event.target.closest(".release-download-form");
+    if (!form) return;
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        throw new Error(payload.message || "Could not queue the download.");
+      }
+      if (current) current.textContent = payload.message || "Queued.";
+      if (button) {
+        button.textContent = window.PreservarrT("Queued");
+        button.classList.remove("btn-primary");
+        button.classList.add("btn-ghost");
+      }
+    } catch (error) {
+      if (button) button.disabled = false;
+      if (current) current.textContent = error.message;
+    }
+  });
+
+  let activeSource = null;
+  let stopped = false;
+
   if (eventsUrl && window.EventSource && window.PreservarrEvents) {
-    const source = window.PreservarrEvents.create(eventsUrl);
-    source.addEventListener("snapshot", function (event) {
+    activeSource = window.PreservarrEvents.create(eventsUrl);
+    activeSource.addEventListener("snapshot", function (event) {
       try {
         const data = JSON.parse(event.data);
         render(data);
         if (data.status === "success" || data.status === "error") {
-          window.PreservarrEvents.close(source);
+          window.PreservarrEvents.close(activeSource);
+          activeSource = null;
         }
       } catch (error) {
         /* Keep the last good state. */
@@ -881,6 +933,7 @@
     });
   } else {
     async function poll() {
+      if (stopped) return;
       try {
         const response = await fetch(statusUrl, {
           headers: { "X-Requested-With": "XMLHttpRequest" },
@@ -903,6 +956,24 @@
 
     poll();
   }
+
+  return {
+    close: function () {
+      stopped = true;
+      if (activeSource) {
+        window.PreservarrEvents.close(activeSource);
+        activeSource = null;
+      }
+    },
+  };
+};
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-release-search]");
+  if (!root) return;
+  window.PreservarrReleaseSearchView(root);
 })();
 
 (function () {
@@ -1022,5 +1093,68 @@
     } catch (error) {
       /* Keep the last good state. */
     }
+  });
+})();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-release-modal]");
+  const template = document.getElementById("release-search-template");
+  if (!modal || !template || !window.PreservarrReleaseSearchView) return;
+
+  const content = modal.querySelector("[data-release-content]");
+  const title = modal.querySelector("[data-release-title]");
+  const closeButtons = modal.querySelectorAll("[data-release-close]");
+  let handle = null;
+
+  function closeModal() {
+    modal.hidden = true;
+    if (handle) {
+      handle.close();
+      handle = null;
+    }
+    content.replaceChildren();
+  }
+
+  async function openModal(button) {
+    closeModal();
+    modal.hidden = false;
+    if (title) title.textContent = button.getAttribute("data-game-title") || "Interactive search";
+    const fragment = template.content.cloneNode(true);
+    content.replaceChildren(fragment);
+    const root = content.querySelector("[data-release-search]");
+    const current = root.querySelector("[data-search-current]");
+    try {
+      const response = await fetch(button.getAttribute("data-start-url"), {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!response.ok) throw new Error("Could not start the search.");
+      const data = await response.json();
+      handle = window.PreservarrReleaseSearchView(root, {
+        statusUrl: data.status_url,
+        eventsUrl: data.events_url,
+        downloadUrl: data.download_url,
+      });
+    } catch (error) {
+      if (current) current.textContent = error.message;
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    const open = event.target.closest("[data-release-open]");
+    if (open) {
+      event.preventDefault();
+      openModal(open);
+      return;
+    }
+    if (event.target.closest("[data-release-close]")) {
+      event.preventDefault();
+      closeModal();
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
   });
 })();

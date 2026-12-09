@@ -378,6 +378,17 @@ def _target_name(value: str) -> str:
     return str(value or "").replace("\\", "/").rsplit("/", 1)[-1].casefold()
 
 
+def _redirect_back(request, fallback: str):
+    target = request.POST.get("next")
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(target)
+    return redirect(fallback)
+
+
 def _download_summary(item):
     if item is None:
         return None
@@ -408,6 +419,7 @@ def release_search_payload(job: BackgroundJob) -> dict:
         "message": job.message,
         "current": data.get("current", ""),
         "statuses": data.get("statuses", {}),
+        "indexers": data.get("indexers", []),
         "releases": data.get("releases", []),
         "errors": data.get("errors", []),
         "progress_current": job.progress_current,
@@ -437,6 +449,32 @@ def _release_search_job(request, pk, job_id):
     return job
 
 
+class GameReleaseSearchStartView(View):
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        game = get_object_or_404(
+            Game.objects.select_related("platform"), pk=pk
+        )
+        job, _started = start_indexer_search(game, request.user)
+        return JsonResponse(
+            {
+                "job_id": job.pk,
+                "status_url": reverse(
+                    "games:release_search_status",
+                    args=[game.pk, job.pk],
+                ),
+                "events_url": reverse(
+                    "games:release_search_events",
+                    args=[game.pk, job.pk],
+                ),
+                "download_url": reverse(
+                    "games:release_download", args=[game.pk]
+                ),
+            }
+        )
+
+
 class GameReleaseSearchStatusView(View):
     """Fallback JSON progress for clients without EventSource."""
 
@@ -458,6 +496,18 @@ def release_search_events(request, pk, job_id):
     return sse_response(snapshot_stream(snapshot, interval=1.0))
 
 
+def _release_response(
+    request, game, message, *, ok=True, status=200
+):
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({"ok": ok, "message": message}, status=status)
+    if ok:
+        messages.success(request, message)
+    else:
+        messages.error(request, message)
+    return redirect(game.get_absolute_url())
+
+
 class GameReleaseDownloadView(View):
     """Queue a direct download for a release chosen by the user."""
 
@@ -468,10 +518,11 @@ class GameReleaseDownloadView(View):
             Game.objects.select_related("platform"), pk=pk
         )
         if game.files.exists():
-            messages.info(
-                request, f"{game.title} already has files in the library."
+            return _release_response(
+                request,
+                game,
+                f"{game.title} already has files in the library.",
             )
-            return redirect(game.get_absolute_url())
         url = request.POST.get("url", "").strip()
         indexer = get_object_or_404(
             Indexer, pk=request.POST.get("indexer_id"), enabled=True
@@ -488,11 +539,21 @@ class GameReleaseDownloadView(View):
             or not base_host
             or not (host == base_host or host.endswith(f".{base_host}"))
         ):
-            messages.error(request, "That download URL is not valid.")
-            return redirect("games:releases", pk=game.pk)
+            return _release_response(
+                request,
+                game,
+                "That download URL is not valid.",
+                ok=False,
+                status=400,
+            )
         if is_torrent and not is_magnet and not url:
-            messages.error(request, "That torrent URL is not valid.")
-            return redirect("games:releases", pk=game.pk)
+            return _release_response(
+                request,
+                game,
+                "That torrent URL is not valid.",
+                ok=False,
+                status=400,
+            )
 
         filename = unquote(parsed.path.rsplit("/", 1)[-1])
         if not filename:
@@ -525,12 +586,12 @@ class GameReleaseDownloadView(View):
                     existing.target_file or existing.title
                 )
                 if existing_target == target:
-                    messages.info(
+                    return _release_response(
                         request,
+                        game,
                         f"This file is already in the queue "
                         f"({existing.get_status_display()}).",
                     )
-                    return redirect(game.get_absolute_url())
             reuse = same_torrent.exists()
 
         if is_torrent:
@@ -543,17 +604,20 @@ class GameReleaseDownloadView(View):
                 .first()
             )
             if client is None:
-                messages.error(
+                return _release_response(
                     request,
+                    game,
                     "Configure an enabled qBittorrent client before sending "
                     "torrents.",
+                    ok=False,
+                    status=400,
                 )
-                return redirect("games:releases", pk=game.pk)
             start_torrent_download(
                 game, release, client, request.user, reuse=reuse
             )
-            messages.success(
+            return _release_response(
                 request,
+                game,
                 (
                     f"File added to the existing torrent for {game.title}."
                     if reuse
@@ -563,21 +627,20 @@ class GameReleaseDownloadView(View):
                     )
                 ),
             )
-            return redirect(game.get_absolute_url())
 
         job, started = start_game_download(game, release, request.user)
         if started:
-            messages.success(
+            return _release_response(
                 request,
+                game,
                 f"Download queued for {game.title}. You will be notified "
                 "when it finishes.",
             )
-        else:
-            messages.info(
-                request,
-                f"A download for {game.title} is already running.",
-            )
-        return redirect(game.get_absolute_url())
+        return _release_response(
+            request,
+            game,
+            f"A download for {game.title} is already running.",
+        )
 
 
 class GameAutoSearchView(View):
@@ -591,14 +654,14 @@ class GameAutoSearchView(View):
             messages.info(
                 request, f"{game.title} already has files in the library."
             )
-            return redirect(game.get_absolute_url())
+            return _redirect_back(request, game.get_absolute_url())
         if DownloadItem.objects.filter(game=game).exclude(
             status=DownloadItem.Status.FAILED
         ).exists():
             messages.info(
                 request, f"{game.title} already has a download in the queue."
             )
-            return redirect(game.get_absolute_url())
+            return _redirect_back(request, game.get_absolute_url())
         _job, started = start_indexer_search(
             game, request.user, auto=True
         )
@@ -613,7 +676,7 @@ class GameAutoSearchView(View):
                 request,
                 f"An automatic search for {game.title} is already running.",
             )
-        return redirect(game.get_absolute_url())
+        return _redirect_back(request, game.get_absolute_url())
 
 
 class PlatformAutoSearchView(View):

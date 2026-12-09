@@ -148,9 +148,17 @@
             {% else %}
             <form method="post" action="{% url 'games:auto_search' game.pk %}">
               {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
               <button class="icon-btn" type="submit" title="Automatic search and download the best match">{% include "includes/icon.html" with name="downloads" %}</button>
             </form>
-            <a class="icon-btn" href="{% url 'games:releases' game.pk %}" title="Interactive search: choose a release manually">{% include "includes/icon.html" with name="search" %}</a>
+            <button
+              class="icon-btn"
+              type="button"
+              data-release-open
+              data-start-url="{% url 'games:release_search_start' game.pk %}"
+              data-game-title="{{ game.title }}"
+              title="Interactive search: choose a release manually"
+            >{% include "includes/icon.html" with name="search" %}</button>
             {% endif %}
           </span>
         </td>

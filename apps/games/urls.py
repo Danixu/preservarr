@@ -50,6 +50,11 @@ urlpatterns = [
         name="releases",
     ),
     path(
+        "<int:pk>/releases/start/",
+        views.GameReleaseSearchStartView.as_view(),
+        name="release_search_start",
+    ),
+    path(
         "<int:pk>/releases/<int:job_id>/status/",
         views.GameReleaseSearchStatusView.as_view(),
         name="release_search_status",

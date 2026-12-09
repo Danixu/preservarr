@@ -123,6 +123,7 @@
     </main>
   </div>
 
+  {% if user.is_authenticated %}{% include "includes/release_search_modal.html" %}{% endif %}
   <script>window.PreservarrI18n = {{ js_translations|safe }};</script>
   <script src="{% static 'js/preservarr.js' %}"></script>
   {% block extra_js %}{% endblock %}

@@ -81,7 +81,11 @@ class DashboardView(PageMixin, TemplateView):
             )
 
         recent_page = Paginator(
-            Game.objects.select_related("platform").order_by("-added_at"),
+            list(
+                Game.objects.select_related("platform").order_by(
+                    "-added_at"
+                )[:100]
+            ),
             5,
         ).get_page(self.request.GET.get("recent_page") or 1)
 

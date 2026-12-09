@@ -44,21 +44,24 @@ class DashboardTests(AuthenticatedTestCase):
         from apps.platforms.models import Platform
 
         platform = Platform.objects.create(name="Dashboard Test")
-        for index in range(7):
+        for index in range(120):
             Game.objects.create(
-                title=f"Recent Game {index}", platform=platform
+                title=f"Recent Game {index:03d}", platform=platform
             )
 
         response = self.client.get(reverse("core:home"))
 
         self.assertEqual(len(response.context["recent_games"]), 5)
         self.assertEqual(
-            response.context["recent_games_page"].paginator.num_pages, 2
+            response.context["recent_games_page"].paginator.count, 100
+        )
+        self.assertEqual(
+            response.context["recent_games_page"].paginator.num_pages, 20
         )
         self.assertContains(response, 'class="panel-pager"')
         self.assertNotContains(response, "<h2>Sources</h2>")
         self.assertEqual(
-            response.context["recent_games"][0].title, "Recent Game 6"
+            response.context["recent_games"][0].title, "Recent Game 119"
         )
 
     def test_health_endpoint(self):

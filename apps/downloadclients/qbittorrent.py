@@ -69,7 +69,9 @@ class QBittorrentClient:
             },
         )
         message = body.decode("utf-8", "replace").strip()
-        if message.lower() != "ok.":
+        # qBittorrent <= 4.x returns "Ok."; 5.x returns HTTP 204 with an empty
+        # body on success. A wrong password returns "Fails.".
+        if message and message.lower() != "ok.":
             raise QBittorrentError(
                 "Login failed. Check the username and password."
             )

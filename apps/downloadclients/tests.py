@@ -69,6 +69,12 @@ class QBittorrentTests(TestCase):
             "http://localhost:8080/api/v2/app/version",
         )
 
+    def test_empty_login_response_is_success_for_newer_qbittorrent(self):
+        opener = FakeOpener([b"", b"v5.1.0"])
+        version = QBittorrentClient(self.client, opener=opener).test_connection()
+
+        self.assertEqual(version, "v5.1.0")
+
     def test_bad_login_raises(self):
         opener = FakeOpener([b"Fails."])
         with self.assertRaises(QBittorrentError):

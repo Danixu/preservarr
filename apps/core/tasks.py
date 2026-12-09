@@ -1048,12 +1048,12 @@ def _run_indexer_search(job_id: int) -> None:
 
         auto_selected = None
         if data.get("auto"):
-            from apps.indexers.auto import choose_best_release, grab_release
+            from apps.indexers.auto import choose_best_release, queue_release_download
 
             best = choose_best_release(game, release_objects)
             if best is not None:
                 try:
-                    _download_job, status = grab_release(
+                    _download_job, status = queue_release_download(
                         game, best, job.user
                     )
                 except Exception as exc:  # noqa: BLE001 - report and continue
@@ -1185,7 +1185,7 @@ def _run_platform_auto_search(job_id: int) -> None:
     try:
         from apps.downloadclients.models import DownloadItem
         from apps.games.models import Game
-        from apps.indexers.auto import choose_best_release, grab_release
+        from apps.indexers.auto import choose_best_release, queue_release_download
         from apps.indexers.models import Indexer
         from apps.indexers.services import search_indexer
 
@@ -1249,7 +1249,7 @@ def _run_platform_auto_search(job_id: int) -> None:
                     counts["no_release"] += 1
                 else:
                     try:
-                        _job, status = grab_release(game, best, job.user)
+                        _job, status = queue_release_download(game, best, job.user)
                     except Exception:  # noqa: BLE001 - count and continue
                         counts["error"] += 1
                     else:

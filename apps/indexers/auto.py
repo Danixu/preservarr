@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from apps.dats.models import DatGame
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -102,19 +104,21 @@ def choose_best_release(game, releases: list[Release]) -> Release | None:
     )
 
 
-def grab_release(game, release: Release, user):
-    """Single entry point for every manual or automatic download.
+@dataclass(frozen=True)
+class ReleaseDecision:
+    status: str
+    client: object | None = None
+    reuse: bool = False
+    active_job: object | None = None
 
-    Returns ``(job, status)`` where status is one of: ``already``, ``queued``,
-    ``no_client``, ``torrent_reuse``, ``torrent_new``, ``direct`` or
-    ``direct_running``.
-    """
+
+def verify_release(game, release: Release) -> ReleaseDecision:
+    """Common torrent/release verifier for every selection path."""
     from apps.core.models import BackgroundJob
-    from apps.core.tasks import start_game_download, start_torrent_download
     from apps.downloadclients.models import DownloadClient, DownloadItem
 
     if game.files.exists():
-        return None, "already"
+        return ReleaseDecision("already")
 
     torrent_hash = _torrent_hash(release.url)
     target = _target_name(release.filename or release.title)
@@ -123,7 +127,7 @@ def grab_release(game, release: Release, user):
     )
     for item in existing:
         if _target_name(item.target_file or item.title) == target:
-            return None, "queued"
+            return ReleaseDecision("queued")
 
     if release.protocol == Indexer.Protocol.TORRENT:
         client = (
@@ -135,7 +139,7 @@ def grab_release(game, release: Release, user):
             .first()
         )
         if client is None:
-            return None, "no_client"
+            return ReleaseDecision("no_client")
         # The same torrent may already be used by another game. Reuse it
         # instead of asking qBittorrent to add a duplicate.
         reuse = bool(
@@ -146,10 +150,7 @@ def grab_release(game, release: Release, user):
             .exclude(status=DownloadItem.Status.FAILED)
             .exists()
         )
-        job, _item = start_torrent_download(
-            game, release, client, user, reuse=reuse
-        )
-        return job, "torrent_reuse" if reuse else "torrent_new"
+        return ReleaseDecision("torrent", client=client, reuse=reuse)
 
     active = BackgroundJob.objects.filter(
         kind=BackgroundJob.Kind.DOWNLOAD,
@@ -161,13 +162,47 @@ def grab_release(game, release: Release, user):
         data__game_id=game.pk,
     ).first()
     if active is not None:
-        return active, "direct_running"
-    job, _started = start_game_download(game, release, user)
-    return job, "direct"
+        return ReleaseDecision("direct_running", active_job=active)
+    return ReleaseDecision("direct")
+
+
+def queue_release_download(game, release: Release, user):
+    """Queue a release after the common verification step."""
+    from apps.core.tasks import start_game_download, start_torrent_download
+
+    decision = verify_release(game, release)
+    if decision.status == "already":
+        return None, "already"
+    if decision.status == "queued":
+        return None, "queued"
+    if decision.status == "no_client":
+        return None, "no_client"
+    if decision.status == "direct_running":
+        return decision.active_job, "direct_running"
+    if decision.status == "direct":
+        job, _started = start_game_download(game, release, user)
+        return job, "direct"
+
+    job, _item = start_torrent_download(
+        game,
+        release,
+        decision.client,
+        user,
+        reuse=decision.reuse,
+    )
+    return job, "torrent_reuse" if decision.reuse else "torrent_new"
+
+
+def grab_release(game, release: Release, user):
+    """Backward-compatible alias for the shared queue entry point."""
+    return queue_release_download(game, release, user)
 
 
 __all__ = [
+    "ReleaseDecision",
     "choose_best_release",
     "grab_release",
+    "queue_release_download",
     "score_release",
+    "verify_release",
 ]

@@ -426,7 +426,7 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(job.progress_current, 1)
 
 
-    @patch("apps.indexers.auto.grab_release", return_value=(None, "torrent_new"))
+    @patch("apps.indexers.auto.queue_release_download", return_value=(None, "torrent_new"))
     @patch("apps.indexers.services.search_indexer")
     def test_auto_search_job_grabs_the_best_release(self, search, grab):
         indexer = Indexer.objects.create(
@@ -469,7 +469,7 @@ class IndexerSearchTests(TestCase):
         )
         grab.assert_called_once()
 
-    @patch("apps.indexers.auto.grab_release", return_value=(None, "torrent_new"))
+    @patch("apps.indexers.auto.queue_release_download", return_value=(None, "torrent_new"))
     @patch("apps.indexers.services.search_indexer")
     def test_platform_auto_search_processes_missing_games(self, search, grab):
         Indexer.objects.create(

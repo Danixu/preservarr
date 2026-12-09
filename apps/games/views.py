@@ -35,7 +35,7 @@ from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
-from apps.indexers.auto import grab_release
+from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
 from apps.library.renaming import apply_rename_plan, build_rename_plan
@@ -591,7 +591,7 @@ class GameReleaseDownloadView(View):
         )
 
         try:
-            _job, status = grab_release(
+            _job, status = queue_release_download(
                 game, release, request.user
             )
         except Exception as exc:  # noqa: BLE001 - report to the UI

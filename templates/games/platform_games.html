@@ -63,26 +63,29 @@
   </div>
 
   <div class="filter-bar">
-    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      {% trans "All" %} <strong data-game-count="total">{{ counts.total }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      {% trans "Owned" %} <strong data-game-count="owned">{{ counts.owned }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      {% trans "Missing" %} <strong data-game-count="missing">{{ counts.missing }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      {% trans "Downloading" %} <strong data-game-count="downloading">{{ counts.downloading }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'unverified' %}active{% endif %}" href="?status=unverified{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      {% trans "Unverified" %} <strong data-game-count="unverified">{{ counts.unverified }}</strong>
-    </a>
+    <form class="filter-selects" method="get">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
+      <select name="status" data-game-status-filter aria-label="{% trans "Filter by status" %}" onchange="this.form.requestSubmit()">
+        <option value="all" data-game-option="total" data-game-label="{% trans "All" %}"{% if active_filter == 'all' %} selected{% endif %}>{% trans "All" %} ({{ counts.total }})</option>
+        <option value="owned" data-game-option="owned" data-game-label="{% trans "Owned" %}"{% if active_filter == 'owned' %} selected{% endif %}>{% trans "Owned" %} ({{ counts.owned }})</option>
+        <option value="missing" data-game-option="missing" data-game-label="{% trans "Missing" %}"{% if active_filter == 'missing' %} selected{% endif %}>{% trans "Missing" %} ({{ counts.missing }})</option>
+        <option value="downloading" data-game-option="downloading" data-game-label="{% trans "Downloading" %}"{% if active_filter == 'downloading' %} selected{% endif %}>{% trans "Downloading" %} ({{ counts.downloading }})</option>
+        <option value="unverified" data-game-option="unverified" data-game-label="{% trans "Unverified" %}"{% if active_filter == 'unverified' %} selected{% endif %}>{% trans "Unverified" %} ({{ counts.unverified }})</option>
+      </select>
+      <select name="region" data-game-region-filter aria-label="{% trans "Filter by region" %}" onchange="this.form.requestSubmit()">
+        <option value="">{% trans "All regions" %}</option>
+        {% for value, label in region_choices %}
+        <option value="{{ value }}"{% if region_filter == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
+      {% if region_filter %}<input type="hidden" name="region" value="{{ region_filter }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
       <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search this platform…" %}" aria-label="{% trans "Search games on this platform" %}">
-      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
+      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if region_filter %}&amp;region={{ region_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
     </form>
     <div class="view-switch" role="group" aria-label="{% trans "Game view" %}">
       <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
@@ -106,9 +109,14 @@
 {% endif %}
 {% if view_mode == 'table' %}
 <div class="table-wrap panel" data-games-live data-active-filter="{{ active_filter }}" data-events-url="{% url 'games:platform_events' platform.pk %}">
+  <div class="queue-bulk-bar" data-games-bulk-bar hidden>
+    <span><strong data-games-selected-count>0</strong> {% trans "selected" %}</span>
+    <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
+  </div>
   <table class="data-table">
     <thead>
       <tr>
+        <th class="select-col"><input type="checkbox" data-games-select-all aria-label="{% trans "Select all" %}"></th>
         <th>{% trans "Game" %}</th>
         <th>{% trans "Region" %}</th>
         <th>{% trans "Year" %}</th>
@@ -118,9 +126,10 @@
         <th class="actions-col"><span class="sr-only">{% trans "Search" %}</span></th>
       </tr>
     </thead>
-    <tbody>
+    <tbody data-game-rows>
       {% for game in object_list %}
       <tr data-game-row="{{ game.pk }}">
+        <td class="select-col"><input type="checkbox" data-game-select value="{{ game.pk }}" aria-label="{% trans "Select game" %}"></td>
         <td class="game-name-cell">
           <form method="post" action="{% url 'games:monitor' game.pk %}" class="monitor-form" data-monitor-form>
             {% csrf_token %}
@@ -252,6 +261,32 @@
     </div>
 </section>
 {% endif %}
+
+<div class="modal" data-games-bulk-delete-modal hidden>
+  <div class="modal-backdrop" data-games-bulk-delete-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="games-bulk-delete-title">
+    <form method="post" action="{% url 'games:bulk_delete' %}" data-games-bulk-delete-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" data-games-bulk-delete-next>
+      <div data-games-bulk-delete-ids></div>
+      <header class="modal-header">
+        <div>
+          <h2 id="games-bulk-delete-title">{% trans "Delete selected games?" %}</h2>
+          <p class="modal-subtitle">{% trans "Remove the selected games from the catalogue?" %}</p>
+          <p class="modal-subtitle"><strong data-games-bulk-delete-count></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-games-bulk-delete-close aria-label="{% trans 'Close' %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% trans "This removes the selected games from Preservarr. ROM files on disk are not deleted." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Delete selected" %}</button>
+        <button class="btn btn-ghost" type="button" data-games-bulk-delete-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
 
 <div class="modal" id="rename-preview-modal" data-rename-modal data-preview-url="{% url 'games:platform_rename_preview' platform.pk %}" hidden>
   <div class="modal-backdrop" data-rename-close></div>

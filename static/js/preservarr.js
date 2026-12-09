@@ -1689,6 +1689,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
       ).forEach(function (element) {
         element.textContent = String(counts[key]);
       });
+      document.querySelectorAll(
+        '[data-game-option="' + key + '"]'
+      ).forEach(function (element) {
+        element.textContent =
+          (element.getAttribute("data-game-label") || "") +
+          " (" + counts[key] + ")";
+      });
     });
     const total = Number(counts.total || 0);
     const owned = Number(counts.owned || 0);
@@ -1882,11 +1889,15 @@ window.PreservarrReleaseSearchView = function (root, config) {
     }
   }
 
-  function save(status, query) {
+  function save(status, query, region) {
     try {
       window.localStorage.setItem(
         key,
-        JSON.stringify({ status: status || "all", q: query || "" })
+        JSON.stringify({
+          status: status || "all",
+          q: query || "",
+          region: region || "",
+        })
       );
     } catch (error) {
       /* Storage may be disabled; filters simply will not persist. */
@@ -1898,16 +1909,29 @@ window.PreservarrReleaseSearchView = function (root, config) {
     return {
       status: url.searchParams.get("status") || "all",
       q: url.searchParams.get("q") || "",
+      region: url.searchParams.get("region") || "",
     };
   }
 
+  function saveForm(form) {
+    const data = new FormData(form);
+    save(
+      String(data.get("status") || "all"),
+      String(data.get("q") || ""),
+      String(data.get("region") || "")
+    );
+  }
+
   const params = new URLSearchParams(window.location.search);
-  const hasFilter = params.has("status") || params.has("q");
+  const hasFilter =
+    params.has("status") || params.has("q") || params.has("region");
   if (!hasFilter) {
     const saved = read();
     if (
       saved &&
-      (saved.q || (saved.status && saved.status !== "all"))
+      (saved.q ||
+        (saved.status && saved.status !== "all") ||
+        saved.region)
     ) {
       const target = new URL(window.location.href);
       if (saved.status && saved.status !== "all") {
@@ -1917,25 +1941,37 @@ window.PreservarrReleaseSearchView = function (root, config) {
       }
       if (saved.q) target.searchParams.set("q", saved.q);
       else target.searchParams.delete("q");
+      if (saved.region) target.searchParams.set("region", saved.region);
+      else target.searchParams.delete("region");
       window.location.replace(target.toString());
       return;
     }
   } else {
-    save(params.get("status") || "all", params.get("q") || "");
+    save(
+      params.get("status") || "all",
+      params.get("q") || "",
+      params.get("region") || ""
+    );
   }
 
   root.querySelectorAll("a[href]").forEach(function (link) {
     link.addEventListener("click", function () {
       const state = stateFromUrl(link.href);
-      save(state.status, state.q);
+      save(state.status, state.q, state.region);
     });
   });
 
   const searchForm = root.querySelector("form.filter-search");
   if (searchForm) {
     searchForm.addEventListener("submit", function () {
-      const data = new FormData(searchForm);
-      save(String(data.get("status") || "all"), String(data.get("q") || ""));
+      saveForm(searchForm);
+    });
+  }
+
+  const selectForm = root.querySelector("form.filter-selects");
+  if (selectForm) {
+    selectForm.addEventListener("submit", function () {
+      saveForm(selectForm);
     });
   }
 })();
@@ -2036,6 +2072,115 @@ window.PreservarrReleaseSearchView = function (root, config) {
       window.setTimeout(poll, 3000);
     }
     poll();
+  }
+})();
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-games-live]");
+  if (!root) return;
+  const bar = root.querySelector("[data-games-bulk-bar]");
+  const countLabel = root.querySelector("[data-games-selected-count]");
+  const selectAll = root.querySelector("[data-games-select-all]");
+  const modal = document.querySelector("[data-games-bulk-delete-modal]");
+  const modalForm = modal
+    ? modal.querySelector("[data-games-bulk-delete-form]")
+    : null;
+  const modalIds = modal
+    ? modal.querySelector("[data-games-bulk-delete-ids]")
+    : null;
+  const modalCount = modal
+    ? modal.querySelector("[data-games-bulk-delete-count]")
+    : null;
+  const selected = new Set();
+
+  function boxes() {
+    return Array.from(root.querySelectorAll("[data-game-select]"));
+  }
+
+  function sync() {
+    if (bar) bar.hidden = selected.size === 0;
+    if (countLabel) countLabel.textContent = String(selected.size);
+    const all = boxes();
+    if (selectAll) {
+      selectAll.checked =
+        all.length > 0 &&
+        all.every(function (box) {
+          return box.checked;
+        });
+      selectAll.indeterminate =
+        all.some(function (box) {
+          return box.checked;
+        }) && !selectAll.checked;
+    }
+  }
+
+  function closeModal() {
+    if (modal) modal.hidden = true;
+  }
+
+  function openModal() {
+    if (!modal || !modalForm || !modalIds || !selected.size) return;
+    modalIds.replaceChildren();
+    selected.forEach(function (id) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "ids";
+      input.value = id;
+      modalIds.appendChild(input);
+    });
+    if (modalCount) {
+      modalCount.textContent =
+        selected.size + " " + window.PreservarrT("selected");
+    }
+    const next = modal.querySelector("[data-games-bulk-delete-next]");
+    if (next) next.value = window.location.pathname + window.location.search;
+    modal.hidden = false;
+  }
+
+  root.addEventListener("change", function (event) {
+    const box = event.target;
+    if (box === selectAll) {
+      boxes().forEach(function (item) {
+        item.checked = selectAll.checked;
+        if (selectAll.checked) selected.add(String(item.value));
+        else selected.delete(String(item.value));
+      });
+      sync();
+    } else if (box.matches("[data-game-select]")) {
+      if (box.checked) selected.add(String(box.value));
+      else selected.delete(String(box.value));
+      sync();
+    }
+  });
+
+  const openButton = root.querySelector("[data-games-bulk-delete-open]");
+  if (openButton) openButton.addEventListener("click", openModal);
+  if (modal) {
+    modal.querySelectorAll("[data-games-bulk-delete-close]").forEach(
+      function (button) {
+        button.addEventListener("click", closeModal);
+      }
+    );
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !modal.hidden) closeModal();
+    });
+  }
+
+  const tbody = root.querySelector("[data-game-rows]");
+  if (tbody && window.MutationObserver) {
+    new MutationObserver(function () {
+      const visible = new Set(
+        boxes().map(function (box) {
+          return String(box.value);
+        })
+      );
+      selected.forEach(function (id) {
+        if (!visible.has(id)) selected.delete(id);
+      });
+      sync();
+    }).observe(tbody, { childList: true, subtree: true });
   }
 })();
 

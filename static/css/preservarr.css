@@ -1887,6 +1887,23 @@ tr:hover .row-actions {
   color: var(--accent);
 }
 
+.filter-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-selects select {
+  height: 32px;
+  padding: 0 30px 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
 .filter-search {
   position: relative;
   flex: 0 1 300px;

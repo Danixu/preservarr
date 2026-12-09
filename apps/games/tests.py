@@ -62,6 +62,24 @@ class GameViewTests(TestCase):
         self.assertContains(missing, "F-Zero")
         self.assertNotContains(missing, "Super Mario World")
 
+    def test_platform_catalogue_filters_by_region(self):
+        self.game.region = Game.Region.USA
+        self.game.save(update_fields=["region"])
+        europe = Game.objects.create(
+            title="European Game",
+            platform=self.platform,
+            region=Game.Region.EUROPE,
+        )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"region": "europe", "view": "table"},
+        )
+
+        self.assertContains(response, europe.title)
+        self.assertNotContains(response, self.game.title)
+        self.assertEqual(response.context["region_filter"], "europe")
+
     def test_platform_catalogue_filters_by_unverified_validation(self):
         unverified_game = Game.objects.create(
             title="Unverified Game", platform=self.platform
@@ -865,9 +883,28 @@ class GameViewTests(TestCase):
         )
         self.assertNotContains(filtered, self.game.title)
 
+    def test_bulk_delete_games_returns_to_the_platform(self):
+        other = Game.objects.create(
+            title="Bulk Other", platform=self.platform
+        )
+        target = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.post(
+            reverse("games:bulk_delete"),
+            {"ids": [self.game.pk, other.pk], "next": target},
+        )
+
+        self.assertRedirects(response, target)
+        self.assertFalse(
+            Game.objects.filter(pk__in=[self.game.pk, other.pk]).exists()
+        )
+
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))
-        self.assertRedirects(response, reverse("games:list"))
+        self.assertRedirects(
+            response,
+            reverse("games:platform", args=[self.platform.pk]),
+        )
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
 
     @patch("apps.games.views.start_library_scan")

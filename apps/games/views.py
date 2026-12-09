@@ -11,7 +11,7 @@ from django.db.models import Count, Q, Sum
 from django.db.models.functions import Substr
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import DetailView, ListView
@@ -127,6 +127,10 @@ class PlatformGamesView(PageMixin, ListView):
             "unverified",
         } else "all"
 
+    def get_active_region(self) -> str:
+        region = self.request.GET.get("region", "").strip()
+        return region if region in Game.Region.values else ""
+
     def get_view_mode(self) -> str:
         view = self.request.GET.get("view")
         if view not in {"posters", "table"}:
@@ -168,6 +172,10 @@ class PlatformGamesView(PageMixin, ListView):
                     GameFile.Validation.UNSUPPORTED,
                 ],
             ).distinct()
+
+        region = self.get_active_region()
+        if region:
+            queryset = queryset.filter(region=region)
 
         query = self.request.GET.get("q", "").strip()
         if query:
@@ -294,6 +302,8 @@ class PlatformGamesView(PageMixin, ListView):
                 "platform": self.platform,
                 "counts": counts,
                 "active_filter": self.get_active_filter(),
+                "region_filter": self.get_active_region(),
+                "region_choices": Game.Region.choices,
                 "view_mode": self.get_view_mode(),
                 "query_string": params.urlencode(),
                 "pagination_query": pagination_query,
@@ -1106,12 +1116,50 @@ class PlatformRenameApplyView(View):
         return redirect("games:platform", pk=platform.pk)
 
 
+class GameBulkDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        ids = [
+            int(value)
+            for value in request.POST.getlist("ids")
+            if str(value).isdigit()
+        ]
+        games = Game.objects.filter(pk__in=ids)
+        count = games.count()
+        if not count:
+            messages.info(request, _("Select at least one game."))
+        else:
+            games.delete()
+            messages.success(
+                request,
+                ngettext(
+                    "Deleted %(count)s game.",
+                    "Deleted %(count)s games.",
+                    count,
+                )
+                % {"count": count},
+            )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:list")
+
+
 class GameDeleteView(PreservarrDeleteView):
     model = Game
     nav = "games"
     page_title = "Delete game"
-    success_url = reverse_lazy("games:list")
     success_message = "Game deleted."
+
+    def get_success_url(self):
+        if self.object.platform_id:
+            return reverse("games:platform", args=[self.object.platform_id])
+        return reverse("games:list")
 
 
 class GameMonitorToggleView(View):

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 22:58+0000\n"
+"POT-Creation-Date: 2026-12-09 23:02+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -690,7 +690,7 @@ msgid "qBittorrent"
 msgstr "qBittorrent"
 
 #: apps/downloadclients/models.py:88 apps/games/models.py:13
-#: templates/games/platform_games.html:76
+#: templates/games/platform_games.html:73
 msgid "Downloading"
 msgstr "Descargando"
 
@@ -775,11 +775,11 @@ msgstr "Cola actualizada: %(updated)s actualizados, %(imported)s importados, %(f
 msgid "Removed from the queue, but qBittorrent could not delete the torrent: %(error)s"
 msgstr "Eliminado de la cola, pero qBittorrent no pudo borrar el torrent: %(error)s"
 
-#: apps/games/models.py:14 templates/games/platform_games.html:70
+#: apps/games/models.py:14 templates/games/platform_games.html:71
 msgid "Owned"
 msgstr "En biblioteca"
 
-#: apps/games/models.py:15 templates/games/platform_games.html:73
+#: apps/games/models.py:15 templates/games/platform_games.html:72
 #: templates/platforms/detail.html:97
 msgid "Missing"
 msgstr "Faltante"
@@ -836,164 +836,175 @@ msgstr "Australia"
 msgid "Other"
 msgstr "Otro"
 
-#: apps/games/views.py:395
+#: apps/games/views.py:405
 msgid "The file is outside its library root."
 msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 
-#: apps/games/views.py:409
+#: apps/games/views.py:419
 #, python-format
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:415
+#: apps/games/views.py:425
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
 
-#: apps/games/views.py:427
+#: apps/games/views.py:437
 #, python-format
 msgid "Deleted %(file)s from disk%(suffix)s."
 msgstr "Eliminado %(file)s del disco%(suffix)s."
 
-#: apps/games/views.py:738 apps/games/views.py:801 apps/games/views.py:850
+#: apps/games/views.py:748 apps/games/views.py:811 apps/games/views.py:860
 #, python-format
 msgid "%(game)s already has files in the library."
 msgstr "%(game)s ya tiene archivos en la biblioteca."
 
-#: apps/games/views.py:803
+#: apps/games/views.py:813
 msgid "This file is already in the download queue."
 msgstr "Este archivo ya está en la cola de descargas."
 
-#: apps/games/views.py:805
+#: apps/games/views.py:815
 msgid "Configure an enabled qBittorrent client before sending torrents."
 msgstr "Configura un cliente qBittorrent habilitado antes de enviar torrents."
 
-#: apps/games/views.py:809
+#: apps/games/views.py:819
 #, python-format
 msgid "File added to the existing torrent for %(game)s."
 msgstr "Archivo añadido al torrent existente para %(game)s."
 
-#: apps/games/views.py:813
+#: apps/games/views.py:823
 #, python-format
 msgid "Torrent queued for %(game)s; qBittorrent will download only the selected file."
 msgstr "Torrent en cola para %(game)s; qBittorrent solo descargará el archivo seleccionado."
 
-#: apps/games/views.py:818
+#: apps/games/views.py:828
 #, python-format
 msgid "Download queued for %(game)s. You will be notified when it finishes."
 msgstr "Descarga encolada para %(game)s. Se te avisará al terminar."
 
-#: apps/games/views.py:823
+#: apps/games/views.py:833
 #, python-format
 msgid "A download for %(game)s is already running."
 msgstr "Ya hay una descarga en curso para %(game)s."
 
-#: apps/games/views.py:828
+#: apps/games/views.py:838
 #, python-format
 msgid "Download status: %(status)s."
 msgstr "Estado de descarga: %(status)s."
 
-#: apps/games/views.py:859
+#: apps/games/views.py:869
 #, python-format
 msgid "%(game)s already has a download in the queue."
 msgstr "%(game)s ya tiene una descarga en la cola."
 
-#: apps/games/views.py:870
+#: apps/games/views.py:880
 #, python-format
 msgid "Automatic search queued for %(game)s. The best release will be downloaded automatically."
 msgstr "Búsqueda automática encolada para %(game)s. La mejor release se descargará automáticamente."
 
-#: apps/games/views.py:878
+#: apps/games/views.py:888
 #, python-format
 msgid "An automatic search for %(game)s is already running."
 msgstr "Ya hay una búsqueda automática en curso para %(game)s."
 
-#: apps/games/views.py:894
+#: apps/games/views.py:904
 #, python-format
 msgid "Automatic search queued for the missing monitored games of %(platform)s."
 msgstr "Búsqueda automática encolada para los juegos monitorizados faltantes de %(platform)s."
 
-#: apps/games/views.py:902
+#: apps/games/views.py:912
 #, python-format
 msgid "An automatic search for %(platform)s is already running."
 msgstr "Ya hay una búsqueda automática en curso para %(platform)s."
 
-#: apps/games/views.py:922
+#: apps/games/views.py:932
 #, python-format
 msgid "Cover updated for %(game)s."
 msgstr "Carátula actualizada para %(game)s."
 
-#: apps/games/views.py:924
+#: apps/games/views.py:934
 #, python-format
 msgid "Cover added for %(game)s."
 msgstr "Carátula añadida para %(game)s."
 
-#: apps/games/views.py:929
+#: apps/games/views.py:939
 msgid "The broken cover was removed, but no replacement was found."
 msgstr "Se eliminó la carátula rota, pero no se encontró un reemplazo."
 
-#: apps/games/views.py:934
+#: apps/games/views.py:944
 #, python-format
 msgid "No alternative cover found for %(game)s."
 msgstr "No se encontró una carátula alternativa para %(game)s."
 
-#: apps/games/views.py:940
+#: apps/games/views.py:950
 #, python-format
 msgid "%(game)s already has a cover."
 msgstr "%(game)s ya tiene carátula."
 
-#: apps/games/views.py:945
+#: apps/games/views.py:955
 #, python-format
 msgid "No cover found for %(game)s."
 msgstr "No se encontró carátula para %(game)s."
 
-#: apps/games/views.py:991
+#: apps/games/views.py:1001
 #, python-format
 msgid "Updating covers for every game on %(platform)s in the background. You will be notified when it finishes."
 msgstr "Actualizando carátulas de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:999
+#: apps/games/views.py:1009
 #, python-format
 msgid "A cover update is already running for %(platform)s."
 msgstr "Ya hay una actualización de carátulas en curso para %(platform)s."
 
-#: apps/games/views.py:1017
+#: apps/games/views.py:1027
 #, python-format
 msgid "Scanning the library folder of %(platform)s in the background. You will be notified when it finishes."
 msgstr "Escaneando la carpeta de biblioteca de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:1025
+#: apps/games/views.py:1035
 #, python-format
 msgid "A library scan is already running for %(platform)s."
 msgstr "Ya hay un escaneo de biblioteca en curso para %(platform)s."
 
-#: apps/games/views.py:1043
+#: apps/games/views.py:1053
 #, python-format
 msgid "Updating metadata for every game on %(platform)s in the background. You will be notified when it finishes."
 msgstr "Actualizando metadatos de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:1051
+#: apps/games/views.py:1061
 #, python-format
 msgid "A metadata update is already running for %(platform)s."
 msgstr "Ya hay una actualización de metadatos en curso para %(platform)s."
 
-#: apps/games/views.py:1087
+#: apps/games/views.py:1097
 #, python-format
 msgid "Renamed %(count)s file on %(platform)s."
 msgid_plural "Renamed %(count)s files on %(platform)s."
 msgstr[0] "Renombrado %(count)s archivo en %(platform)s."
 msgstr[1] "Renombrados %(count)s archivos en %(platform)s."
 
-#: apps/games/views.py:1094
+#: apps/games/views.py:1104
 msgid "No files needed renaming."
 msgstr "No era necesario renombrar archivos."
 
-#: apps/games/views.py:1100
+#: apps/games/views.py:1110
 #, python-format
 msgid "%(count)s file could not be renamed."
 msgid_plural "%(count)s files could not be renamed."
 msgstr[0] "%(count)s archivo no se pudo renombrar."
 msgstr[1] "%(count)s archivos no se pudieron renombrar."
+
+#: apps/games/views.py:1131
+msgid "Select at least one game."
+msgstr "Selecciona al menos un juego."
+
+#: apps/games/views.py:1137
+#, python-format
+msgid "Deleted %(count)s game."
+msgid_plural "Deleted %(count)s games."
+msgstr[0] "Eliminado %(count)s juego."
+msgstr[1] "Eliminados %(count)s juegos."
 
 #: apps/history/models.py:9
 msgid "Grabbed"
@@ -1080,7 +1091,7 @@ msgstr "Válido"
 msgid "Invalid"
 msgstr "Inválido"
 
-#: apps/library/models.py:69 templates/games/platform_games.html:79
+#: apps/library/models.py:69 templates/games/platform_games.html:74
 msgid "Unverified"
 msgstr "Sin verificar"
 
@@ -1148,7 +1159,7 @@ msgstr "Juegos"
 msgid "Platforms"
 msgstr "Plataformas"
 
-#: templates/base.html:35 templates/games/platform_games.html:117
+#: templates/base.html:35 templates/games/platform_games.html:125
 #: templates/platforms/detail.html:38
 msgid "Files"
 msgstr "Archivos"
@@ -1230,7 +1241,8 @@ msgstr "Guardar cambios"
 #: templates/crud/form.html:14 templates/downloads/queue.html:135
 #: templates/downloads/queue.html:161 templates/downloads/queue.html:185
 #: templates/games/detail.html:186 templates/games/detail.html:210
-#: templates/games/detail.html:235 templates/games/platform_games.html:292
+#: templates/games/detail.html:235 templates/games/platform_games.html:285
+#: templates/games/platform_games.html:327
 #: templates/includes/active_jobs.html:20
 #: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
 msgid "Cancel"
@@ -1261,11 +1273,11 @@ msgid "Search…"
 msgstr "Buscar…"
 
 #: templates/crud/list.html:16 templates/games/detail.html:15
-#: templates/games/platform_games.html:118
+#: templates/games/platform_games.html:126
 msgid "Search"
 msgstr "Buscar"
 
-#: templates/crud/list.html:17 templates/games/platform_games.html:85
+#: templates/crud/list.html:17 templates/games/platform_games.html:88
 #: templates/games/platform_index.html:13 templates/platforms/catalog.html:35
 msgid "Clear search"
 msgstr "Borrar búsqueda"
@@ -1296,8 +1308,8 @@ msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.co
 
 #: templates/crud/list.html:77 templates/crud/list.html:79
 #: templates/dashboard.html:61 templates/dashboard.html:63
-#: templates/downloads/queue.html:110 templates/games/platform_games.html:216
-#: templates/games/platform_games.html:218
+#: templates/downloads/queue.html:110 templates/games/platform_games.html:225
+#: templates/games/platform_games.html:227
 #: templates/games/platform_index.html:56
 #: templates/games/platform_index.html:58 templates/notifications/list.html:37
 #: templates/platforms/catalog.html:78 templates/platforms/catalog.html:79
@@ -1307,8 +1319,8 @@ msgstr "Anterior"
 
 #: templates/crud/list.html:82 templates/crud/list.html:84
 #: templates/dashboard.html:67 templates/dashboard.html:69
-#: templates/downloads/queue.html:111 templates/games/platform_games.html:221
-#: templates/games/platform_games.html:223
+#: templates/downloads/queue.html:111 templates/games/platform_games.html:230
+#: templates/games/platform_games.html:232
 #: templates/games/platform_index.html:61
 #: templates/games/platform_index.html:63 templates/notifications/list.html:39
 #: templates/platforms/catalog.html:81 templates/platforms/catalog.html:82
@@ -1469,7 +1481,7 @@ msgstr "Buscar en la cola…"
 msgid "Search queue"
 msgstr "Búsqueda por Cola"
 
-#: templates/downloads/queue.html:26
+#: templates/downloads/queue.html:26 templates/games/platform_games.html:69
 msgid "Filter by status"
 msgstr "Filtrar por estado"
 
@@ -1492,15 +1504,16 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s elemento"
 msgstr[1] "%(counter)s elementos"
 
-#: templates/downloads/queue.html:39
+#: templates/downloads/queue.html:39 templates/games/platform_games.html:113
 msgid "selected"
 msgstr "seleccionados"
 
-#: templates/downloads/queue.html:40
+#: templates/downloads/queue.html:40 templates/games/platform_games.html:114
+#: templates/games/platform_games.html:284
 msgid "Delete selected"
 msgstr "Eliminar seleccionados"
 
-#: templates/downloads/queue.html:47
+#: templates/downloads/queue.html:47 templates/games/platform_games.html:119
 msgid "Select all"
 msgstr "Seleccionar todo"
 
@@ -1513,8 +1526,8 @@ msgstr "Lanzamiento"
 msgid "Client"
 msgstr "Cliente"
 
-#: templates/downloads/queue.html:50 templates/games/platform_games.html:115
-#: templates/games/platform_games.html:276
+#: templates/downloads/queue.html:50 templates/games/platform_games.html:123
+#: templates/games/platform_games.html:311
 #: templates/indexers/folder_import.html:54 templates/platforms/detail.html:38
 #: templates/platforms/detail.html:94
 msgid "Status"
@@ -1552,7 +1565,8 @@ msgstr "¿Eliminar este elemento de la cola?"
 #: templates/downloads/queue.html:128 templates/downloads/queue.html:154
 #: templates/downloads/queue.html:178 templates/games/detail.html:179
 #: templates/games/detail.html:203 templates/games/detail.html:226
-#: templates/games/platform_games.html:264
+#: templates/games/platform_games.html:278
+#: templates/games/platform_games.html:299
 #: templates/includes/release_search_modal.html:10
 msgid "Close"
 msgstr "Cerrar"
@@ -1637,7 +1651,7 @@ msgstr "Eliminar juego"
 msgid "Unmonitored"
 msgstr "Sin monitorizar"
 
-#: templates/games/detail.html:82 templates/games/platform_games.html:193
+#: templates/games/detail.html:82 templates/games/platform_games.html:202
 #: templates/platforms/detail.html:26
 #, python-format
 msgid "%(counter)s file"
@@ -1653,7 +1667,7 @@ msgstr "Resumen"
 msgid "Platform"
 msgstr "Plataforma"
 
-#: templates/games/detail.html:93 templates/games/platform_games.html:113
+#: templates/games/detail.html:93 templates/games/platform_games.html:121
 #: templates/platforms/detail.html:38
 msgid "Region"
 msgstr "Región"
@@ -1809,175 +1823,199 @@ msgstr "faltantes ·"
 msgid "downloading"
 msgstr "descargando"
 
-#: templates/games/platform_games.html:67 templates/platforms/catalog.html:24
+#: templates/games/platform_games.html:70 templates/platforms/catalog.html:24
 msgid "All"
 msgstr "Todos"
 
-#: templates/games/platform_games.html:84
+#: templates/games/platform_games.html:76
+msgid "Filter by region"
+msgstr "Filtrar por región"
+
+#: templates/games/platform_games.html:77
+msgid "All regions"
+msgstr "Todas las regiones"
+
+#: templates/games/platform_games.html:87
 msgid "Search this platform…"
 msgstr "Buscar en esta plataforma…"
 
-#: templates/games/platform_games.html:84
+#: templates/games/platform_games.html:87
 msgid "Search games on this platform"
 msgstr "Buscar juegos en esta plataforma"
 
-#: templates/games/platform_games.html:87
+#: templates/games/platform_games.html:90
 msgid "Game view"
 msgstr "Vista del juego"
 
-#: templates/games/platform_games.html:88
+#: templates/games/platform_games.html:91
 msgid "Posters"
 msgstr "Pósteres"
 
-#: templates/games/platform_games.html:89
+#: templates/games/platform_games.html:92
 msgid "Table"
 msgstr "Tabla"
 
-#: templates/games/platform_games.html:96
+#: templates/games/platform_games.html:99
 msgid "Jump to a starting letter"
 msgstr "Ir a una letra inicial"
 
-#: templates/games/platform_games.html:97
-#: templates/games/platform_games.html:208
+#: templates/games/platform_games.html:100
+#: templates/games/platform_games.html:217
 msgid "Jump to"
 msgstr "Ir a"
 
-#: templates/games/platform_games.html:112
+#: templates/games/platform_games.html:120
 #: templates/indexers/folder_import.html:52 templates/platforms/detail.html:38
 msgid "Game"
 msgstr "Juego"
 
-#: templates/games/platform_games.html:114 templates/platforms/detail.html:38
+#: templates/games/platform_games.html:122 templates/platforms/detail.html:38
 msgid "Year"
 msgstr "Año"
 
-#: templates/games/platform_games.html:116
+#: templates/games/platform_games.html:124
 msgid "Verified"
 msgstr "Verificado"
 
-#: templates/games/platform_games.html:150
+#: templates/games/platform_games.html:132
+msgid "Select game"
+msgstr "Seleccionar juego"
+
+#: templates/games/platform_games.html:159
 msgid "Automatic search (already in library or downloading)"
 msgstr "Búsqueda automática (ya está en la biblioteca o descargándose)"
 
-#: templates/games/platform_games.html:151
+#: templates/games/platform_games.html:160
 msgid "Interactive search (already in library or downloading)"
 msgstr "Búsqueda interactiva (ya está en la biblioteca o descargándose)"
 
-#: templates/games/platform_games.html:156
+#: templates/games/platform_games.html:165
 msgid "Automatic search and download the best match"
 msgstr "Búsqueda automática y descarga de la mejor coincidencia"
 
-#: templates/games/platform_games.html:165
+#: templates/games/platform_games.html:174
 msgid "Interactive search: choose a release manually"
 msgstr "Búsqueda interactiva: elegir una descarga manualmente"
 
-#: templates/games/platform_games.html:187
+#: templates/games/platform_games.html:196
 msgid "In library"
 msgstr "En la biblioteca"
 
-#: templates/games/platform_games.html:201
+#: templates/games/platform_games.html:210
 msgid "Pagination"
 msgstr "Paginación"
 
-#: templates/games/platform_games.html:203
+#: templates/games/platform_games.html:212
 #, python-format
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s games"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s juegos"
 
-#: templates/games/platform_games.html:210
+#: templates/games/platform_games.html:219
 #, python-format
 msgid "of %(total)s"
 msgstr "de %(total)s"
 
-#: templates/games/platform_games.html:211
+#: templates/games/platform_games.html:220
 msgid "Go"
 msgstr "Ir"
 
-#: templates/games/platform_games.html:234
+#: templates/games/platform_games.html:243
 msgid "No owned games yet"
 msgstr "Aún no hay juegos en la biblioteca"
 
-#: templates/games/platform_games.html:235
+#: templates/games/platform_games.html:244
 #, python-format
 msgid "Nothing from %(platform.name)s is in the library. Update the DAT catalogue or run a library scan."
 msgstr "No hay nada de %(platform.name)s en la biblioteca. Actualiza el catálogo DAT o ejecuta un escaneo."
 
-#: templates/games/platform_games.html:237
+#: templates/games/platform_games.html:246
 msgid "Nothing missing"
 msgstr "No falta nada"
 
-#: templates/games/platform_games.html:238
+#: templates/games/platform_games.html:247
 #, python-format
 msgid "Every game tracked for %(platform.name)s is either owned or downloading."
 msgstr "Todos los juegos de %(platform.name)s están en la biblioteca o descargándose."
 
-#: templates/games/platform_games.html:240
+#: templates/games/platform_games.html:249
 msgid "Nothing downloading"
 msgstr "No se está descargando nada"
 
-#: templates/games/platform_games.html:241
+#: templates/games/platform_games.html:250
 #, python-format
 msgid "There are no active downloads for %(platform.name)s."
 msgstr "No hay descargas activas para %(platform.name)s."
 
-#: templates/games/platform_games.html:243
+#: templates/games/platform_games.html:252
 msgid "No unverified games"
 msgstr "No hay juegos sin verificar"
 
-#: templates/games/platform_games.html:244
+#: templates/games/platform_games.html:253
 #, python-format
 msgid "No games on %(platform.name)s have files with a failed or unverified CRC."
 msgstr "Ningún juego de %(platform.name)s tiene archivos con CRC fallido o sin verificar."
 
-#: templates/games/platform_games.html:246
+#: templates/games/platform_games.html:255
 msgid "No matches"
 msgstr "Sin coincidencias"
 
-#: templates/games/platform_games.html:247
+#: templates/games/platform_games.html:256
 #, python-format
 msgid "No games on %(platform.name)s match “%(search_query)s”."
 msgstr "No hay juegos en %(platform.name)s que coincidan con «%(search_query)s»."
 
-#: templates/games/platform_games.html:249 templates/platforms/detail.html:55
+#: templates/games/platform_games.html:258 templates/platforms/detail.html:55
 msgid "No games yet"
 msgstr "Aún no hay juegos"
 
-#: templates/games/platform_games.html:250
+#: templates/games/platform_games.html:259
 #, python-format
 msgid "Update the DAT catalogue for %(platform.name)s to populate its games."
 msgstr "Actualiza el catálogo DAT de %(platform.name)s para rellenar sus juegos."
 
-#: templates/games/platform_games.html:261
+#: templates/games/platform_games.html:274
+msgid "Delete selected games?"
+msgstr "¿Eliminar los juegos seleccionados?"
+
+#: templates/games/platform_games.html:275
+msgid "Remove the selected games from the catalogue?"
+msgstr "¿Eliminar los juegos seleccionados del catálogo?"
+
+#: templates/games/platform_games.html:281
+msgid "This removes the selected games from Preservarr. ROM files on disk are not deleted."
+msgstr "Esto elimina los juegos seleccionados de Preservarr. Los archivos ROM del disco no se borran."
+
+#: templates/games/platform_games.html:296
 msgid "Preview renaming"
 msgstr "Previsualizar renombrado"
 
-#: templates/games/platform_games.html:262
+#: templates/games/platform_games.html:297
 #, python-format
 msgid "%(platform.name)s · files are renamed from their catalogue game title and keep their folder and extension."
 msgstr "%(platform.name)s · Los archivos se renombran a partir del título del juego en el catálogo y conservan su carpeta y su extensión."
 
-#: templates/games/platform_games.html:267
+#: templates/games/platform_games.html:302
 msgid "Building the rename preview…"
 msgstr "Creando la vista previa del cambio de nombre..."
 
-#: templates/games/platform_games.html:274
+#: templates/games/platform_games.html:309
 msgid "Current file"
 msgstr "Fichero actual"
 
-#: templates/games/platform_games.html:275
+#: templates/games/platform_games.html:310
 msgid "New file"
 msgstr "Nuevo archivo"
 
-#: templates/games/platform_games.html:283
+#: templates/games/platform_games.html:318
 msgid "Nothing to rename"
 msgstr "No hay nada que renombrar"
 
-#: templates/games/platform_games.html:284
+#: templates/games/platform_games.html:319
 #, python-format
 msgid "No ROM files are linked to games on %(platform.name)s yet. Run a library scan first."
 msgstr "Todavía no hay archivos ROM vinculados a juegos en %(platform.name)s. Primero, ejecuta un análisis de la biblioteca."
 
-#: templates/games/platform_games.html:290
+#: templates/games/platform_games.html:325
 msgid "Do it"
 msgstr "Hazlo"
 

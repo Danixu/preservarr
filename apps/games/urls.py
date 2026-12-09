@@ -48,6 +48,11 @@ urlpatterns = [
         views.PlatformRenamePreviewView.as_view(),
         name="platform_rename_preview",
     ),
+    path(
+        "bulk-delete/",
+        views.GameBulkDeleteView.as_view(),
+        name="bulk_delete",
+    ),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path(
         "<int:pk>/files/<int:file_pk>/delete/",

@@ -27,7 +27,7 @@ from apps.library.services import (
     platform_library_path,
     scan_root,
 )
-from apps.library.verification import DatVerifier, VerificationResult
+from apps.library.verification import DatVerifier
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
@@ -263,7 +263,6 @@ def import_source(
     workspace = Path(
         tempfile.mkdtemp(prefix="preservarr-import-", dir=settings.DATA_DIR)
     )
-    known_verifications: dict[Path, VerificationResult] = {}
     try:
         for payload in _iter_payloads(source, workspace, platform):
             if not payload.exists():
@@ -281,23 +280,9 @@ def import_source(
                     payload, entry, game
                 ):
                     continue
-                before = len(result.written)
                 _write_payload(
                     payload, platform, destination_dir, entry, level, result
                 )
-                if (
-                    len(result.written) > before
-                    and result.written[-1].suffix.lower() in {".zip", ".7z"}
-                ):
-                    known_verifications[
-                        result.written[-1].resolve()
-                    ] = VerificationResult(
-                        validation=verification.validation,
-                        crc32=verification.crc32,
-                        archive_member=payload.name,
-                        note=verification.note,
-                        dat_entry_name=verification.dat_entry_name,
-                    )
             except (PackingError, DiscImageError, OSError, ValueError) as exc:
                 result.errors.append(f"{payload.name}: {exc}")
     finally:
@@ -305,12 +290,7 @@ def import_source(
 
     if result.written:
         root = ensure_platform_root(platform)
-        scan_root(
-            root,
-            compute_hashes=True,
-            fetch_covers=False,
-            known_verifications=known_verifications,
-        )
+        scan_root(root, compute_hashes=True, fetch_covers=False)
     return result
 
 

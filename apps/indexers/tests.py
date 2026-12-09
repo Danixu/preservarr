@@ -35,6 +35,46 @@ from apps.indexers.services import (
 from apps.platforms.models import Platform
 
 
+class FolderImportViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="import-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    @patch("apps.indexers.views.start_folder_import")
+    def test_import_view_queues_and_shows_progress(self, start):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            message="Finished.",
+            data={"items": []},
+        )
+        start.return_value = job
+
+        response = self.client.post(
+            reverse("indexers:folder_import"),
+            {"path": self.tmp.name},
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('indexers:folder_import')}?job={job.pk}",
+            fetch_redirect_response=False,
+        )
+        start.assert_called_once_with(self.tmp.name, self.user)
+        page = self.client.get(
+            reverse("indexers:folder_import"), {"job": job.pk}
+        )
+        self.assertContains(page, "data-import-live")
+        self.assertContains(page, "data-import-submit")
+
+
 class IndexerSearchTests(TestCase):
     def setUp(self):
         self.platform = Platform.objects.create(

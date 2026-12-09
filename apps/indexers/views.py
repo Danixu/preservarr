@@ -1,7 +1,9 @@
-from django.utils.translation import gettext as _
 from django.contrib import messages
-from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse, reverse_lazy
+from django.utils.translation import gettext as _
 from django.views import View
 
 from apps.core.mixins import (
@@ -11,6 +13,8 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
+from apps.core.models import BackgroundJob
+from apps.core.sse import snapshot_stream, sse_response
 from apps.core.tasks import start_folder_import
 from apps.indexers.forms import (
     FolderImportForm,
@@ -81,27 +85,109 @@ class ProwlarrImportView(PageMixin, View):
 
 class FolderImportView(PageMixin, View):
     template_name = "indexers/folder_import.html"
-    nav = "indexers"
+    nav = "importer"
     page_title = "Importer"
     page_subtitle = "Import a mixed folder into its matching platforms"
 
+    def _job(self, request):
+        job_id = request.GET.get("job")
+        if not str(job_id or "").isdigit():
+            return None
+        jobs = BackgroundJob.objects.filter(
+            pk=int(job_id), kind=BackgroundJob.Kind.IMPORT
+        )
+        if not request.user.is_staff:
+            jobs = jobs.filter(user=request.user)
+        return jobs.first()
+
     def get(self, request):
+        job = self._job(request)
         return render(
-            request, self.template_name, {"form": FolderImportForm()}
+            request,
+            self.template_name,
+            {
+                "form": FolderImportForm(),
+                "import_job": job,
+            },
         )
 
     def post(self, request):
+        active = BackgroundJob.objects.filter(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=request.user,
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ],
+        ).first()
+        if active is not None:
+            messages.info(request, _("An import is already running."))
+            return redirect(
+                f"{reverse('indexers:folder_import')}?job={active.pk}"
+            )
+
         form = FolderImportForm(request.POST)
         if form.is_valid():
-            start_folder_import(form.cleaned_data["path"], request.user)
+            job = start_folder_import(
+                form.cleaned_data["path"], request.user
+            )
             messages.success(
                 request,
                 _(
                     "Import queued. You will be notified when it finishes."
                 ),
             )
-            return redirect("indexers:list")
-        return render(request, self.template_name, {"form": form})
+            return redirect(
+                f"{reverse('indexers:folder_import')}?job={job.pk}"
+            )
+        return render(
+            request,
+            self.template_name,
+            {"form": form, "import_job": None},
+        )
+
+
+def _import_job_payload(job: BackgroundJob) -> dict:
+    data = job.data or {}
+    return {
+        "id": job.pk,
+        "status": job.status,
+        "status_label": job.get_status_display(),
+        "message": job.message,
+        "current": job.progress_current,
+        "total": job.progress_total,
+        "percent": job.percent,
+        "items": data.get("items", []),
+        "finished": job.status
+        in {
+            BackgroundJob.Status.SUCCESS,
+            BackgroundJob.Status.ERROR,
+            BackgroundJob.Status.CANCELLED,
+        },
+    }
+
+
+class FolderImportStatusView(View):
+    http_method_names = ["get"]
+
+    def get(self, request, pk):
+        job = get_object_or_404(
+            BackgroundJob, pk=pk, kind=BackgroundJob.Kind.IMPORT
+        )
+        return JsonResponse(_import_job_payload(job))
+
+
+@login_required
+def folder_import_events(request, pk):
+    job = get_object_or_404(
+        BackgroundJob, pk=pk, kind=BackgroundJob.Kind.IMPORT
+    )
+
+    def snapshot():
+        job.refresh_from_db()
+        return _import_job_payload(job)
+
+    return sse_response(snapshot_stream(snapshot, interval=1.0))
 
 
 class IndexerCreateView(PreservarrCreateView):

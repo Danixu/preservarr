@@ -873,18 +873,29 @@ def _run_folder_import(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
+        data.setdefault("items", [])
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
         job.message = _("Importing files from %(path)s…") % {
             "path": path
         }
-        job.save(update_fields=["status", "started_at", "message"])
+        job.data = data
+        job.save(update_fields=["status", "started_at", "message", "data"])
+
+        def on_item(item):
+            data.setdefault("items", []).append(item)
+            job.data = data
+            job.message = _("Importing %(file)s…") % {
+                "file": item["file"]
+            }
+            job.save(update_fields=["data", "message"])
 
         tracker.start()
         result = import_folder(
             path,
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
+            on_item=on_item,
         )
         tracker.stop()
         if _job_cancelled(job_id):

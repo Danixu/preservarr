@@ -54,7 +54,9 @@ def _match_sort_key(item):
     )
 
 
-def import_folder(root, progress=None, cancel_check=None) -> dict:
+def import_folder(
+    root, progress=None, cancel_check=None, on_item=None
+) -> dict:
     """Scan ``root`` and import every payload whose CRC exists in a DAT."""
     root = Path(root)
     result = {
@@ -98,6 +100,20 @@ def import_folder(root, progress=None, cancel_check=None) -> dict:
     if progress is not None:
         progress.set_total(len(files))
 
+    def emit(path, status, game=None, platform=None, message=""):
+        if on_item is None:
+            return
+        on_item(
+            {
+                "file": path.name,
+                "path": str(path),
+                "game": game.title if game is not None else "",
+                "platform": platform.name if platform is not None else "",
+                "status": status,
+                "message": message,
+            }
+        )
+
     touched_platforms: set[int] = set()
     imported_games: set[int] = set()
     for path in files:
@@ -138,6 +154,7 @@ def import_folder(root, progress=None, cancel_check=None) -> dict:
             )
         if not matches:
             result["unmatched"] += 1
+            emit(path, "unmatched", message="No DAT match")
             continue
 
         grouped: dict[tuple[int, str], list] = {}
@@ -153,6 +170,12 @@ def import_folder(root, progress=None, cancel_check=None) -> dict:
             )
             if game is None:
                 result["unmatched"] += 1
+                emit(
+                    path,
+                    "unmatched",
+                    platform=platform,
+                    message="The DAT game is not in the catalogue",
+                )
                 continue
             if game.pk in imported_games:
                 continue
@@ -163,16 +186,32 @@ def import_folder(root, progress=None, cancel_check=None) -> dict:
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1
                 result["errors"].append(f"{path.name}: {exc}")
+                emit(
+                    path,
+                    "failed",
+                    game=game,
+                    platform=platform,
+                    message=str(exc),
+                )
                 continue
             if imported.written:
                 result["imported"] += 1
                 imported_games.add(game.pk)
                 touched_platforms.add(platform_id)
+                emit(path, "imported", game=game, platform=platform)
             elif imported.skipped:
                 result["skipped"] += 1
                 imported_games.add(game.pk)
+                emit(path, "skipped", game=game, platform=platform)
             else:
                 result["unmatched"] += 1
+                emit(
+                    path,
+                    "unmatched",
+                    game=game,
+                    platform=platform,
+                    message="; ".join(imported.errors),
+                )
 
     for platform_id in touched_platforms:
         platform = next(

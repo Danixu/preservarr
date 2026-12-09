@@ -113,3 +113,15 @@ msgstr "Cancelar"
 msgid "Searching indexers…"
 msgstr "Buscando en indexadores…"
 
+msgid "Imported"
+msgstr "Importado"
+
+msgid "Skipped"
+msgstr "Omitido"
+
+msgid "Unmatched"
+msgstr "Sin coincidencia"
+
+msgid "Failed"
+msgstr "Fallido"
+

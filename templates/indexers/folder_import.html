@@ -2,16 +2,71 @@
 {% load i18n %}
 
 {% block content %}
-<div class="form-layout">
-  <form method="post" class="panel form-panel" novalidate>
-    {% csrf_token %}
-    <div class="form-grid">
-      {% include "crud/_field.html" with field=form.path %}
+<div class="stack">
+  <section class="panel form-panel">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="form-grid">
+        {% include "crud/_field.html" with field=form.path %}
+      </div>
+      <div class="form-actions">
+        <button
+          class="btn btn-primary"
+          type="submit"
+          data-import-submit
+          {% if import_job and import_job.is_active %}disabled{% endif %}
+        >{% trans "Import folder" %}</button>
+        <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Cancel" %}</a>
+        {% if import_job and import_job.is_active %}
+        <span class="muted">{% trans "An import is already running." %}</span>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  {% if import_job %}
+  <section
+    class="panel"
+    data-import-live
+    data-events-url="{% url 'indexers:folder_import_events' import_job.pk %}"
+    data-status-url="{% url 'indexers:folder_import_status' import_job.pk %}"
+  >
+    <div class="section-title">
+      <h2>{% trans "Import progress" %}</h2>
+      <span class="badge badge-muted" data-import-status>{{ import_job.get_status_display }}</span>
     </div>
-    <div class="form-actions">
-      <button class="btn btn-primary" type="submit">{% trans "Import folder" %}</button>
-      <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Cancel" %}</a>
+    <div class="panel-body">
+      <div class="progress"><span data-import-bar style="width: {{ import_job.percent }}%"></span></div>
+      <p class="muted" data-import-message>{{ import_job.message }}</p>
+      <p class="muted" data-import-count>
+        {% if import_job.progress_total %}{{ import_job.progress_current }} / {{ import_job.progress_total }}{% endif %}
+      </p>
     </div>
-  </form>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "File" %}</th>
+            <th>{% trans "Game" %}</th>
+            <th>{% trans "Platform" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Message" %}</th>
+          </tr>
+        </thead>
+        <tbody data-import-rows>
+          {% for item in import_job.data.items %}
+          <tr>
+            <td>{{ item.file }}</td>
+            <td>{{ item.game|default:"—" }}</td>
+            <td>{{ item.platform|default:"—" }}</td>
+            <td><span class="badge badge-muted">{{ item.status }}</span></td>
+            <td>{{ item.message|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

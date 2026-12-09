@@ -1943,6 +1943,105 @@ window.PreservarrReleaseSearchView = function (root, config) {
 (function () {
   "use strict";
 
+  const root = document.querySelector("[data-import-live]");
+  if (!root) return;
+  const rows = root.querySelector("[data-import-rows]");
+  const bar = root.querySelector("[data-import-bar]");
+  const message = root.querySelector("[data-import-message]");
+  const count = root.querySelector("[data-import-count]");
+  const status = root.querySelector("[data-import-status]");
+  const submit = document.querySelector("[data-import-submit]");
+  const eventsUrl = root.getAttribute("data-events-url");
+  const statusUrl = root.getAttribute("data-status-url");
+  const BADGES = {
+    imported: "badge-success",
+    skipped: "badge-warning",
+    unmatched: "badge-muted",
+    failed: "badge-danger",
+  };
+  let source = null;
+
+  function label(value) {
+    const text = String(value || "");
+    return window.PreservarrT(
+      text.charAt(0).toUpperCase() + text.slice(1)
+    );
+  }
+
+  function cell(text) {
+    const td = document.createElement("td");
+    td.textContent = text || "—";
+    return td;
+  }
+
+  function render(data) {
+    const percent = Number(data.percent || 0);
+    if (bar) bar.style.width = percent + "%";
+    if (message) message.textContent = data.message || "";
+    if (count) {
+      count.textContent = data.total
+        ? data.current + " / " + data.total
+        : "";
+    }
+    if (status) {
+      status.textContent = label(data.status_label || data.status);
+    }
+    if (rows) {
+      rows.replaceChildren();
+      (data.items || []).forEach(function (item) {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(item.file));
+        tr.appendChild(cell(item.game));
+        tr.appendChild(cell(item.platform));
+        const statusCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className =
+          "badge " + (BADGES[item.status] || "badge-muted");
+        badge.textContent = label(item.status);
+        statusCell.appendChild(badge);
+        tr.appendChild(statusCell);
+        tr.appendChild(cell(item.message));
+        rows.appendChild(tr);
+      });
+    }
+    if (submit) submit.disabled = !data.finished;
+    if (data.finished && source) {
+      window.PreservarrEvents.close(source);
+      source = null;
+    }
+  }
+
+  if (eventsUrl && window.EventSource && window.PreservarrEvents) {
+    source = window.PreservarrEvents.create(eventsUrl);
+    source.addEventListener("snapshot", function (event) {
+      try {
+        render(JSON.parse(event.data));
+      } catch (error) {
+        /* Keep the last good state. */
+      }
+    });
+  } else if (statusUrl) {
+    async function poll() {
+      try {
+        const response = await fetch(statusUrl);
+        if (response.ok) {
+          const data = await response.json();
+          render(data);
+          if (!data.finished) window.setTimeout(poll, 1500);
+          return;
+        }
+      } catch (error) {
+        /* Retry below. */
+      }
+      window.setTimeout(poll, 3000);
+    }
+    poll();
+  }
+})();
+
+(function () {
+  "use strict";
+
   const modal = document.querySelector("[data-file-delete-modal]");
   if (!modal) return;
   const form = modal.querySelector("[data-file-delete-form]");

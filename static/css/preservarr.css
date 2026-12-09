@@ -2387,22 +2387,16 @@ a.list-row:hover {
 
 .file-table .actions-col,
 .file-table td.actions {
-  width: 52px;
+  width: 46px;
   padding-left: 6px;
   padding-right: 10px;
+  text-align: right;
 }
 
-.table-action-head {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--muted-2);
-}
-
-.table-action-head svg {
-  width: 15px;
-  height: 15px;
+.file-table td.actions form {
+  display: inline-flex;
+  margin: 0;
+  vertical-align: middle;
 }
 
 .file-table td:first-child {

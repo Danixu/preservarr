@@ -25,35 +25,81 @@
     });
   };
 
-  const activeSources = new Set();
+  const eventStreams = new Set();
+
+  function openStream(entry) {
+    if (
+      entry.source ||
+      document.hidden ||
+      typeof EventSource === "undefined"
+    ) {
+      return;
+    }
+    const source = new EventSource(entry.url);
+    entry.source = source;
+    entry.listeners.forEach(function (listener) {
+      source.addEventListener(listener[0], listener[1]);
+    });
+    source.addEventListener("error", function () {
+      if (source.readyState === EventSource.CLOSED) {
+        source.close();
+        if (entry.source === source) entry.source = null;
+      }
+    });
+  }
+
+  function closeStream(entry) {
+    if (!entry.source) return;
+    entry.source.close();
+    entry.source = null;
+  }
+
+  function suspendAll() {
+    eventStreams.forEach(closeStream);
+  }
+
+  function resumeAll() {
+    eventStreams.forEach(openStream);
+  }
 
   window.PreservarrEvents = {
     create: function (url) {
-      const source = new EventSource(url);
-      activeSources.add(source);
-      source.addEventListener("error", function () {
-        if (source.readyState === EventSource.CLOSED) {
-          activeSources.delete(source);
-        }
-      });
-      return source;
+      const entry = {
+        url: url,
+        source: null,
+        listeners: [],
+      };
+      const stream = {
+        addEventListener: function (type, handler) {
+          entry.listeners.push([type, handler]);
+          if (entry.source) entry.source.addEventListener(type, handler);
+        },
+        close: function () {
+          eventStreams.delete(entry);
+          closeStream(entry);
+        },
+      };
+      eventStreams.add(entry);
+      openStream(entry);
+      return stream;
     },
-    close: function (source) {
-      if (!source) return;
-      source.close();
-      activeSources.delete(source);
+    close: function (stream) {
+      if (stream && typeof stream.close === "function") stream.close();
     },
     closeAll: function () {
-      activeSources.forEach(function (source) {
-        source.close();
-      });
-      activeSources.clear();
+      eventStreams.forEach(closeStream);
+      eventStreams.clear();
     },
   };
 
   function closeAllEvents() {
     window.PreservarrEvents.closeAll();
   }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) suspendAll();
+    else resumeAll();
+  });
 
   window.addEventListener("pagehide", closeAllEvents);
   window.addEventListener("beforeunload", closeAllEvents);

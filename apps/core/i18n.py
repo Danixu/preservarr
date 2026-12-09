@@ -152,9 +152,9 @@ def _patterns_for(language: str, version: int):
             continue
         literal = PLACEHOLDER_RE.sub("", source)
         words = re.findall(r"[A-Za-z0-9]+", literal)
-        if len(words) < 2:
-            # Fragments such as "game{{ count }}" or a lone placeholder would
-            # match arbitrary text when converted to a regex.
+        if not words or len(literal.strip()) < 5:
+            # A lone placeholder or a very short fragment such as
+            # "game{{ count }}" would match arbitrary text as a regex.
             continue
         parts = PLACEHOLDER_RE.split(source)
         regex = "^"

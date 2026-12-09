@@ -109,6 +109,10 @@ class LanguageTests(AuthenticatedTestCase):
             "Estado de qBittorrent: error",
         )
         self.assertEqual(
+            translate_text("Searching Super Mario World…", "es"),
+            "Buscando Super Mario World…",
+        )
+        self.assertEqual(
             translate_text("Delete queue item", "es"),
             "Eliminar elemento de la cola",
         )

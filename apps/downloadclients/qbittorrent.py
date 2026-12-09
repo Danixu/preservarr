@@ -194,6 +194,43 @@ class QBittorrentClient:
         match = re.search(r"btih:([a-zA-Z0-9]+)", url)
         return match.group(1).lower() if match else ""
 
+    def select_file(
+        self,
+        torrent_hash: str,
+        filename: str,
+        *,
+        timeout: float = 60.0,
+        interval: float = 2.0,
+    ) -> None:
+        """Enable another file inside an existing torrent."""
+        target = filename.casefold()
+        deadline = time.monotonic() + timeout
+        files: list[dict] = []
+        while time.monotonic() < deadline:
+            files = self.torrent_files(torrent_hash)
+            if files:
+                break
+            time.sleep(interval)
+        if not files:
+            raise QBittorrentError(
+                "qBittorrent did not return the torrent files in time."
+            )
+
+        selected = None
+        for item in files:
+            name = str(item.get("name") or "")
+            if name.casefold().rsplit("/", 1)[-1] == target:
+                selected = int(item.get("index", -1))
+                break
+        if selected is None or selected < 0:
+            raise QBittorrentError(
+                f"The torrent does not contain {filename}."
+            )
+        # Keep other files as they are: this torrent may already be serving
+        # other queue items.
+        self.set_file_priorities(torrent_hash, [selected], 1)
+        self.start(torrent_hash)
+
     def add_torrent_selective(
         self,
         torrent_url: str,

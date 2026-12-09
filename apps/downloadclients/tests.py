@@ -123,6 +123,22 @@ class QBittorrentTests(TestCase):
         stop.assert_called_once_with("abcdef")
         start.assert_called_once_with("abcdef")
 
+    def test_select_file_reenables_only_the_requested_file(self):
+        files = [
+            {"index": 0, "name": "extras/readme.txt"},
+            {"index": 1, "name": "roms/Super Mario World (Europe).zip"},
+        ]
+        client = QBittorrentClient(self.client)
+        with patch.object(
+            client, "torrent_files", return_value=files
+        ), patch.object(client, "set_file_priorities") as priorities, patch.object(
+            client, "start"
+        ) as start:
+            client.select_file("abcdef", "Super Mario World (Europe).zip")
+
+        priorities.assert_called_once_with("abcdef", [1], 1)
+        start.assert_called_once_with("abcdef")
+
     def test_delete_torrent_asks_qbittorrent_to_remove_files(self):
         client = QBittorrentClient(self.client)
         with patch.object(client, "_request") as request, patch.object(

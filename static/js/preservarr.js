@@ -630,11 +630,15 @@
   const errorList = root.querySelector("[data-release-error-list]");
   const existingBox = root.querySelector("[data-existing-download]");
   const existingText = root.querySelector("[data-existing-download-text]");
-  let existingHashes = new Set();
+  let existingByHash = new Map();
 
   function torrentHash(url) {
     const match = String(url || "").match(/btih:([a-z0-9]+)/i);
     return match ? match[1].toLowerCase() : "";
+  }
+
+  function baseName(value) {
+    return String(value || "").split("/").pop().toLowerCase();
   }
 
   const LABELS = {
@@ -707,8 +711,16 @@
     const actionsCell = document.createElement("td");
     actionsCell.className = "actions";
     const hash = torrentHash(release.url);
+    const existingFiles = existingByHash.get(hash) || [];
     const alreadyQueued =
-      release.protocol === "torrent" && hash && existingHashes.has(hash);
+      release.protocol === "torrent" &&
+      existingFiles.some(function (item) {
+        return baseName(item.target_file) === baseName(release.filename);
+      });
+    const canReuse =
+      release.protocol === "torrent" &&
+      !alreadyQueued &&
+      existingFiles.length > 0;
     if (alreadyQueued) {
       const badge = document.createElement("span");
       badge.className = "badge badge-warning";
@@ -742,10 +754,16 @@
     const button = document.createElement("button");
     button.type = "submit";
     button.className = "btn btn-primary btn-sm";
-    button.textContent =
-      release.protocol === "torrent"
+    button.textContent = canReuse
+      ? window.PreservarrT("Reuse existing torrent")
+      : release.protocol === "torrent"
         ? window.PreservarrT("Send to qBittorrent")
         : window.PreservarrT("Download");
+    if (canReuse) {
+      button.title = window.PreservarrT(
+        "Add this file to the existing torrent"
+      );
+    }
     form.appendChild(button);
     actionsCell.appendChild(form);
 
@@ -779,20 +797,21 @@
     updateStatuses(data.statuses);
 
     const existingDownloads = data.existing_downloads || [];
-    existingHashes = new Set(
-      existingDownloads
-        .map(function (item) { return item.hash; })
-        .filter(Boolean)
-    );
+    existingByHash = new Map();
+    existingDownloads.forEach(function (item) {
+      if (!item.hash) return;
+      const items = existingByHash.get(item.hash) || [];
+      items.push(item);
+      existingByHash.set(item.hash, items);
+    });
     const hasExisting = existingDownloads.length > 0;
     if (existingBox && existingText) {
       existingBox.hidden = !hasExisting;
       existingBox.classList.toggle("is-hidden", !hasExisting);
       existingText.textContent = hasExisting
-        ? existingDownloads.length +
-          " release" +
-          (existingDownloads.length === 1 ? " is" : "s are") +
-          " already in the queue. Only those releases are marked below."
+        ? window.PreservarrT(
+            "This game already has downloads in the queue. Matching files are marked; other files can reuse the same torrent."
+          )
         : "";
     }
 

@@ -693,17 +693,29 @@ def _run_torrent_download(job_id: int) -> None:
             raise RuntimeError("The torrent job references missing data.")
 
         release = Release(**data["release"])
+        reuse = bool(data.get("reuse"))
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.message = f"Preparing torrent for {game.title}…"
+        job.message = (
+            f"Adding another file from the existing torrent for {game.title}…"
+            if reuse
+            else f"Preparing torrent for {game.title}…"
+        )
         job.save(update_fields=["status", "started_at", "message"])
 
         try:
-            QBittorrentClient(client).add_torrent_selective(
-                release.url,
-                release.filename or release.title,
-                category=client.category,
-            )
+            torrent_client = QBittorrentClient(client)
+            if reuse:
+                torrent_client.select_file(
+                    item.external_id,
+                    release.filename or release.title,
+                )
+            else:
+                torrent_client.add_torrent_selective(
+                    release.url,
+                    release.filename or release.title,
+                    category=client.category,
+                )
         except QBittorrentError as exc:
             item.status = DownloadItem.Status.FAILED
             item.error = str(exc)[:255]
@@ -712,8 +724,12 @@ def _run_torrent_download(job_id: int) -> None:
 
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
-            f"Torrent added for {game.title}; only the selected file will "
-            "download."
+            f"Added another file to the existing torrent for {game.title}."
+            if reuse
+            else (
+                f"Torrent added for {game.title}; only the selected file will "
+                "download."
+            )
         )
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
@@ -879,7 +895,7 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
     return job, True
 
 
-def start_torrent_download(game, release, client, user):
+def start_torrent_download(game, release, client, user, *, reuse=False):
     """Queue a torrent that will be prepared with only one selected file."""
     from apps.downloadclients.models import DownloadItem
     from apps.downloadclients.qbittorrent import QBittorrentClient
@@ -890,6 +906,7 @@ def start_torrent_download(game, release, client, user):
         client=client,
         game=game,
         title=release.title[:255],
+        target_file=release.filename[:1024],
         external_id=(torrent_hash or release.url)[:255],
         status=DownloadItem.Status.QUEUED,
         size_bytes=release.size or 0,
@@ -899,9 +916,14 @@ def start_torrent_download(game, release, client, user):
         platform=game.platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to prepare torrent for {game.title}…",
+        message=(
+            f"Waiting to reuse torrent for {game.title}…"
+            if reuse
+            else f"Waiting to prepare torrent for {game.title}…"
+        ),
         data={
             "mode": "torrent",
+            "reuse": reuse,
             "game_id": game.pk,
             "release": release.as_dict(),
             "item_id": item.pk,

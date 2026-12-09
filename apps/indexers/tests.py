@@ -403,6 +403,7 @@ class DirectDownloadTests(TestCase):
         self.assertEqual(job.data["item_id"], item.pk)
         item.refresh_from_db()
         self.assertEqual(item.external_id, "abcdef")
+        self.assertEqual(item.target_file, "Super Mario World (USA).zip")
         self.assertEqual(item.status, DownloadItem.Status.QUEUED)
 
     @patch("apps.library.importing.import_source")

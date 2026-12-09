@@ -373,12 +373,17 @@ def _torrent_hash(url: str) -> str:
     return match.group(1).lower() if match else ""
 
 
+def _target_name(value: str) -> str:
+    return str(value or "").replace("\\", "/").rsplit("/", 1)[-1].casefold()
+
+
 def _download_summary(item):
     if item is None:
         return None
     return {
         "id": item.pk,
         "title": item.title,
+        "target_file": item.target_file or item.title,
         "status": item.status,
         "status_label": item.get_status_display(),
     }
@@ -488,26 +493,6 @@ class GameReleaseDownloadView(View):
             messages.error(request, "That torrent URL is not valid.")
             return redirect("games:releases", pk=game.pk)
 
-        if is_torrent:
-            torrent_hash = _torrent_hash(url)
-            existing = None
-            if torrent_hash:
-                existing = (
-                    DownloadItem.objects.filter(
-                        game=game,
-                        external_id__iexact=torrent_hash,
-                    )
-                    .exclude(status=DownloadItem.Status.FAILED)
-                    .first()
-                )
-            if existing is not None:
-                messages.info(
-                    request,
-                    f"This release is already in the queue "
-                    f"({existing.get_status_display()}).",
-                )
-                return redirect(game.get_absolute_url())
-
         filename = unquote(parsed.path.rsplit("/", 1)[-1])
         if not filename:
             filename = request.POST.get("title", "").strip() or "download"
@@ -521,6 +506,31 @@ class GameReleaseDownloadView(View):
             size=int(size) if size.isdigit() else None,
             protocol=indexer.protocol,
         )
+
+        reuse = False
+        if is_torrent:
+            torrent_hash = _torrent_hash(url)
+            same_torrent = (
+                DownloadItem.objects.filter(
+                    game=game,
+                    external_id__iexact=torrent_hash,
+                ).exclude(status=DownloadItem.Status.FAILED)
+                if torrent_hash
+                else DownloadItem.objects.none()
+            )
+            target = _target_name(release.filename)
+            for existing in same_torrent:
+                existing_target = _target_name(
+                    existing.target_file or existing.title
+                )
+                if existing_target == target:
+                    messages.info(
+                        request,
+                        f"This file is already in the queue "
+                        f"({existing.get_status_display()}).",
+                    )
+                    return redirect(game.get_absolute_url())
+            reuse = same_torrent.exists()
 
         if is_torrent:
             client = (
@@ -538,11 +548,19 @@ class GameReleaseDownloadView(View):
                     "torrents.",
                 )
                 return redirect("games:releases", pk=game.pk)
-            start_torrent_download(game, release, client, request.user)
+            start_torrent_download(
+                game, release, client, request.user, reuse=reuse
+            )
             messages.success(
                 request,
-                f"Torrent queued for {game.title}; qBittorrent will download "
-                "only the selected file.",
+                (
+                    f"File added to the existing torrent for {game.title}."
+                    if reuse
+                    else (
+                        f"Torrent queued for {game.title}; qBittorrent will "
+                        "download only the selected file."
+                    )
+                ),
             )
             return redirect(game.get_absolute_url())
 

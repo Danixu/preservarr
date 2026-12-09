@@ -82,6 +82,11 @@ class DownloadItem(models.Model):
         related_name="downloads",
     )
     title = models.CharField(max_length=255)
+    target_file = models.CharField(
+        max_length=1024,
+        blank=True,
+        help_text="ROM file selected inside the torrent or package.",
+    )
     external_id = models.CharField(max_length=255, blank=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.QUEUED

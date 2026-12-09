@@ -339,6 +339,9 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         magnet = str(item.get("magnet") or "")
         if not full_path or not magnet:
             continue
+        so_id = item.get("so_id")
+        if so_id and "so=" not in magnet:
+            magnet = f"{magnet}&so={so_id}"
         filename = Path(full_path.replace("\\", "/")).name
         extension = Path(filename).suffix.lower()
         if extension not in allowed:

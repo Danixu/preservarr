@@ -6,7 +6,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.i18n import translate_html, translate_text
-from apps.core.models import AppSetting, UserProfile
+from apps.core.models import (
+    AppSetting,
+    BackgroundJob,
+    Notification,
+    UserProfile,
+)
 
 
 class AuthenticatedTestCase(TestCase):
@@ -123,6 +128,43 @@ class LanguageTests(AuthenticatedTestCase):
             '<button data-tooltip="Eliminar" title="Eliminar"></button>',
         )
         self.assertEqual(translate_text("0", "es"), "0")
+
+    def test_notification_snapshot_translates_dynamic_text(self):
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.create(name="NES")
+        Notification.objects.create(
+            user=self.user,
+            title="Automatic search finished: NES",
+            message=(
+                "Automatic search finished: 10 queued, 2 already queued, "
+                "3 without results, 0 errors."
+            ),
+        )
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DOWNLOAD,
+            platform=platform,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Processing downloads… 4/10",
+        )
+
+        payload = self.client.get(
+            reverse("core:notifications_poll")
+        ).json()
+
+        self.assertEqual(
+            payload["latest"]["title"],
+            "Búsqueda automática finalizada: NES",
+        )
+        self.assertIn("10 en cola", payload["latest"]["message"])
+        self.assertEqual(
+            payload["jobs"][0]["label"], "Descarga de juego: NES"
+        )
+        self.assertIn(
+            "Procesando descargas… 4/10",
+            payload["jobs"][0]["detail"],
+        )
 
     def test_header_language_switch_overrides_server_default(self):
         response = self.client.post(

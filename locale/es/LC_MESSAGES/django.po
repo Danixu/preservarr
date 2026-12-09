@@ -73,6 +73,12 @@ msgstr "Añadir este archivo al torrent existente"
 msgid "Added"
 msgstr "Agregado"
 
+msgid "Added another file to the existing torrent for {{ value }}."
+msgstr "Añadido otro archivo al torrent existente para {{ value }}."
+
+msgid "Adding another file from the existing torrent for {{ value }}…"
+msgstr "Añadiendo otro archivo del torrent existente para {{ value }}…"
+
 msgid "All"
 msgstr "Todos"
 
@@ -102,6 +108,24 @@ msgstr "Búsqueda automática (ya está en la biblioteca)"
 
 msgid "Automatic search and download the best match"
 msgstr "Búsqueda automática y descarga de la mejor coincidencia"
+
+msgid "Automatic search failed"
+msgstr "Error en la búsqueda automática"
+
+msgid "Automatic search failed: {{ value }}"
+msgstr "Búsqueda automática fallida: {{ value }}"
+
+msgid "Automatic search finished: {{ v1 }} queued, {{ v2 }} already queued, {{ v3 }} without results, {{ v4 }} errors."
+msgstr "Búsqueda automática finalizada: {{ v1 }} en cola, {{ v2 }} ya en cola, {{ v3 }} sin resultados, {{ v4 }} errores."
+
+msgid "Automatic search finished: {{ value }}"
+msgstr "Búsqueda automática finalizada: {{ value }}"
+
+msgid "Automatic search queued the best match for {{ v1 }}: {{ v2 }}"
+msgstr "La búsqueda automática encoló la mejor coincidencia para {{ v1 }}: {{ v2 }}"
+
+msgid "Automatic search: {{ value }}"
+msgstr "Búsqueda automática: {{ value }}"
 
 msgid "Available"
 msgstr "Disponible"
@@ -217,6 +241,9 @@ msgstr "Nivel de compresión de 0 (el más rápido) a 9 (el más pequeño)."
 msgid "Configure"
 msgstr "Configurar"
 
+msgid "Conflict"
+msgstr "Conflicto"
+
 msgid "Connect a torrent or Usenet client"
 msgstr "Conecta un cliente de descarga"
 
@@ -232,11 +259,32 @@ msgstr "Generación de la consola, p. ej., 4 para 16 bits."
 msgid "Consoles and systems managed by the library"
 msgstr "Consolas y sistemas gestionados por la biblioteca"
 
+msgid "Could not download covers for {{ v1 }}: {{ v2 }}"
+msgstr "No se pudieron descargar carátulas para {{ v1 }}: {{ v2 }}"
+
+msgid "Could not scan {{ value }}. Check that its folder exists."
+msgstr "No se pudo escanear {{ value }}. Comprueba que su carpeta exista."
+
 msgid "Cover"
 msgstr "Carátula"
 
 msgid "Cover actions"
 msgstr "Acciones de carátula"
+
+msgid "Cover downloads are disabled in Settings."
+msgstr "Las descargas de carátulas están desactivadas en Ajustes."
+
+msgid "Cover update"
+msgstr "Actualización de carátulas"
+
+msgid "Cover update failed"
+msgstr "Error al actualizar carátulas"
+
+msgid "Cover update finished: {{ value }}"
+msgstr "Actualización de carátulas finalizada: {{ value }}"
+
+msgid "Cover update: {{ value }}"
+msgstr "Actualización de carátulas: {{ value }}"
 
 msgid "Create API key"
 msgstr "Crear clave API"
@@ -283,6 +331,9 @@ msgstr "Eliminar cliente de descarga"
 msgid "Delete file"
 msgstr "Eliminar archivo"
 
+msgid "Delete file from disk?"
+msgstr "¿Eliminar archivo del disco?"
+
 msgid "Delete file record"
 msgstr "Eliminar registro de archivo"
 
@@ -292,11 +343,26 @@ msgstr "Eliminar juego"
 msgid "Delete indexer"
 msgstr "Eliminar indexador"
 
+msgid "Delete queue item"
+msgstr "Eliminar elemento de la cola"
+
+msgid "Delete selected"
+msgstr "Eliminar seleccionados"
+
+msgid "Delete selected queue items"
+msgstr "Eliminar elementos seleccionados de la cola"
+
 msgid "Delete this entry?"
 msgstr "¿Suprimir esta entrada?"
 
 msgid "Delete this file from disk?"
 msgstr "¿Eliminar este archivo del disco?"
+
+msgid "Deleted {{ count }} queue item."
+msgstr "Se eliminó {{ count }} elemento de la cola."
+
+msgid "Deleted {{ count }} queue items."
+msgstr "Se eliminaron {{ count }} elementos de la cola."
 
 msgid "Demo mode"
 msgstr "Modo de demostración"
@@ -340,6 +406,12 @@ msgstr "Listo"
 msgid "Download"
 msgstr "Descargar"
 
+msgid "Download batch failed"
+msgstr "Error en el lote de descargas"
+
+msgid "Download batch failed: {{ value }}"
+msgstr "Error en el lote de descargas: {{ value }}"
+
 msgid "Download client"
 msgstr "Cliente de descarga"
 
@@ -352,11 +424,32 @@ msgstr "Clientes de descarga"
 msgid "Download description, developer, publisher, genre and year for every game on this platform"
 msgstr "Descarga la descripción, el desarrollador, el editor, el género y el año de cada juego de esta plataforma"
 
+msgid "Download failed: {{ value }}"
+msgstr "Descarga fallida: {{ value }}"
+
+msgid "Download finished: {{ value }}"
+msgstr "Descarga finalizada: {{ value }}"
+
 msgid "Download queue"
 msgstr "Cola de descargas"
 
+msgid "Downloaded and imported {{ v1 }} into {{ v2 }}."
+msgstr "Descargado e importado {{ v1 }} en {{ v2 }}."
+
 msgid "Downloading"
 msgstr "Descargando"
+
+msgid "Downloading {{ value }}…"
+msgstr "Descargando {{ value }}…"
+
+msgid "Downloads finished"
+msgstr "Descargas finalizadas"
+
+msgid "Downloads queued"
+msgstr "Descargas en cola"
+
+msgid "Downloads started"
+msgstr "Descargas iniciadas"
 
 msgid "Drag the regions to set the priority order. The first one wins."
 msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera gana."
@@ -430,6 +523,9 @@ msgstr "Los campos marcados con"
 msgid "File"
 msgstr "Archivo"
 
+msgid "File is not a zip file"
+msgstr "El archivo no es un ZIP válido"
+
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. La ROM del disco no se ha modificado."
 
@@ -463,6 +559,9 @@ msgstr "Forzar carátula"
 msgid "Found"
 msgstr "Encontrado"
 
+msgid "Found {{ v1 }} release{{ v2 }} for {{ v3 }}."
+msgstr "Se encontraron releases para {{ v1 }}."
+
 msgid "Full history"
 msgstr "Historial completo"
 
@@ -474,6 +573,15 @@ msgstr "Juego"
 
 msgid "Game deleted."
 msgstr "Juego eliminado"
+
+msgid "Game download"
+msgstr "Descarga de juego"
+
+msgid "Game download failed"
+msgstr "Error en la descarga del juego"
+
+msgid "Game download: {{ value }}"
+msgstr "Descarga de juego: {{ value }}"
 
 msgid "Game view"
 msgstr "Vista del juego"
@@ -501,6 +609,12 @@ msgstr "Historial"
 
 msgid "History of library scans"
 msgstr "Historial de escaneos de la biblioteca"
+
+msgid "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted."
+msgstr "Si estos elementos están vinculados a torrents de qBittorrent, también se eliminarán los torrents y sus archivos descargados."
+
+msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."
+msgstr "Si este elemento está vinculado a un torrent de qBittorrent, también se eliminarán el torrent y sus archivos descargados."
 
 msgid "Ignore RomM SSL certificate"
 msgstr "Ignorar certificado SSL de RomM"
@@ -544,6 +658,18 @@ msgstr "Se ha eliminado el indexador."
 msgid "Indexer messages"
 msgstr "Mensajes de los indexadores"
 
+msgid "Indexer search"
+msgstr "Búsqueda en indexadores"
+
+msgid "Indexer search failed"
+msgstr "Error en la búsqueda de indexadores"
+
+msgid "Indexer search finished: {{ value }}"
+msgstr "Búsqueda en indexadores finalizada: {{ value }}"
+
+msgid "Indexer search: {{ value }}"
+msgstr "Búsqueda en indexadores: {{ value }}"
+
 msgid "Indexers"
 msgstr "Indexadores"
 
@@ -573,6 +699,9 @@ msgstr "Idioma de la interfaz"
 
 msgid "Invalid"
 msgstr "Inválido"
+
+msgid "Invalid response from qBittorrent."
+msgstr "Respuesta no válida de qBittorrent."
 
 msgid "Item"
 msgstr "Elemento"
@@ -604,6 +733,18 @@ msgstr "Biblioteca"
 msgid "Library behaviour"
 msgstr "Comportamiento de la biblioteca"
 
+msgid "Library scan"
+msgstr "Escaneo de biblioteca"
+
+msgid "Library scan failed"
+msgstr "Error en el escaneo de biblioteca"
+
+msgid "Library scan finished: {{ value }}"
+msgstr "Escaneo de biblioteca finalizado: {{ value }}"
+
+msgid "Library scan: {{ value }}"
+msgstr "Escaneo de biblioteca: {{ value }}"
+
 msgid "Library scans, imports and configuration changes will show up here."
 msgstr "Aquí aparecerán los escaneos de la biblioteca, las importaciones y los cambios de configuración."
 
@@ -615,6 +756,9 @@ msgstr "Archivo de portada local, relativo al directorio de elementos multimedia
 
 msgid "Local path"
 msgstr "Ruta local"
+
+msgid "Login failed. Check the username and password."
+msgstr "Error de inicio de sesión. Comprueba el usuario y la contraseña."
 
 msgid "Lower values are searched first."
 msgstr "Primero se buscan los valores más bajos."
@@ -652,11 +796,26 @@ msgstr "Mensaje"
 msgid "Metadata"
 msgstr "Metadatos"
 
+msgid "Metadata is already up to date."
+msgstr "Los metadatos ya están actualizados."
+
 msgid "Metadata language"
 msgstr "Lengua de los metadatos"
 
 msgid "Metadata provider"
 msgstr "Proveedor de metadatos"
+
+msgid "Metadata update"
+msgstr "Actualización de metadatos"
+
+msgid "Metadata update failed"
+msgstr "Error al actualizar metadatos"
+
+msgid "Metadata update finished: {{ value }}"
+msgstr "Actualización de metadatos finalizada: {{ value }}"
+
+msgid "Metadata update: {{ value }}"
+msgstr "Actualización de metadatos: {{ value }}"
 
 msgid "Missing"
 msgstr "Faltante"
@@ -666,6 +825,9 @@ msgstr "Monitorizar todos los juegos"
 
 msgid "Monitored"
 msgstr "Monitorizado"
+
+msgid "Monitored — click to stop monitoring"
+msgstr "Monitorizado — haz clic para dejar de monitorizar"
 
 msgid "More on {{ object.platform.name }}"
 msgstr "Más información sobre {{ object.platform.name }}"
@@ -697,6 +859,9 @@ msgstr "Todavía no se ha registrado ninguna actividad."
 msgid "No activity yet"
 msgstr "Aún no hay actividad"
 
+msgid "No cover source is available for {{ value }}."
+msgstr "No hay una fuente de carátulas disponible para {{ value }}."
+
 msgid "No description has been added yet."
 msgstr "No se ha agregado ninguna descripción."
 
@@ -711,6 +876,9 @@ msgstr "Aún no se han registrado eventos para este partido."
 
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un análisis de la biblioteca."
+
+msgid "No games on {{ platform.name }} have files with a failed or unverified CRC."
+msgstr "Ningún juego de {{ platform.name }} tiene archivos con CRC fallido o sin verificar."
 
 msgid "No games on {{ platform.name }} match “{{ search_query }}”."
 msgstr "No hay juegos en {{ platform.name }} que coincidan con «{{ search_query }}»."
@@ -732,6 +900,9 @@ msgstr "Sin coincidencias"
 
 msgid "No matching platforms"
 msgstr "No hay plataformas coincidentes"
+
+msgid "No missing or broken covers were found."
+msgstr "No se encontraron carátulas ausentes ni rotas."
 
 msgid "No notifications yet."
 msgstr "Todavía no hay notificaciones."
@@ -759,6 +930,12 @@ msgstr "No se encontraron descargas"
 
 msgid "No scans have run yet. Configure a root folder and run"
 msgstr "Todavía no se ha ejecutado ningún escaneo. Configura una carpeta raíz y ejecuta"
+
+msgid "No suitable release was found for {{ value }}."
+msgstr "No se encontró una release adecuada para {{ value }}."
+
+msgid "No unverified games"
+msgstr "No hay juegos sin verificar"
 
 msgid "No users configured yet."
 msgstr "Aún no hay usuarios configurados."
@@ -850,6 +1027,9 @@ msgstr "Ruta dentro de qBittorrent, p. ej., /downloads."
 msgid "Path visible to Preservarr, e.g. /data/downloads."
 msgstr "Ruta visible para Preservarr, por ejemplo, /data/downloads."
 
+msgid "Path {{ source }} is not visible to Preservarr. Set the remote/local path mapping on the download client."
+msgstr "La ruta {{ source }} no es visible para Preservarr. Configura el mapeo de rutas remota/local en el cliente de descarga."
+
 msgid "Pending"
 msgstr "Pendiente"
 
@@ -874,6 +1054,9 @@ msgstr "Puerto"
 msgid "Posters"
 msgstr "Pósteres"
 
+msgid "Preparing torrent for {{ value }}…"
+msgstr "Preparando el torrent de {{ value }}…"
+
 msgid "Preservarr hit an unexpected error. Check the server logs for details."
 msgstr "Preservarr encontró un error inesperado. Revisa los logs del servidor."
 
@@ -894,6 +1077,12 @@ msgstr "Principal"
 
 msgid "Priority"
 msgstr "Prioridad"
+
+msgid "Processing downloads… {{ v1 }}/{{ v2 }}"
+msgstr "Procesando descargas… {{ v1 }}/{{ v2 }}"
+
+msgid "Processing {{ v1 }} download{{ v2 }}…"
+msgstr "Procesando descargas… {{ v1 }}"
 
 msgid "Profile"
 msgstr "Perfil"
@@ -919,6 +1108,9 @@ msgstr "Cola"
 msgid "Queue item removed."
 msgstr "\"Elemento de cola eliminado.\","
 
+msgid "Queue {{ count }} failed downloads again?"
+msgstr "¿Volver a encolar {{ count }} descargas fallidas?"
+
 msgid "Queued"
 msgstr "En cola"
 
@@ -936,6 +1128,9 @@ msgstr "Nombre de la ROM dentro del contenedor ZIP/7z, cuando corresponda."
 
 msgid "Recent activity"
 msgstr "Actividad reciente"
+
+msgid "Recent library scans"
+msgstr "Escaneos recientes de la biblioteca"
 
 msgid "Recently added games"
 msgstr "Juegos añadidos recientemente"
@@ -973,6 +1168,15 @@ msgstr "Eliminar las carpetas vacías de la plataforma después de analizar una 
 msgid "Remove queue item"
 msgstr "Eliminar cola"
 
+msgid "Remove the selected items from the queue?"
+msgstr "¿Eliminar los elementos seleccionados de la cola?"
+
+msgid "Remove this file from disk?"
+msgstr "¿Eliminar este archivo del disco?"
+
+msgid "Remove this item from the queue?"
+msgstr "¿Eliminar este elemento de la cola?"
+
 msgid "Rename ROMs on import using the configured naming scheme."
 msgstr "Cambiar el nombre de las ROM al importarlas utilizando el esquema de nomenclatura configurado."
 
@@ -984,6 +1188,12 @@ msgstr "Reintentar"
 
 msgid "Retry failed"
 msgstr "Reintentar fallidos"
+
+msgid "Retry failed downloads?"
+msgstr "¿Reintentar descargas fallidas?"
+
+msgid "Retry {{ count }} scheduled for {{ time }}"
+msgstr "Reintento {{ count }} programado para {{ time }}"
 
 msgid "Reuse existing torrent"
 msgstr "Reutilizar torrent existente"
@@ -1027,6 +1237,9 @@ msgstr "Guarda la configuración y prueba el proveedor seleccionado."
 msgid "Scan the platform folder: add new ROMs and remove files that disappeared"
 msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido"
 
+msgid "Scanning library for {{ value }}…"
+msgstr "Escaneando la biblioteca de {{ value }}…"
+
 msgid "Scans"
 msgstr "Escaneos"
 
@@ -1065,6 +1278,9 @@ msgstr "Buscar en todas las plataformas…"
 
 msgid "Search failed."
 msgstr "La búsqueda ha fallado."
+
+msgid "Search failed: {{ value }}"
+msgstr "Búsqueda fallida: {{ value }}"
 
 msgid "Search finished"
 msgstr "Búsqueda completada"
@@ -1117,11 +1333,26 @@ msgstr "Buscar en esta plataforma…"
 msgid "Searching enabled indexers. Results appear as each indexer answers."
 msgstr "Buscando en los indexadores activos. Los resultados aparecen según responde cada uno."
 
+msgid "Searching indexers for {{ value }}…"
+msgstr "Buscando en indexadores para {{ value }}…"
+
+msgid "Searching {{ value }} missing games…"
+msgstr "Buscando {{ value }} juegos faltantes…"
+
+msgid "Searching {{ value }}…"
+msgstr "Buscando {{ value }}…"
+
 msgid "Searching…"
 msgstr "Buscando…"
 
 msgid "Search…"
 msgstr "Buscar…"
+
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+msgid "Select at least one queue item."
+msgstr "Selecciona al menos un elemento de la cola."
 
 msgid "Send keys as an"
 msgstr "Enviar teclas como"
@@ -1234,17 +1465,44 @@ msgstr "La cola de descargas está vacía."
 msgid "The file is outside its library root."
 msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 
+msgid "The game no longer exists."
+msgstr "El juego ya no existe."
+
+msgid "The job was interrupted or timed out."
+msgstr "El trabajo se interrumpió o agotó el tiempo."
+
+msgid "The metadata provider has no system matching {{ value }}."
+msgstr "El proveedor de metadatos no tiene un sistema que coincida con {{ value }}."
+
 msgid "The page you were looking for does not exist or has been moved."
 msgstr "La página que buscas no existe o se ha movido."
 
+msgid "The platform no longer exists."
+msgstr "La plataforma ya no existe."
+
+msgid "The queue item has no game or platform."
+msgstr "El elemento de la cola no tiene juego ni plataforma."
+
+msgid "The queue item no longer exists."
+msgstr "El elemento de la cola ya no existe."
+
 msgid "The selected metadata provider is not configured. Check Settings."
 msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
+
+msgid "The torrent does not contain {{ filename }}."
+msgstr "El torrent no contiene {{ filename }}."
+
+msgid "The torrent job references missing data."
+msgstr "El trabajo del torrent hace referencia a datos que ya no existen."
 
 msgid "There are no active downloads for {{ platform.name }}."
 msgstr "No hay descargas activas para {{ platform.name }}."
 
 msgid "There are no failed downloads to retry."
 msgstr "No hay descargas fallidas para reintentar."
+
+msgid "They will be queued again and retried automatically."
+msgstr "Se volverán a encolar y se reintentarán automáticamente."
 
 msgid "This action cannot be undone. Related data may be removed as well."
 msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
@@ -1261,11 +1519,26 @@ msgstr "Este idioma solo afecta a tu cuenta. El idioma predeterminado del servid
 msgid "This override is used only when"
 msgstr "Esta anulación solo se utiliza cuando"
 
+msgid "This permanently deletes the ROM file from the library folder."
+msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
+
 msgid "This runs in the background; you will be notified when it finishes."
 msgstr "Esto se ejecuta en segundo plano; se te notificará cuando termine."
 
 msgid "Toggle navigation"
 msgstr "Alternar navegación"
+
+msgid "Torrent added for {{ value }}; only the selected file will download."
+msgstr "Torrent añadido para {{ value }}; solo se descargará el archivo seleccionado."
+
+msgid "Torrent preparation failed"
+msgstr "Error al preparar el torrent"
+
+msgid "Torrent preparation failed: {{ value }}"
+msgstr "Error al preparar el torrent: {{ value }}"
+
+msgid "Torrent queued: {{ value }}"
+msgstr "Torrent en cola: {{ value }}"
 
 msgid "Track a download manually"
 msgstr "Seguir una descarga manualmente"
@@ -1276,11 +1549,20 @@ msgstr "Tratar los juegos que no son propiedad del usuario como objetivos de bú
 msgid "Type"
 msgstr "Tipo"
 
+msgid "Unexpected error: {{ value }}"
+msgstr "Error inesperado: {{ value }}"
+
+msgid "Unknown download mode: {{ mode }}"
+msgstr "Modo de descarga desconocido: {{ mode }}"
+
 msgid "Unmonitor games whose files are deleted from the library."
 msgstr "Dejar de monitorizar los juegos cuyos archivos se eliminen de la biblioteca."
 
 msgid "Unmonitored"
 msgstr "Sin monitorizar"
+
+msgid "Unmonitored — click to monitor"
+msgstr "Sin monitorizar — haz clic para monitorizar"
 
 msgid "Unsupported language."
 msgstr "Idioma no compatible."
@@ -1305,6 +1587,12 @@ msgstr "Actualiza los datos del juego. La plataforma no se puede cambiar."
 
 msgid "Updated {{ object.updated_at|date:\"M j, Y H:i\" }}"
 msgstr "Actualizado el {{ object.updated_at|date:\"M j, Y H:i\" }}"
+
+msgid "Updating covers for {{ value }}…"
+msgstr "Actualizando carátulas de {{ value }}…"
+
+msgid "Updating metadata for {{ value }}…"
+msgstr "Actualizando metadatos de {{ value }}…"
 
 msgid "Use SSL"
 msgstr "Usar SSL"
@@ -1336,8 +1624,38 @@ msgstr "Verificado"
 msgid "View all notifications"
 msgstr "Ver todas las notificaciones"
 
+msgid "Waiting for automatic search of {{ value }}…"
+msgstr "Esperando la búsqueda automática de {{ value }}…"
+
 msgid "Waiting for the worker…"
 msgstr "Esperando al trabajador…"
+
+msgid "Waiting for torrent metadata… {{ v1 }}/{{ v2 }}"
+msgstr "Esperando metadatos del torrent… {{ v1 }}/{{ v2 }}"
+
+msgid "Waiting to download {{ value }}…"
+msgstr "Esperando para descargar {{ value }}…"
+
+msgid "Waiting to prepare torrent for {{ value }}…"
+msgstr "Esperando para preparar el torrent de {{ value }}…"
+
+msgid "Waiting to reuse torrent for {{ value }}…"
+msgstr "Esperando para reutilizar el torrent de {{ value }}…"
+
+msgid "Waiting to scan {{ value }}…"
+msgstr "Esperando para escanear {{ value }}…"
+
+msgid "Waiting to search indexers for {{ value }}…"
+msgstr "Esperando para buscar en indexadores para {{ value }}…"
+
+msgid "Waiting to search missing games for {{ value }}…"
+msgstr "Esperando para buscar juegos faltantes de {{ value }}…"
+
+msgid "Waiting to update covers for {{ value }}…"
+msgstr "Esperando para actualizar carátulas de {{ value }}…"
+
+msgid "Waiting to update metadata for {{ value }}…"
+msgstr "Esperando para actualizar metadatos de {{ value }}…"
 
 msgid "What Preservarr does with files and games when the library changes."
 msgstr "Qué hace Preservarr con los archivos y los juegos cuando cambia la biblioteca."
@@ -1435,6 +1753,12 @@ msgstr "juegos monitorizados que faltan en el disco"
 msgid "new"
 msgstr "nuevos"
 
+msgid "no importable ROM files found"
+msgstr "no se encontraron archivos ROM importables"
+
+msgid "no importable ROM files were found"
+msgstr "no se encontraron archivos ROM importables"
+
 msgid "of"
 msgstr "de"
 
@@ -1444,11 +1768,26 @@ msgstr "opcional"
 msgid "owned"
 msgstr "en biblioteca"
 
+msgid "qBittorrent did not return the torrent files in time."
+msgstr "qBittorrent no devolvió la lista de archivos del torrent a tiempo."
+
+msgid "qBittorrent returned HTTP {{ code }}."
+msgstr "qBittorrent devolvió HTTP {{ code }}."
+
+msgid "qBittorrent state: {{ state }}"
+msgstr "Estado de qBittorrent: {{ state }}"
+
+msgid "qBittorrent unavailable: {{ exc }}"
+msgstr "qBittorrent no disponible: {{ exc }}"
+
 msgid "qBittorrent used by Preservarr"
 msgstr "qBittorrent utilizado por Preservarr"
 
 msgid "root folder"
 msgstr "carpeta raíz"
+
+msgid "selected"
+msgstr "seleccionados"
 
 msgid "values belong to the developer account registered for Preservarr and do not appear on the normal member page. Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the"
 msgstr "Los valores pertenecen a la cuenta de desarrollador registrada para Preservarr y no aparecen en la página normal de los miembros. Los usuarios autoalojados normalmente no necesitan rellenarlos: la compilación de Preservarr puede proporcionarlos a través de la"
@@ -1521,126 +1860,66 @@ msgstr "{{ root.free_space|human_bytes }} gratis"
 
 msgid "{{ unread_count }} unread"
 msgstr "{{ unread_count }} sin leer"
-msgid "Recent library scans"
-msgstr "Escaneos recientes de la biblioteca"
 
+msgid "{{ v1 }} stopped: {{ v2 }}"
+msgstr "{{ v1 }} detenido: {{ v2 }}"
 
-msgid "Delete queue item"
-msgstr "Eliminar elemento de la cola"
+msgid "{{ value }} downloaded"
+msgstr "{{ value }} descargadas"
 
-msgid "Remove this item from the queue?"
-msgstr "¿Eliminar este elemento de la cola?"
+msgid "{{ value }} failed"
+msgstr "{{ value }} fallidas"
 
-msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."
-msgstr "Si este elemento está vinculado a un torrent de qBittorrent, también se eliminarán el torrent y sus archivos descargados."
+msgid "{{ value }} files indexed"
+msgstr "{{ value }} archivos indexados"
 
-msgid "Login failed. Check the username and password."
-msgstr "Error de inicio de sesión. Comprueba el usuario y la contraseña."
+msgid "{{ value }} new"
+msgstr "{{ value }} nuevos"
 
-msgid "qBittorrent did not return the torrent files in time."
-msgstr "qBittorrent no devolvió la lista de archivos del torrent a tiempo."
+msgid "{{ value }} removed"
+msgstr "{{ value }} eliminados"
 
-msgid "The torrent does not contain {{ filename }}."
-msgstr "El torrent no contiene {{ filename }}."
+msgid "{{ value }} waiting for metadata"
+msgstr "{{ value }} esperando metadatos"
 
-msgid "Invalid response from qBittorrent."
-msgstr "Respuesta no válida de qBittorrent."
+msgid "Path mapping:"
+msgstr "Mapeo de rutas:"
 
-msgid "qBittorrent returned HTTP {{ code }}."
-msgstr "qBittorrent devolvió HTTP {{ code }}."
+msgid "if qBittorrent saves to"
+msgstr "si qBittorrent guarda en"
 
-msgid "The queue item has no game or platform."
-msgstr "El elemento de la cola no tiene juego ni plataforma."
+msgid "but Preservarr sees that folder as"
+msgstr "pero Preservarr ve esa carpeta como"
 
-msgid "Path {{ source }} is not visible to Preservarr. Set the remote/local path mapping on the download client."
-msgstr "La ruta {{ source }} no es visible para Preservarr. Configura el mapeo de rutas remota/local en el cliente de descarga."
+msgid ", set both paths above. Leave both empty when they are already the same path."
+msgstr ", configura ambas rutas arriba. Déjalas vacías si ya es la misma ruta."
 
-msgid "no importable ROM files were found"
-msgstr "no se encontraron archivos ROM importables"
+msgid "Clear filters"
+msgstr "Borrar filtros"
 
-msgid "qBittorrent state: {{ state }}"
-msgstr "Estado de qBittorrent: {{ state }}"
+msgid "ROM CRC32"
+msgstr "CRC32 de ROM"
 
-msgid "qBittorrent unavailable: {{ exc }}"
-msgstr "qBittorrent no disponible: {{ exc }}"
+msgid "missing ·"
+msgstr "faltantes ·"
 
-msgid "The torrent job references missing data."
-msgstr "El trabajo del torrent hace referencia a datos que ya no existen."
+msgid "Automatic search (already in library or downloading)"
+msgstr "Búsqueda automática (ya está en la biblioteca o descargándose)"
 
-msgid "The queue item no longer exists."
-msgstr "El elemento de la cola ya no existe."
+msgid "Interactive search (already in library or downloading)"
+msgstr "Búsqueda interactiva (ya está en la biblioteca o descargándose)"
 
-msgid "The game no longer exists."
-msgstr "El juego ya no existe."
+msgid "Games starting with {{ item.label }}"
+msgstr "Juegos que empiezan por {{ item.label }}"
 
-msgid "File is not a zip file"
-msgstr "El archivo no es un ZIP válido"
+msgid "Select {{ title }}"
+msgstr "Seleccionar {{ title }}"
 
-msgid "no importable ROM files found"
-msgstr "no se encontraron archivos ROM importables"
+msgid "Search enabled indexers and choose a release."
+msgstr "Busca en los indexadores activos y elige una descarga."
 
-msgid "Unknown download mode: {{ mode }}"
-msgstr "Modo de descarga desconocido: {{ mode }}"
+msgid "Destination"
+msgstr "Destino"
 
-msgid "selected"
-msgstr "seleccionados"
-
-msgid "Delete selected"
-msgstr "Eliminar seleccionados"
-
-msgid "Delete selected queue items"
-msgstr "Eliminar elementos seleccionados de la cola"
-
-msgid "Remove the selected items from the queue?"
-msgstr "¿Eliminar los elementos seleccionados de la cola?"
-
-msgid "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted."
-msgstr "Si estos elementos están vinculados a torrents de qBittorrent, también se eliminarán los torrents y sus archivos descargados."
-
-msgid "Select all"
-msgstr "Seleccionar todo"
-
-msgid "Select at least one queue item."
-msgstr "Selecciona al menos un elemento de la cola."
-
-msgid "Deleted {{ count }} queue item."
-msgstr "Se eliminó {{ count }} elemento de la cola."
-
-msgid "Deleted {{ count }} queue items."
-msgstr "Se eliminaron {{ count }} elementos de la cola."
-
-msgid "Retry {{ count }} scheduled for {{ time }}"
-msgstr "Reintento {{ count }} programado para {{ time }}"
-
-msgid "Conflict"
-msgstr "Conflicto"
-
-msgid "No unverified games"
-msgstr "No hay juegos sin verificar"
-
-msgid "No games on {{ platform.name }} have files with a failed or unverified CRC."
-msgstr "Ningún juego de {{ platform.name }} tiene archivos con CRC fallido o sin verificar."
-
-msgid "Delete file from disk?"
-msgstr "¿Eliminar archivo del disco?"
-
-msgid "Remove this file from disk?"
-msgstr "¿Eliminar este archivo del disco?"
-
-msgid "This permanently deletes the ROM file from the library folder."
-msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
-
-msgid "Retry failed downloads?"
-msgstr "¿Reintentar descargas fallidas?"
-
-msgid "Queue {{ count }} failed downloads again?"
-msgstr "¿Volver a encolar {{ count }} descargas fallidas?"
-
-msgid "They will be queued again and retried automatically."
-msgstr "Se volverán a encolar y se reintentarán automáticamente."
-
-msgid "Monitored — click to stop monitoring"
-msgstr "Monitorizado — haz clic para dejar de monitorizar"
-
-msgid "Unmonitored — click to monitor"
-msgstr "Sin monitorizar — haz clic para monitorizar"
+msgid "or from your"
+msgstr "o desde tu"

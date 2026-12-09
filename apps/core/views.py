@@ -383,20 +383,22 @@ class NotificationMarkAllReadView(View):
 
 
 def notifications_snapshot(request) -> dict:
+    from apps.core.i18n import translate_text
     from apps.core.tasks import active_job_groups
 
     close_old_connections()
+    language = getattr(request, "preservarr_language", None)
     unread = request.user.notifications.filter(read_at__isnull=True)
     latest = unread.first()
     jobs = [
         {
             "id": job.pk,
-            "label": job.label,
+            "label": translate_text(job.label, language),
             "status": job.status,
             "current": job.progress_current,
             "total": job.progress_total,
             "percent": job.percent,
-            "detail": job.detail,
+            "detail": translate_text(job.detail, language),
         }
         for job in active_job_groups()
     ]
@@ -405,8 +407,8 @@ def notifications_snapshot(request) -> dict:
         "latest": (
             {
                 "id": latest.pk,
-                "title": latest.title,
-                "message": latest.message,
+                "title": translate_text(latest.title, language),
+                "message": translate_text(latest.message, language),
                 "level": latest.level,
             }
             if latest

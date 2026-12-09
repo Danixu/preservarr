@@ -428,6 +428,27 @@ class GameViewTests(TestCase):
         self.assertEqual(item.game, self.game)
         self.assertEqual(item.external_id, "0123456789abcdef")
 
+    def test_find_download_is_disabled_when_game_has_files(self):
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="Super Mario World.sfc",
+            file_name="Super Mario World.sfc",
+            size_bytes=1024,
+            validation=GameFile.Validation.VALID,
+        )
+
+        response = self.client.get(self.game.get_absolute_url())
+
+        self.assertContains(response, "btn-primary is-disabled")
+        self.assertContains(response, "already has files in the library")
+        self.assertNotContains(
+            response, reverse("games:releases", args=[self.game.pk])
+        )
+
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))
         self.assertRedirects(response, reverse("games:list"))

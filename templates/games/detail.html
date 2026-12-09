@@ -3,7 +3,11 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
+  {% if files %}
+  <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Find download</span>
+  {% else %}
   <a class="btn btn-primary" href="{% url 'games:releases' object.pk %}">Find download</a>
+  {% endif %}
   <form method="post" action="{% url 'games:cover' object.pk %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" name="force" value="0">

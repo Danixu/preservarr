@@ -255,5 +255,5 @@ class DownloadSyncTests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(result["imported"], 1)
         self.assertEqual(result["failed"], 0)
-        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+        self.assertEqual(self.item.status, DownloadItem.Status.SKIPPED)
         self.assertIsNotNone(self.item.imported_at)

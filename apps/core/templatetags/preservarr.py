@@ -15,6 +15,7 @@ BADGE_MAP = {
     "running": "info",
     "monitored": "info",
     "valid": "success",
+    "skipped": "warning",
     "missing": "warning",
     "pending": "warning",
     "partial": "warning",

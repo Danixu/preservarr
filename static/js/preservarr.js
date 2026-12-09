@@ -827,6 +827,7 @@
     queued: "badge-info",
     downloading: "badge-info",
     completed: "badge-success",
+    skipped: "badge-warning",
     failed: "badge-danger",
   };
 

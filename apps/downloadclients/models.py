@@ -68,6 +68,7 @@ class DownloadItem(models.Model):
         QUEUED = "queued", "Queued"
         DOWNLOADING = "downloading", "Downloading"
         COMPLETED = "completed", "Completed"
+        SKIPPED = "skipped", "Skipped"
         FAILED = "failed", "Failed"
 
     client = models.ForeignKey(

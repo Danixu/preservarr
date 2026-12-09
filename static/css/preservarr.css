@@ -450,6 +450,14 @@ code {
   transform: translateY(1px);
 }
 
+.btn:disabled,
+.btn.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  filter: grayscale(0.35);
+  pointer-events: none;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, var(--accent), #6f56e8);
   color: #fff;

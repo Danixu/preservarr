@@ -99,10 +99,9 @@ def sync_client(client: DownloadClient) -> dict:
             item.error = f"qBittorrent state: {state}"
         elif state in COMPLETED_STATES:
             item.progress = 100
-            item.status = DownloadItem.Status.COMPLETED
             if item.imported_at is None:
                 try:
-                    import_completed(item, torrent)
+                    result = import_completed(item, torrent)
                 except Exception as exc:  # noqa: BLE001 - record import failure
                     item.status = DownloadItem.Status.FAILED
                     item.error = str(exc)[:255]
@@ -110,6 +109,11 @@ def sync_client(client: DownloadClient) -> dict:
                 else:
                     item.imported_at = now
                     item.error = ""
+                    item.status = (
+                        DownloadItem.Status.SKIPPED
+                        if not result.written and result.skipped
+                        else DownloadItem.Status.COMPLETED
+                    )
                     imported += 1
         else:
             item.status = DownloadItem.Status.DOWNLOADING

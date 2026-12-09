@@ -9,7 +9,12 @@ from django.db import close_old_connections
 from apps.dats.models import DatGame
 from apps.games.models import Game
 from apps.library.importing import import_source
-from apps.library.services import ensure_platform_root, normalize_title, scan_root
+from apps.library.services import (
+    ensure_platform_root,
+    normalize_dat_title,
+    normalize_title,
+    scan_root,
+)
 from apps.library.verification import (
     DescriptorFileError,
     UnsupportedArchiveError,
@@ -83,13 +88,18 @@ def import_folder(
         result["error"] = "no_dat"
         return result
 
-    game_index: dict[int, dict[str, Game]] = {}
+    exact_index: dict[int, dict[str, Game]] = {}
+    variant_index: dict[int, dict[str, Game]] = {}
     for game in Game.objects.filter(platform__managed=True).only(
-        "pk", "title", "platform_id"
+        "pk", "title", "platform_id", "variant_group"
     ):
-        game_index.setdefault(game.platform_id, {})[
-            normalize_title(game.title)
+        exact_index.setdefault(game.platform_id, {})[
+            normalize_dat_title(game.title)
         ] = game
+        if game.variant_group:
+            variant_index.setdefault(game.platform_id, {})[
+                game.variant_group
+            ] = game
 
     extensions = set(EXTRA_EXTENSIONS)
     for platform in platforms:
@@ -164,9 +174,17 @@ def import_folder(
 
         for (platform_id, entry_name), candidates in grouped.items():
             platform, entry, payload = min(candidates, key=_match_sort_key)
-            game = game_index.get(platform_id, {}).get(
-                normalize_title(entry.name)
+            game = exact_index.get(platform_id, {}).get(
+                normalize_dat_title(entry.name)
             )
+            if game is None and entry.variant_group:
+                candidate = variant_index.get(platform_id, {}).get(
+                    entry.variant_group
+                )
+                if candidate is not None and normalize_title(
+                    candidate.title
+                ) == normalize_title(entry.name):
+                    game = candidate
             if game is None:
                 # The CRC matched a DAT, but this game did not survive the
                 # catalogue filters (for example 1G1R). Do not add it back.

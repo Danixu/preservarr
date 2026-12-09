@@ -23,6 +23,7 @@ from apps.library.packing import (
 from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
+    normalize_dat_title,
     normalize_title,
     platform_library_path,
     scan_root,
@@ -55,19 +56,31 @@ def _safe_name(value: str) -> str:
 def _dat_lookup(platform):
     dat_file = getattr(platform, "dat_file", None)
     by_name = {}
+    by_loose = {}
     by_crc = {}
     if dat_file is None:
-        return by_name, by_crc
+        return by_name, by_loose, by_crc
     for entry in DatGame.objects.filter(dat=dat_file).iterator():
         stem = Path(entry.rom_name or entry.name).stem
-        by_name.setdefault(normalize_title(stem), entry)
+        by_name.setdefault(normalize_dat_title(stem), entry)
+        loose_key = normalize_title(stem)
+        if loose_key in by_loose and by_loose[loose_key] is not entry:
+            by_loose[loose_key] = None
+        else:
+            by_loose.setdefault(loose_key, entry)
         if entry.crc:
             by_crc.setdefault(entry.crc.upper(), entry)
-    return by_name, by_crc
+    return by_name, by_loose, by_crc
 
 
-def _match_entry(payload: Path, by_name, by_crc):
-    entry = by_name.get(normalize_title(payload.stem))
+def _match_entry(payload: Path, by_name, by_loose, by_crc):
+    entry = by_name.get(normalize_dat_title(payload.stem))
+    if entry is not None:
+        return entry
+    # A loose name match is only trusted when it is unambiguous. Titles such
+    # as "(Namco)" and "(Tengen)" differ only in their tags, so collapsing
+    # them would attribute one ROM to the wrong game.
+    entry = by_loose.get(normalize_title(payload.stem))
     if entry is not None:
         return entry
     # Fall back to a CRC match for releases whose filename changed.
@@ -241,11 +254,23 @@ def _write_payload(
         raise PackingError(f"Unsupported import format: {fmt}")
 
 
-def _payload_belongs_to_game(payload: Path, entry, game) -> bool:
-    target = normalize_title(game.title)
+def _payload_belongs_to_game(payload: Path, entry, game, by_loose) -> bool:
     if entry is not None:
-        return normalize_title(entry.name) == target
-    return normalize_title(payload.stem) == target
+        if normalize_dat_title(entry.name) == normalize_dat_title(
+            game.title
+        ):
+            return True
+        group = getattr(entry, "variant_group", "")
+        if (
+            group
+            and group == game.variant_group
+            and normalize_title(entry.name) == normalize_title(game.title)
+        ):
+            return True
+        # Titles entered by hand may omit tags such as the region. Accept a
+        # loose match only when the DAT has a single entry for that title.
+        return by_loose.get(normalize_title(game.title)) is entry
+    return normalize_title(payload.stem) == normalize_title(game.title)
 
 
 def import_source(
@@ -260,7 +285,7 @@ def import_source(
     platform = game.platform
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
-    by_name, by_crc = _dat_lookup(platform)
+    by_name, by_loose, by_crc = _dat_lookup(platform)
     verifier = DatVerifier(platform)
     level = platform.compression_level
 
@@ -279,9 +304,9 @@ def import_source(
                         f"{verification.note or 'CRC does not match the DAT.'}"
                     )
                     continue
-                entry = _match_entry(payload, by_name, by_crc)
+                entry = _match_entry(payload, by_name, by_loose, by_crc)
                 if restrict_to_game and not _payload_belongs_to_game(
-                    payload, entry, game
+                    payload, entry, game, by_loose
                 ):
                     continue
                 _write_payload(

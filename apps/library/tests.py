@@ -342,6 +342,53 @@ class DatVerificationScanTests(TestCase):
         self.assertIn("CRC matches", game_file.validation_note)
         self.assertIn("1 valid", scan.message)
 
+    def test_dat_entries_with_different_publishers_are_not_merged(self):
+        import zlib
+
+        from apps.dats.models import DatGame
+
+        variant_data = b"tengen-rom-content" * 100
+        variant_title = "Super Mario Bros. (USA) (Tengen)"
+        DatGame.objects.create(
+            dat=self.dat,
+            name=variant_title,
+            rom_name=f"{variant_title}.nes",
+            size=len(variant_data),
+            crc=f"{zlib.crc32(variant_data) & 0xFFFFFFFF:08X}",
+        )
+        (self.root_dir / f"{variant_title}.nes").write_bytes(variant_data)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertIsNone(game_file.game)
+        self.assertFalse(
+            self.game.files.filter(pk=game_file.pk).exists()
+        )
+
+    def test_region_and_revision_variants_still_match_the_game(self):
+        import zlib
+
+        from apps.dats.models import DatGame
+
+        variant_data = b"europe-rev-rom" * 100
+        variant_title = "Super Mario Bros. (Europe) (Rev 1)"
+        DatGame.objects.create(
+            dat=self.dat,
+            name=variant_title,
+            rom_name=f"{variant_title}.nes",
+            size=len(variant_data),
+            crc=f"{zlib.crc32(variant_data) & 0xFFFFFFFF:08X}",
+        )
+        (self.root_dir / f"{variant_title}.nes").write_bytes(variant_data)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.game, self.game)
+
     def test_plain_file_with_wrong_crc_is_invalid(self):
         (self.root_dir / "Whatever.nes").write_bytes(b"different-rom" * 100)
 
@@ -1029,6 +1076,33 @@ class FolderImportTests(TestCase):
         for game in self.games:
             self.assertTrue(game.files.exists(), game.title)
             self.assertEqual(game.files.first().validation, "valid")
+
+    def test_similar_dat_entry_missing_from_catalogue_is_not_merged(self):
+        import zlib
+
+        from apps.dats.models import DatGame
+
+        game = self.games[0]
+        payload = b"tengen-rom"
+        variant_title = f"{game.title} (Tengen)"
+        DatGame.objects.create(
+            dat=game.platform.dat_file,
+            name=variant_title,
+            rom_name=f"{variant_title}.nes",
+            crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+        )
+        (self.incoming / f"{variant_title}.nes").write_bytes(payload)
+
+        from apps.library.folder_import import import_folder
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        self.assertEqual(result["unmatched"], 2)
+        self.assertEqual(game.files.count(), 1)
+        self.assertTrue(
+            game.files.first().file_name.startswith(f"{game.title}.")
+        )
 
     def test_missing_catalogue_game_is_not_created(self):
         from apps.library.folder_import import import_folder

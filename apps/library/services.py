@@ -105,6 +105,152 @@ def normalize_title(value: str) -> str:
     return " ".join(value.split())
 
 
+_REGION_FLAGS = {
+    "usa",
+    "europe",
+    "japan",
+    "world",
+    "asia",
+    "china",
+    "korea",
+    "australia",
+    "brazil",
+    "canada",
+    "france",
+    "germany",
+    "spain",
+    "italy",
+    "netherlands",
+    "sweden",
+    "russia",
+    "taiwan",
+    "denmark",
+    "norway",
+    "finland",
+    "portugal",
+    "poland",
+    "mexico",
+    "argentina",
+    "new zealand",
+    "uk",
+    "eu",
+    "jp",
+    "us",
+    "kr",
+    "tw",
+    "cn",
+    "hk",
+    "au",
+    "br",
+    "ca",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "nl",
+    "se",
+    "ru",
+    "pal",
+    "ntsc",
+}
+_LANGUAGE_FLAGS = {
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "ja",
+    "nl",
+    "pt",
+    "sv",
+    "ru",
+    "zh",
+    "ko",
+    "da",
+    "no",
+    "fi",
+    "pl",
+    "cs",
+    "hu",
+    "tr",
+    "ar",
+    "he",
+    "ca",
+}
+_OTHER_FLAGS = {
+    "unl",
+    "unlicensed",
+    "aftermarket",
+    "pirate",
+    "beta",
+    "proto",
+    "prototype",
+    "demo",
+    "sample",
+    "kiosk",
+    "virtual console",
+    "classic mini",
+    "switch online",
+    "e-reader",
+    "gamecube",
+    "wii",
+    "wii u",
+    "3ds",
+    "ds",
+    "nes classic",
+    "snes classic",
+    "alt",
+    "fixed",
+    "hack",
+    "retro-bit generations",
+    "itch.io",
+}
+
+
+def _is_flag_tag(value: str) -> bool:
+    part = value.strip().casefold()
+    if not part:
+        return False
+    if part in _REGION_FLAGS or part in _LANGUAGE_FLAGS:
+        return True
+    if part in _OTHER_FLAGS:
+        return True
+    if re.match(r"^(rev|revision|version)\b", part):
+        return True
+    if re.match(r"^v\d+[a-z0-9.]*$", part):
+        return True
+    if re.match(r"^(beta|proto|prototype|demo|sample|kiosk)\b", part):
+        return True
+    if re.match(r"^(nesdev|byte-off) \d{4}(-\d{2})?$", part):
+        return True
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", part):
+        return True
+    return False
+
+
+def _strip_flag_tags(match: re.Match) -> str:
+    inner = match.group(0)[1:-1]
+    parts = [part for part in inner.split(",")]
+    if parts and all(_is_flag_tag(part) for part in parts):
+        return " "
+    # Keep unknown qualifiers: they identify a distinct release, such as
+    # "(Namco)" versus "(Tengen)".
+    return f" {inner} "
+
+
+def normalize_dat_title(value: str) -> str:
+    """Normalize a title for DAT-to-catalogue matching.
+
+    Region, language, revision and dump flags are ignored so a ``(Rev 1)`` or
+    ``(Europe)`` ROM still belongs to its catalogue game. Unknown qualifiers
+    are kept because they can identify a genuinely different release, such as
+    the Namco and Tengen versions of Ms. Pac-Man.
+    """
+    value = TAG_RE.sub(_strip_flag_tags, value)
+    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
+    return " ".join(value.split())
+
+
 def crc32_checksum(path: Path) -> str:
     checksum = 0
     with path.open("rb") as handle:
@@ -113,13 +259,19 @@ def crc32_checksum(path: Path) -> str:
     return f"{checksum & 0xFFFFFFFF:08x}"
 
 
-def _game_index(platform) -> dict[str, Game]:
-    index: dict[str, Game] = {}
+def build_game_index(platform) -> tuple[dict, dict, dict]:
+    """Return DAT-title, variant-group and loose-title game indexes."""
+    exact: dict[str, Game] = {}
+    variants: dict[str, Game] = {}
+    loose: dict[str, Game] = {}
     if not platform:
-        return index
+        return exact, variants, loose
     for game in Game.objects.filter(platform=platform):
-        index.setdefault(normalize_title(game.title), game)
-    return index
+        exact.setdefault(normalize_dat_title(game.title), game)
+        loose.setdefault(normalize_title(game.title), game)
+        if game.variant_group:
+            variants.setdefault(game.variant_group, game)
+    return exact, variants, loose
 
 
 def scan_root(
@@ -165,7 +317,9 @@ def scan_root(
         if progress is not None:
             progress.set_total(len(file_paths))
 
-        game_index = _game_index(root.platform)
+        exact_index, variant_index, loose_index = build_game_index(
+            root.platform
+        )
         verifier = DatVerifier(root.platform) if compute_hashes else None
         seen_ids = []
         for file_path in file_paths:
@@ -177,15 +331,24 @@ def scan_root(
                 )
                 validation_counts[verification.validation] += 1
 
-            game = game_index.get(normalize_title(file_path.stem))
-            if (
-                game is None
-                and verification is not None
-                and verification.dat_entry_name
-            ):
-                game = game_index.get(
-                    normalize_title(verification.dat_entry_name)
-                )
+            dat_name = (
+                verification.dat_entry_name if verification else ""
+            )
+            if dat_name:
+                # The DAT identifies the game. Match on a normalised title
+                # that ignores region/revision flags but keeps identifying
+                # qualifiers, so "(Namco)" and "(Tengen)" stay separate.
+                game = exact_index.get(normalize_dat_title(dat_name))
+                if game is None and verification.dat_variant_group:
+                    candidate = variant_index.get(
+                        verification.dat_variant_group
+                    )
+                    if candidate is not None and normalize_title(
+                        candidate.title
+                    ) == normalize_title(dat_name):
+                        game = candidate
+            else:
+                game = loose_index.get(normalize_title(file_path.stem))
 
             defaults = {
                 "file_name": file_path.name,

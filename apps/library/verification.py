@@ -69,6 +69,7 @@ class VerificationResult:
     archive_member: str = ""
     note: str = ""
     dat_entry_name: str = ""
+    dat_variant_group: str = ""
 
 
 def _crc32_file(path: Path) -> str:
@@ -327,6 +328,7 @@ class DatVerifier:
                         else "CRC matches the DAT."
                     ),
                     dat_entry_name=getattr(entry, "name", ""),
+                    dat_variant_group=getattr(entry, "variant_group", ""),
                 )
 
         if self.has_hashes:
@@ -342,6 +344,9 @@ class DatVerifier:
                             "cartridge header."
                         ),
                         dat_entry_name=getattr(entry, "name", ""),
+                        dat_variant_group=getattr(
+                            entry, "variant_group", ""
+                        ),
                     )
 
         first = payloads[0]

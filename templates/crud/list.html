@@ -42,9 +42,15 @@
           {% endfor %}
           {% if edit_url_name or delete_url_name %}
           <td class="actions">
-            <span class="row-actions">
+            <span class="table-actions">
               {% if edit_url_name %}<a href="{% url edit_url_name obj.pk %}">Edit</a>{% endif %}
-              {% if delete_url_name %}<a class="danger" href="{% url delete_url_name obj.pk %}">Delete</a>{% endif %}
+              {% if delete_url_name %}
+                {% if delete_as_icon %}
+                <a class="icon-btn icon-action danger" href="{% url delete_url_name obj.pk %}" data-tooltip="Delete" title="Delete" aria-label="Delete">{% include "includes/icon.html" with name="trash" %}</a>
+                {% else %}
+                <a class="danger" href="{% url delete_url_name obj.pk %}">Delete</a>
+                {% endif %}
+              {% endif %}
             </span>
           </td>
           {% endif %}

@@ -31,6 +31,7 @@ class SearchListView(PageMixin, ListView):
     row_url_name: str | None = None
     edit_url_name: str | None = None
     delete_url_name: str | None = None
+    delete_as_icon = False
     empty_message = "Nothing here yet."
     select_related: list[str] = []
 
@@ -58,6 +59,7 @@ class SearchListView(PageMixin, ListView):
                 "row_url_name": self.row_url_name,
                 "edit_url_name": self.edit_url_name,
                 "delete_url_name": self.delete_url_name,
+                "delete_as_icon": self.delete_as_icon,
                 "empty_message": self.empty_message,
                 "total_count": self.get_queryset().count(),
             }

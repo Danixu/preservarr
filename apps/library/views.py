@@ -12,6 +12,7 @@ class GameFileListView(SearchListView):
     search_fields = ["file_name", "relative_path", "game__title", "root__path"]
     select_related = ["root", "game", "game__platform"]
     delete_url_name = "library:file_delete"
+    delete_as_icon = True
     empty_message = "No files indexed yet. Run a library scan."
     columns = [
         {"label": "File", "field": "file_name", "subfield": "relative_path"},
@@ -20,7 +21,6 @@ class GameFileListView(SearchListView):
         {"label": "Size", "field": "size_bytes", "kind": "bytes"},
         {"label": "Validation", "field": "validation", "kind": "badge"},
         {"label": "ROM CRC32", "field": "crc32", "kind": "mono"},
-        {"label": "Primary", "field": "is_primary", "kind": "bool"},
     ]
 
 

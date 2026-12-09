@@ -900,3 +900,34 @@ class ImportFormatTests(TestCase):
         self.assertEqual(_cso_index_shift((1 << 31) - 1, 1024 * 1024), 1)
         self.assertEqual(_cso_index_shift(1 << 32, 2 * 1024 * 1024), 2)
         self.assertEqual(_cso_index_shift(1 << 40, 512 * 1024 * 1024), 10)
+
+
+class FileListViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="files-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.create(name="Files SNES")
+        self.game = Game.objects.create(
+            title="Files Game", platform=self.platform
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/files-list-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="Files Game.sfc",
+            file_name="Files Game.sfc",
+            size_bytes=1024,
+        )
+
+    def test_file_list_uses_icon_delete_and_no_primary_column(self):
+        response = self.client.get(reverse("library:files"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "<th>Primary</th>")
+        self.assertContains(response, "icon-action danger")
+        self.assertContains(response, 'title="Delete"')
+        self.assertNotContains(response, ">Delete</a>")

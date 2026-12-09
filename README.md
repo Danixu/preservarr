@@ -280,10 +280,12 @@ recargar la página.
 
 ### Descargas directas e indexers
 
-En la ficha de un juego, **Find download** consulta los indexadores activos y
-muestra los releases encontrados. Al pulsar **Download**, Preservarr descarga
-el archivo en segundo plano, lo guarda en la carpeta de la plataforma, vuelve a
-escanearla y avisa por notificación al terminar.
+En la ficha de un juego, **Find download** abre una página que lanza la
+búsqueda en segundo plano: muestra qué indexador está comprobando y va añadiendo
+los releases en cuanto cada fuente responde, sin bloquear la petición web. Al
+pulsar **Download**, Preservarr descarga el archivo en segundo plano, lo
+importa con el formato configurado para la plataforma, vuelve a escanearla y
+avisa por notificación al terminar.
 
 - **Internet Archive** es el proveedor directo principal: busca por título y
   variantes regionales del DAT, y solo acepta archivos cuyo nombre normalizado

@@ -535,3 +535,195 @@
     });
   }
 })();
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-release-search]");
+  if (!root) return;
+
+  const statusUrl = root.getAttribute("data-status-url");
+  const downloadUrl = root.getAttribute("data-download-url");
+  const csrfInput = root.querySelector('input[name="csrfmiddlewaretoken"]');
+  const csrfToken = csrfInput ? csrfInput.value : "";
+  const bar = root.querySelector("[data-search-bar]");
+  const current = root.querySelector("[data-search-current]");
+  const rows = root.querySelector("[data-release-rows]");
+  const results = root.querySelector("[data-release-results]");
+  const empty = root.querySelector("[data-release-empty]");
+  const errorBox = root.querySelector("[data-release-errors]");
+  const errorList = root.querySelector("[data-release-error-list]");
+
+  const LABELS = {
+    pending: "Pending",
+    checking: "Checking…",
+    done: "Done",
+    error: "Error",
+  };
+  const BADGES = {
+    pending: "badge-muted",
+    checking: "badge-info",
+    done: "badge-success",
+    error: "badge-danger",
+  };
+
+  function humanBytes(value) {
+    const size = Number(value || 0);
+    if (!size) return "—";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    let amount = size;
+    while (amount >= 1024 && index < units.length - 1) {
+      amount /= 1024;
+      index += 1;
+    }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  }
+
+  function updateStatuses(statuses) {
+    root.querySelectorAll("[data-indexer-id]").forEach(function (item) {
+      const id = item.getAttribute("data-indexer-id");
+      const state = (statuses || {})[id] || "pending";
+      const badge = item.querySelector("[data-indexer-state]");
+      if (!badge) return;
+      badge.className = "badge " + (BADGES[state] || "badge-muted");
+      badge.textContent = LABELS[state] || state;
+    });
+  }
+
+  function buildRow(release) {
+    const tr = document.createElement("tr");
+
+    const releaseCell = document.createElement("td");
+    const title = document.createElement("div");
+    title.className = "cell-main";
+    title.textContent = release.title;
+    const filename = document.createElement("div");
+    filename.className = "cell-sub";
+    filename.textContent = release.filename;
+    releaseCell.appendChild(title);
+    releaseCell.appendChild(filename);
+
+    const indexerCell = document.createElement("td");
+    indexerCell.textContent = release.indexer_name;
+
+    const sizeCell = document.createElement("td");
+    sizeCell.className = "nowrap";
+    sizeCell.textContent = humanBytes(release.size);
+
+    const typeCell = document.createElement("td");
+    const type = document.createElement("span");
+    type.className =
+      "badge " +
+      (release.protocol === "torrent" ? "badge-info" : "badge-success");
+    type.textContent = release.protocol === "torrent" ? "Torrent" : "Direct";
+    typeCell.appendChild(type);
+
+    const actionsCell = document.createElement("td");
+    actionsCell.className = "actions";
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = downloadUrl;
+
+    function hidden(name, value) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value == null ? "" : String(value);
+      form.appendChild(input);
+    }
+
+    hidden("csrfmiddlewaretoken", csrfToken);
+    hidden("indexer_id", release.indexer_id);
+    hidden("url", release.url);
+    hidden("title", release.title);
+    hidden("size", release.size || "");
+
+    const button = document.createElement("button");
+    button.type = "submit";
+    button.className = "btn btn-primary btn-sm";
+    button.textContent =
+      release.protocol === "torrent" ? "Send to qBittorrent" : "Download";
+    form.appendChild(button);
+    actionsCell.appendChild(form);
+
+    tr.appendChild(releaseCell);
+    tr.appendChild(indexerCell);
+    tr.appendChild(sizeCell);
+    tr.appendChild(typeCell);
+    tr.appendChild(actionsCell);
+    return tr;
+  }
+
+  function render(data) {
+    const total = Number(data.progress_total || 0);
+    const done = Number(data.progress_current || 0);
+    if (bar) {
+      bar.style.width = (total ? Math.round((done / total) * 100) : 0) + "%";
+    }
+    if (current) {
+      if (data.current) {
+        current.textContent = "Checking " + data.current + "…";
+      } else if (data.status === "success") {
+        current.textContent = data.message || "Search finished.";
+      } else if (data.status === "error") {
+        current.textContent = data.message || "Search failed.";
+      } else {
+        current.textContent = "Waiting for the worker…";
+      }
+    }
+
+    updateStatuses(data.statuses);
+
+    const releases = data.releases || [];
+    if (rows) {
+      rows.replaceChildren();
+      releases.forEach(function (release) {
+        rows.appendChild(buildRow(release));
+      });
+    }
+    if (results) {
+      results.classList.toggle("is-hidden", releases.length === 0);
+    }
+    if (empty) {
+      const finished =
+        data.status === "success" || data.status === "error";
+      empty.classList.toggle(
+        "is-hidden",
+        releases.length !== 0 || !finished
+      );
+    }
+
+    if (errorList) {
+      errorList.replaceChildren();
+      (data.errors || []).forEach(function (message) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = message;
+        errorList.appendChild(p);
+      });
+    }
+    if (errorBox) {
+      errorBox.hidden = !(data.errors || []).length;
+    }
+  }
+
+  async function poll() {
+    try {
+      const response = await fetch(statusUrl, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      if (!response.ok) throw new Error("Request failed");
+      const data = await response.json();
+      render(data);
+      if (data.status === "queued" || data.status === "running") {
+        window.setTimeout(poll, 1000);
+      }
+    } catch (error) {
+      if (current) current.textContent = "Connection lost; retrying…";
+      window.setTimeout(poll, 2500);
+    }
+  }
+
+  poll();
+})();

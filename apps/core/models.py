@@ -200,6 +200,7 @@ class BackgroundJob(models.Model):
         METADATA = "metadata", "Metadata update"
         SCAN = "scan", "Library scan"
         DOWNLOAD = "download", "Game download"
+        SEARCH = "indexer_search", "Indexer search"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

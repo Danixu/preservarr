@@ -279,6 +279,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.METADATA: "Metadata update",
         BackgroundJob.Kind.SCAN: "Library scan",
         BackgroundJob.Kind.DOWNLOAD: "Game download",
+        BackgroundJob.Kind.SEARCH: "Indexer search",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -376,6 +377,8 @@ def _run_job(job_id: int) -> None:
         _run_library_scan(job_id)
     elif kind == BackgroundJob.Kind.DOWNLOAD:
         _run_game_download(job_id)
+    elif kind == BackgroundJob.Kind.SEARCH:
+        _run_indexer_search(job_id)
     else:
         _run_cover_update(job_id)
 
@@ -786,6 +789,182 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
     from apps.games.models import Game
 
     Game.objects.filter(pk=game.pk).update(status=Game.Status.DOWNLOADING)
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_indexer_search(job_id: int) -> None:
+    """Search every enabled indexer, saving partial results as they arrive."""
+    close_old_connections()
+    try:
+        from apps.games.models import Game
+        from apps.indexers.models import Indexer
+        from apps.indexers.services import search_indexer
+
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        data = job.data or {}
+        game = (
+            Game.objects.select_related("platform")
+            .filter(pk=data.get("game_id"))
+            .first()
+        )
+        if game is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "The game no longer exists."
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        indexer_entries = data.get("indexers") or []
+        releases: list[dict] = []
+        errors: list[str] = []
+        statuses: dict[str, str] = {
+            str(entry["id"]): "pending" for entry in indexer_entries
+        }
+        data.update(
+            {
+                "releases": releases,
+                "errors": errors,
+                "statuses": statuses,
+                "current": "",
+            }
+        )
+        job.status = BackgroundJob.Status.RUNNING
+        job.started_at = job.started_at or timezone.now()
+        job.message = f"Searching indexers for {game.title}…"
+        job.progress_current = 0
+        job.progress_total = len(indexer_entries)
+        job.data = data
+        job.save(
+            update_fields=[
+                "status",
+                "started_at",
+                "message",
+                "progress_current",
+                "progress_total",
+                "data",
+            ]
+        )
+
+        for entry in indexer_entries:
+            name = entry.get("name") or "Indexer"
+            key = str(entry["id"])
+            data = job.data
+            data["current"] = name
+            data["statuses"][key] = "checking"
+            job.data = data
+            job.save(update_fields=["data"])
+
+            try:
+                indexer = Indexer.objects.filter(
+                    pk=entry["id"], enabled=True
+                ).first()
+                if indexer is None:
+                    raise RuntimeError("Indexer is no longer enabled.")
+                found = search_indexer(indexer, game)
+                releases.extend(release.as_dict() for release in found)
+                statuses[key] = "done"
+            except Exception as exc:  # noqa: BLE001 - keep other indexers
+                errors.append(f"{name}: {exc}")
+                statuses[key] = "error"
+
+            data = job.data
+            data["releases"] = releases
+            data["errors"] = errors
+            data["statuses"] = statuses
+            data["current"] = ""
+            job.data = data
+            job.progress_current = min(
+                job.progress_total, job.progress_current + 1
+            )
+            job.save(
+                update_fields=[
+                    "data",
+                    "progress_current",
+                ]
+            )
+
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = (
+            f"Found {len(releases)} release"
+            f"{'' if len(releases) == 1 else 's'} for {game.title}."
+        )
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "message", "finished_at"])
+        notify(
+            job.user,
+            f"Indexer search finished: {game.title}",
+            job.message,
+            level=Notification.Level.SUCCESS,
+            url=game.get_absolute_url(),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Indexer search job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Search failed: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Indexer search failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed search %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_indexer_search(game, user) -> tuple[BackgroundJob, bool]:
+    """Queue an indexer search for one game and return it immediately."""
+    from apps.indexers.models import Indexer
+
+    _expire_stale_jobs(game.platform, BackgroundJob.Kind.SEARCH)
+    active = (
+        BackgroundJob.objects.filter(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=game.platform,
+            user=user,
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ],
+            created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+            data__game_id=game.pk,
+        )
+        .order_by("created_at")
+        .first()
+    )
+    if active is not None:
+        return active, False
+
+    indexers = list(
+        Indexer.objects.filter(enabled=True)
+        .order_by("priority", "name")
+        .values("id", "name")
+    )
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.SEARCH,
+        platform=game.platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to search indexers for {game.title}…",
+        data={
+            "game_id": game.pk,
+            "indexers": indexers,
+            "releases": [],
+            "errors": [],
+            "statuses": {str(entry["id"]): "pending" for entry in indexers},
+            "current": "",
+        },
+        progress_total=len(indexers),
+    )
     ensure_cover_worker()
     _worker_wakeup.set()
     return job, True

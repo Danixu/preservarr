@@ -379,30 +379,32 @@ def search_prowlarr(indexer: Indexer, game) -> list[Release]:
     return releases[:25]
 
 
+def search_indexer(indexer: Indexer, game) -> list[Release]:
+    """Search one indexer using the provider selected for it."""
+    implementation = indexer.implementation
+    host = _host(indexer.base_url or "")
+    if implementation == Indexer.Implementation.ARCHIVE_ORG or (
+        host == "archive.org" or host.endswith(".archive.org")
+    ):
+        return search_archive_org(indexer, game)
+    if implementation == Indexer.Implementation.MINERVA or (
+        host == "minerva-archive.org"
+        or host.endswith(".minerva-archive.org")
+    ):
+        return search_minerva(indexer, game)
+    if implementation == Indexer.Implementation.PROWLARR:
+        return search_prowlarr(indexer, game)
+    raise IndexerError("Unsupported indexer implementation.")
+
+
 def search_releases(game) -> tuple[list[Release], list[str]]:
     """Search every enabled direct indexer for ``game``."""
     releases: list[Release] = []
     errors: list[str] = []
     indexers = Indexer.objects.filter(enabled=True).order_by("priority", "name")
     for indexer in indexers:
-        implementation = indexer.implementation
-        host = _host(indexer.base_url or "")
         try:
-            if implementation == Indexer.Implementation.ARCHIVE_ORG or (
-                host == "archive.org" or host.endswith(".archive.org")
-            ):
-                releases.extend(search_archive_org(indexer, game))
-            elif implementation == Indexer.Implementation.MINERVA or (
-                host == "minerva-archive.org"
-                or host.endswith(".minerva-archive.org")
-            ):
-                releases.extend(search_minerva(indexer, game))
-            elif implementation == Indexer.Implementation.PROWLARR:
-                releases.extend(search_prowlarr(indexer, game))
-            else:
-                errors.append(
-                    f"{indexer.name}: unsupported indexer implementation."
-                )
+            releases.extend(search_indexer(indexer, game))
         except IndexerError as exc:
             errors.append(f"{indexer.name}: {exc}")
         except Exception as exc:  # noqa: BLE001 - one indexer must not break others
@@ -414,6 +416,7 @@ __all__ = [
     "IndexerError",
     "Release",
     "search_archive_org",
+    "search_indexer",
     "search_minerva",
     "search_prowlarr",
     "search_releases",

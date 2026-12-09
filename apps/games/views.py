@@ -24,6 +24,7 @@ from apps.core.tasks import (
     active_job,
     start_cover_update,
     start_game_download,
+    start_indexer_search,
     start_library_scan,
     start_metadata_update,
 )
@@ -37,7 +38,7 @@ from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
-from apps.indexers.services import Release, search_releases
+from apps.indexers.services import Release
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
 
@@ -353,18 +354,45 @@ class GameReleaseSearchView(PageMixin, View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        releases, errors = search_releases(game)
+        job, _started = start_indexer_search(game, request.user)
         return render(
             request,
             "games/releases.html",
             {
                 "nav": "games",
                 "game": game,
-                "releases": releases,
-                "errors": errors,
+                "search_job": job,
                 "page_title": f"Releases for {game.title}",
                 "page_subtitle": f"{game.platform.name} · downloads",
             },
+        )
+
+
+class GameReleaseSearchStatusView(View):
+    """JSON progress for an asynchronous indexer search."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, job_id):
+        game = get_object_or_404(Game, pk=pk)
+        job = get_object_or_404(
+            BackgroundJob,
+            pk=job_id,
+            kind=BackgroundJob.Kind.SEARCH,
+            user=request.user,
+            platform=game.platform,
+        )
+        return JsonResponse(
+            {
+                "status": job.status,
+                "message": job.message,
+                "current": (job.data or {}).get("current", ""),
+                "statuses": (job.data or {}).get("statuses", {}),
+                "releases": (job.data or {}).get("releases", []),
+                "errors": (job.data or {}).get("errors", []),
+                "progress_current": job.progress_current,
+                "progress_total": job.progress_total,
+            }
         )
 
 

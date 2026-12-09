@@ -8,7 +8,11 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from apps.core.models import BackgroundJob
-from apps.core.tasks import _run_game_download, start_game_download
+from apps.core.tasks import (
+    _run_game_download,
+    _run_indexer_search,
+    start_game_download,
+)
 from apps.dats.models import DatFile, DatGame
 from apps.games.models import Game
 from apps.indexers.downloads import download_release
@@ -212,6 +216,42 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(imported.prowlarr_indexer_id, 4)
         self.assertEqual(imported.base_url, "http://prowlarr:9696")
         self.assertEqual(imported.categories, [1000])
+
+    @patch("apps.indexers.services.search_indexer")
+    def test_indexer_search_job_saves_partial_results(self, search):
+        indexer = Indexer.objects.create(
+            name="Search indexer",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        search.return_value = [
+            Release(
+                indexer_id=indexer.pk,
+                indexer_name=indexer.name,
+                title="Super Mario World (USA).sfc",
+                url="https://archive.org/download/item/game.sfc",
+                filename="Super Mario World (USA).sfc",
+                size=1024,
+            )
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "game_id": self.game.pk,
+                "indexers": [{"id": indexer.pk, "name": indexer.name}],
+            },
+        )
+
+        _run_indexer_search(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(len(job.data["releases"]), 1)
+        self.assertEqual(job.data["statuses"][str(indexer.pk)], "done")
+        self.assertEqual(job.progress_current, 1)
 
 
 @override_settings(PRESERVARR_DOWNLOAD_TIMEOUT=5)

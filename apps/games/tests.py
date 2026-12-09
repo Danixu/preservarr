@@ -9,11 +9,11 @@ from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 from PIL import Image
 
+from apps.core.models import BackgroundJob
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games import covers
 from apps.games.models import Game
 from apps.indexers.models import Indexer
-from apps.indexers.services import Release
 from apps.library.models import GameFile, RootFolder
 from apps.platforms.models import Platform
 
@@ -279,26 +279,76 @@ class GameViewTests(TestCase):
         self.assertContains(response, "Super Mario World")
         self.assertContains(response, "Super Nintendo")
 
-    @patch("apps.games.views.search_releases")
-    def test_game_release_search_lists_direct_downloads(self, search):
-        release = Release(
-            indexer_id=7,
-            indexer_name="Internet Archive",
-            title="Super Mario World (USA).sfc",
-            url="https://archive.org/download/item/game.sfc",
-            filename="Super Mario World (USA).sfc",
-            size=524288,
+    @patch("apps.games.views.start_indexer_search")
+    def test_game_release_search_starts_an_async_job(self, start_search):
+        job = BackgroundJob(
+            pk=12,
+            kind=BackgroundJob.Kind.SEARCH,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "indexers": [
+                    {"id": 1, "name": "Internet Archive"},
+                    {"id": 2, "name": "MiNERVA"},
+                ]
+            },
         )
-        search.return_value = ([release], ["Archive: unavailable"])
+        start_search.return_value = (job, True)
 
         response = self.client.get(
             reverse("games:releases", args=[self.game.pk])
         )
 
-        self.assertContains(response, "Super Mario World (USA).sfc")
+        self.assertContains(response, "data-release-search")
         self.assertContains(response, "Internet Archive")
-        self.assertContains(response, "Archive: unavailable")
-        search.assert_called_once_with(self.game)
+        self.assertContains(response, "MiNERVA")
+        self.assertContains(
+            response,
+            reverse(
+                "games:release_search_status",
+                args=[self.game.pk, 12],
+            ),
+        )
+        start_search.assert_called_once_with(self.game, self.user)
+
+    def test_release_search_status_returns_partial_results(self):
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Searching…",
+            progress_current=1,
+            progress_total=2,
+            data={
+                "current": "MiNERVA",
+                "statuses": {"1": "done", "2": "checking"},
+                "releases": [
+                    {
+                        "indexer_id": 1,
+                        "indexer_name": "Internet Archive",
+                        "title": "Super Mario World (USA).sfc",
+                        "url": "https://archive.org/download/item/game.sfc",
+                        "filename": "Super Mario World (USA).sfc",
+                        "size": 1024,
+                        "protocol": "direct",
+                    }
+                ],
+                "errors": [],
+            },
+        )
+
+        response = self.client.get(
+            reverse(
+                "games:release_search_status",
+                args=[self.game.pk, job.pk],
+            )
+        )
+
+        payload = response.json()
+        self.assertEqual(payload["status"], "running")
+        self.assertEqual(payload["current"], "MiNERVA")
+        self.assertEqual(len(payload["releases"]), 1)
+        self.assertEqual(payload["statuses"]["2"], "checking")
 
     @patch("apps.games.views.start_game_download")
     def test_release_download_queues_a_job(self, start_download):

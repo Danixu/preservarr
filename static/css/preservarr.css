@@ -1072,6 +1072,34 @@ tr:hover .row-actions {
   flex: 1;
 }
 
+.search-progress {
+  margin-top: 16px;
+}
+
+.search-progress .progress {
+  height: 6px;
+}
+
+.indexer-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.indexer-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+
 /* ---------- Empty state ---------- */
 
 .empty-state {

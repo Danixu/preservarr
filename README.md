@@ -325,10 +325,13 @@ Las páginas dinámicas usan **SSE**, no polling del navegador:
 - notificaciones y progreso de trabajos: `/notifications/events/`;
 - búsqueda de indexers: `/games/<id>/releases/<job>/events/`.
 
-Solo se envían eventos cuando cambia el snapshot. El servidor de producción usa
-Gunicorn con workers `gthread` para mantener varias conexiones SSE abiertas sin
-bloquear las peticiones normales. Los endpoints JSON antiguos se conservan como
-fallback para navegadores sin `EventSource`.
+Solo se envían eventos cuando cambia el snapshot. El frontend cierra todos los
+`EventSource` al navegar, recargar o salir de la página; además, cada stream
+tiene una vida máxima de 30 s y el navegador lo reconecta automáticamente. Así
+no quedan conexiones huérfanas acumuladas tras muchos F5. El servidor de
+producción usa Gunicorn con workers `gthread` (3×16 hilos) para mantener varias
+conexiones SSE abiertas sin bloquear las peticiones normales. Los endpoints JSON
+antiguos se conservan como fallback para navegadores sin `EventSource`.
 
 ### Renombrado de archivos
 

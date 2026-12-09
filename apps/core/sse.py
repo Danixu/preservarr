@@ -22,14 +22,15 @@ def snapshot_stream(
     snapshot: Callable[[], dict],
     *,
     interval: float = 1.0,
-    heartbeat: float = 15.0,
-    max_seconds: float = 1800.0,
+    heartbeat: float = 5.0,
+    max_seconds: float = 30.0,
 ):
     """Send a ``snapshot`` event whenever the payload changes."""
     last_payload = None
     started = time.monotonic()
     last_heartbeat = started
     try:
+        yield "retry: 3000\n\n"
         while time.monotonic() - started < max_seconds:
             try:
                 payload = json.dumps(

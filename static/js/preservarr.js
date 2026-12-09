@@ -1,6 +1,55 @@
 (function () {
   "use strict";
 
+  const activeSources = new Set();
+
+  window.PreservarrEvents = {
+    create: function (url) {
+      const source = new EventSource(url);
+      activeSources.add(source);
+      source.addEventListener("error", function () {
+        if (source.readyState === EventSource.CLOSED) {
+          activeSources.delete(source);
+        }
+      });
+      return source;
+    },
+    close: function (source) {
+      if (!source) return;
+      source.close();
+      activeSources.delete(source);
+    },
+    closeAll: function () {
+      activeSources.forEach(function (source) {
+        source.close();
+      });
+      activeSources.clear();
+    },
+  };
+
+  function closeAllEvents() {
+    window.PreservarrEvents.closeAll();
+  }
+
+  window.addEventListener("pagehide", closeAllEvents);
+  window.addEventListener("beforeunload", closeAllEvents);
+
+  // Close immediately when following an internal link. The browser will open
+  // the next page's stream; this avoids leaving the previous one open while
+  // the new document loads.
+  document.addEventListener(
+    "click",
+    function (event) {
+      const link = event.target.closest("a[href]");
+      if (!link) return;
+      if (link.target && link.target !== "_self") return;
+      if (link.hasAttribute("download")) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin === window.location.origin) closeAllEvents();
+    },
+    true
+  );
+
   const sidebar = document.getElementById("sidebar");
   const backdrop = document.getElementById("sidebar-backdrop");
   const toggle = document.getElementById("menu-toggle");
@@ -185,8 +234,8 @@
       }
     }
 
-    if (eventsUrl && window.EventSource) {
-      const source = new EventSource(eventsUrl);
+    if (eventsUrl && window.EventSource && window.PreservarrEvents) {
+      const source = window.PreservarrEvents.create(eventsUrl);
       source.addEventListener("snapshot", function (event) {
         try {
           applyNotifications(JSON.parse(event.data));
@@ -727,14 +776,14 @@
     }
   }
 
-  if (eventsUrl && window.EventSource) {
-    const source = new EventSource(eventsUrl);
+  if (eventsUrl && window.EventSource && window.PreservarrEvents) {
+    const source = window.PreservarrEvents.create(eventsUrl);
     source.addEventListener("snapshot", function (event) {
       try {
         const data = JSON.parse(event.data);
         render(data);
         if (data.status === "success" || data.status === "error") {
-          source.close();
+          window.PreservarrEvents.close(source);
         }
       } catch (error) {
         /* Keep the last good state. */
@@ -766,7 +815,7 @@
   "use strict";
 
   const root = document.querySelector("[data-queue-live]");
-  if (!root || !window.EventSource) return;
+  if (!root || !window.EventSource || !window.PreservarrEvents) return;
 
   const eventsUrl = root.getAttribute("data-events-url");
   const rows = root.querySelector("[data-queue-rows]");
@@ -869,7 +918,7 @@
     if (empty) empty.classList.toggle("is-hidden", items.length !== 0);
   }
 
-  const source = new EventSource(eventsUrl);
+  const source = window.PreservarrEvents.create(eventsUrl);
   source.addEventListener("snapshot", function (event) {
     try {
       render(JSON.parse(event.data));

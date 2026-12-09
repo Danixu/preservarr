@@ -360,14 +360,16 @@ class GameViewTests(TestCase):
             streamed["Content-Type"], "text/event-stream"
         )
         iterator = iter(streamed.streaming_content)
+        payload = b""
         try:
-            first = next(iterator)
+            for _chunk in range(2):
+                payload += next(iterator)
         finally:
             close = getattr(iterator, "close", None)
             if close:
                 close()
-        self.assertIn(b"event: snapshot", first)
-        self.assertIn(b"MiNERVA", first)
+        self.assertIn(b"event: snapshot", payload)
+        self.assertIn(b"MiNERVA", payload)
 
     @patch("apps.games.views.start_game_download")
     def test_release_download_queues_a_job(self, start_download):

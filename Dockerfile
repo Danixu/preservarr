@@ -25,4 +25,4 @@ RUN python manage.py collectstatic --noinput
 EXPOSE 8787
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["gunicorn", "preservarr.wsgi:application", "--bind", "0.0.0.0:8787", "--workers", "3", "--threads", "8", "--worker-class", "gthread", "--timeout", "120"]
+CMD ["gunicorn", "preservarr.wsgi:application", "--bind", "0.0.0.0:8787", "--workers", "3", "--threads", "16", "--worker-class", "gthread", "--timeout", "120"]

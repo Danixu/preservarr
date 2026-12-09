@@ -99,6 +99,14 @@ class LanguageTests(AuthenticatedTestCase):
             translate_text("CRC matches the DAT (game.zip).", "es"),
             "La CRC coincide con el DAT (game.zip).",
         )
+        self.assertEqual(
+            translate_text("qBittorrent state: error", "es"),
+            "Estado de qBittorrent: error",
+        )
+        self.assertEqual(
+            translate_text("Delete queue item", "es"),
+            "Eliminar elemento de la cola",
+        )
         self.assertEqual(translate_text("0", "es"), "0")
 
     def test_header_language_switch_overrides_server_default(self):

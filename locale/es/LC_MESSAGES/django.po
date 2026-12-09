@@ -1524,3 +1524,60 @@ msgstr "{{ unread_count }} sin leer"
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
+
+msgid "Delete queue item"
+msgstr "Eliminar elemento de la cola"
+
+msgid "Remove this item from the queue?"
+msgstr "¿Eliminar este elemento de la cola?"
+
+msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."
+msgstr "Si este elemento está vinculado a un torrent de qBittorrent, también se eliminarán el torrent y sus archivos descargados."
+
+msgid "Login failed. Check the username and password."
+msgstr "Error de inicio de sesión. Comprueba el usuario y la contraseña."
+
+msgid "qBittorrent did not return the torrent files in time."
+msgstr "qBittorrent no devolvió la lista de archivos del torrent a tiempo."
+
+msgid "The torrent does not contain {{ filename }}."
+msgstr "El torrent no contiene {{ filename }}."
+
+msgid "Invalid response from qBittorrent."
+msgstr "Respuesta no válida de qBittorrent."
+
+msgid "qBittorrent returned HTTP {{ code }}."
+msgstr "qBittorrent devolvió HTTP {{ code }}."
+
+msgid "The queue item has no game or platform."
+msgstr "El elemento de la cola no tiene juego ni plataforma."
+
+msgid "Path {{ source }} is not visible to Preservarr. Set the remote/local path mapping on the download client."
+msgstr "La ruta {{ source }} no es visible para Preservarr. Configura el mapeo de rutas remota/local en el cliente de descarga."
+
+msgid "no importable ROM files were found"
+msgstr "no se encontraron archivos ROM importables"
+
+msgid "qBittorrent state: {{ state }}"
+msgstr "Estado de qBittorrent: {{ state }}"
+
+msgid "qBittorrent unavailable: {{ exc }}"
+msgstr "qBittorrent no disponible: {{ exc }}"
+
+msgid "The torrent job references missing data."
+msgstr "El trabajo del torrent hace referencia a datos que ya no existen."
+
+msgid "The queue item no longer exists."
+msgstr "El elemento de la cola ya no existe."
+
+msgid "The game no longer exists."
+msgstr "El juego ya no existe."
+
+msgid "File is not a zip file"
+msgstr "El archivo no es un ZIP válido"
+
+msgid "no importable ROM files found"
+msgstr "no se encontraron archivos ROM importables"
+
+msgid "Unknown download mode: {{ mode }}"
+msgstr "Modo de descarga desconocido: {{ mode }}"

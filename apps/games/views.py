@@ -35,7 +35,6 @@ from apps.downloadclients.models import DownloadItem
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
-from apps.history.models import HistoryEvent
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -327,9 +326,6 @@ class GameSearchView(SearchListView):
 def _game_detail_context(game: Game) -> dict:
     return {
         "files": game.files.select_related("root"),
-        "history": HistoryEvent.objects.filter(game=game).select_related(
-            "game"
-        )[:20],
         "related_games": Game.objects.filter(platform=game.platform)
         .exclude(pk=game.pk)
         .select_related("platform")[:6],

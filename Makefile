@@ -13,7 +13,7 @@ help:
 	@echo "  make scan          Scan all configured root folders"
 	@echo "  make sync-dats     Refresh DAT catalogues for managed platforms"
 	@echo "  make docker-build  Build the Docker image"
-	@echo "  make docker-up     Start the stack with Docker Compose"
+	@echo "  make docker-up     Build and start the stack with Docker Compose"
 	@echo "  make docker-dev    Run the dev server with live code mounted"
 
 install:
@@ -49,7 +49,7 @@ docker-build:
 	docker compose build
 
 docker-up:
-	docker compose up -d
+	docker compose up -d --build
 
 docker-down:
 	docker compose down

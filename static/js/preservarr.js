@@ -703,6 +703,13 @@
     filename.textContent = release.filename;
     releaseCell.appendChild(title);
     releaseCell.appendChild(filename);
+    if (release.source_path) {
+      const source = document.createElement("div");
+      source.className = "cell-sub release-path";
+      source.textContent =
+        window.PreservarrT("In torrent:") + " " + release.source_path;
+      releaseCell.appendChild(source);
+    }
 
     const indexerCell = document.createElement("td");
     indexerCell.textContent = release.indexer_name;

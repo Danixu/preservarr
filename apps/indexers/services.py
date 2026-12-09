@@ -33,6 +33,7 @@ class Release:
     size: int | None = None
     protocol: str = Indexer.Protocol.DIRECT
     info_url: str = ""
+    source_path: str = ""
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -332,6 +333,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
                     if item.get("id") is not None
                     else ""
                 ),
+                source_path=full_path.removeprefix("./"),
             )
         )
         if len(releases) >= 20:

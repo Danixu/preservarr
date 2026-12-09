@@ -48,6 +48,7 @@ JS_KEYS = (
     "Reuse existing torrent",
     "Add this file to the existing torrent",
     "Open the release description",
+    "In torrent:",
     "This game already has downloads in the queue. Matching files are marked; other files can reuse the same torrent.",
 )
 

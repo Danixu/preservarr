@@ -178,6 +178,11 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(
             releases[0].info_url, "https://minerva-archive.org/rom?id=1"
         )
+        self.assertEqual(
+            releases[0].source_path,
+            "No-Intro/Nintendo - Super Nintendo Entertainment "
+            "System/Super Mario World (USA).zip",
+        )
 
     def test_minerva_retries_after_a_404(self):
         minerva = Indexer.objects.create(

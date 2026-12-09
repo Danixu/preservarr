@@ -1116,6 +1116,10 @@ tr:hover .row-actions {
   text-decoration: underline;
 }
 
+.release-path {
+  overflow-wrap: anywhere;
+}
+
 .search-progress {
   margin-top: 16px;
 }

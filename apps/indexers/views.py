@@ -104,6 +104,14 @@ class FolderImportView(PageMixin, View):
 
     def get(self, request):
         job = self._job(request)
+        item_page = _page_number(request.GET.get("item_page"))
+        items = []
+        item_pages = 1
+        item_count = 0
+        if job is not None:
+            items, item_page, item_pages, item_count = _import_items(
+                job, item_page
+            )
         return render(
             request,
             self.template_name,
@@ -111,6 +119,10 @@ class FolderImportView(PageMixin, View):
                 "form": FolderImportForm(),
                 "import_job": job,
                 "import_jobs": list(self._jobs(request)[:20]),
+                "import_items": items,
+                "item_page": item_page,
+                "item_pages": item_pages,
+                "item_count": item_count,
             },
         )
 
@@ -150,8 +162,39 @@ class FolderImportView(PageMixin, View):
         )
 
 
-def _import_job_payload(job: BackgroundJob) -> dict:
+IMPORT_ITEMS_PER_PAGE = 100
+
+
+def _page_number(value) -> int:
+    try:
+        return max(1, int(value))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _import_items(job: BackgroundJob, page: int = 1):
     data = job.data or {}
+    items = [
+        item
+        for item in data.get("items", [])
+        if not (
+            item.get("status") == "unmatched"
+            and item.get("message") == "No DAT match"
+        )
+    ]
+    pages = max(1, (len(items) + IMPORT_ITEMS_PER_PAGE - 1) // IMPORT_ITEMS_PER_PAGE)
+    page = min(max(1, page), pages)
+    start = (page - 1) * IMPORT_ITEMS_PER_PAGE
+    return (
+        items[start : start + IMPORT_ITEMS_PER_PAGE],
+        page,
+        pages,
+        len(items),
+    )
+
+
+def _import_job_payload(job: BackgroundJob, page: int = 1) -> dict:
+    items, page, pages, count = _import_items(job, page)
     return {
         "id": job.pk,
         "status": job.status,
@@ -160,14 +203,10 @@ def _import_job_payload(job: BackgroundJob) -> dict:
         "current": job.progress_current,
         "total": job.progress_total,
         "percent": job.percent,
-        "items": [
-            item
-            for item in data.get("items", [])
-            if not (
-                item.get("status") == "unmatched"
-                and item.get("message") == "No DAT match"
-            )
-        ],
+        "items": items,
+        "item_page": page,
+        "item_pages": pages,
+        "item_count": count,
         "finished": job.status
         in {
             BackgroundJob.Status.SUCCESS,
@@ -184,7 +223,11 @@ class FolderImportStatusView(View):
         job = get_object_or_404(
             BackgroundJob, pk=pk, kind=BackgroundJob.Kind.IMPORT
         )
-        return JsonResponse(_import_job_payload(job))
+        return JsonResponse(
+            _import_job_payload(
+                job, _page_number(request.GET.get("item_page"))
+            )
+        )
 
 
 @login_required
@@ -193,9 +236,11 @@ def folder_import_events(request, pk):
         BackgroundJob, pk=pk, kind=BackgroundJob.Kind.IMPORT
     )
 
+    page = _page_number(request.GET.get("item_page"))
+
     def snapshot():
         job.refresh_from_db()
-        return _import_job_payload(job)
+        return _import_job_payload(job, page)
 
     return sse_response(snapshot_stream(snapshot, interval=1.0))
 

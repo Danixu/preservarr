@@ -30,8 +30,9 @@
   <section
     class="panel"
     data-import-live
-    data-events-url="{% url 'importer:events' import_job.pk %}"
-    data-status-url="{% url 'importer:status' import_job.pk %}"
+    data-events-url="{% url 'importer:events' import_job.pk %}?item_page={{ item_page }}"
+    data-status-url="{% url 'importer:status' import_job.pk %}?item_page={{ item_page }}"
+    data-job-url="?job={{ import_job.pk }}"
   >
     <div class="section-title">
       <h2>{% trans "Import progress" %}</h2>
@@ -56,7 +57,7 @@
           </tr>
         </thead>
         <tbody data-import-rows>
-          {% for item in import_job.data.items %}
+          {% for item in import_items %}
           <tr>
             <td>{{ item.file }}</td>
             <td>{{ item.game|default:"—" }}</td>
@@ -67,6 +68,15 @@
           {% endfor %}
         </tbody>
       </table>
+    </div>
+    <div class="pagination{% if item_pages <= 1 %} is-hidden{% endif %}" data-import-pagination>
+      <span data-import-page-summary>
+        {% blocktrans with page=item_page pages=item_pages count=item_count %}Page {{ page }} of {{ pages }} · {{ count }} results{% endblocktrans %}
+      </span>
+      <div class="pages">
+        <a href="?job={{ import_job.pk }}&amp;item_page={{ item_page|add:'-1' }}" data-import-prev{% if item_page <= 1 %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Previous" %}</a>
+        <a href="?job={{ import_job.pk }}&amp;item_page={{ item_page|add:'1' }}" data-import-next{% if item_page >= item_pages %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Next" %}</a>
+      </div>
     </div>
   </section>
   {% endif %}

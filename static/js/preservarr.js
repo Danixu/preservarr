@@ -1989,6 +1989,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const submit = document.querySelector("[data-import-submit]");
   const eventsUrl = root.getAttribute("data-events-url");
   const statusUrl = root.getAttribute("data-status-url");
+  const jobUrl = root.getAttribute("data-job-url") || "";
+  const pagination = root.querySelector("[data-import-pagination]");
+  const pageSummary = root.querySelector("[data-import-page-summary]");
+  const previousPage = root.querySelector("[data-import-prev]");
+  const nextPage = root.querySelector("[data-import-next]");
   const BADGES = {
     imported: "badge-success",
     skipped: "badge-warning",
@@ -2008,6 +2013,39 @@ window.PreservarrReleaseSearchView = function (root, config) {
     const td = document.createElement("td");
     td.textContent = text || "—";
     return td;
+  }
+
+  function pageUrl(page) {
+    const url = new URL(jobUrl, window.location.href);
+    url.searchParams.set("item_page", String(page));
+    return url.pathname + url.search;
+  }
+
+  function updatePagination(data) {
+    const page = Number(data.item_page || 1);
+    const pages = Number(data.item_pages || 1);
+    const total = Number(data.item_count || 0);
+    if (pagination) pagination.classList.toggle("is-hidden", pages <= 1);
+    if (pageSummary) {
+      pageSummary.textContent = window.PreservarrFormat(
+        window.PreservarrN(
+          "Page %(page)s of %(pages)s · %(count)s result",
+          "Page %(page)s of %(pages)s · %(count)s results",
+          total
+        ),
+        { page: page, pages: pages, count: total }
+      );
+    }
+    if (previousPage) {
+      previousPage.href = pageUrl(page - 1);
+      previousPage.classList.toggle("disabled", page <= 1);
+      previousPage.setAttribute("aria-disabled", page <= 1 ? "true" : "false");
+    }
+    if (nextPage) {
+      nextPage.href = pageUrl(page + 1);
+      nextPage.classList.toggle("disabled", page >= pages);
+      nextPage.setAttribute("aria-disabled", page >= pages ? "true" : "false");
+    }
   }
 
   function render(data) {
@@ -2041,6 +2079,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
       });
     }
     if (submit) submit.disabled = !data.finished;
+    updatePagination(data);
     if (data.finished && source) {
       window.PreservarrEvents.close(source);
       source = null;

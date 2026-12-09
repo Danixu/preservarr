@@ -125,3 +125,8 @@ msgstr "Sin coincidencia"
 msgid "Failed"
 msgstr "Fallido"
 
+msgid "Page %(page)s of %(pages)s · %(count)s result"
+msgid_plural "Page %(page)s of %(pages)s · %(count)s results"
+msgstr[0] "Página %(page)s de %(pages)s · %(count)s resultado"
+msgstr[1] "Página %(page)s de %(pages)s · %(count)s resultados"
+

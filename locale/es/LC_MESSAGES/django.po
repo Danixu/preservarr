@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 23:07+0000\n"
+"POT-Creation-Date: 2026-12-09 23:10+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -698,12 +698,12 @@ msgstr "Descargando"
 msgid "Completed"
 msgstr "Completado"
 
-#: apps/downloadclients/models.py:90 templates/indexers/folder_import.html:87
+#: apps/downloadclients/models.py:90 templates/indexers/folder_import.html:97
 msgid "Skipped"
 msgstr "Omitido"
 
 #: apps/downloadclients/models.py:91 apps/history/models.py:11
-#: apps/library/models.py:39 templates/indexers/folder_import.html:89
+#: apps/library/models.py:39 templates/indexers/folder_import.html:99
 msgid "Failed"
 msgstr "Fallido"
 
@@ -1025,7 +1025,7 @@ msgid "Grabbed"
 msgstr "Capturado"
 
 #: apps/history/models.py:10 templates/downloads/queue.html:53
-#: templates/indexers/folder_import.html:86
+#: templates/indexers/folder_import.html:96
 msgid "Imported"
 msgstr "Importado"
 
@@ -1090,11 +1090,11 @@ msgstr "Feed RSS"
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
 
-#: apps/indexers/views.py:127 templates/indexers/folder_import.html:24
+#: apps/indexers/views.py:139 templates/indexers/folder_import.html:24
 msgid "An import is already running."
 msgstr "Ya hay una importación en curso."
 
-#: apps/indexers/views.py:140
+#: apps/indexers/views.py:152
 msgid "Import queued. You will be notified when it finishes."
 msgstr "Importación en cola. Se te avisará al terminar."
 
@@ -1307,7 +1307,7 @@ msgstr[1] "%(counter)s resultados"
 #: templates/crud/list.html:29 templates/downloads/queue.html:55
 #: templates/games/detail.html:114 templates/games/releases.html:58
 #: templates/includes/release_search_modal.html:32
-#: templates/indexers/folder_import.html:90
+#: templates/indexers/folder_import.html:100
 msgid "Actions"
 msgstr "Acciones"
 
@@ -1327,9 +1327,11 @@ msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.co
 #: templates/downloads/queue.html:110 templates/games/platform_games.html:234
 #: templates/games/platform_games.html:236
 #: templates/games/platform_index.html:56
-#: templates/games/platform_index.html:58 templates/notifications/list.html:37
-#: templates/platforms/catalog.html:78 templates/platforms/catalog.html:79
-#: templates/platforms/list.html:66 templates/platforms/list.html:67
+#: templates/games/platform_index.html:58
+#: templates/indexers/folder_import.html:77
+#: templates/notifications/list.html:37 templates/platforms/catalog.html:78
+#: templates/platforms/catalog.html:79 templates/platforms/list.html:66
+#: templates/platforms/list.html:67
 msgid "Previous"
 msgstr "Anterior"
 
@@ -1338,9 +1340,11 @@ msgstr "Anterior"
 #: templates/downloads/queue.html:111 templates/games/platform_games.html:239
 #: templates/games/platform_games.html:241
 #: templates/games/platform_index.html:61
-#: templates/games/platform_index.html:63 templates/notifications/list.html:39
-#: templates/platforms/catalog.html:81 templates/platforms/catalog.html:82
-#: templates/platforms/list.html:69 templates/platforms/list.html:70
+#: templates/games/platform_index.html:63
+#: templates/indexers/folder_import.html:78
+#: templates/notifications/list.html:39 templates/platforms/catalog.html:81
+#: templates/platforms/catalog.html:82 templates/platforms/list.html:69
+#: templates/platforms/list.html:70
 msgid "Next"
 msgstr "Siguiente"
 
@@ -1544,8 +1548,8 @@ msgstr "Cliente"
 
 #: templates/downloads/queue.html:50 templates/games/platform_games.html:132
 #: templates/games/platform_games.html:320
-#: templates/indexers/folder_import.html:54
-#: templates/indexers/folder_import.html:85 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:55
+#: templates/indexers/folder_import.html:95 templates/platforms/detail.html:38
 #: templates/platforms/detail.html:94
 msgid "Status"
 msgstr "Estado"
@@ -1680,7 +1684,7 @@ msgstr[1] "%(counter)s archivos"
 msgid "Overview"
 msgstr "Resumen"
 
-#: templates/games/detail.html:92 templates/indexers/folder_import.html:53
+#: templates/games/detail.html:92 templates/indexers/folder_import.html:54
 msgid "Platform"
 msgstr "Plataforma"
 
@@ -1721,7 +1725,7 @@ msgstr "Archivos ROM"
 msgid "All files"
 msgstr "Todos los archivos"
 
-#: templates/games/detail.html:114 templates/indexers/folder_import.html:51
+#: templates/games/detail.html:114 templates/indexers/folder_import.html:52
 msgid "File"
 msgstr "Archivo"
 
@@ -1890,7 +1894,7 @@ msgid "Unmonitor"
 msgstr "Dejar de monitorizar"
 
 #: templates/games/platform_games.html:129
-#: templates/indexers/folder_import.html:52 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:53 templates/platforms/detail.html:38
 msgid "Game"
 msgstr "Juego"
 
@@ -2174,31 +2178,36 @@ msgstr "Busca en los indexadores activos y elige una descarga."
 msgid "Import folder"
 msgstr "Importar carpeta"
 
-#: templates/indexers/folder_import.html:37
+#: templates/indexers/folder_import.html:38
 msgid "Import progress"
 msgstr "Progreso de importación"
 
-#: templates/indexers/folder_import.html:55
+#: templates/indexers/folder_import.html:56
 msgid "Message"
 msgstr "Mensaje"
 
-#: templates/indexers/folder_import.html:77
+#: templates/indexers/folder_import.html:74
+#, python-format
+msgid "Page %(page)s of %(pages)s · %(count)s results"
+msgstr "Página %(page)s de %(pages)s · %(count)s resultados"
+
+#: templates/indexers/folder_import.html:87
 msgid "Import history"
 msgstr "Historial de importaciones"
 
-#: templates/indexers/folder_import.html:83
+#: templates/indexers/folder_import.html:93
 msgid "Started"
 msgstr "Iniciado"
 
-#: templates/indexers/folder_import.html:84 templates/platforms/detail.html:69
+#: templates/indexers/folder_import.html:94 templates/platforms/detail.html:69
 msgid "Folder"
 msgstr "Carpeta"
 
-#: templates/indexers/folder_import.html:88
+#: templates/indexers/folder_import.html:98
 msgid "Unmatched"
 msgstr "Sin coincidencia"
 
-#: templates/indexers/folder_import.html:103
+#: templates/indexers/folder_import.html:113
 msgid "View"
 msgstr "Ver"
 

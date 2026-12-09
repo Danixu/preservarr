@@ -142,6 +142,19 @@ def queue_snapshot(request) -> dict:
     page_obj = paginator.get_page(request.GET.get("page") or 1)
     items = list(page_obj.object_list)
     language = getattr(request, "preservarr_language", None)
+
+    def retry_label(item):
+        if (
+            item.status == DownloadItem.Status.FAILED
+            and item.next_retry_at
+        ):
+            text = (
+                f"Retry {item.retry_count} scheduled for "
+                f"{item.next_retry_at:%Y-%m-%d %H:%M}"
+            )
+            return translate_text(text, language)
+        return ""
+
     return {
         "version": max(
             (item.updated_at for item in items), default=None
@@ -165,6 +178,7 @@ def queue_snapshot(request) -> dict:
                     if item.error
                     else ""
                 ),
+                "retry_label": retry_label(item),
                 "retry_url": (
                     reverse("downloads:queue_retry", args=[item.pk])
                     if item.status == DownloadItem.Status.FAILED

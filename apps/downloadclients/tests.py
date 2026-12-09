@@ -212,6 +212,27 @@ class QBittorrentTests(TestCase):
             "abcdef", "Super Mario World (USA).zip"
         )
 
+    def test_add_selective_reuses_a_torrent_that_conflicts(self):
+        client = QBittorrentClient(self.client)
+        with patch.object(
+            client, "torrent_info", return_value=[]
+        ), patch.object(
+            client,
+            "add_torrent",
+            side_effect=QBittorrentError("Conflict"),
+        ), patch.object(
+            client, "select_file", return_value="Super Mario World.zip"
+        ) as select:
+            selected = client.add_torrent_selective(
+                "magnet:?xt=urn:btih:ABCDEF",
+                "Super Mario World.zip",
+            )
+
+        self.assertEqual(selected, "Super Mario World.zip")
+        select.assert_called_once_with(
+            "abcdef", "Super Mario World.zip"
+        )
+
     def test_delete_torrent_asks_qbittorrent_to_remove_files(self):
         client = QBittorrentClient(self.client)
         with patch.object(client, "_request") as request, patch.object(
@@ -513,9 +534,17 @@ class QueueFilterTests(TestCase):
         self.assertContains(response, "data-queue-bulk-delete-modal")
 
     def test_live_queue_snapshot_translates_error_messages(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
         item = DownloadItem.objects.get(title="Failed.zip")
         item.error = "no importable ROM files were found"
-        item.save(update_fields=["error"])
+        item.retry_count = 2
+        item.next_retry_at = timezone.now() + timedelta(hours=1)
+        item.save(
+            update_fields=["error", "retry_count", "next_retry_at"]
+        )
         request = RequestFactory().get("/downloads/queue/events/")
         request.preservarr_language = "es"
 
@@ -527,6 +556,7 @@ class QueueFilterTests(TestCase):
         self.assertEqual(
             row["error"], "no se encontraron archivos ROM importables"
         )
+        self.assertIn("Reintento 2 programado para", row["retry_label"])
 
 
 class DownloadSyncTests(TestCase):
@@ -851,6 +881,45 @@ class DownloadSyncTests(TestCase):
         target.write_bytes(b"rom")
         self.item.external_id = "a" * 40
         self.item.target_file = "No-Intro/Super Mario World (USA).zip"
+        self.item.save(update_fields=["external_id", "target_file"])
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": str(root),
+            }
+        ]
+        import_source.return_value = SimpleNamespace(
+            written=[self.library / target.name], errors=[], skipped=[]
+        )
+
+        sync_client(self.client)
+
+        import_source.assert_called_once_with(target, self.game)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+
+    @patch("apps.library.importing.import_source")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_shared_torrent_strips_a_duplicated_root_folder(
+        self, torrents, import_source
+    ):
+        from types import SimpleNamespace
+
+        root = self.downloads / "Minerva_Myrient"
+        target = (
+            root
+            / "No-Intro"
+            / "13 Spook Hollow Road (World).zip"
+        )
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"rom")
+        self.item.external_id = "a" * 40
+        self.item.target_file = (
+            "Minerva_Myrient/No-Intro/13 Spook Hollow Road (World).zip"
+        )
         self.item.save(update_fields=["external_id", "target_file"])
         torrents.return_value = [
             {

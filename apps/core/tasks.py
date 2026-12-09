@@ -811,14 +811,28 @@ def _prepare_torrent_item(
             else:
                 existing = torrent_client.torrent_info(torrent_hash)
                 if not existing:
-                    torrent_client.add_torrent(
-                        release.url,
-                        category=client.category,
-                        paused=True,
-                    )
-                    # Metadata is resolved asynchronously; the sync will
-                    # start the torrent, select the file and resume it.
-                    prepared = False
+                    if reuse:
+                        # Another queued item is adding this torrent. Do not
+                        # add a duplicate; the sync will select our file once
+                        # it appears in qBittorrent.
+                        prepared = False
+                    else:
+                        try:
+                            torrent_client.add_torrent(
+                                release.url,
+                                category=client.category,
+                                paused=True,
+                            )
+                        except QBittorrentError as exc:
+                            message = str(exc).casefold()
+                            if (
+                                "conflict" not in message
+                                and "409" not in message
+                            ):
+                                raise
+                        # Metadata is resolved asynchronously; the sync will
+                        # start the torrent, select the file and resume it.
+                        prepared = False
                 else:
                     selected = torrent_client.select_file_now(
                         item.external_id, filename

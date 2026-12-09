@@ -1608,3 +1608,9 @@ msgstr "Se eliminó {{ count }} elemento de la cola."
 
 msgid "Deleted {{ count }} queue items."
 msgstr "Se eliminaron {{ count }} elementos de la cola."
+
+msgid "Retry {{ count }} scheduled for {{ time }}"
+msgstr "Reintento {{ count }} programado para {{ time }}"
+
+msgid "Conflict"
+msgstr "Conflicto"

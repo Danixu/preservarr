@@ -1291,7 +1291,17 @@ window.PreservarrReleaseSearchView = function (root, config) {
     tr.appendChild(progressCell);
     tr.appendChild(cell(humanBytes(item.size_bytes), "nowrap"));
     tr.appendChild(cell(imported, "nowrap"));
-    tr.appendChild(cell(item.error || "—"));
+    const errorCell = document.createElement("td");
+    const errorText = document.createElement("div");
+    errorText.textContent = item.error || "—";
+    errorCell.appendChild(errorText);
+    if (item.retry_label) {
+      const retryText = document.createElement("div");
+      retryText.className = "cell-sub";
+      retryText.textContent = item.retry_label;
+      errorCell.appendChild(retryText);
+    }
+    tr.appendChild(errorCell);
     tr.appendChild(actions);
     return tr;
   }

@@ -184,6 +184,17 @@ def _path_for(item: DownloadItem, torrent: dict) -> Path:
     return _map_path(item.client, value) if value else Path()
 
 
+def _join_base(base: Path, value: str) -> Path:
+    """Join a torrent-relative path without duplicating its root folder."""
+    path = Path(value)
+    if path.is_absolute():
+        return path
+    parts = list(path.parts)
+    if parts and parts[0].casefold() == base.name.casefold():
+        parts = parts[1:]
+    return base.joinpath(*parts) if parts else base
+
+
 def _filesystem_index(base: Path) -> tuple[dict[str, Path], dict[str, Path]]:
     """Index the files under a shared torrent root once per sync."""
     by_name: dict[str, Path] = {}
@@ -213,7 +224,7 @@ def _source_for_item(
     base = _path_for(item, torrent)
     if not base or base.is_file() or not item.target_file:
         return base
-    candidate = base / item.target_file
+    candidate = _join_base(base, item.target_file)
     if candidate.is_file():
         return candidate
     if not base.is_dir():
@@ -381,18 +392,20 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                 except QBittorrentUnavailable:
                     pass
                 except QBittorrentError as exc:
-                    item.status = DownloadItem.Status.FAILED
-                    item.error = str(exc)[:255]
-                    item.schedule_retry(now)
-                    item.save(
-                        update_fields=[
-                            "status",
-                            "error",
-                            "retry_count",
-                            "next_retry_at",
-                            "updated_at",
-                        ]
-                    )
+                    message = str(exc).casefold()
+                    if "conflict" not in message and "409" not in message:
+                        item.status = DownloadItem.Status.FAILED
+                        item.error = str(exc)[:255]
+                        item.schedule_retry(now)
+                        item.save(
+                            update_fields=[
+                                "status",
+                                "error",
+                                "retry_count",
+                                "next_retry_at",
+                                "updated_at",
+                            ]
+                        )
                 else:
                     if item.error:
                         item.error = ""

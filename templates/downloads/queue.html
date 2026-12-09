@@ -74,7 +74,12 @@
           </td>
           <td class="nowrap">{{ item.size_bytes|human_bytes }}</td>
           <td class="nowrap">{{ item.imported_at|date:"M j, Y H:i"|default:"—" }}</td>
-          <td>{{ item.error|default:"—" }}</td>
+          <td>
+            <div>{{ item.error|default:"—" }}</div>
+            {% if item.status == 'failed' and item.next_retry_at %}
+            <div class="cell-sub">Retry {{ item.retry_count }} scheduled for {{ item.next_retry_at|date:"Y-m-d H:i" }}</div>
+            {% endif %}
+          </td>
           <td class="actions">
             <div class="table-actions">
               {% if item.status == 'failed' %}

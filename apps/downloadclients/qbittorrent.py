@@ -338,7 +338,15 @@ class QBittorrentClient:
 
         # qBittorrent needs the torrent running to fetch metadata and expose
         # the file list. We stop it again before applying file priorities.
-        self.add_torrent(torrent_url, category=category)
+        try:
+            self.add_torrent(torrent_url, category=category)
+        except QBittorrentError as exc:
+            message = str(exc).casefold()
+            if "conflict" in message or "409" in message:
+                # It was added between our check and this request. Reuse it
+                # instead of reporting a duplicate torrent as a failure.
+                return self.select_file(torrent_hash, filename)
+            raise
         deadline = time.monotonic() + timeout
         files: list[dict] = []
         while time.monotonic() < deadline:

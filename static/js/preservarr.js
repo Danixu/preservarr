@@ -113,7 +113,13 @@
     else resumeAll();
   });
 
-  window.addEventListener("pagehide", closeAllEvents);
+  window.addEventListener("pagehide", function (event) {
+    if (event.persisted) suspendAll();
+    else closeAllEvents();
+  });
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) resumeAll();
+  });
   window.addEventListener("beforeunload", closeAllEvents);
 
   // Close immediately when following an internal link. The browser will open

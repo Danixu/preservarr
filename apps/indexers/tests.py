@@ -148,6 +148,33 @@ class IndexerSearchTests(TestCase):
 
         self.assertEqual(releases, [valid])
 
+    def test_search_ignores_headerless_releases(self):
+        archive = Indexer.objects.create(
+            name="Headerless archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        release = Release(
+            indexer_id=archive.pk,
+            indexer_name=archive.name,
+            title="Super Mario World (USA).zip",
+            url="https://archive.org/download/item/game.zip",
+            filename="Super Mario World (USA).zip",
+            size=1024 * 1024,
+            source_path=(
+                "No-Intro/Nintendo - Super Nintendo Entertainment System "
+                "(Headerless)/Super Mario World (USA).zip"
+            ),
+        )
+        with patch(
+            "apps.indexers.services.search_archive_org",
+            return_value=[release],
+        ):
+            releases = search_indexer(archive, self.game)
+
+        self.assertEqual(releases, [])
+
     def test_auto_selection_prefers_matching_console_path(self):
         correct = Release(
             indexer_id=1,

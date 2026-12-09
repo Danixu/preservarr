@@ -29,9 +29,6 @@ from apps.library.services import (
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
-# Headerless dumps use a different suffix than the platform's usual ROM
-# extension. They are still valid payloads for that platform.
-HEADERLESS_EXTENSIONS = {".unh": ".nes"}
 INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
 
 
@@ -86,10 +83,7 @@ def _allowed_payload(platform, path: Path) -> bool:
     allowed = {e.lower() for e in platform.extension_list}
     if not allowed:
         allowed = {".zip", ".7z"}
-    if extension in allowed or extension in DISC_SOURCE:
-        return True
-    alias = HEADERLESS_EXTENSIONS.get(extension)
-    return alias is not None and alias in allowed
+    return extension in allowed or extension in DISC_SOURCE
 
 
 def _extract_zip(source: Path, workspace: Path, platform):

@@ -518,6 +518,14 @@ def search_rss(indexer: Indexer, game) -> list[Release]:
     return releases[:50]
 
 
+def is_headerless_release(release: Release) -> bool:
+    """Headerless dumps need headers before emulators can use them."""
+    haystack = (
+        f"{release.source_path} {release.title} {release.filename}"
+    ).casefold()
+    return "headerless" in haystack
+
+
 def search_indexer(indexer: Indexer, game) -> list[Release]:
     """Search one indexer using the provider selected for it."""
     implementation = indexer.implementation
@@ -541,7 +549,12 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
         raise IndexerError("Unsupported indexer implementation.")
 
     limit = _max_release_size(game)
-    return [release for release in releases if _size_is_plausible(release, limit)]
+    return [
+        release
+        for release in releases
+        if _size_is_plausible(release, limit)
+        and not is_headerless_release(release)
+    ]
 
 
 def search_releases(game) -> tuple[list[Release], list[str]]:
@@ -562,6 +575,7 @@ def search_releases(game) -> tuple[list[Release], list[str]]:
 __all__ = [
     "IndexerError",
     "Release",
+    "is_headerless_release",
     "search_archive_org",
     "search_indexer",
     "search_minerva",

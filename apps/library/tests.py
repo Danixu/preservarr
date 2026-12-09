@@ -724,7 +724,7 @@ class ImportFormatTests(TestCase):
                 archive.namelist(), ["Super Mario World (USA).sfc"]
             )
 
-    def test_headerless_nes_payload_is_imported(self):
+    def test_headerless_nes_payload_is_ignored(self):
         import zipfile
 
         nes = Platform.objects.create(
@@ -750,12 +750,8 @@ class ImportFormatTests(TestCase):
         ), patch("apps.library.importing.scan_root"):
             result = import_source(source, game)
 
-        target = (
-            self.library
-            / "nes"
-            / "Adventures of Lex and Grim, The (World).zip"
-        )
-        self.assertEqual(result.written, [target])
+        self.assertEqual(result.written, [])
+        self.assertEqual(result.skipped, [])
 
     def test_7z_import_uses_the_configured_format(self):
         import py7zr

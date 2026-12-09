@@ -19,6 +19,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import close_old_connections
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 STALE_JOB_HOURS = 6
 _worker_lock = threading.Lock()
-_worker_thread: threading.Thread | None = None
+_worker_threads: list[threading.Thread] = []
 _worker_wakeup = threading.Event()
 
 
@@ -397,13 +398,19 @@ def _expire_stale_jobs(platform, kind) -> None:
         )
 
 
-def _lock_path() -> Path:
-    return Path(settings.DATA_DIR) / "cover_queue.lock"
+def _worker_count() -> int:
+    return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 2)))
 
 
-def _try_queue_lock():
+def _lock_path(slot: int) -> Path:
+    return Path(settings.DATA_DIR) / f"background_worker_{slot}.lock"
+
+
+def _try_slot_lock(slot: int):
     try:
-        descriptor = os.open(_lock_path(), os.O_CREAT | os.O_RDWR, 0o644)
+        descriptor = os.open(
+            _lock_path(slot), os.O_CREAT | os.O_RDWR, 0o644
+        )
     except OSError:
         return None
     try:
@@ -414,7 +421,7 @@ def _try_queue_lock():
     return descriptor
 
 
-def _release_queue_lock(descriptor) -> None:
+def _release_slot_lock(descriptor) -> None:
     try:
         fcntl.flock(descriptor, fcntl.LOCK_UN)
     finally:
@@ -422,14 +429,16 @@ def _release_queue_lock(descriptor) -> None:
 
 
 def recover_orphaned_jobs() -> int:
-    """Requeue jobs left RUNNING by a process that no longer holds the lock.
-
-    Called only while the queue lock is held, so any RUNNING job belongs to a
-    worker that died (for example after a server restart). Requeueing lets it
-    finish instead of appearing active forever.
-    """
+    """Requeue jobs whose worker stopped sending heartbeats."""
+    timeout = max(
+        30, int(getattr(settings, "PRESERVARR_WORKER_HEARTBEAT_SECONDS", 30))
+    )
+    cutoff = timezone.now() - timedelta(seconds=timeout * 2)
     orphaned = BackgroundJob.objects.filter(
         status=BackgroundJob.Status.RUNNING
+    ).filter(
+        Q(heartbeat_at__isnull=True)
+        | Q(heartbeat_at__lt=cutoff)
     )
     count = orphaned.count()
     if count:
@@ -438,6 +447,7 @@ def recover_orphaned_jobs() -> int:
             progress_current=0,
             progress_total=0,
             started_at=None,
+            heartbeat_at=None,
             message="Resuming the interrupted task…",
         )
         logger.warning("Requeued %s interrupted background job(s)", count)
@@ -462,6 +472,7 @@ def _claim_next_job() -> int | None:
         ).update(
             status=BackgroundJob.Status.RUNNING,
             started_at=timezone.now(),
+            heartbeat_at=timezone.now(),
         )
         if updated:
             return job.pk
@@ -484,6 +495,22 @@ def _user_language(user) -> str:
     return AppSetting.get_solo().language or "en"
 
 
+def _heartbeat_loop(job_id: int, stop: threading.Event) -> None:
+    interval = max(
+        5, int(getattr(settings, "PRESERVARR_WORKER_HEARTBEAT_SECONDS", 30))
+    )
+    while not stop.wait(interval):
+        try:
+            close_old_connections()
+            BackgroundJob.objects.filter(
+                pk=job_id, status=BackgroundJob.Status.RUNNING
+            ).update(heartbeat_at=timezone.now())
+        except Exception:
+            logger.debug("Could not update heartbeat for job %s", job_id)
+        finally:
+            close_old_connections()
+
+
 def _run_job(job_id: int) -> None:
     """Dispatch a claimed job to its runner."""
     job = (
@@ -493,24 +520,40 @@ def _run_job(job_id: int) -> None:
     )
     if job is None:
         return
-    with translation.override(_user_language(job.user)):
-        if job.kind == BackgroundJob.Kind.METADATA:
-            _run_metadata_update(job_id)
-        elif job.kind == BackgroundJob.Kind.SCAN:
-            _run_library_scan(job_id)
-        elif job.kind == BackgroundJob.Kind.DOWNLOAD:
-            _run_game_download(job_id)
-        elif job.kind == BackgroundJob.Kind.SEARCH:
-            _run_indexer_search(job_id)
-        elif job.kind == BackgroundJob.Kind.AUTO_SEARCH:
-            _run_platform_auto_search(job_id)
-        else:
-            _run_cover_update(job_id)
+    stop = threading.Event()
+    heartbeat = threading.Thread(
+        target=_heartbeat_loop,
+        args=(job_id, stop),
+        name=f"preservarr-heartbeat-{job_id}",
+        daemon=True,
+    )
+    heartbeat.start()
+    try:
+        with translation.override(_user_language(job.user)):
+            if job.kind == BackgroundJob.Kind.METADATA:
+                _run_metadata_update(job_id)
+            elif job.kind == BackgroundJob.Kind.SCAN:
+                _run_library_scan(job_id)
+            elif job.kind == BackgroundJob.Kind.DOWNLOAD:
+                _run_game_download(job_id)
+            elif job.kind == BackgroundJob.Kind.SEARCH:
+                _run_indexer_search(job_id)
+            elif job.kind == BackgroundJob.Kind.AUTO_SEARCH:
+                _run_platform_auto_search(job_id)
+            else:
+                _run_cover_update(job_id)
+    finally:
+        stop.set()
+        heartbeat.join(timeout=2)
 
 
 def _queue_loop() -> None:
     while True:
-        descriptor = _try_queue_lock()
+        descriptor = None
+        for slot in range(_worker_count()):
+            descriptor = _try_slot_lock(slot)
+            if descriptor is not None:
+                break
         if descriptor is None:
             _worker_wakeup.wait(5)
             _worker_wakeup.clear()
@@ -525,7 +568,7 @@ def _queue_loop() -> None:
         except Exception:  # pragma: no cover - keep the worker alive
             logger.exception("Background queue worker failed")
         finally:
-            _release_queue_lock(descriptor)
+            _release_slot_lock(descriptor)
 
         if job_id is None:
             _worker_wakeup.wait(15)
@@ -533,17 +576,20 @@ def _queue_loop() -> None:
 
 
 def ensure_cover_worker() -> None:
-    """Start the single queue worker for this process if needed."""
-    global _worker_thread
+    """Start the configured number of queue workers for this process."""
     with _worker_lock:
-        if _worker_thread is not None and _worker_thread.is_alive():
-            return
-        _worker_thread = threading.Thread(
-            target=_queue_loop,
-            name="preservarr-cover-queue",
-            daemon=True,
-        )
-        _worker_thread.start()
+        alive = [
+            thread for thread in _worker_threads if thread.is_alive()
+        ]
+        _worker_threads[:] = alive
+        while len(_worker_threads) < _worker_count():
+            thread = threading.Thread(
+                target=_queue_loop,
+                name=f"preservarr-worker-{len(_worker_threads) + 1}",
+                daemon=True,
+            )
+            thread.start()
+            _worker_threads.append(thread)
 
 
 def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:

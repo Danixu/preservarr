@@ -182,6 +182,8 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_LIBRARY_SCAN` | `true` | Escaneo diario de la biblioteca en Docker |
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Horas entre escaneos automáticos de una carpeta |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Días de historial de escaneos visibles en la interfaz |
+| `PRESERVARR_WORKERS` | `2` | Número de tareas de fondo que pueden ejecutarse en paralelo |
+| `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Frecuencia del latido de los workers y base para recuperar tareas huérfanas |
 | `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
 | `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout en segundos para descargar un DAT |
@@ -249,9 +251,9 @@ pensada para que las peticiones web y los trabajos en segundo plano no choquen:
   evitando los interbloqueos por actualización de transacciones de lectura.
 
 Si aun así aparece el error en un servidor con mucha actividad, sube
-`PRESERVARR_SQLITE_TIMEOUT` (por ejemplo a `60`). Los trabajos de fondo ya se
-ejecutan de uno en uno gracias al bloqueo de la cola, así que este margen cubre
-la competencia normal entre esos trabajos y las peticiones web.
+`PRESERVARR_SQLITE_TIMEOUT` (por ejemplo a `60`). Los trabajos de fondo se ejecutan con un número limitado de workers en paralelo
+(`PRESERVARR_WORKERS`), así que este margen cubre la competencia normal entre
+esos trabajos y las peticiones web.
 
 ## Autenticación
 
@@ -572,8 +574,9 @@ La misma función se usa en todos los flujos:
   plataforma**, no solo la página visible: rellena las que faltan y comprueba
   las existentes, eliminando imágenes rotas o punteros de Git LFS y
   sustituyéndolos por otra variante válida cuando es posible. El trabajo se
-  encola y se ejecuta en segundo plano, de una plataforma en una, mostrando el
-  aviso **Covers queued…** o **Updating covers…** mientras está en marcha. Las
+  encola y se ejecuta en segundo plano, mostrando el aviso **Covers queued…** o
+  **Updating covers…** mientras está en marcha. Varias plataformas pueden
+  procesarse en paralelo según `PRESERVARR_WORKERS`. Las
   URLs externas de versiones anteriores se descargan y se convierten en
   archivos locales automáticamente.
 - Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
@@ -598,7 +601,7 @@ El botón de una plataforma solo modifica los juegos de esa plataforma y no
 permite encolar dos trabajos para la misma plataforma. El comando
 `update_covers` sin `--platform` sí recorre todas las plataformas gestionadas;
 usa `--platform <slug>` para limitarlo. Las tareas de varias plataformas se
-procesan en cola, nunca todas a la vez.
+procesan en cola, con hasta `PRESERVARR_WORKERS` en paralelo.
 
 Mientras hay tareas activas, la campana de notificaciones muestra una barra de
 progreso con los juegos procesados. Al terminar, la tarea crea una notificación

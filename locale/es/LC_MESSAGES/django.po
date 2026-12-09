@@ -1581,3 +1581,30 @@ msgstr "no se encontraron archivos ROM importables"
 
 msgid "Unknown download mode: {{ mode }}"
 msgstr "Modo de descarga desconocido: {{ mode }}"
+
+msgid "selected"
+msgstr "seleccionados"
+
+msgid "Delete selected"
+msgstr "Eliminar seleccionados"
+
+msgid "Delete selected queue items"
+msgstr "Eliminar elementos seleccionados de la cola"
+
+msgid "Remove the selected items from the queue?"
+msgstr "¿Eliminar los elementos seleccionados de la cola?"
+
+msgid "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted."
+msgstr "Si estos elementos están vinculados a torrents de qBittorrent, también se eliminarán los torrents y sus archivos descargados."
+
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+msgid "Select at least one queue item."
+msgstr "Selecciona al menos un elemento de la cola."
+
+msgid "Deleted {{ count }} queue item."
+msgstr "Se eliminó {{ count }} elemento de la cola."
+
+msgid "Deleted {{ count }} queue items."
+msgstr "Se eliminaron {{ count }} elementos de la cola."

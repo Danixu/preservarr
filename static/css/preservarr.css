@@ -892,6 +892,38 @@ a.icon-btn {
   background: color-mix(in srgb, var(--panel-2) 55%, transparent);
 }
 
+.data-table .select-col {
+  width: 40px;
+  padding-left: 16px;
+  padding-right: 4px;
+  text-align: center;
+}
+
+.data-table .select-col input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+
+.queue-bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.queue-bulk-bar[hidden] {
+  display: none;
+}
+
+.queue-bulk-bar button {
+  margin-left: auto;
+}
+
 .data-table .actions-col {
   width: 1%;
   text-align: right;

@@ -284,6 +284,59 @@ class DownloadQueueRetryAllView(View):
         return queue_redirect(request)
 
 
+class DownloadQueueBulkDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        ids = []
+        for value in request.POST.getlist("ids"):
+            if str(value).isdigit():
+                ids.append(int(value))
+        items = list(
+            DownloadItem.objects.select_related("client").filter(pk__in=ids)
+        )
+        if not items:
+            messages.info(request, "Select at least one queue item.")
+            return queue_redirect(request)
+
+        game_ids = {item.game_id for item in items if item.game_id}
+        deleted_hashes = set()
+        torrent_errors = 0
+        for item in items:
+            torrent_hash = (item.external_id or "").lower()
+            if not item.client_id or not re.fullmatch(
+                r"[a-f0-9]{40}", torrent_hash
+            ):
+                continue
+            key = (item.client_id, torrent_hash)
+            if key in deleted_hashes:
+                continue
+            deleted_hashes.add(key)
+            try:
+                QBittorrentClient(item.client).delete_torrent(
+                    torrent_hash, delete_files=True
+                )
+            except QBittorrentError:
+                torrent_errors += 1
+
+        count = len(items)
+        DownloadItem.objects.filter(pk__in=[item.pk for item in items]).delete()
+        if game_ids:
+            reconcile_game_statuses(game_ids)
+        messages.success(
+            request,
+            f"Deleted {count} queue item{'' if count == 1 else 's'}.",
+        )
+        if torrent_errors:
+            messages.warning(
+                request,
+                f"{torrent_errors} torrent"
+                f"{'' if torrent_errors == 1 else 's'} could not be deleted "
+                "from qBittorrent.",
+            )
+        return queue_redirect(request)
+
+
 class DownloadQueueSyncView(View):
     http_method_names = ["post"]
 

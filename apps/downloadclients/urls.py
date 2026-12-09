@@ -26,6 +26,11 @@ urlpatterns = [
         name="queue_retry_all",
     ),
     path(
+        "queue/bulk-delete/",
+        views.DownloadQueueBulkDeleteView.as_view(),
+        name="queue_bulk_delete",
+    ),
+    path(
         "queue/<int:pk>/retry/",
         views.DownloadItemRetryView.as_view(),
         name="queue_retry",

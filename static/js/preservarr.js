@@ -1034,6 +1034,64 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const deleteNext = deleteModal
     ? deleteModal.querySelector("[data-queue-delete-next]")
     : null;
+  const bulkModal = document.querySelector("[data-queue-bulk-delete-modal]");
+  const bulkForm = bulkModal
+    ? bulkModal.querySelector("[data-queue-bulk-delete-form]")
+    : null;
+  const bulkIds = bulkModal
+    ? bulkModal.querySelector("[data-queue-bulk-delete-ids]")
+    : null;
+  const bulkCount = bulkModal
+    ? bulkModal.querySelector("[data-queue-bulk-delete-count]")
+    : null;
+  const bulkNext = bulkModal
+    ? bulkModal.querySelector("[data-queue-bulk-delete-next]")
+    : null;
+  const bulkBar = root.querySelector("[data-queue-bulk-bar]");
+  const bulkCountLabel = root.querySelector("[data-queue-selected-count]");
+  const selected = new Set();
+
+  function syncSelectionUI() {
+    if (bulkBar) bulkBar.hidden = selected.size === 0;
+    if (bulkCountLabel) bulkCountLabel.textContent = String(selected.size);
+    const checkboxes = Array.from(
+      root.querySelectorAll("[data-queue-select]")
+    );
+    const selectAll = root.querySelector("[data-queue-select-all]");
+    if (selectAll) {
+      selectAll.checked =
+        checkboxes.length > 0 &&
+        checkboxes.every(function (checkbox) {
+          return checkbox.checked;
+        });
+      selectAll.indeterminate =
+        checkboxes.some(function (checkbox) {
+          return checkbox.checked;
+        }) && !selectAll.checked;
+    }
+  }
+
+  function closeBulkModal() {
+    if (bulkModal) bulkModal.hidden = true;
+  }
+
+  function openBulkModal() {
+    if (!bulkModal || !bulkForm || !bulkIds || !selected.size) return;
+    bulkIds.replaceChildren();
+    selected.forEach(function (id) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "ids";
+      input.value = id;
+      bulkIds.appendChild(input);
+    });
+    if (bulkCount) {
+      bulkCount.textContent =
+        selected.size + " " + window.PreservarrT("selected");
+    }
+    if (bulkNext) bulkNext.value = returnUrl;
+    bulkModal.hidden = false;
+  }
 
   function closeDeleteModal() {
     if (deleteModal) deleteModal.hidden = true;
@@ -1055,18 +1113,45 @@ window.PreservarrReleaseSearchView = function (root, config) {
         button.addEventListener("click", closeDeleteModal);
       }
     );
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !deleteModal.hidden) {
-        closeDeleteModal();
+  }
+
+  if (bulkModal) {
+    bulkModal.querySelectorAll("[data-queue-bulk-delete-close]").forEach(
+      function (button) {
+        button.addEventListener("click", closeBulkModal);
       }
+    );
+  }
+
+  const selectAll = root.querySelector("[data-queue-select-all]");
+  if (selectAll) {
+    selectAll.addEventListener("change", function () {
+      root.querySelectorAll("[data-queue-select]").forEach(function (box) {
+        box.checked = selectAll.checked;
+        if (selectAll.checked) selected.add(String(box.value));
+        else selected.delete(String(box.value));
+      });
+      syncSelectionUI();
     });
   }
 
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    if (deleteModal && !deleteModal.hidden) closeDeleteModal();
+    if (bulkModal && !bulkModal.hidden) closeBulkModal();
+  });
+
   document.addEventListener("click", function (event) {
-    const trigger = event.target.closest("[data-queue-delete-open]");
-    if (!trigger) return;
-    event.preventDefault();
-    openDeleteModal(trigger);
+    const deleteTrigger = event.target.closest("[data-queue-delete-open]");
+    if (deleteTrigger) {
+      event.preventDefault();
+      openDeleteModal(deleteTrigger);
+      return;
+    }
+    if (event.target.closest("[data-queue-bulk-delete-open]")) {
+      event.preventDefault();
+      openBulkModal();
+    }
   });
 
   const STATUS_BADGES = {
@@ -1100,6 +1185,20 @@ window.PreservarrReleaseSearchView = function (root, config) {
   function buildRow(item) {
     const tr = document.createElement("tr");
     tr.setAttribute("data-queue-row-id", String(item.id));
+
+    const selectCell = document.createElement("td");
+    selectCell.className = "select-col";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("data-queue-select", "");
+    checkbox.value = String(item.id);
+    checkbox.checked = selected.has(String(item.id));
+    checkbox.addEventListener("change", function () {
+      if (checkbox.checked) selected.add(String(item.id));
+      else selected.delete(String(item.id));
+      syncSelectionUI();
+    });
+    selectCell.appendChild(checkbox);
 
     const releaseCell = document.createElement("td");
     const title = document.createElement("div");
@@ -1185,6 +1284,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     actionWrap.appendChild(link);
     actions.appendChild(actionWrap);
 
+    tr.appendChild(selectCell);
     tr.appendChild(releaseCell);
     tr.appendChild(cell(item.client || ""));
     tr.appendChild(statusCell);
@@ -1239,6 +1339,14 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   function render(payload) {
     const items = payload.items || [];
+    const visibleIds = new Set(
+      items.map(function (item) {
+        return String(item.id);
+      })
+    );
+    selected.forEach(function (id) {
+      if (!visibleIds.has(id)) selected.delete(id);
+    });
     rows.replaceChildren();
     items.forEach(function (item) {
       rows.appendChild(buildRow(item));
@@ -1246,6 +1354,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (results) results.classList.toggle("is-hidden", items.length === 0);
     if (empty) empty.classList.toggle("is-hidden", items.length !== 0);
     updatePagination(payload);
+    syncSelectionUI();
   }
 
   const source = window.PreservarrEvents.create(eventsUrl);

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load preservarr %}
+{% load i18n preservarr %}
 
 {% block page_actions %}
   {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
@@ -39,10 +39,16 @@
     <span class="result-count">{{ paginator.count }} item{{ paginator.count|pluralize }}</span>
   </div>
 
+  <div class="queue-bulk-bar" data-queue-bulk-bar hidden>
+    <span><strong data-queue-selected-count>0</strong> {% trans "selected" %}</span>
+    <button class="btn btn-danger btn-sm" type="button" data-queue-bulk-delete-open>{% trans "Delete selected" %}</button>
+  </div>
+
   <div class="table-wrap {% if not object_list %}is-hidden{% endif %}" data-queue-results>
     <table class="data-table">
       <thead>
         <tr>
+          <th class="select-col"><input type="checkbox" data-queue-select-all aria-label="{% trans 'Select all' %}"></th>
           <th>Release</th>
           <th>Client</th>
           <th>Status</th>
@@ -56,6 +62,7 @@
       <tbody data-queue-rows>
         {% for item in object_list %}
         <tr data-queue-row-id="{{ item.pk }}">
+          <td class="select-col"><input type="checkbox" data-queue-select value="{{ item.pk }}" aria-label="Select {{ item.title }}"></td>
           <td><div class="cell-main">{{ item.title }}</div><div class="cell-sub">{{ item.game.title|default:"" }}</div></td>
           <td>{{ item.client.name }}</td>
           <td><span class="badge badge-{{ item.status|badge_class }}">{{ item.get_status_display }}</span></td>
@@ -125,6 +132,32 @@
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">Delete</button>
         <button class="btn btn-ghost" type="button" data-queue-delete-close>Cancel</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="modal" data-queue-bulk-delete-modal hidden>
+  <div class="modal-backdrop" data-queue-bulk-delete-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="queue-bulk-delete-title">
+    <form method="post" action="{% url 'downloads:queue_bulk_delete' %}" data-queue-bulk-delete-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" data-queue-bulk-delete-next>
+      <div data-queue-bulk-delete-ids></div>
+      <header class="modal-header">
+        <div>
+          <h2 id="queue-bulk-delete-title">{% trans "Delete selected queue items" %}</h2>
+          <p class="modal-subtitle">{% trans "Remove the selected items from the queue?" %}</p>
+          <p class="modal-subtitle"><strong data-queue-bulk-delete-count></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-queue-bulk-delete-close aria-label="{% trans 'Close' %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% trans "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>
+        <button class="btn btn-ghost" type="button" data-queue-bulk-delete-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>

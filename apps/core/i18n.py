@@ -42,6 +42,7 @@ JS_KEYS = (
     "Download",
     "Delete",
     "Retry",
+    "selected",
     "Send to qBittorrent",
     "Already in queue",
     "Working…",

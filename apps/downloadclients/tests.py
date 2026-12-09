@@ -420,6 +420,24 @@ class QueueRetryTests(TestCase):
         self.assertEqual(response.url, target)
         self.assertFalse(DownloadItem.objects.filter(pk=item.pk).exists())
 
+    def test_bulk_delete_removes_selected_items_and_keeps_filter(self):
+        first = self._item("First.zip", DownloadItem.Status.FAILED)
+        second = self._item("Second.zip", DownloadItem.Status.FAILED)
+        target = "/downloads/queue/?status=failed&page=2"
+
+        response = self.browser.post(
+            reverse("downloads:queue_bulk_delete"),
+            {"ids": [first.pk, second.pk], "next": target},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, target)
+        self.assertFalse(
+            DownloadItem.objects.filter(
+                pk__in=[first.pk, second.pk]
+            ).exists()
+        )
+
     def test_queue_actions_ignore_external_redirects(self):
         failed = self._item("Failed.zip", DownloadItem.Status.FAILED)
 
@@ -485,6 +503,14 @@ class QueueFilterTests(TestCase):
         self.assertContains(response, "data-queue-delete-modal")
         self.assertContains(response, "data-queue-delete-open")
         self.assertNotContains(response, "data-confirm=\"Delete")
+
+    def test_queue_page_has_bulk_selection_controls(self):
+        response = self.browser.get(reverse("downloads:queue"))
+
+        self.assertContains(response, "data-queue-select-all")
+        self.assertContains(response, "data-queue-select")
+        self.assertContains(response, "data-queue-bulk-bar")
+        self.assertContains(response, "data-queue-bulk-delete-modal")
 
     def test_live_queue_snapshot_translates_error_messages(self):
         item = DownloadItem.objects.get(title="Failed.zip")

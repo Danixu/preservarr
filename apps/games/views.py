@@ -127,7 +127,29 @@ class PlatformGamesView(PageMixin, ListView):
         queryset = (
             self.base_queryset()
             .select_related("platform")
-            .annotate(file_count=Count("files", distinct=True))
+            .annotate(
+                file_count=Count("files", distinct=True),
+                valid_file_count=Count(
+                    "files",
+                    filter=Q(files__validation="valid"),
+                    distinct=True,
+                ),
+                invalid_file_count=Count(
+                    "files",
+                    filter=Q(files__validation="invalid"),
+                    distinct=True,
+                ),
+                unverified_file_count=Count(
+                    "files",
+                    filter=Q(files__validation="unverified"),
+                    distinct=True,
+                ),
+                unsupported_file_count=Count(
+                    "files",
+                    filter=Q(files__validation="unsupported"),
+                    distinct=True,
+                ),
+            )
         )
         active_filter = self.get_active_filter()
 

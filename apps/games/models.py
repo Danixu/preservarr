@@ -122,6 +122,77 @@ class Game(models.Model):
             "ignored": "muted",
         }.get(self.display_status, "muted")
 
+    def _file_validation_counts(self) -> dict[str, int]:
+        """Validation totals for the game's files.
+
+        The platform table annotates these counts in the queryset.  Other
+        callers fall back to a small query so the property always works.
+        """
+        keys = ("valid", "invalid", "unverified", "unsupported")
+        counts = {
+            key: getattr(self, f"{key}_file_count", None) for key in keys
+        }
+        if all(value is not None for value in counts.values()):
+            return counts  # type: ignore[return-value]
+        counts = dict.fromkeys(keys, 0)
+        for validation in self.files.values_list("validation", flat=True):
+            if validation in counts:
+                counts[validation] += 1
+        return counts  # type: ignore[return-value]
+
+    @property
+    def verification_status(self) -> str:
+        """Aggregate validation state for the table badge."""
+        counts = self._file_validation_counts()
+        total = sum(counts.values())
+        if not total:
+            return ""
+        if counts["invalid"]:
+            return "invalid"
+        if counts["valid"] == total:
+            return "valid"
+        if counts["valid"]:
+            return "partial"
+        if counts["unsupported"] == total:
+            return "unsupported"
+        return "unverified"
+
+    @property
+    def verification_label(self) -> str:
+        return {
+            "valid": "Verified",
+            "invalid": "Invalid",
+            "partial": "Partial",
+            "unverified": "Unverified",
+            "unsupported": "Can't verify",
+        }.get(self.verification_status, "—")
+
+    @property
+    def verification_badge(self) -> str:
+        return {
+            "valid": "success",
+            "invalid": "danger",
+            "partial": "warning",
+            "unverified": "muted",
+            "unsupported": "warning",
+        }.get(self.verification_status, "muted")
+
+    @property
+    def verification_detail(self) -> str:
+        counts = self._file_validation_counts()
+        total = sum(counts.values())
+        if not total:
+            return "No files in the library."
+        parts = [f"{counts['valid']} valid"]
+        for key, label in (
+            ("invalid", "invalid"),
+            ("unverified", "unverified"),
+            ("unsupported", "can't verify"),
+        ):
+            if counts[key]:
+                parts.append(f"{counts[key]} {label}")
+        return ", ".join(parts)
+
     @property
     def primary_file(self):
         files = list(self.files.all())

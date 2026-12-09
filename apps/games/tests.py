@@ -11,6 +11,7 @@ from PIL import Image
 
 from apps.games import covers
 from apps.games.models import Game
+from apps.library.models import GameFile, RootFolder
 from apps.platforms.models import Platform
 
 
@@ -89,6 +90,51 @@ class GameViewTests(TestCase):
         response = self.client.get(reverse("games:platform", args=[self.platform.pk]))
         self.assertEqual(response.context["view_mode"], "table")
         self.assertContains(response, "data-table")
+
+    def test_platform_catalogue_table_shows_verification(self):
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="Super Mario World.sfc",
+            file_name="Super Mario World.sfc",
+            size_bytes=1024,
+            validation=GameFile.Validation.VALID,
+        )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"view": "table"},
+        )
+
+        game = response.context["object_list"][0]
+        self.assertEqual(game.verification_status, "valid")
+        self.assertContains(response, ">Verified<")
+        self.assertContains(response, 'title="1 valid"')
+
+    def test_platform_catalogue_table_marks_invalid_files(self):
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="Super Mario World.sfc",
+            file_name="Super Mario World.sfc",
+            size_bytes=1024,
+            validation=GameFile.Validation.INVALID,
+        )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"view": "table"},
+        )
+
+        game = response.context["object_list"][0]
+        self.assertEqual(game.verification_status, "invalid")
+        self.assertContains(response, ">Invalid<")
 
     def test_monitored_missing_games_are_shown_as_monitored(self):
         self.game.status = Game.Status.MISSING

@@ -91,6 +91,7 @@
         <th>Region</th>
         <th>Year</th>
         <th>Status</th>
+        <th>Verified</th>
         <th>Files</th>
       </tr>
     </thead>
@@ -114,6 +115,11 @@
         <td>{{ game.get_region_display }}</td>
         <td>{{ game.release_year|default:"—" }}</td>
         <td><span class="badge badge-{{ game.display_status_badge }}" data-game-badge>{{ game.display_status_label }}</span></td>
+        <td>
+          {% if game.verification_status %}
+          <span class="badge badge-{{ game.verification_badge }}" title="{{ game.verification_detail }}">{{ game.verification_label }}</span>
+          {% else %}—{% endif %}
+        </td>
         <td>{{ game.file_count }}</td>
       </tr>
       {% endfor %}

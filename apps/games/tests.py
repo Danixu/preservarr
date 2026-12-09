@@ -9,6 +9,7 @@ from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 from PIL import Image
 
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games import covers
 from apps.games.models import Game
 from apps.indexers.models import Indexer
@@ -323,6 +324,38 @@ class GameViewTests(TestCase):
         self.assertEqual(release.filename, "Super Mario World.sfc")
         self.assertEqual(release.size, 524288)
         self.assertEqual(user, self.user)
+
+    @patch("apps.games.views.QBittorrentClient.add_torrent")
+    def test_torrent_release_is_sent_to_qbittorrent(self, add_torrent):
+        client = DownloadClient.objects.create(
+            name="qBittorrent",
+            host="localhost",
+            port=8080,
+            category="preservarr",
+        )
+        indexer = Indexer.objects.create(
+            name="MiNERVA test",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        magnet = "magnet:?xt=urn:btih:0123456789abcdef"
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": indexer.pk,
+                "url": magnet,
+                "title": "Super Mario World (USA).zip",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        add_torrent.assert_called_once_with(magnet, category="preservarr")
+        item = DownloadItem.objects.get()
+        self.assertEqual(item.client, client)
+        self.assertEqual(item.game, self.game)
+        self.assertEqual(item.external_id, "0123456789abcdef")
 
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))

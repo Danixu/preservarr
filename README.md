@@ -24,6 +24,7 @@
 - **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
 - **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
 - **Descargas directas** desde Internet Archive y Myrient/mirrors, gestionadas por la propia aplicación: se guardan en la carpeta de la plataforma y se indexan automáticamente.
+- **MiNERVA** para torrents y **Prowlarr** para importar y reutilizar tus indexers/scrapers existentes.
 - **qBittorrent** como cliente de descarga, con prueba de conexión desde su configuración.
 - **Historial** de actividad y dashboard con estadísticas.
 - **Autenticación obligatoria** en toda la interfaz web (login/logout).
@@ -249,7 +250,15 @@ escanearla y avisa por notificación al terminar.
 - **Myrient** se soporta mediante la ruta `No-Intro`/`Redump` y el nombre del
   DAT. El servicio original cerró el 31 de marzo de 2026; si la URL devuelve su
   página de cierre, puedes apuntar el indexador a un mirror compatible.
-- Torznab, Newznab, RSS y HTML todavía no están implementados.
+- **MiNERVA** busca en su API y devuelve magnet links. Los torrents se envían a
+  qBittorrent y aparecen en **Download queue**.
+- **Prowlarr**: desde la lista de indexers, **Import from Prowlarr** lee su API
+  y crea un indexador local por cada indexer de Prowlarr. Las búsquedas se
+  delegan a Prowlarr (`/api/v1/search`) y los resultados torrent se envían a
+  qBittorrent. Así puedes reutilizar los módulos/scrapers que ya tengas en
+  Prowlarr sin reimplementarlos.
+- Torznab, Newznab, RSS y HTML directos todavía no están implementados; para
+  esos casos se usa Prowlarr como puente.
 
 En **Download clients** solo está disponible **qBittorrent**. Configura host,
 puerto, SSL, usuario, contraseña y categoría, y usa **Test connection** para

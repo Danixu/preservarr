@@ -241,6 +241,17 @@ class Command(BaseCommand):
                 "categories": [],
             },
         )
+        Indexer.objects.update_or_create(
+            name="MiNERVA",
+            defaults={
+                "protocol": "torrent",
+                "implementation": "minerva",
+                "base_url": "https://minerva-archive.org/",
+                "enabled": False,
+                "priority": 15,
+                "categories": [],
+            },
+        )
 
         ff7 = Game.objects.filter(title="Final Fantasy VII").first()
         if ff7:

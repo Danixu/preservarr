@@ -13,11 +13,14 @@ from apps.dats.models import DatFile, DatGame
 from apps.games.models import Game
 from apps.indexers.downloads import download_release
 from apps.indexers.models import Indexer
+from apps.indexers.prowlarr import import_indexers
 from apps.indexers.services import (
     IndexerError,
     Release,
     search_archive_org,
+    search_minerva,
     search_myrient,
+    search_prowlarr,
 )
 from apps.platforms.models import Platform
 
@@ -104,6 +107,101 @@ class IndexerSearchTests(TestCase):
         self.assertIn(
             "https://archive.org/download/smw-item/", releases[0].url
         )
+
+    def test_minerva_returns_matching_torrents(self):
+        minerva = Indexer.objects.create(
+            name="MiNERVA test",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        payload = [
+            {
+                "id": 1,
+                "full_path": (
+                    "./No-Intro/Nintendo - Super Nintendo Entertainment "
+                    "System/Super Mario World (USA).zip"
+                ),
+                "magnet": "magnet:?xt=urn:btih:abc123",
+            },
+            {
+                "id": 2,
+                "full_path": "./TOSEC/Other/Super Mario World 2.zip",
+                "magnet": "magnet:?xt=urn:btih:def456",
+            },
+        ]
+        with patch(
+            "apps.indexers.services._fetch_json", return_value=payload
+        ):
+            releases = search_minerva(minerva, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(releases[0].protocol, Indexer.Protocol.TORRENT)
+        self.assertEqual(releases[0].filename, "Super Mario World (USA).zip")
+        self.assertTrue(releases[0].url.startswith("magnet:"))
+
+    def test_prowlarr_search_returns_torrent_releases(self):
+        prowlarr = Indexer.objects.create(
+            name="Prowlarr · My tracker",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.PROWLARR,
+            base_url="http://prowlarr:9696",
+            api_key="secret",
+            prowlarr_indexer_id=4,
+        )
+
+        def fake_json(url, headers=None):
+            self.assertIn("indexerIds=4", url)
+            self.assertEqual(headers["X-Api-Key"], "secret")
+            return [
+                {
+                    "protocol": "torrent",
+                    "title": "Super Mario World (USA)",
+                    "magnetUrl": "magnet:?xt=urn:btih:abc",
+                    "size": 1024,
+                },
+                {
+                    "protocol": "usenet",
+                    "title": "Super Mario World NZB",
+                    "downloadUrl": "http://example/nzb",
+                },
+            ]
+
+        with patch(
+            "apps.indexers.services._fetch_json", side_effect=fake_json
+        ):
+            releases = search_prowlarr(prowlarr, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(releases[0].url, "magnet:?xt=urn:btih:abc")
+        self.assertEqual(releases[0].size, 1024)
+
+    def test_prowlarr_import_creates_and_updates_indexers(self):
+        remote = [
+            {
+                "id": 4,
+                "name": "My tracker",
+                "protocol": "torrent",
+                "priority": 10,
+                "enable": True,
+                "capabilities": {"categories": [{"id": 1000}]},
+            }
+        ]
+        with patch(
+            "apps.indexers.prowlarr._fetch_indexers", return_value=remote
+        ):
+            result = import_indexers(
+                "http://prowlarr:9696", "secret"
+            )
+
+        self.assertEqual(result["created"], 1)
+        imported = Indexer.objects.get(name="My tracker")
+        self.assertEqual(
+            imported.implementation, Indexer.Implementation.PROWLARR
+        )
+        self.assertEqual(imported.prowlarr_indexer_id, 4)
+        self.assertEqual(imported.base_url, "http://prowlarr:9696")
+        self.assertEqual(imported.categories, [1000])
 
 
 @override_settings(PRESERVARR_DOWNLOAD_TIMEOUT=5)
@@ -224,6 +322,23 @@ class IndexerViewsTests(TestCase):
 
         self.assertRedirects(response, reverse("indexers:list"))
         self.assertTrue(Indexer.objects.filter(name="Myrient").exists())
+
+    @patch("apps.indexers.views.import_indexers")
+    def test_prowlarr_import_view_calls_the_importer(self, importer):
+        importer.return_value = {"created": 2, "updated": 1, "total": 3}
+
+        response = self.client.post(
+            reverse("indexers:prowlarr_import"),
+            {
+                "base_url": "http://prowlarr:9696/",
+                "api_key": "secret",
+            },
+        )
+
+        self.assertRedirects(response, reverse("indexers:list"))
+        importer.assert_called_once_with(
+            "http://prowlarr:9696", "secret"
+        )
 
     def test_update_indexer_redirects_to_the_list(self):
         indexer = Indexer.objects.create(

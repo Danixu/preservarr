@@ -1,3 +1,4 @@
+import re
 import string
 from urllib.parse import unquote, urlsplit
 
@@ -25,6 +26,11 @@ from apps.core.tasks import (
     start_game_download,
     start_library_scan,
     start_metadata_update,
+)
+from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.qbittorrent import (
+    QBittorrentClient,
+    QBittorrentError,
 )
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
@@ -357,7 +363,7 @@ class GameReleaseSearchView(PageMixin, View):
                 "releases": releases,
                 "errors": errors,
                 "page_title": f"Releases for {game.title}",
-                "page_subtitle": f"{game.platform.name} · direct download",
+                "page_subtitle": f"{game.platform.name} · downloads",
             },
         )
 
@@ -379,7 +385,9 @@ class GameReleaseDownloadView(View):
         base = urlsplit(indexer.base_url)
         host = (parsed.hostname or "").lower()
         base_host = (base.hostname or "").lower()
-        if (
+        is_magnet = parsed.scheme == "magnet"
+        is_torrent = indexer.protocol == Indexer.Protocol.TORRENT
+        if not is_magnet and (
             parsed.scheme not in {"http", "https"}
             or not host
             or not base_host
@@ -387,21 +395,68 @@ class GameReleaseDownloadView(View):
         ):
             messages.error(request, "That download URL is not valid.")
             return redirect("games:releases", pk=game.pk)
+        if is_torrent and not is_magnet and not url:
+            messages.error(request, "That torrent URL is not valid.")
+            return redirect("games:releases", pk=game.pk)
 
         filename = unquote(parsed.path.rsplit("/", 1)[-1])
         if not filename:
-            messages.error(request, "That release has no filename.")
-            return redirect("games:releases", pk=game.pk)
+            filename = request.POST.get("title", "").strip() or "download"
         size = request.POST.get("size") or ""
         release = Release(
             indexer_id=indexer.pk,
             indexer_name=indexer.name,
-            title=filename,
+            title=request.POST.get("title", "").strip() or filename,
             url=url,
             filename=filename,
             size=int(size) if size.isdigit() else None,
             protocol=indexer.protocol,
         )
+
+        if is_torrent:
+            client = (
+                DownloadClient.objects.filter(
+                    enabled=True,
+                    implementation=DownloadClient.Implementation.QBITTORRENT,
+                )
+                .order_by("priority", "name")
+                .first()
+            )
+            if client is None:
+                messages.error(
+                    request,
+                    "Configure an enabled qBittorrent client before sending "
+                    "torrents.",
+                )
+                return redirect("games:releases", pk=game.pk)
+            try:
+                QBittorrentClient(client).add_torrent(
+                    release.url, category=client.category
+                )
+            except QBittorrentError as exc:
+                messages.error(
+                    request, f"qBittorrent rejected the torrent: {exc}"
+                )
+                return redirect("games:releases", pk=game.pk)
+
+            match = re.search(r"btih:([a-zA-Z0-9]+)", release.url)
+            DownloadItem.objects.create(
+                client=client,
+                game=game,
+                title=release.title[:255],
+                external_id=(match.group(1) if match else release.url)[:255],
+                status=DownloadItem.Status.QUEUED,
+                size_bytes=release.size or 0,
+            )
+            Game.objects.filter(pk=game.pk).update(
+                status=Game.Status.DOWNLOADING
+            )
+            messages.success(
+                request,
+                f"Torrent sent to qBittorrent for {game.title}. Keep its "
+                "save path pointed at the platform library folder.",
+            )
+            return redirect(game.get_absolute_url())
 
         job, started = start_game_download(game, release, request.user)
         if started:

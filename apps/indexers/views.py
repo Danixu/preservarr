@@ -1,18 +1,24 @@
+from django.contrib import messages
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.views import View
 
 from apps.core.mixins import (
+    PageMixin,
     PreservarrCreateView,
     PreservarrDeleteView,
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.indexers.forms import IndexerForm
+from apps.indexers.forms import IndexerForm, ProwlarrImportForm
 from apps.indexers.models import Indexer
+from apps.indexers.prowlarr import ProwlarrError, import_indexers
 
 
 class IndexerListView(SearchListView):
     model = Indexer
     nav = "indexers"
+    template_name = "indexers/list.html"
     page_title = "Indexers"
     page_subtitle = "Sources searched when a game is monitored"
     search_fields = ["name", "base_url"]
@@ -28,6 +34,37 @@ class IndexerListView(SearchListView):
         {"label": "Priority", "field": "priority", "kind": "number"},
         {"label": "Enabled", "field": "enabled", "kind": "bool"},
     ]
+
+
+class ProwlarrImportView(PageMixin, View):
+    template_name = "indexers/prowlarr_import.html"
+    nav = "indexers"
+    page_title = "Import from Prowlarr"
+    page_subtitle = "Create Preservarr indexers from your Prowlarr instance"
+
+    def get(self, request):
+        return render(
+            request, self.template_name, {"form": ProwlarrImportForm()}
+        )
+
+    def post(self, request):
+        form = ProwlarrImportForm(request.POST)
+        if form.is_valid():
+            try:
+                result = import_indexers(
+                    form.cleaned_data["base_url"],
+                    form.cleaned_data["api_key"],
+                )
+            except ProwlarrError as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(
+                    request,
+                    f"Imported {result['created']} new and updated "
+                    f"{result['updated']} Prowlarr indexers.",
+                )
+                return redirect("indexers:list")
+        return render(request, self.template_name, {"form": form})
 
 
 class IndexerCreateView(PreservarrCreateView):

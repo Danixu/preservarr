@@ -52,14 +52,23 @@
           </td>
           <td>{{ release.indexer_name }}</td>
           <td class="nowrap">{{ release.size|human_bytes }}</td>
+          {% if release.protocol == "torrent" %}
+          <td><span class="badge badge-info">Torrent</span></td>
+          {% else %}
           <td><span class="badge badge-success">Direct</span></td>
+          {% endif %}
           <td class="actions">
             <form method="post" action="{% url 'games:release_download' game.pk %}">
               {% csrf_token %}
               <input type="hidden" name="indexer_id" value="{{ release.indexer_id }}">
               <input type="hidden" name="url" value="{{ release.url }}">
+              <input type="hidden" name="title" value="{{ release.title }}">
               <input type="hidden" name="size" value="{{ release.size|default_if_none:'' }}">
+              {% if release.protocol == "torrent" %}
+              <button class="btn btn-primary btn-sm" type="submit">Send to qBittorrent</button>
+              {% else %}
               <button class="btn btn-primary btn-sm" type="submit">Download</button>
+              {% endif %}
             </form>
           </td>
         </tr>

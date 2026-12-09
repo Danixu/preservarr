@@ -13,6 +13,8 @@ class Indexer(models.Model):
     class Implementation(models.TextChoices):
         MYRIENT = "myrient", "Myrient"
         ARCHIVE_ORG = "archive_org", "Internet Archive"
+        MINERVA = "minerva", "MiNERVA (torrents)"
+        PROWLARR = "prowlarr", "Prowlarr indexer"
         TORZNAB = "torznab", "Torznab"
         NEWZNAB = "newznab", "Newznab"
         RSS = "rss", "RSS feed"
@@ -27,6 +29,11 @@ class Indexer(models.Model):
     )
     base_url = models.URLField(max_length=500, blank=True)
     api_key = models.CharField(max_length=255, blank=True)
+    prowlarr_indexer_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Remote indexer ID when imported from Prowlarr.",
+    )
     categories = models.JSONField(
         default=list,
         blank=True,

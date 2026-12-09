@@ -93,10 +93,13 @@ def _request(url: str, *, method: str = "GET") -> Request:
     )
 
 
-def _fetch_json(url: str) -> dict:
+def _fetch_json(url: str, headers: dict[str, str] | None = None):
+    request = _request(url)
+    for key, value in (headers or {}).items():
+        request.add_header(key, value)
     try:
         with urlopen(
-            _request(url), timeout=settings.PRESERVARR_INDEXER_TIMEOUT
+            request, timeout=settings.PRESERVARR_INDEXER_TIMEOUT
         ) as response:
             return json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, OSError, ValueError) as exc:
@@ -317,6 +320,100 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
     return [release for _score, release in candidates[:10]]
 
 
+def search_minerva(indexer: Indexer, game) -> list[Release]:
+    base = (indexer.base_url or "https://minerva-archive.org").rstrip("/")
+    titles = _game_titles(game)
+    query = titles[0]
+    params = [("query", query), ("offset", "0")]
+    data = _fetch_json(
+        f"{base}/v1/api/rom/search?{urlencode(params)}"
+    )
+    if not isinstance(data, list):
+        raise IndexerError("MiNERVA returned an unexpected response.")
+
+    allowed = _allowed_extensions(game)
+    releases: list[Release] = []
+    seen: set[tuple[str, str]] = set()
+    for item in data:
+        full_path = str(item.get("full_path") or "")
+        magnet = str(item.get("magnet") or "")
+        if not full_path or not magnet:
+            continue
+        filename = Path(full_path.replace("\\", "/")).name
+        extension = Path(filename).suffix.lower()
+        if extension not in allowed:
+            continue
+        if not _match_score(filename, titles):
+            continue
+        key = (filename, magnet)
+        if key in seen:
+            continue
+        seen.add(key)
+        releases.append(
+            Release(
+                indexer_id=indexer.pk,
+                indexer_name=indexer.name,
+                title=filename,
+                url=magnet,
+                filename=filename,
+                protocol=Indexer.Protocol.TORRENT,
+            )
+        )
+        if len(releases) >= 20:
+            break
+
+    if not releases:
+        raise IndexerError(
+            f"MiNERVA has no torrent matching “{game.title}”."
+        )
+    return releases
+
+
+def search_prowlarr(indexer: Indexer, game) -> list[Release]:
+    if not indexer.prowlarr_indexer_id:
+        raise IndexerError("This Prowlarr indexer has no remote ID.")
+    if not indexer.api_key:
+        raise IndexerError("The Prowlarr API key is missing.")
+    base = (indexer.base_url or "").rstrip("/")
+    params = [
+        ("query", game.title),
+        ("type", "search"),
+        ("indexerIds", str(indexer.prowlarr_indexer_id)),
+        ("limit", "50"),
+    ]
+    data = _fetch_json(
+        f"{base}/api/v1/search?{urlencode(params)}",
+        headers={"X-Api-Key": indexer.api_key},
+    )
+    if not isinstance(data, list):
+        raise IndexerError("Prowlarr returned an unexpected response.")
+
+    releases: list[Release] = []
+    for result in data:
+        if result.get("protocol") != "torrent":
+            continue
+        url = result.get("magnetUrl") or result.get("downloadUrl") or ""
+        title = result.get("title") or result.get("guid") or ""
+        if not url or not title:
+            continue
+        releases.append(
+            Release(
+                indexer_id=indexer.pk,
+                indexer_name=indexer.name,
+                title=title,
+                url=url,
+                filename=title,
+                size=_int(result.get("size")),
+                protocol=Indexer.Protocol.TORRENT,
+            )
+        )
+    if not releases:
+        raise IndexerError(
+            f"Prowlarr returned no torrent releases for “{game.title}”."
+        )
+    return releases[:25]
+
+
 def search_releases(game) -> tuple[list[Release], list[str]]:
     """Search every enabled direct indexer for ``game``."""
     releases: list[Release] = []
@@ -333,6 +430,12 @@ def search_releases(game) -> tuple[list[Release], list[str]]:
                 "archive.org" in (indexer.base_url or "").lower()
             ):
                 releases.extend(search_archive_org(indexer, game))
+            elif implementation == Indexer.Implementation.MINERVA or (
+                "minerva-archive.org" in (indexer.base_url or "").lower()
+            ):
+                releases.extend(search_minerva(indexer, game))
+            elif implementation == Indexer.Implementation.PROWLARR:
+                releases.extend(search_prowlarr(indexer, game))
             else:
                 errors.append(
                     f"{indexer.name}: unsupported indexer implementation."
@@ -348,6 +451,8 @@ __all__ = [
     "IndexerError",
     "Release",
     "search_archive_org",
+    "search_minerva",
     "search_myrient",
+    "search_prowlarr",
     "search_releases",
 ]

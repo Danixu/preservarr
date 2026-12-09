@@ -37,9 +37,9 @@ class IndexerForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["implementation"].help_text = (
-            "Internet Archive and Myrient download directly. MiNERVA returns "
-            "torrents for qBittorrent. Prowlarr indexers are imported from "
-            "the Prowlarr button on the indexer list."
+            "Internet Archive downloads directly. MiNERVA returns torrents "
+            "for qBittorrent. Prowlarr indexers are imported from the "
+            "Prowlarr button on the indexer list."
         )
         self.fields["base_url"].help_text = (
             "Provider root URL. Use https://archive.org/ for Internet Archive, "
@@ -52,10 +52,7 @@ class IndexerForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         implementation = cleaned.get("implementation")
-        if implementation in {
-            self._meta.model.Implementation.MYRIENT,
-            self._meta.model.Implementation.ARCHIVE_ORG,
-        }:
+        if implementation == self._meta.model.Implementation.ARCHIVE_ORG:
             cleaned["protocol"] = self._meta.model.Protocol.DIRECT
         elif implementation == self._meta.model.Implementation.MINERVA:
             cleaned["protocol"] = self._meta.model.Protocol.TORRENT

@@ -289,7 +289,7 @@ class GameViewTests(TestCase):
             filename="Super Mario World (USA).sfc",
             size=524288,
         )
-        search.return_value = ([release], ["Myrient: unavailable"])
+        search.return_value = ([release], ["Archive: unavailable"])
 
         response = self.client.get(
             reverse("games:releases", args=[self.game.pk])
@@ -297,7 +297,7 @@ class GameViewTests(TestCase):
 
         self.assertContains(response, "Super Mario World (USA).sfc")
         self.assertContains(response, "Internet Archive")
-        self.assertContains(response, "Myrient: unavailable")
+        self.assertContains(response, "Archive: unavailable")
         search.assert_called_once_with(self.game)
 
     @patch("apps.games.views.start_game_download")

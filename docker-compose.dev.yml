@@ -1,0 +1,15 @@
+services:
+  preservarr:
+    restart: "no"
+    command: python manage.py runserver 0.0.0.0:8787
+    ports: !override
+      - "${PRESERVARR_DEV_PORT:-8788}:8787"
+    environment:
+      DJANGO_DEBUG: "true"
+      PRESERVARR_DAT_SYNC: "false"
+      PRESERVARR_LIBRARY_SCAN: "false"
+    volumes:
+      # Live code: Django's autoreloader picks up Python changes and templates
+      # are read from disk on every request.
+      - .:/app
+      - ./data:/data

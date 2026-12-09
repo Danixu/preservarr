@@ -15,11 +15,9 @@ from apps.indexers.downloads import download_release
 from apps.indexers.models import Indexer
 from apps.indexers.prowlarr import import_indexers
 from apps.indexers.services import (
-    IndexerError,
     Release,
     search_archive_org,
     search_minerva,
-    search_myrient,
     search_prowlarr,
 )
 from apps.platforms.models import Platform
@@ -43,39 +41,6 @@ class IndexerSearchTests(TestCase):
         self.game = Game.objects.create(
             title="Super Mario World", platform=self.platform
         )
-        self.indexer = Indexer.objects.create(
-            name="Myrient",
-            protocol=Indexer.Protocol.DIRECT,
-            implementation=Indexer.Implementation.MYRIENT,
-            base_url="https://myrient.example/",
-        )
-
-    def test_myrient_uses_dat_name_and_region_variant(self):
-        def fake_head(url):
-            if "Super%20Mario%20World%20%28USA%29.zip" in url:
-                return 200, {"Content-Length": "1234"}
-            return 404, {}
-
-        with patch(
-            "apps.indexers.services._head", side_effect=fake_head
-        ) as head:
-            releases = search_myrient(self.indexer, self.game)
-
-        self.assertEqual(len(releases), 1)
-        self.assertEqual(releases[0].size, 1234)
-        self.assertIn(
-            "Nintendo%20-%20Super%20Nintendo%20Entertainment%20System",
-            releases[0].url,
-        )
-        self.assertIn("Super%20Mario%20World%20%28USA%29.zip", releases[0].url)
-        head.assert_called()
-
-    def test_myrient_reports_its_shutdown_page(self):
-        with patch(
-            "apps.indexers.services._head",
-            return_value=(200, {"Content-Type": "text/html"}),
-        ), self.assertRaisesMessage(IndexerError, "31 March 2026"):
-            search_myrient(self.indexer, self.game)
 
     def test_archive_org_matches_exact_rom_names(self):
         archive = Indexer.objects.create(
@@ -309,10 +274,10 @@ class IndexerViewsTests(TestCase):
         response = self.client.post(
             reverse("indexers:add"),
             {
-                "name": "Myrient",
+                "name": "Archive test",
                 "protocol": Indexer.Protocol.DIRECT,
-                "implementation": Indexer.Implementation.MYRIENT,
-                "base_url": "https://myrient.example/",
+                "implementation": Indexer.Implementation.ARCHIVE_ORG,
+                "base_url": "https://archive.org/",
                 "api_key": "",
                 "categories": "[]",
                 "enabled": "on",
@@ -321,7 +286,9 @@ class IndexerViewsTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("indexers:list"))
-        self.assertTrue(Indexer.objects.filter(name="Myrient").exists())
+        self.assertTrue(
+            Indexer.objects.filter(name="Archive test").exists()
+        )
 
     @patch("apps.indexers.views.import_indexers")
     def test_prowlarr_import_view_calls_the_importer(self, importer):
@@ -342,18 +309,18 @@ class IndexerViewsTests(TestCase):
 
     def test_update_indexer_redirects_to_the_list(self):
         indexer = Indexer.objects.create(
-            name="Myrient",
+            name="Archive test",
             protocol=Indexer.Protocol.DIRECT,
-            implementation=Indexer.Implementation.MYRIENT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
             base_url="https://old.example/",
         )
 
         response = self.client.post(
             reverse("indexers:edit", args=[indexer.pk]),
             {
-                "name": "Myrient",
+                "name": "Archive test",
                 "protocol": Indexer.Protocol.DIRECT,
-                "implementation": Indexer.Implementation.MYRIENT,
+                "implementation": Indexer.Implementation.ARCHIVE_ORG,
                 "base_url": "https://new.example/",
                 "api_key": "",
                 "categories": "[]",

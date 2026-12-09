@@ -1,4 +1,4 @@
-"""Search built-in direct-download indexers (Myrient and Internet Archive)."""
+"""Search built-in direct-download indexers (Internet Archive)."""
 
 from __future__ import annotations
 
@@ -174,74 +174,6 @@ def _match_score(filename: str, titles: list[str]) -> int:
     # Archive items are user uploads, so be strict: a fuzzy match can easily
     # pick a romhack or a sequel instead of the requested game.
     return 100 if stem in targets else 0
-
-
-def _myrient_directory_names(game) -> list[str]:
-    dat_file = getattr(game.platform, "dat_file", None)
-    names = []
-    if dat_file and dat_file.name:
-        names.append(dat_file.name)
-    names.append(game.platform.name)
-    candidates = []
-    for name in names:
-        for suffix in ("", " (Headered)", " (Decrypted)", " (BigEndian)"):
-            candidate = f"{name}{suffix}"
-            if candidate not in candidates:
-                candidates.append(candidate)
-    return candidates
-
-
-def search_myrient(indexer: Indexer, game) -> list[Release]:
-    dat_file = getattr(game.platform, "dat_file", None)
-    if dat_file is None or not dat_file.name:
-        raise IndexerError(
-            "This platform has no DAT, so its Myrient folder is unknown."
-        )
-    collection = (
-        "Redump" if dat_file.source == "redump" else "No-Intro"
-    )
-    base = (indexer.base_url or "https://myrient.erista.me").rstrip("/")
-    base = base.removesuffix("/files")
-
-    releases = []
-    unavailable = False
-    for directory in _myrient_directory_names(game):
-        for title in _game_titles(game):
-            filename = f"{title}.zip"
-            url = (
-                f"{base}/files/{collection}/{quote(directory)}/"
-                f"{quote(filename)}"
-            )
-            status, headers = _head(url)
-            content_type = headers.get("Content-Type", "")
-            if status == 200 and "text/html" not in content_type.lower():
-                releases.append(
-                    Release(
-                        indexer_id=indexer.pk,
-                        indexer_name=indexer.name,
-                        title=filename,
-                        url=url,
-                        filename=filename,
-                        size=_int(headers.get("Content-Length")),
-                    )
-                )
-                break
-            if status == 200 and "text/html" in content_type.lower():
-                unavailable = True
-        if releases:
-            break
-
-    if not releases:
-        if unavailable:
-            raise IndexerError(
-                "Myrient returned its shutdown page. It has been offline since "
-                "31 March 2026; point this indexer at a working mirror or use "
-                "Internet Archive."
-            )
-        raise IndexerError(
-            f"No Myrient file was found for “{game.title}” in {collection}."
-        )
-    return releases
 
 
 def _archive_queries(game) -> list[str]:
@@ -425,11 +357,7 @@ def search_releases(game) -> tuple[list[Release], list[str]]:
     for indexer in indexers:
         implementation = indexer.implementation
         try:
-            if implementation == Indexer.Implementation.MYRIENT or (
-                "myrient" in (indexer.base_url or "").lower()
-            ):
-                releases.extend(search_myrient(indexer, game))
-            elif implementation == Indexer.Implementation.ARCHIVE_ORG or (
+            if implementation == Indexer.Implementation.ARCHIVE_ORG or (
                 "archive.org" in (indexer.base_url or "").lower()
             ):
                 releases.extend(search_archive_org(indexer, game))
@@ -455,7 +383,6 @@ __all__ = [
     "Release",
     "search_archive_org",
     "search_minerva",
-    "search_myrient",
     "search_prowlarr",
     "search_releases",
 ]

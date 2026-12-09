@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: help install migrate seed superuser run test check scan sync-dats docker-build docker-up docker-down
+.PHONY: help install migrate seed superuser run test check scan sync-dats docker-build docker-up docker-down docker-dev docker-dev-down
 
 help:
 	@echo "Preservarr commands"
@@ -14,6 +14,7 @@ help:
 	@echo "  make sync-dats     Refresh DAT catalogues for managed platforms"
 	@echo "  make docker-build  Build the Docker image"
 	@echo "  make docker-up     Start the stack with Docker Compose"
+	@echo "  make docker-dev    Run the dev server with live code mounted"
 
 install:
 	python3 -m venv .venv
@@ -52,3 +53,9 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+docker-dev:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+docker-dev-down:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml down

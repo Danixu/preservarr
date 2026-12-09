@@ -220,17 +220,6 @@ class Command(BaseCommand):
             },
         )
         Indexer.objects.update_or_create(
-            name="Myrient",
-            defaults={
-                "protocol": "direct",
-                "implementation": "myrient",
-                "base_url": "https://myrient.erista.me/",
-                "enabled": False,
-                "priority": 2,
-                "categories": [],
-            },
-        )
-        Indexer.objects.update_or_create(
             name="Internet Archive",
             defaults={
                 "protocol": "direct",

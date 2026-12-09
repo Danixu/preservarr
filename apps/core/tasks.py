@@ -704,13 +704,15 @@ def _run_game_download(job_id: int) -> None:
         tracker.stop()
 
         result = import_source(path, game)
-        if not result.written:
+        if not result.written and not result.skipped:
             detail = "; ".join(result.errors) or "no importable ROM files found"
             raise RuntimeError(detail)
         if not result.errors:
             path.unlink(missing_ok=True)
 
-        imported_names = ", ".join(p.name for p in result.written[:5])
+        imported_names = ", ".join(
+            p.name for p in (result.written or result.skipped)[:5]
+        )
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
             f"Downloaded and imported {imported_names} into "

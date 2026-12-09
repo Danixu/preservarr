@@ -20,6 +20,7 @@ from apps.indexers.services import (
     search_archive_org,
     search_minerva,
     search_prowlarr,
+    search_releases,
 )
 from apps.platforms.models import Platform
 
@@ -129,6 +130,25 @@ class IndexerSearchTests(TestCase):
             releases = search_minerva(minerva, self.game)
 
         self.assertEqual(len(releases), 1)
+
+    def test_minerva_host_is_not_confused_with_archive_org(self):
+        Indexer.objects.create(
+            name="MiNERVA routing",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+
+        with patch(
+            "apps.indexers.services._fetch_json", return_value=[]
+        ) as fetch:
+            _releases, errors = search_releases(self.game)
+
+        urls = [str(call.args[0]) for call in fetch.call_args_list]
+        self.assertTrue(urls)
+        self.assertTrue(all("/v1/api/rom/search" in url for url in urls))
+        self.assertFalse(any("advancedsearch" in url for url in urls))
+        self.assertTrue(any("MiNERVA" in error for error in errors))
 
     def test_prowlarr_search_returns_torrent_releases(self):
         prowlarr = Indexer.objects.create(

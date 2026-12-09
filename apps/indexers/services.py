@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -128,6 +128,13 @@ def _int(value) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _host(url: str) -> str:
+    try:
+        return (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
 
 
 def _allowed_extensions(game) -> set[str]:
@@ -379,13 +386,15 @@ def search_releases(game) -> tuple[list[Release], list[str]]:
     indexers = Indexer.objects.filter(enabled=True).order_by("priority", "name")
     for indexer in indexers:
         implementation = indexer.implementation
+        host = _host(indexer.base_url or "")
         try:
             if implementation == Indexer.Implementation.ARCHIVE_ORG or (
-                "archive.org" in (indexer.base_url or "").lower()
+                host == "archive.org" or host.endswith(".archive.org")
             ):
                 releases.extend(search_archive_org(indexer, game))
             elif implementation == Indexer.Implementation.MINERVA or (
-                "minerva-archive.org" in (indexer.base_url or "").lower()
+                host == "minerva-archive.org"
+                or host.endswith(".minerva-archive.org")
             ):
                 releases.extend(search_minerva(indexer, game))
             elif implementation == Indexer.Implementation.PROWLARR:

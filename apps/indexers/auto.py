@@ -166,8 +166,21 @@ def verify_release(game, release: Release) -> ReleaseDecision:
     return ReleaseDecision("direct")
 
 
-def queue_release_download(game, release: Release, user):
-    """Queue a release after the common verification step."""
+def queue_release_download(
+    game,
+    release: Release,
+    user,
+    *,
+    defer_torrents: bool = False,
+    defer_directs: bool = False,
+):
+    """Queue a release after the common verification step.
+
+    When ``defer_torrents`` is true a torrent only creates its queue item and
+    the returned object is that item. The caller can batch multiple items into
+    a single preparation job instead of creating one job per game. Likewise,
+    ``defer_directs`` leaves direct releases for a shared batch job.
+    """
     from apps.core.tasks import start_game_download, start_torrent_download
 
     decision = verify_release(game, release)
@@ -180,17 +193,23 @@ def queue_release_download(game, release: Release, user):
     if decision.status == "direct_running":
         return decision.active_job, "direct_running"
     if decision.status == "direct":
+        if defer_directs:
+            return None, "direct"
         job, _started = start_game_download(game, release, user)
         return job, "direct"
 
-    job, _item = start_torrent_download(
+    job, item = start_torrent_download(
         game,
         release,
         decision.client,
         user,
         reuse=decision.reuse,
+        defer=defer_torrents,
     )
-    return job, "torrent_reuse" if decision.reuse else "torrent_new"
+    return (
+        item if defer_torrents else job,
+        "torrent_reuse" if decision.reuse else "torrent_new",
+    )
 
 
 def grab_release(game, release: Release, user):

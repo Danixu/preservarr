@@ -113,6 +113,29 @@ class GameViewTests(TestCase):
         self.assertIn(b"event: snapshot", payload)
         self.assertIn(str(self.game.pk).encode(), payload)
         self.assertIn(b"status_badge", payload)
+        self.assertIn(b'"counts"', payload)
+        self.assertIn(b'"owned"', payload)
+
+    def test_platform_index_events_stream_library_counts(self):
+        response = self.client.get(
+            reverse("games:platform_index_events"),
+            {"ids": f"{self.platform.pk}"},
+        )
+
+        self.assertEqual(response["Content-Type"], "text/event-stream")
+        iterator = iter(response.streaming_content)
+        payload = b""
+        try:
+            for _chunk in range(2):
+                payload += next(iterator)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close:
+                close()
+        self.assertIn(b"event: snapshot", payload)
+        self.assertIn(str(self.platform.pk).encode(), payload)
+        self.assertIn(b"owned_count", payload)
+        self.assertIn(b"downloading_count", payload)
 
     def test_platform_table_has_live_updates_and_busy_forms(self):
         response = self.client.get(

@@ -5,8 +5,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import close_old_connections
 from django.db.models import Count, Q
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views import View
 
 from apps.core.mixins import (
@@ -114,6 +115,9 @@ def queue_queryset(request):
             | Q(game__title__icontains=query)
             | Q(client__name__icontains=query)
         )
+    status = request.GET.get("status", "").strip()
+    if status in DownloadItem.Status.values:
+        queryset = queryset.filter(status=status)
     return queryset
 
 
@@ -142,6 +146,11 @@ def queue_snapshot(request) -> dict:
                 "size_bytes": item.size_bytes,
                 "imported_at": item.imported_at,
                 "error": item.error,
+                "retry_url": (
+                    reverse("downloads:queue_retry", args=[item.pk])
+                    if item.status == DownloadItem.Status.FAILED
+                    else ""
+                ),
                 "delete_url": reverse(
                     "downloads:queue_delete", args=[item.pk]
                 ),
@@ -166,8 +175,6 @@ class DownloadQueueListView(SearchListView):
     page_subtitle = "Active and recent downloads"
     search_fields = ["title", "game__title", "client__name"]
     select_related = ["client", "game"]
-    add_url_name = "downloads:queue_add"
-    add_label = "Add item"
     delete_url_name = "downloads:queue_delete"
     empty_message = "The download queue is empty."
     columns = [
@@ -180,12 +187,91 @@ class DownloadQueueListView(SearchListView):
         {"label": "Error", "field": "error"},
     ]
 
+    def get_queryset(self):
+        return queue_queryset(self.request)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["failed_count"] = DownloadItem.objects.filter(
+            status=DownloadItem.Status.FAILED
+        ).count()
+        context["status_filter"] = self.request.GET.get("status", "").strip()
+        context["status_choices"] = DownloadItem.Status.choices
+        return context
+
+
+class DownloadItemRetryView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        from apps.games.models import Game
+
+        item = get_object_or_404(DownloadItem, pk=pk)
+        if item.status != DownloadItem.Status.FAILED:
+            messages.info(request, "Only failed downloads can be retried.")
+            return redirect("downloads:queue")
+
+        DownloadItem.objects.filter(pk=item.pk).update(
+            status=DownloadItem.Status.QUEUED,
+            error="",
+            progress=0,
+            imported_at=None,
+            retry_count=0,
+            next_retry_at=None,
+            updated_at=timezone.now(),
+        )
+        if item.game_id:
+            Game.objects.filter(pk=item.game_id).update(
+                status=Game.Status.DOWNLOADING
+            )
+        messages.success(request, f"Retrying {item.title}.")
+        return redirect("downloads:queue")
+
+
+class DownloadQueueRetryAllView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.games.models import Game
+
+        failed = DownloadItem.objects.filter(
+            status=DownloadItem.Status.FAILED
+        )
+        count = failed.count()
+        if not count:
+            messages.info(request, "There are no failed downloads to retry.")
+            return redirect("downloads:queue")
+
+        game_ids = list(
+            failed.exclude(game_id=None).values_list("game_id", flat=True)
+        )
+        failed.update(
+            status=DownloadItem.Status.QUEUED,
+            error="",
+            progress=0,
+            imported_at=None,
+            retry_count=0,
+            next_retry_at=None,
+            updated_at=timezone.now(),
+        )
+        if game_ids:
+            Game.objects.filter(pk__in=game_ids).update(
+                status=Game.Status.DOWNLOADING
+            )
+        messages.success(
+            request,
+            f"Retrying {count} failed download{'' if count == 1 else 's'}.",
+        )
+        return redirect("downloads:queue")
+
 
 class DownloadQueueSyncView(View):
     http_method_names = ["post"]
 
     def post(self, request):
-        result = sync_all()
+        # A manual refresh bypasses the cache so the user can reconcile the
+        # queue immediately; the periodic sync keeps using the cached listing.
+        result = sync_all(force=True)
         if result.get("errors"):
             messages.warning(
                 request,

@@ -4,7 +4,9 @@ All runtime configuration is read from environment variables so the
 application can be deployed with Docker without editing files.
 """
 
+import hashlib
 import os
+import tempfile
 from pathlib import Path
 
 from preservarr import __version__
@@ -53,6 +55,20 @@ SCREENSCRAPER_SOFTNAME = os.environ.get(
 )
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "20"))
+PRESERVARR_QBITTORRENT_TIMEOUT = int(
+    os.environ.get("PRESERVARR_QBITTORRENT_TIMEOUT", "20")
+)
+# The queue is refreshed from qBittorrent through a small local snapshot
+# cache. Keep it short so progress stays fresh, but long enough to avoid
+# querying qBittorrent from several workers at once.
+PRESERVARR_QBITTORRENT_CACHE_SECONDS = int(
+    os.environ.get("PRESERVARR_QBITTORRENT_CACHE_SECONDS", "10")
+)
+# Maximum time a platform batch waits for magnet metadata before leaving the
+# remaining items to the periodic download sync.
+PRESERVARR_QBITTORRENT_METADATA_TIMEOUT = int(
+    os.environ.get("PRESERVARR_QBITTORRENT_METADATA_TIMEOUT", "120")
+)
 PRESERVARR_DOWNLOAD_TIMEOUT = int(
     os.environ.get("PRESERVARR_DOWNLOAD_TIMEOUT", "1800")
 )
@@ -145,6 +161,24 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "preservarr.wsgi.application"
 ASGI_APPLICATION = "preservarr.asgi.application"
+
+# --- Cache --------------------------------------------------------------
+# Shared by the web workers and the sync_downloads command so the torrent
+# snapshot survives between processes. The default lives in the system temp
+# folder because the mounted data directory may be read-only for the local
+# user in development (Docker writes it as root).
+_CACHE_DIR = os.environ.get("PRESERVARR_CACHE_DIR")
+if not _CACHE_DIR:
+    _data_tag = hashlib.sha1(str(DATA_DIR).encode()).hexdigest()[:12]
+    _CACHE_DIR = str(
+        Path(tempfile.gettempdir()) / f"preservarr-cache-{_data_tag}"
+    )
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": _CACHE_DIR,
+    }
+}
 
 # --- Database -----------------------------------------------------------
 DATA_DIR.mkdir(parents=True, exist_ok=True)

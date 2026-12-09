@@ -148,6 +148,27 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertEqual(settings_obj.theme, "light")
         self.assertTrue(settings_obj.rename_files)
 
+    @patch(
+        "apps.games.metadata.test_metadata_provider",
+        return_value="Connected to RomM (2 platforms).",
+    )
+    def test_settings_can_test_the_metadata_provider(self, test_provider):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "_test_metadata": "1",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        test_provider.assert_called_once()
+
     def test_singleton_is_always_pk_one(self):
         first = AppSetting.get_solo()
         second = AppSetting.get_solo()
@@ -247,6 +268,137 @@ class BackgroundJobRecoveryTests(TestCase):
         self.assertEqual(job.progress_total, 0)
         self.assertIsNone(job.started_at)
         self.assertIn("Resuming", job.message)
+
+
+class TorrentBatchTests(TestCase):
+    def setUp(self):
+        from apps.downloadclients.models import DownloadClient, DownloadItem
+        from apps.games.models import Game
+        from apps.platforms.models import Platform
+
+        self.user = get_user_model().objects.create_user(
+            username="batch-user", password="secret"
+        )
+        self.platform = Platform.objects.create(name="Batch SNES")
+        self.client_obj = DownloadClient.objects.create(
+            name="Batch qBittorrent", host="localhost", port=8080
+        )
+        self.games = []
+        self.items = []
+        for index in range(2):
+            game = Game.objects.create(
+                title=f"Batch Game {index}", platform=self.platform
+            )
+            self.games.append(game)
+            self.items.append(
+                DownloadItem.objects.create(
+                    client=self.client_obj,
+                    game=game,
+                    title=f"Batch Game {index}.zip",
+                    external_id=f"{index}" * 40,
+                    prepared=False,
+                )
+            )
+
+    @patch("apps.core.tasks._prepare_torrent_item")
+    def test_batch_preparation_uses_one_job_and_one_notification(self, prepare):
+        from apps.core.models import BackgroundJob, Notification
+        from apps.core.tasks import _run_torrent_batch
+
+        entries = [
+            {
+                "item_id": item.pk,
+                "release": {
+                    "indexer_id": 1,
+                    "indexer_name": "Test",
+                    "title": item.title,
+                    "url": f"magnet:?xt=urn:btih:{item.external_id}",
+                    "filename": item.title,
+                },
+                "reuse": False,
+            }
+            for item in self.items
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DOWNLOAD,
+            platform=self.platform,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"mode": "torrent_batch", "items": entries},
+        )
+
+        _run_torrent_batch(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(
+            job.data["counts"],
+            {"queued": 2, "downloaded": 0, "pending": 0, "failed": 0},
+        )
+        self.assertEqual(prepare.call_count, 2)
+        self.assertEqual(
+            Notification.objects.filter(user=self.user).count(), 1
+        )
+
+    @patch("apps.core.tasks._download_direct_item")
+    def test_direct_downloads_are_processed_in_the_same_batch(self, download):
+        from apps.core.models import BackgroundJob, Notification
+        from apps.core.tasks import _run_download_batch
+
+        entries = [
+            {
+                "mode": "direct",
+                "game_id": game.pk,
+                "release": {
+                    "indexer_id": 1,
+                    "indexer_name": "Test",
+                    "title": f"{game.title}.zip",
+                    "url": f"https://example.test/{game.pk}.zip",
+                    "filename": f"{game.title}.zip",
+                },
+            }
+            for game in self.games
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DOWNLOAD,
+            platform=self.platform,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"mode": "download_batch", "items": entries},
+        )
+
+        _run_download_batch(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.data["counts"]["downloaded"], 2)
+        self.assertEqual(download.call_count, 2)
+        self.assertEqual(
+            Notification.objects.filter(user=self.user).count(), 1
+        )
+
+    def test_active_downloads_are_grouped_by_platform(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import active_job_groups
+
+        for index, game in enumerate(self.games):
+            BackgroundJob.objects.create(
+                kind=BackgroundJob.Kind.DOWNLOAD,
+                platform=self.platform,
+                user=self.user,
+                status=BackgroundJob.Status.RUNNING,
+                message=game.title,
+                progress_current=index + 1,
+                progress_total=4,
+            )
+
+        groups = active_job_groups()
+
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0].label, "Game download: Batch SNES")
+        self.assertEqual(groups[0].progress_current, 3)
+        self.assertEqual(groups[0].progress_total, 8)
+        self.assertEqual(groups[0].percent, 38)
 
 
 class NotificationTests(AuthenticatedTestCase):

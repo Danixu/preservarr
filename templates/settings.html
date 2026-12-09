@@ -57,9 +57,10 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">Demo mode</span>{% endif %}</h3>
+        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">Demo mode</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% endif %}</h3>
         <p>
-          Text metadata comes from <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>.
+          Text metadata comes from <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>
+          or from your <a href="https://romm.app/" target="_blank" rel="noopener">RomM</a> instance.
           Preservarr stores one language at a time; changing it queues a refresh for every managed platform.
           Games without a translation fall back to English or to the only text available.
         </p>
@@ -67,6 +68,19 @@
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.metadata_provider %}
         {% include "crud/_field.html" with field=form.metadata_language %}
+      </div>
+
+      <div class="settings-subsection" data-romm-config>
+        <h4>RomM server <span class="badge badge-muted">optional</span></h4>
+        <p>
+          Reuse the metadata already collected by RomM. Preservarr only needs
+          the base URL and an API key with read access to platforms and ROMs.
+        </p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.romm_url %}
+          {% include "crud/_field.html" with field=form.romm_api_key %}
+          {% include "crud/_field.html" with field=form.romm_ignore_ssl %}
+        </div>
       </div>
 
       <div class="settings-subsection" data-screen-scraper-config>
@@ -94,6 +108,13 @@
           {% include "crud/_field.html" with field=form.screenscraper_devpassword %}
         </div>
       </details>
+
+      <div class="metadata-test">
+        <button class="btn btn-ghost" type="submit" name="_test_metadata" value="1">
+          Test metadata API
+        </button>
+        <span class="muted">Saves the settings and tests the selected provider.</span>
+      </div>
     </section>
 
     <div class="form-actions">

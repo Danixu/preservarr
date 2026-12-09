@@ -75,6 +75,22 @@ class QBittorrentTests(TestCase):
             "http://localhost:8080/api/v2/app/version",
         )
 
+    def test_api_key_skips_login_and_uses_a_bearer_header(self):
+        self.client.api_key = "qbt_test_key"
+        self.client.save(update_fields=["api_key"])
+        opener = FakeOpener([b"v5.3.0"])
+
+        version = QBittorrentClient(
+            self.client, opener=opener
+        ).test_connection()
+
+        self.assertEqual(version, "v5.3.0")
+        self.assertEqual(len(opener.requests), 1)
+        self.assertEqual(
+            opener.requests[0].get_header("Authorization"),
+            "Bearer qbt_test_key",
+        )
+
     def test_empty_login_response_is_success_for_newer_qbittorrent(self):
         opener = FakeOpener([b"", b"v5.1.0"])
         version = QBittorrentClient(self.client, opener=opener).test_connection()
@@ -96,6 +112,28 @@ class QBittorrentTests(TestCase):
             "category=preservarr",
             opener.requests[1].data.decode(),
         )
+
+    def test_login_is_reused_for_each_client_instance(self):
+        opener = FakeOpener([b"Ok.", b"[]", b"[]"])
+        client = QBittorrentClient(self.client, opener=opener)
+
+        client.torrents()
+        client.torrents()
+
+        self.assertEqual(len(opener.requests), 3)
+        self.assertTrue(
+            opener.requests[0].full_url.endswith("/api/v2/auth/login")
+        )
+
+    def test_torrents_can_request_only_specific_hashes(self):
+        opener = FakeOpener([b"Ok.", b"[]"])
+        client = QBittorrentClient(self.client, opener=opener)
+
+        client.torrents(hashes=["a" * 40, "b" * 40])
+
+        self.assertIn("hashes=", opener.requests[1].full_url)
+        self.assertIn("a" * 40, opener.requests[1].full_url)
+        self.assertIn("b" * 40, opener.requests[1].full_url)
 
     def test_selective_torrent_enables_only_the_requested_file(self):
         files = [
@@ -139,6 +177,22 @@ class QBittorrentTests(TestCase):
             client.select_file("abcdef", "Super Mario World (Europe).zip")
 
         priorities.assert_called_once_with("abcdef", [1], 1)
+        start.assert_called_once_with("abcdef")
+
+    def test_select_file_now_matches_the_stem_when_the_extension_differs(self):
+        files = [{"index": 0, "name": "roms/Super Mario World (USA).nes"}]
+        client = QBittorrentClient(self.client)
+        with patch.object(
+            client, "torrent_files", return_value=files
+        ), patch.object(client, "set_file_priorities") as priorities, patch.object(
+            client, "start"
+        ) as start:
+            selected = client.select_file_now(
+                "abcdef", "Super Mario World (USA).zip"
+            )
+
+        self.assertEqual(selected, "roms/Super Mario World (USA).nes")
+        priorities.assert_called_once_with("abcdef", [0], 1)
         start.assert_called_once_with("abcdef")
 
     def test_add_selective_reuses_an_existing_torrent(self):
@@ -202,6 +256,45 @@ class QBittorrentTests(TestCase):
         connection.assert_called_once()
 
 
+class DownloadClientPathMappingTests(TestCase):
+    def _form(self, **overrides):
+        from apps.downloadclients.forms import DownloadClientForm
+
+        data = {
+            "name": "qBittorrent",
+            "host": "localhost",
+            "port": "8080",
+            "username": "admin",
+            "password": "secret",
+            "api_key": "",
+            "category": "preservarr",
+            "remote_path": "/downloads",
+            "local_path": "/data/downloads",
+            "priority": "1",
+        }
+        data.update(overrides)
+        return DownloadClientForm(data=data)
+
+    def test_mapping_requires_both_paths(self):
+        form = self._form(local_path="")
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("__all__", form.errors)
+
+    def test_mapping_can_be_left_empty(self):
+        form = self._form(remote_path="", local_path="")
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_mapping_paths_are_saved(self):
+        form = self._form()
+
+        self.assertTrue(form.is_valid(), form.errors)
+        client = form.save()
+        self.assertEqual(client.remote_path, "/downloads")
+        self.assertEqual(client.local_path, "/data/downloads")
+
+
 class QueueDeleteTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -229,6 +322,125 @@ class QueueDeleteTests(TestCase):
             DownloadItem.objects.filter(pk=self.item.pk).exists()
         )
         delete_torrent.assert_called_once_with("a" * 40, delete_files=True)
+
+
+class QueueRetryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="retry-user", password="secret"
+        )
+        self.browser = Client()
+        self.browser.force_login(self.user)
+        self.client_obj = DownloadClient.objects.create(
+            name="Retry qBittorrent", host="localhost", port=8080
+        )
+
+    def _item(self, title, status):
+        return DownloadItem.objects.create(
+            client=self.client_obj,
+            title=title,
+            status=status,
+            error="old error" if status == DownloadItem.Status.FAILED else "",
+            progress=90,
+        )
+
+    def test_retry_one_resets_only_that_failed_item(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        failed = self._item("Failed.zip", DownloadItem.Status.FAILED)
+        failed.retry_count = 2
+        failed.next_retry_at = timezone.now() + timedelta(hours=1)
+        failed.save(update_fields=["retry_count", "next_retry_at"])
+        other = self._item("Working.zip", DownloadItem.Status.DOWNLOADING)
+
+        response = self.browser.post(
+            reverse("downloads:queue_retry", args=[failed.pk])
+        )
+
+        self.assertRedirects(response, reverse("downloads:queue"))
+        failed.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(failed.status, DownloadItem.Status.QUEUED)
+        self.assertEqual(failed.error, "")
+        self.assertEqual(failed.progress, 0)
+        self.assertEqual(failed.retry_count, 0)
+        self.assertIsNone(failed.next_retry_at)
+        self.assertEqual(other.status, DownloadItem.Status.DOWNLOADING)
+
+    def test_retry_all_only_resets_failed_items(self):
+        failed = self._item("Failed.zip", DownloadItem.Status.FAILED)
+        completed = self._item("Done.zip", DownloadItem.Status.COMPLETED)
+
+        response = self.browser.post(reverse("downloads:queue_retry_all"))
+
+        self.assertRedirects(response, reverse("downloads:queue"))
+        failed.refresh_from_db()
+        completed.refresh_from_db()
+        self.assertEqual(failed.status, DownloadItem.Status.QUEUED)
+        self.assertEqual(failed.error, "")
+        self.assertEqual(completed.status, DownloadItem.Status.COMPLETED)
+
+    def test_retry_one_rejects_a_non_failed_item(self):
+        item = self._item("Working.zip", DownloadItem.Status.DOWNLOADING)
+
+        response = self.browser.post(
+            reverse("downloads:queue_retry", args=[item.pk])
+        )
+
+        self.assertRedirects(response, reverse("downloads:queue"))
+        item.refresh_from_db()
+        self.assertEqual(item.status, DownloadItem.Status.DOWNLOADING)
+
+
+class QueueFilterTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="filter-user", password="secret"
+        )
+        self.browser = Client()
+        self.browser.force_login(self.user)
+        client = DownloadClient.objects.create(
+            name="Filter qBittorrent", host="localhost", port=8080
+        )
+        DownloadItem.objects.create(
+            client=client,
+            title="Failed.zip",
+            status=DownloadItem.Status.FAILED,
+        )
+        DownloadItem.objects.create(
+            client=client,
+            title="Downloading.zip",
+            status=DownloadItem.Status.DOWNLOADING,
+        )
+
+    def test_queue_can_be_filtered_by_status(self):
+        response = self.browser.get(
+            reverse("downloads:queue"), {"status": "failed"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item.title for item in response.context["object_list"]],
+            ["Failed.zip"],
+        )
+        self.assertEqual(response.context["status_filter"], "failed")
+
+    def test_live_snapshot_respects_the_status_filter(self):
+        request = RequestFactory().get(
+            "/downloads/queue/events/", {"status": "failed"}
+        )
+
+        snapshot = queue_snapshot(request)
+
+        self.assertEqual(snapshot["count"], 1)
+        self.assertEqual(snapshot["items"][0]["title"], "Failed.zip")
+
+    def test_queue_no_longer_offers_manual_add(self):
+        response = self.browser.get(reverse("downloads:queue"))
+
+        self.assertNotContains(response, reverse("downloads:queue_add"))
 
 
 class DownloadSyncTests(TestCase):
@@ -283,6 +495,102 @@ class DownloadSyncTests(TestCase):
             self.item.content_path,
             str(self.downloads / "Super Mario World (USA).zip"),
         )
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_sync_requests_only_tracked_hashes_and_reuses_the_cache(
+        self, torrents
+    ):
+        self.item.external_id = "a" * 40
+        self.item.save(update_fields=["external_id"])
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "downloading",
+                "progress": 0.1,
+                "size": 3,
+            }
+        ]
+
+        sync_client(self.client)
+        torrents.assert_called_once_with(hashes=["a" * 40])
+
+        # A second poll inside the cache window does not touch qBittorrent.
+        torrents.reset_mock()
+        sync_client(self.client)
+        torrents.assert_not_called()
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_failed_item_with_future_retry_is_skipped(self, torrents):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self.item.status = DownloadItem.Status.FAILED
+        self.item.next_retry_at = timezone.now() + timedelta(hours=1)
+        self.item.retry_count = 1
+        self.item.save(
+            update_fields=["status", "next_retry_at", "retry_count"]
+        )
+
+        torrents.return_value = []
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertIsNotNone(self.item.next_retry_at)
+        self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_failed_item_due_for_retry_is_processed(self, torrents):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self.item.status = DownloadItem.Status.FAILED
+        self.item.next_retry_at = timezone.now() - timedelta(minutes=1)
+        self.item.retry_count = 1
+        self.item.save(
+            update_fields=["status", "next_retry_at", "retry_count"]
+        )
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "downloading",
+                "progress": 0.25,
+                "size": 3,
+            }
+        ]
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.DOWNLOADING)
+        self.assertEqual(self.item.progress, 25)
+
+    @patch("apps.library.importing.import_source")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_import_failure_schedules_an_automatic_retry(
+        self, torrents, import_source
+    ):
+        (self.downloads / "file.zip").write_bytes(b"x")
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+        import_source.side_effect = ValueError("File is not a zip file")
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertEqual(self.item.retry_count, 1)
+        self.assertIsNotNone(self.item.next_retry_at)
 
     def test_reconcile_clears_stuck_downloading_game(self):
         from apps.downloadclients.sync import reconcile_game_statuses
@@ -347,6 +655,26 @@ class DownloadSyncTests(TestCase):
 
         self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
 
+    @patch("apps.downloadclients.sync.QBittorrentClient.add_torrent")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_missing_pending_torrent_is_readded_instead_of_failed(
+        self, torrents, add_torrent
+    ):
+        self.item.external_id = "a" * 40
+        self.item.release_url = f"magnet:?xt=urn:btih:{'a' * 40}"
+        self.item.prepared = False
+        self.item.save(
+            update_fields=["external_id", "release_url", "prepared"]
+        )
+        torrents.return_value = []
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.QUEUED)
+        self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
+        add_torrent.assert_called_once()
+
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_unprepared_item_is_not_imported_or_purged(self, torrents):
         self.item.prepared = False
@@ -366,6 +694,40 @@ class DownloadSyncTests(TestCase):
         self.item.refresh_from_db()
         self.assertEqual(result["updated"], 0)
         self.assertEqual(self.item.status, DownloadItem.Status.QUEUED)
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.select_file_now")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_pending_item_is_prepared_once_metadata_is_available(
+        self, torrents, select_file_now
+    ):
+        self.item.external_id = "a" * 40
+        self.item.target_file = "Super Mario World (USA).zip"
+        self.item.prepared = False
+        self.item.save(
+            update_fields=["external_id", "target_file", "prepared"]
+        )
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "downloading",
+                "progress": 0.1,
+                "size": 3,
+            }
+        ]
+        select_file_now.return_value = (
+            "roms/Super Mario World (USA).zip"
+        )
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertTrue(self.item.prepared)
+        self.assertEqual(
+            self.item.target_file, "roms/Super Mario World (USA).zip"
+        )
+        select_file_now.assert_called_once_with(
+            "a" * 40, "Super Mario World (USA).zip"
+        )
 
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_previously_imported_item_is_marked_completed(self, torrents):
@@ -389,6 +751,75 @@ class DownloadSyncTests(TestCase):
 
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+
+    @patch("apps.library.importing.import_source")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_shared_torrent_imports_only_the_selected_file(
+        self, torrents, import_source
+    ):
+        from types import SimpleNamespace
+
+        root = self.downloads / "Minerva_Myrient"
+        target = root / "No-Intro" / "Super Mario World (USA).zip"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"rom")
+        self.item.external_id = "a" * 40
+        self.item.target_file = "No-Intro/Super Mario World (USA).zip"
+        self.item.save(update_fields=["external_id", "target_file"])
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": str(root),
+            }
+        ]
+        import_source.return_value = SimpleNamespace(
+            written=[self.library / target.name], errors=[], skipped=[]
+        )
+
+        sync_client(self.client)
+
+        import_source.assert_called_once_with(target, self.game)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+
+    @patch("apps.library.importing.import_source")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_shared_torrent_resolves_a_basename_in_a_nested_folder(
+        self, torrents, import_source
+    ):
+        from types import SimpleNamespace
+
+        root = self.downloads / "Minerva_Myrient"
+        target = (
+            root
+            / "No-Intro"
+            / "Nintendo - Nintendo Entertainment System"
+            / "Super Mario World (USA).zip"
+        )
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"rom")
+        self.item.external_id = "a" * 40
+        self.item.target_file = "Super Mario World (USA).zip"
+        self.item.save(update_fields=["external_id", "target_file"])
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": str(root),
+            }
+        ]
+        import_source.return_value = SimpleNamespace(
+            written=[self.library / target.name], errors=[], skipped=[]
+        )
+
+        sync_client(self.client)
+
+        import_source.assert_called_once_with(target, self.game)
 
     @patch("apps.library.importing.import_source")
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")

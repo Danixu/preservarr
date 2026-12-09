@@ -11,8 +11,10 @@ import html
 import json
 import logging
 import re
+import ssl
 import time
 import unicodedata
+from datetime import datetime, timezone as dt_timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -142,6 +144,42 @@ def screen_scraper_configured() -> bool:
     return bool(devid and devpassword and softname)
 
 
+def romm_settings() -> tuple[str, str]:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    url = (app_settings.romm_url or "").strip().rstrip("/")
+    if url.endswith("/api"):
+        url = url[:-4].rstrip("/")
+    return url, (app_settings.romm_api_key or "").strip()
+
+
+def romm_configured() -> bool:
+    url, api_key = romm_settings()
+    return bool(url and api_key)
+
+
+def romm_ignore_ssl() -> bool:
+    from apps.core.models import AppSetting
+
+    return bool(AppSetting.get_solo().romm_ignore_ssl)
+
+
+def _ssl_context():
+    if romm_ignore_ssl():
+        return ssl._create_unverified_context()
+    return None
+
+
+def metadata_provider_configured() -> bool:
+    provider = metadata_provider()
+    if provider == "demo":
+        return True
+    if provider == "romm":
+        return romm_configured()
+    return screen_scraper_configured()
+
+
 def _auth_params() -> dict[str, str]:
     from apps.core.models import AppSetting
 
@@ -187,6 +225,212 @@ def _request_json(endpoint: str, extra: dict[str, str]) -> dict:
     if not isinstance(data, dict) or "response" not in data:
         raise MetadataError("ScreenScraper returned an unexpected response.")
     return data["response"]
+
+
+def _romm_request(path: str, params: dict | None = None):
+    url, api_key = romm_settings()
+    if not url:
+        raise MetadataError("RomM URL is not configured.")
+    if not api_key:
+        raise MetadataError("RomM API key is not configured.")
+    query = f"?{urlencode(params, doseq=True)}" if params else ""
+    request = Request(
+        f"{url}/api/{path.lstrip('/')}{query}",
+        headers={
+            "Accept": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}",
+        },
+    )
+    try:
+        with urlopen(
+            request,
+            timeout=REQUEST_TIMEOUT,
+            context=_ssl_context(),
+        ) as response:
+            payload = response.read()
+    except HTTPError as exc:
+        raise MetadataError(
+            f"RomM request failed: HTTP {exc.code}"
+        ) from exc
+    except (URLError, TimeoutError, ssl.SSLError) as exc:
+        raise MetadataError(f"RomM request failed: {exc}") from exc
+    try:
+        return json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("RomM did not return JSON.") from exc
+
+
+def _romm_platform_names(platform: dict) -> list[str]:
+    names = []
+    for key in (
+        "slug",
+        "fs_slug",
+        "name",
+        "display_name",
+        "abbreviation",
+    ):
+        text = _clean_text(platform.get(key))
+        if text:
+            names.append(text)
+    for value in platform.get("alternative_names") or []:
+        text = _clean_text(value)
+        if text:
+            names.append(text)
+    return names
+
+
+def romm_platform_id(platform) -> str | None:
+    """Find the RomM platform matching a Preservarr platform."""
+    platforms = _romm_request("platforms")
+    if isinstance(platforms, dict):
+        platforms = platforms.get("items") or platforms.get("platforms") or []
+    wanted = {_normalize(platform.slug), _normalize(platform.name)}
+    for alias in SYSTEM_ALIASES.get(platform.slug, []):
+        wanted.add(_normalize(alias))
+
+    for item in platforms:
+        if not isinstance(item, dict):
+            continue
+        names = {_normalize(name) for name in _romm_platform_names(item)}
+        if wanted & names:
+            return str(item.get("id") or "")
+    for item in platforms:
+        if not isinstance(item, dict):
+            continue
+        for name in _romm_platform_names(item):
+            normalized = _normalize(name)
+            if normalized and normalized in wanted:
+                return str(item.get("id") or "")
+    return None
+
+
+def _fetch_romm_roms(platform) -> list[dict]:
+    platform_id = romm_platform_id(platform)
+    if not platform_id:
+        raise MetadataError("unsupported")
+    roms: list[dict] = []
+    offset = 0
+    limit = 1000
+    while True:
+        payload = _romm_request(
+            "roms",
+            {
+                "platform_ids": [platform_id],
+                "limit": limit,
+                "offset": offset,
+                "with_provider_metadata": "false",
+                "with_char_index": "false",
+                "with_filter_values": "false",
+                "with_rom_id_index": "false",
+            },
+        )
+        items = payload.get("items") or []
+        roms.extend(items)
+        offset += len(items)
+        total = payload.get("total")
+        if (
+            not items
+            or len(items) < limit
+            or (total is not None and offset >= int(total))
+        ):
+            break
+    return roms
+
+
+def _romm_names(rom: dict) -> list[str]:
+    names = []
+    for key in ("name", "fs_name", "fs_name_no_ext"):
+        text = _clean_text(rom.get(key))
+        if text:
+            names.append(text)
+    for value in rom.get("alternative_names") or []:
+        text = _clean_text(value)
+        if text:
+            names.append(text)
+    return names
+
+
+def _romm_index(roms: list[dict]) -> dict[str, dict]:
+    index = {}
+    for rom in roms:
+        for name in _romm_names(rom):
+            index.setdefault(_normalize(name), rom)
+    return index
+
+
+def _match_romm_rom(
+    game: Game, roms: list[dict], index: dict[str, dict]
+) -> dict | None:
+    title = _TAG_RE.sub(" ", game.title)
+    normalized = _normalize(title)
+    found = index.get(normalized)
+    if found is not None:
+        return found
+    best = None
+    best_score = 0.0
+    for rom in roms:
+        names = _romm_names(rom) or [title]
+        score = max(
+            SequenceMatcher(None, normalized, _normalize(name)).ratio()
+            for name in names
+        )
+        if score > best_score:
+            best = rom
+            best_score = score
+    if best is not None and best_score >= MATCH_THRESHOLD:
+        return best
+    return None
+
+
+def _romm_first(values) -> str:
+    if isinstance(values, str):
+        values = [values]
+    for value in values or []:
+        text = _clean_text(value)
+        if text:
+            return text
+    return ""
+
+
+def extract_romm_metadata(rom: dict, language: str = "en") -> dict:
+    """Build a Preservarr metadata dict from one RomM ROM."""
+    metadatum = rom.get("metadatum") or {}
+    companies = metadatum.get("companies") or []
+    developer = _romm_first(
+        metadatum.get("developers") or companies
+    )
+    publisher = _romm_first(
+        metadatum.get("publishers") or companies
+    )
+    genres = metadatum.get("genres") or []
+    genre = ", ".join(
+        text for text in (_clean_text(value) for value in genres) if text
+    )
+    release_year = None
+    timestamp = metadatum.get("first_release_date")
+    if isinstance(timestamp, (int, float)) and timestamp > 0:
+        try:
+            release_year = datetime.fromtimestamp(
+                timestamp / 1000, tz=dt_timezone.utc
+            ).year
+        except (OverflowError, OSError, ValueError):
+            release_year = None
+    return {
+        "description": _clean_text(rom.get("summary")),
+        "developer": developer[:150],
+        "publisher": publisher[:150],
+        "genre": genre[:100],
+        "release_year": release_year,
+    }
+
+
+def update_game_metadata_romm(
+    game: Game, rom: dict, language: str = "en"
+) -> bool:
+    return _apply_metadata(
+        game, extract_romm_metadata(rom, language)
+    )
 
 
 def _systems_cache_path() -> Path:
@@ -426,13 +670,44 @@ def update_game_metadata_demo(game: Game, language: str) -> bool:
     return _apply_metadata(game, _demo_metadata(game, language))
 
 
+def test_metadata_provider() -> str:
+    """Check the configured metadata provider and return a summary."""
+    provider = metadata_provider()
+    if provider == "demo":
+        return "Demo metadata provider is always available."
+    if provider == "romm":
+        if not romm_configured():
+            raise MetadataError(
+                "Set the RomM URL and API key before testing the connection."
+            )
+        platforms = _romm_request("platforms")
+        if isinstance(platforms, dict):
+            platforms = (
+                platforms.get("items") or platforms.get("platforms") or []
+            )
+        return (
+            f"Connected to RomM ({len(platforms or [])} platforms)."
+        )
+    if not screen_scraper_configured():
+        raise MetadataError(
+            "ScreenScraper credentials are not configured."
+        )
+    response = _request_json("systemesListe.php", {})
+    systems = response.get("systemes") or []
+    if isinstance(systems, dict):
+        systems = list(systems.values())
+    return (
+        f"Connected to ScreenScraper ({len(systems)} systems)."
+    )
+
+
 def update_platform_metadata(platform, progress=None) -> dict:
-    """Refresh metadata for every game on a platform, one request per game."""
+    """Refresh metadata for every game on a platform."""
     from apps.core.models import AppSetting
 
     result = {"checked": 0, "updated": 0, "failed": 0, "error": None}
     provider = metadata_provider()
-    if provider != "demo" and not screen_scraper_configured():
+    if not metadata_provider_configured():
         result["error"] = "not_configured"
         return result
 
@@ -441,6 +716,31 @@ def update_platform_metadata(platform, progress=None) -> dict:
     if progress is not None:
         progress.set_total(len(games))
     if not games:
+        return result
+
+    language = AppSetting.get_solo().metadata_language or "en"
+
+    if provider == "romm":
+        try:
+            roms = _fetch_romm_roms(platform)
+        except MetadataError as exc:
+            result["error"] = str(exc)
+            return result
+        index = _romm_index(roms)
+        for game in games:
+            try:
+                rom = _match_romm_rom(game, roms, index)
+                if rom is not None and update_game_metadata_romm(
+                    game, rom, language
+                ):
+                    result["updated"] += 1
+            except Exception:
+                logger.exception(
+                    "Could not update RomM metadata for game %s", game.pk
+                )
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
         return result
 
     system_id = None
@@ -454,7 +754,6 @@ def update_platform_metadata(platform, progress=None) -> dict:
             result["error"] = "unsupported"
             return result
 
-    language = AppSetting.get_solo().metadata_language or "en"
     for game in games:
         try:
             if provider == "demo":

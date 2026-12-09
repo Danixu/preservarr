@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.core.validators import MaxValueValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 class DownloadClient(models.Model):
@@ -26,16 +29,31 @@ class DownloadClient(models.Model):
     use_ssl = models.BooleanField(default=False)
     username = models.CharField(max_length=150, blank=True)
     password = models.CharField(max_length=255, blank=True)
+    api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text=(
+            "Optional qBittorrent API key (v5.2+). When set, it is used "
+            "instead of the username and password."
+        ),
+    )
     category = models.CharField(max_length=100, blank=True)
     remote_path = models.CharField(
         max_length=1024,
         blank=True,
-        help_text="Path inside qBittorrent, e.g. /downloads.",
+        verbose_name="qBittorrent path",
+        help_text=(
+            "Download path as qBittorrent sees it, e.g. /downloads. "
+            "Leave both path fields empty when both apps use the same path."
+        ),
     )
     local_path = models.CharField(
         max_length=1024,
         blank=True,
-        help_text="Path visible to Preservarr, e.g. /data/downloads.",
+        verbose_name="Preservarr path",
+        help_text=(
+            "The same download path as Preservarr sees it, e.g. /data/downloads."
+        ),
     )
     enabled = models.BooleanField(default=True)
     priority = models.PositiveSmallIntegerField(
@@ -88,6 +106,11 @@ class DownloadItem(models.Model):
         help_text="ROM file selected inside the torrent or package.",
     )
     external_id = models.CharField(max_length=255, blank=True)
+    release_url = models.CharField(
+        max_length=2048,
+        blank=True,
+        help_text="Original torrent/magnet URL, used to retry additions.",
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.QUEUED
     )
@@ -102,8 +125,12 @@ class DownloadItem(models.Model):
         help_text="Torrent file has been selected in qBittorrent.",
     )
     imported_at = models.DateTimeField(null=True, blank=True)
+    retry_count = models.PositiveIntegerField(default=0)
+    next_retry_at = models.DateTimeField(null=True, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    RETRY_DELAYS = (60, 300, 900, 3600, 21600)
 
     class Meta:
         ordering = ["-added_at"]
@@ -112,3 +139,17 @@ class DownloadItem(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    def schedule_retry(self, now=None):
+        """Schedule the next automatic retry with exponential backoff."""
+        now = now or timezone.now()
+        self.retry_count += 1
+        delay = self.RETRY_DELAYS[
+            min(self.retry_count - 1, len(self.RETRY_DELAYS) - 1)
+        ]
+        self.next_retry_at = now + timedelta(seconds=delay)
+        return self.next_retry_at
+
+    def reset_retry(self) -> None:
+        self.retry_count = 0
+        self.next_retry_at = None

@@ -15,9 +15,9 @@
 </div>
 
 {% if object_list %}
-<div class="platform-grid">
+<div class="platform-grid" data-platform-index-live data-events-url="{% url 'games:platform_index_events' %}">
   {% for platform in object_list %}
-  <a class="platform-card" href="{% url 'games:platform' platform.pk %}">
+  <a class="platform-card" href="{% url 'games:platform' platform.pk %}" data-platform-card="{{ platform.pk }}">
     <div class="platform-banner">
       {% if platform.icon %}
         <img class="platform-logo" src="{% static platform.icon %}" alt="{{ platform.name }}" loading="lazy">
@@ -33,18 +33,14 @@
         <h2>{{ platform.name }}</h2>
         <p class="platform-manufacturer">{{ platform.manufacturer|default:"Unknown manufacturer" }}</p>
       </div>
-      <div class="platform-progress" title="{{ platform.owned_count }} of {{ platform.game_count }} owned">
-        <span style="width: {% if platform.game_count %}{% widthratio platform.owned_count platform.game_count 100 %}{% else %}0{% endif %}%"></span>
+      <div class="platform-progress" data-platform-title title="{{ platform.owned_count }} of {{ platform.game_count }} owned">
+        <span data-platform-progress style="width: {% if platform.game_count %}{% widthratio platform.owned_count platform.game_count 100 %}{% else %}0{% endif %}%"></span>
       </div>
       <div class="platform-stats">
-        <span><strong>{{ platform.owned_count }}</strong> owned</span>
-        <span><strong>{{ platform.game_count }}</strong> game{{ platform.game_count|pluralize }}</span>
-        {% if platform.missing_count %}
-        <span class="stat-missing"><strong>{{ platform.missing_count }}</strong> missing</span>
-        {% endif %}
-        {% if platform.downloading_count %}
-        <span class="stat-downloading"><strong>{{ platform.downloading_count }}</strong> downloading</span>
-        {% endif %}
+        <span><strong data-platform-count="owned">{{ platform.owned_count }}</strong> owned</span>
+        <span><strong data-platform-count="game">{{ platform.game_count }}</strong> game{{ platform.game_count|pluralize }}</span>
+        <span class="stat-missing" data-platform-missing{% if not platform.missing_count %} hidden{% endif %}><strong data-platform-count="missing">{{ platform.missing_count }}</strong> missing</span>
+        <span class="stat-downloading" data-platform-downloading{% if not platform.downloading_count %} hidden{% endif %}><strong data-platform-count="downloading">{{ platform.downloading_count }}</strong> downloading</span>
       </div>
     </div>
   </a>

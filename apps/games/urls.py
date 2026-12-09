@@ -6,6 +6,11 @@ app_name = "games"
 
 urlpatterns = [
     path("", views.GamePlatformIndexView.as_view(), name="list"),
+    path(
+        "events/",
+        views.platform_index_events,
+        name="platform_index_events",
+    ),
     path("search/", views.GameSearchView.as_view(), name="search"),
     path("platform/<int:pk>/", views.PlatformGamesView.as_view(), name="platform"),
     path(

@@ -27,3 +27,6 @@ staticfiles/
 htmlcov/
 .pytest_cache/
 .ruff_cache/
+
+docker-compose.local.yml
+docker-compose.override.yml

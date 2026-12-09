@@ -53,26 +53,26 @@
 <section class="panel collection-toolbar">
   <div class="collection-meter">
     <div class="collection-meter-text">
-      <span><strong>{{ counts.owned }}</strong> of <strong>{{ counts.total }}</strong> owned</span>
-      <span class="muted">{{ counts.missing }} missing · {{ counts.downloading }} downloading</span>
+      <span><strong data-game-count="owned">{{ counts.owned }}</strong> of <strong data-game-count="total">{{ counts.total }}</strong> owned</span>
+      <span class="muted"><span data-game-count="missing">{{ counts.missing }}</span> missing · <span data-game-count="downloading">{{ counts.downloading }}</span> downloading</span>
     </div>
     <div class="progress">
-      <span style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
+      <span data-game-progress style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
     </div>
   </div>
 
   <div class="filter-bar">
     <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      All <strong>{{ counts.total }}</strong>
+      All <strong data-game-count="total">{{ counts.total }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Owned <strong>{{ counts.owned }}</strong>
+      Owned <strong data-game-count="owned">{{ counts.owned }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Missing <strong>{{ counts.missing }}</strong>
+      Missing <strong data-game-count="missing">{{ counts.missing }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Downloading <strong>{{ counts.downloading }}</strong>
+      Downloading <strong data-game-count="downloading">{{ counts.downloading }}</strong>
     </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}

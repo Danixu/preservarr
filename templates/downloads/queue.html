@@ -3,6 +3,12 @@
 
 {% block page_actions %}
   {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
+  {% if failed_count %}
+  <form method="post" action="{% url 'downloads:queue_retry_all' %}" data-confirm="Retry all {{ failed_count }} failed downloads?">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit">Retry failed ({{ failed_count }})</button>
+  </form>
+  {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit">Refresh queue</button>
@@ -14,11 +20,19 @@
   class="panel"
   data-queue-live
   data-events-url="{% url 'downloads:queue_events' %}?{{ request.GET.urlencode }}"
+  data-csrf-token="{{ csrf_token }}"
 >
   <div class="list-toolbar">
-    <form method="get" role="search">
+    <form method="get" role="search" class="queue-filters">
       <input type="search" name="q" value="{{ search_query }}" placeholder="Search queue…" aria-label="Search queue">
-      {% if search_query %}<a class="clear-search" href="?" aria-label="Clear search">&times;</a>{% endif %}
+      <select name="status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        {% for value, label in status_choices %}
+        <option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
+      {% if search_query or status_filter %}<a class="clear-search" href="?" aria-label="Clear filters">&times;</a>{% endif %}
     </form>
     <span class="result-count">{{ paginator.count }} item{{ paginator.count|pluralize }}</span>
   </div>
@@ -52,7 +66,21 @@
           <td class="nowrap">{{ item.size_bytes|human_bytes }}</td>
           <td class="nowrap">{{ item.imported_at|date:"M j, Y H:i"|default:"—" }}</td>
           <td>{{ item.error|default:"—" }}</td>
-          <td class="actions"><a class="danger" href="{% url 'downloads:queue_delete' item.pk %}">Delete</a></td>
+          <td class="actions">
+            <div class="table-actions">
+              {% if item.status == 'failed' %}
+              <form method="post" action="{% url 'downloads:queue_retry' item.pk %}">
+                {% csrf_token %}
+                <button class="icon-btn icon-action" type="submit" data-tooltip="Retry" title="Retry" aria-label="Retry">
+                  {% include "includes/icon.html" with name="retry" %}
+                </button>
+              </form>
+              {% endif %}
+              <a class="icon-btn icon-action danger" href="{% url 'downloads:queue_delete' item.pk %}" data-tooltip="Delete" title="Delete" aria-label="Delete">
+                {% include "includes/icon.html" with name="trash" %}
+              </a>
+            </div>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -65,22 +93,12 @@
     <p>{% if search_query %}No queue items match “{{ search_query }}”.{% else %}Downloads sent to qBittorrent or queued directly will appear here.{% endif %}</p>
   </div>
 
-  {% if is_paginated %}
-  <div class="pagination">
-    <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} items</span>
+  <div class="pagination{% if not is_paginated %} is-hidden{% endif %}" data-queue-pagination>
+    <span data-queue-pagination-summary>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} item{{ paginator.count|pluralize }}</span>
     <div class="pages">
-      {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>
-      {% else %}
-        <span class="disabled">Previous</span>
-      {% endif %}
-      {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>
-      {% else %}
-        <span class="disabled">Next</span>
-      {% endif %}
+      <a href="?page={{ page_obj.number|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-prev{% if not page_obj.has_previous %} class="disabled" aria-disabled="true"{% endif %}>Previous</a>
+      <a href="?page={{ page_obj.number|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-next{% if not page_obj.has_next %} class="disabled" aria-disabled="true"{% endif %}>Next</a>
     </div>
   </div>
-  {% endif %}
 </section>
 {% endblock %}

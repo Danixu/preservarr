@@ -319,6 +319,52 @@ a.icon-btn {
   text-decoration: none;
 }
 
+.icon-action {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.icon-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+.icon-action.danger {
+  color: var(--danger);
+}
+
+.icon-action.danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.icon-action[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.icon-action[data-tooltip]:hover::after,
+.icon-action[data-tooltip]:focus-visible::after {
+  opacity: 1;
+}
+
 .icon-btn.is-disabled {
   cursor: not-allowed;
   opacity: 0.4;
@@ -975,6 +1021,36 @@ tr:hover .row-actions {
   font-size: 12px;
 }
 
+.list-toolbar form.queue-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: none;
+}
+
+.queue-filters input[type="search"] {
+  flex: 1;
+  max-width: 340px;
+  padding-right: 12px;
+}
+
+.queue-filters select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.queue-filters .clear-search {
+  position: static;
+  transform: none;
+  flex: none;
+}
+
 /* ---------- Forms ---------- */
 
 .form-layout {
@@ -1109,7 +1185,8 @@ tr:hover .row-actions {
   font-size: 12.5px;
 }
 
-.connection-test {
+.connection-test,
+.metadata-test {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3133,6 +3210,17 @@ a.list-row:hover {
 
 .job-progress .progress {
   margin: 6px 0 4px;
+}
+
+.job-progress-detail {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.job-progress-detail:empty {
+  display: none;
 }
 
 .job-progress-meta {

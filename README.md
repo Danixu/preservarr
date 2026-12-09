@@ -17,7 +17,7 @@
 - **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si usarlos como objetivos de búsqueda; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre. Los juegos monitorizados que faltan se muestran como **Monitored**.
 - **Búsqueda automática**: por juego o por plataforma, busca en los indexadores y elige la mejor release según título, región, consola/ruta y tamaño. La búsqueda interactiva sigue disponible para elegir manualmente.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
-- **Metadatos multilingües con ScreenScraper**: descripción, desarrollador, editor, género y año, en el idioma elegido en *Settings*; al cambiarlo se refresca el catálogo automáticamente.
+- **Metadatos desde ScreenScraper o RomM**: descripción, desarrollador, editor, género y año; al cambiar el idioma o el proveedor se refresca el catálogo automáticamente.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
@@ -164,7 +164,10 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_DATA_DIR` | `./data` | Base de datos y biblioteca |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Ruta alternativa de SQLite |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Segundos de espera antes de dar `database is locked` |
-| `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout de búsquedas y conexión con indexers/qBittorrent |
+| `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout de búsquedas y conexión con indexers |
+| `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout de las llamadas a la Web API de qBittorrent |
+| `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Segundos que se reutiliza el listado de torrents antes de volver a consultarlo |
+| `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Tiempo máximo que un lote espera los metadatos de los magnets |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Timeout máximo de una descarga directa |
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Sincronizar la cola de qBittorrent en Docker |
 | `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Segundos entre consultas a qBittorrent |
@@ -337,19 +340,50 @@ faltan.
   real; para esos casos se usa Prowlarr como puente.
 
 En **Download clients** solo está disponible **qBittorrent**. Configura host,
-puerto, SSL, usuario, contraseña, categoría y las rutas de descarga:
+puerto, SSL, credenciales, categoría y las rutas de descarga. Puedes usar
+usuario y contraseña, o una **API Key** de qBittorrent 5.2 o superior; si
+indicas una API Key, Preservarr la envía como `Authorization: Bearer` y se
+salta el login por cookies:
 
-- **Remote path**: ruta tal y como la ve qBittorrent, por ejemplo `/downloads`.
-- **Local path**: la misma carpeta tal y como la ve Preservarr, por ejemplo
-  `/data/downloads` en Docker o `./data/downloads` en local.
+- **qBittorrent path**: ruta tal y como la ve qBittorrent, por ejemplo
+  `/downloads`.
+- **Preservarr path**: la misma carpeta tal y como la ve Preservarr, por
+  ejemplo `/data/downloads` en Docker o `./data/downloads` en local.
+
+Ambos campos forman el mapeo y deben rellenarse juntos. Si qBittorrent y
+Preservarr ven exactamente la misma ruta, déjalos vacíos.
 
 Usa **Test connection** para comprobar el acceso a su Web API.
 
 qBittorrent no ofrece callbacks, así que Preservarr consulta su API
 periódicamente (`sync_downloads`, cada 5 s en Docker). La cola pasa de
 *Queued* a *Downloading* y luego a *Completed*. Al terminar, el contenido se
-copia a la carpeta de la plataforma y se escanea automáticamente. También puedes
-forzarlo con **Refresh queue** o con:
+copia a la carpeta de la plataforma y se escanea automáticamente.
+
+Para no saturar su Web API, la sincronización mantiene un listado local
+cacheado y, cuando todos los elementos tienen infohash, pide solo esos torrents
+en lugar del listado completo. La sesión autenticada también se reutiliza entre
+llamadas. La caché se refresca cada
+`PRESERVARR_QBITTORRENT_CACHE_SECONDS` segundos; **Refresh queue** la salta y
+reconcilia la cola inmediatamente. Además, una búsqueda automática de plataforma
+agrupa todas las descargas y torrents encontrados en un único trabajo con
+progreso por ROM y una sola notificación al terminar. Los magnets nuevos se
+añaden en pausa, se esperan sus metadatos en conjunto y solo entonces se
+selecciona el fichero y se reanuda la descarga; así no se abren archivos
+incompletos ni se bloquea el lote entero por un magnet lento. Los fallos de
+conexión se reintentan y no marcan la ROM como fallida. En el panel de
+notificaciones, las tareas activas del mismo tipo y plataforma también se
+muestran como una sola entrada (`Game download: <plataforma>`), con el progreso
+agregado.
+
+En la cola, los elementos en estado **Failed** tienen un botón **Retry**
+individual y el botón **Retry failed (N)** reintenta todos los fallidos a la
+vez, sin tener que volver a buscarlos. Además, los fallos se reintentan
+automáticamente con espera progresiva (1 min, 5 min, 15 min, 1 h y luego cada
+6 h), de modo que un error temporal de qBittorrent o de red no deja la descarga
+bloqueada para siempre.
+
+También puedes forzar la sincronización con:
 
 ```bash
 make sync-downloads
@@ -359,7 +393,8 @@ Las páginas dinámicas usan **SSE**, no polling del navegador:
 
 - cola de descargas: `/downloads/queue/events/`;
 - notificaciones y progreso de trabajos: `/notifications/events/`;
-- tabla de juegos de una plataforma: `/games/platform/<id>/events/`;
+- tabla y contadores de una plataforma: `/games/platform/<id>/events/`;
+- contadores de la portada de plataformas: `/games/events/`;
 - búsqueda de indexers: `/games/<id>/releases/<job>/events/`.
 
 Solo se envían eventos cuando cambia el snapshot. El frontend cierra todos los
@@ -554,8 +589,9 @@ si terminas navegando en otra sección.
 ## Metadatos
 
 Los metadatos textuales (descripción, desarrollador, editor, género y año) se
-obtienen de [ScreenScraper](https://www.screenscraper.fr/). Para usarlo,
-La API se autoriza con credenciales de **aplicación** (`devid`, `devpassword`
+pueden obtener de [ScreenScraper](https://www.screenscraper.fr/) o reutilizar
+los que ya tenga una instancia de [RomM](https://romm.app/). Para ScreenScraper,
+la API se autoriza con credenciales de **aplicación** (`devid`, `devpassword`
 y nombre del software), que pertenecen a la cuenta de desarrollador registrada
 para Preservarr y **no aparecen en la página de miembro normal**. Normalmente
 las proporciona la propia instalación mediante las variables
@@ -564,8 +600,18 @@ las proporciona la propia instalación mediante las variables
 solo necesitas, si quieres ampliar la cuota, tu usuario y contraseña de
 miembro de ScreenScraper; son opcionales.
 
-- **Metadata provider** permite elegir **ScreenScraper** o **Demo metadata**.
-  El modo demo genera descripciones y datos locales, sin red ni credenciales,
+- **Metadata provider** permite elegir **ScreenScraper**, **RomM** o
+  **Demo metadata**.
+- Con **RomM** solo hay que indicar la URL base (`http://romm:8080`) y una API
+  Key con permiso de lectura. Preservarr busca la plataforma en RomM, descarga
+  el listado de ROMs una vez y reutiliza descripción, desarrollador, editor,
+  género y año. Si el ROM no está emparejado en RomM, no se inventa nada: el
+  valor local existente se conserva.
+- Si RomM usa un certificado autofirmado, activa **Ignore RomM SSL
+  certificate**. Está pensado solo para servidores de confianza.
+- El botón **Test metadata API** guarda la configuración y prueba el proveedor
+  seleccionado (ScreenScraper o RomM), mostrando un aviso con el resultado.
+- El modo demo genera descripciones y datos locales, sin red ni credenciales,
   para probar la cola, el progreso y la interfaz durante el desarrollo. No debe
   usarse en producción.
 - **Metadata language** elige el idioma de las sinopsis y géneros. Si un juego
@@ -586,8 +632,10 @@ python manage.py update_metadata
 python manage.py update_metadata --platform snes
 ```
 
-Las peticiones son secuenciales para respetar los límites de ScreenScraper;
-una plataforma grande puede tardar bastante. El trabajo queda en segundo plano.
+Con ScreenScraper las peticiones son secuenciales para respetar sus límites y
+una plataforma grande puede tardar bastante. Con RomM se descarga una sola vez
+el listado de ROMs de la plataforma y el emparejamiento se hace localmente.
+En ambos casos el trabajo queda en segundo plano.
 
 La lista de archivos de cada plataforma se cachea en memoria durante una hora,
 así que actualizar una colección completa descarga el índice una sola vez. Si

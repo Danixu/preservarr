@@ -43,7 +43,11 @@ class AppSettingForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["metadata_language"].required = False
         self.fields["metadata_provider"].required = False
-        for name in ("screenscraper_devpassword", "screenscraper_password"):
+        for name in (
+            "screenscraper_devpassword",
+            "screenscraper_password",
+            "romm_api_key",
+        ):
             if name in self.fields:
                 self.fields[name].widget = forms.PasswordInput(
                     render_value=True,
@@ -51,8 +55,8 @@ class AppSettingForm(StyledModelForm):
                 )
         field_help = {
             "metadata_provider": (
-                "Use ScreenScraper in production. The demo provider generates "
-                "local metadata and never calls the network."
+                "Choose ScreenScraper, an existing RomM instance, or the local "
+                "demo provider."
             ),
             "screenscraper_devid": (
                 "Application developer ID issued by ScreenScraper. It is not "
@@ -71,6 +75,19 @@ class AppSettingForm(StyledModelForm):
             ),
             "screenscraper_password": (
                 "Password of the optional ScreenScraper member account."
+            ),
+            "romm_url": (
+                "Base URL of your RomM instance. Preservarr reads metadata "
+                "from its API instead of calling ScreenScraper directly."
+            ),
+            "romm_api_key": (
+                "RomM API key with read access. Stored as a secret and sent "
+                "as a Bearer token."
+            ),
+            "romm_ignore_ssl": (
+                "Skip certificate verification when connecting to RomM. "
+                "Useful for a self-signed certificate on a trusted local "
+                "server."
             ),
         }
         for name, text in field_help.items():
@@ -115,4 +132,7 @@ class AppSettingForm(StyledModelForm):
             "screenscraper_softname",
             "screenscraper_username",
             "screenscraper_password",
+            "romm_url",
+            "romm_api_key",
+            "romm_ignore_ssl",
         ]

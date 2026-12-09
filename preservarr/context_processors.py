@@ -31,10 +31,9 @@ def preservarr(request):
         except Exception:  # database not migrated yet
             pass
         try:
-            from apps.core.tasks import active_jobs as list_active_jobs
-            from apps.core.tasks import ensure_cover_worker
+            from apps.core.tasks import active_job_groups, ensure_cover_worker
 
-            active_jobs = list(list_active_jobs())
+            active_jobs = list(active_job_groups())
             if active_jobs:
                 # Resume queued or interrupted work after a server restart.
                 ensure_cover_worker()

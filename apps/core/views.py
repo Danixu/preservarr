@@ -168,15 +168,11 @@ class SettingsView(PageMixin, UpdateView):
 
         if old_language != self.object.metadata_language:
             from apps.games.metadata import (
-                metadata_provider,
-                screen_scraper_configured,
+                metadata_provider_configured,
             )
             from apps.platforms.models import Platform
 
-            if (
-                metadata_provider() == "demo"
-                or screen_scraper_configured()
-            ):
+            if metadata_provider_configured():
                 from apps.core.tasks import start_metadata_update
 
                 queued = 0
@@ -194,11 +190,28 @@ class SettingsView(PageMixin, UpdateView):
             else:
                 messages.warning(
                     self.request,
-                    "Metadata language saved, but ScreenScraper credentials "
-                    "are not configured yet.",
+                    "Metadata language saved, but the selected metadata "
+                    "provider is not configured yet.",
                 )
 
         messages.success(self.request, "Settings saved.")
+        if "_test_metadata" in self.request.POST:
+            from apps.games.metadata import (
+                MetadataError,
+                test_metadata_provider,
+            )
+
+            try:
+                detail = test_metadata_provider()
+            except MetadataError as exc:
+                messages.error(self.request, str(exc))
+            except Exception as exc:  # noqa: BLE001 - report to the UI
+                messages.error(
+                    self.request,
+                    f"Metadata connection failed: {exc}",
+                )
+            else:
+                messages.success(self.request, detail)
         return response
 
     def get_context_data(self, **kwargs):
@@ -322,13 +335,13 @@ class NotificationsListView(PageMixin, ListView):
         return Notification.objects.filter(user=self.request.user)
 
     def get_context_data(self, **kwargs):
-        from apps.core.tasks import active_jobs
+        from apps.core.tasks import active_job_groups
 
         context = super().get_context_data(**kwargs)
         context["unread_count"] = self.get_queryset().filter(
             read_at__isnull=True
         ).count()
-        context["active_jobs"] = list(active_jobs())
+        context["active_jobs"] = list(active_job_groups())
         return context
 
 
@@ -370,7 +383,7 @@ class NotificationMarkAllReadView(View):
 
 
 def notifications_snapshot(request) -> dict:
-    from apps.core.tasks import active_jobs
+    from apps.core.tasks import active_job_groups
 
     close_old_connections()
     unread = request.user.notifications.filter(read_at__isnull=True)
@@ -383,8 +396,9 @@ def notifications_snapshot(request) -> dict:
             "current": job.progress_current,
             "total": job.progress_total,
             "percent": job.percent,
+            "detail": job.detail,
         }
-        for job in active_jobs()
+        for job in active_job_groups()
     ]
     return {
         "count": unread.count(),

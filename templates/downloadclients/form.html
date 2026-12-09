@@ -2,6 +2,12 @@
 
 {% block form_extra %}
 <div class="connection-test">
+  <p class="muted">
+    <strong>Path mapping:</strong> if qBittorrent saves to
+    <code>/downloads</code> but Preservarr sees that folder as
+    <code>/data/downloads</code>, set both paths above. Leave both empty when
+    they are already the same path.
+  </p>
   <button class="btn btn-ghost" type="submit" name="_test_connection" value="1">
     Test connection
   </button>

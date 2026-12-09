@@ -194,6 +194,10 @@
       fill.setAttribute("data-job-bar", "");
       bar.appendChild(fill);
 
+      const detail = document.createElement("div");
+      detail.className = "job-progress-detail";
+      detail.setAttribute("data-job-detail", "");
+
       const meta = document.createElement("div");
       meta.className = "job-progress-meta";
       const status = document.createElement("span");
@@ -205,6 +209,7 @@
 
       row.appendChild(head);
       row.appendChild(bar);
+      row.appendChild(detail);
       row.appendChild(meta);
       return row;
     }
@@ -228,9 +233,11 @@
           const bar = row.querySelector("[data-job-bar]");
           const status = row.querySelector("[data-job-status]");
           const count = row.querySelector("[data-job-count]");
+          const detail = row.querySelector("[data-job-detail]");
           const value = Number(job.percent || 0);
           if (percent) percent.textContent = value + "%";
           if (bar) bar.style.width = value + "%";
+          if (detail) detail.textContent = job.detail || "";
           if (status) {
             status.textContent =
               job.status === "queued"
@@ -396,11 +403,16 @@
   const metadataProvider = document.getElementById("id_metadata_provider");
   if (metadataProvider) {
     const updateProvider = function () {
-      const demo = metadataProvider.value === "demo";
+      const provider = metadataProvider.value;
       document
         .querySelectorAll("[data-screen-scraper-config]")
         .forEach(function (element) {
-          element.classList.toggle("is-hidden", demo);
+          element.classList.toggle("is-hidden", provider !== "screenscraper");
+        });
+      document
+        .querySelectorAll("[data-romm-config]")
+        .forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== "romm");
         });
     };
     metadataProvider.addEventListener("change", updateProvider);
@@ -1005,6 +1017,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   if (!root || !window.EventSource || !window.PreservarrEvents) return;
 
   const eventsUrl = root.getAttribute("data-events-url");
+  const csrfToken = root.getAttribute("data-csrf-token") || "";
   const rows = root.querySelector("[data-queue-rows]");
   const results = root.querySelector("[data-queue-results]");
   const empty = root.querySelector("[data-queue-empty]");
@@ -1081,11 +1094,44 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
     const actions = document.createElement("td");
     actions.className = "actions";
+    const actionWrap = document.createElement("div");
+    actionWrap.className = "table-actions";
+    if (item.status === "failed" && item.retry_url) {
+      const retryForm = document.createElement("form");
+      retryForm.method = "post";
+      retryForm.action = item.retry_url;
+      const token = document.createElement("input");
+      token.type = "hidden";
+      token.name = "csrfmiddlewaretoken";
+      token.value = csrfToken;
+      const retryButton = document.createElement("button");
+      retryButton.type = "submit";
+      retryButton.className = "icon-btn icon-action";
+      retryButton.setAttribute("data-tooltip", "Retry");
+      retryButton.setAttribute("title", "Retry");
+      retryButton.setAttribute("aria-label", "Retry");
+      retryButton.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/>' +
+        '<path d="M20 4v7h-7"/></svg>';
+      retryForm.appendChild(token);
+      retryForm.appendChild(retryButton);
+      actionWrap.appendChild(retryForm);
+    }
     const link = document.createElement("a");
-    link.className = "danger";
+    link.className = "icon-btn icon-action danger";
     link.href = item.delete_url;
-    link.textContent = "Delete";
-    actions.appendChild(link);
+    link.setAttribute("data-tooltip", "Delete");
+    link.setAttribute("title", "Delete");
+    link.setAttribute("aria-label", "Delete");
+    link.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' +
+      'M10 11v5M14 11v5"/></svg>';
+    actionWrap.appendChild(link);
+    actions.appendChild(actionWrap);
 
     tr.appendChild(releaseCell);
     tr.appendChild(cell(item.client || ""));
@@ -1098,6 +1144,47 @@ window.PreservarrReleaseSearchView = function (root, config) {
     return tr;
   }
 
+  function pageUrl(page) {
+    const url = new URL(window.location.href);
+    if (page <= 1) url.searchParams.delete("page");
+    else url.searchParams.set("page", String(page));
+    return url.pathname + url.search;
+  }
+
+  function updatePagination(payload) {
+    const count = Number(payload.count || 0);
+    const page = Number(payload.page || 1);
+    const pages = Number(payload.pages || 1);
+    const resultCount = root.querySelector(".result-count");
+    if (resultCount) {
+      resultCount.textContent =
+        count + " item" + (count === 1 ? "" : "s");
+    }
+    const pagination = root.querySelector("[data-queue-pagination]");
+    if (!pagination) return;
+    pagination.classList.toggle("is-hidden", pages <= 1);
+    const summary = pagination.querySelector(
+      "[data-queue-pagination-summary]"
+    );
+    if (summary) {
+      summary.textContent =
+        "Page " + page + " of " + pages + " · " + count +
+        " item" + (count === 1 ? "" : "s");
+    }
+    const previous = pagination.querySelector("[data-queue-prev]");
+    const next = pagination.querySelector("[data-queue-next]");
+    if (previous) {
+      previous.href = pageUrl(page - 1);
+      previous.classList.toggle("disabled", page <= 1);
+      previous.setAttribute("aria-disabled", page <= 1 ? "true" : "false");
+    }
+    if (next) {
+      next.href = pageUrl(page + 1);
+      next.classList.toggle("disabled", page >= pages);
+      next.setAttribute("aria-disabled", page >= pages ? "true" : "false");
+    }
+  }
+
   function render(payload) {
     const items = payload.items || [];
     rows.replaceChildren();
@@ -1106,6 +1193,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     });
     if (results) results.classList.toggle("is-hidden", items.length === 0);
     if (empty) empty.classList.toggle("is-hidden", items.length !== 0);
+    updatePagination(payload);
   }
 
   const source = window.PreservarrEvents.create(eventsUrl);
@@ -1221,6 +1309,21 @@ window.PreservarrReleaseSearchView = function (root, config) {
     } catch (error) {
       return;
     }
+    const counts = payload.counts || {};
+    Object.keys(counts).forEach(function (key) {
+      document.querySelectorAll(
+        '[data-game-count="' + key + '"]'
+      ).forEach(function (element) {
+        element.textContent = String(counts[key]);
+      });
+    });
+    const total = Number(counts.total || 0);
+    const owned = Number(counts.owned || 0);
+    const meter = document.querySelector("[data-game-progress]");
+    if (meter) {
+      meter.style.width =
+        (total ? Math.round((owned / total) * 100) : 0) + "%";
+    }
     (payload.games || []).forEach(function (game) {
       const badge = root.querySelector(
         '[data-game-badge="' + game.id + '"]'
@@ -1249,6 +1352,61 @@ window.PreservarrReleaseSearchView = function (root, config) {
             element.removeAttribute("aria-disabled");
           }
         });
+      }
+    });
+  });
+})();
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-platform-index-live]");
+  if (!root || !window.EventSource || !window.PreservarrEvents) return;
+  const cards = Array.from(root.querySelectorAll("[data-platform-card]"));
+  if (!cards.length) return;
+  const ids = cards.map(function (card) {
+    return card.getAttribute("data-platform-card");
+  });
+  const base = root.getAttribute("data-events-url");
+  const source = window.PreservarrEvents.create(
+    base + (base.includes("?") ? "&" : "?") + "ids=" + ids.join(",")
+  );
+  source.addEventListener("snapshot", function (event) {
+    let payload;
+    try {
+      payload = JSON.parse(event.data);
+    } catch (error) {
+      return;
+    }
+    (payload.platforms || []).forEach(function (platform) {
+      const card = root.querySelector(
+        '[data-platform-card="' + platform.id + '"]'
+      );
+      if (!card) return;
+      ["owned", "game", "missing", "downloading"].forEach(function (key) {
+        const element = card.querySelector(
+          '[data-platform-count="' + key + '"]'
+        );
+        if (element) {
+          element.textContent = String(platform[key + "_count"] || 0);
+        }
+      });
+      const total = Number(platform.game_count || 0);
+      const owned = Number(platform.owned_count || 0);
+      const progress = card.querySelector("[data-platform-progress]");
+      if (progress) {
+        progress.style.width =
+          (total ? Math.round((owned / total) * 100) : 0) + "%";
+      }
+      const title = card.querySelector("[data-platform-title]");
+      if (title) {
+        title.title = owned + " of " + total + " owned";
+      }
+      const missing = card.querySelector("[data-platform-missing]");
+      const downloading = card.querySelector("[data-platform-downloading]");
+      if (missing) missing.hidden = !Number(platform.missing_count || 0);
+      if (downloading) {
+        downloading.hidden = !Number(platform.downloading_count || 0);
       }
     });
   });

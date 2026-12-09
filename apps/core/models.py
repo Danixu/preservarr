@@ -69,6 +69,7 @@ class AppSetting(models.Model):
         default="screenscraper",
         choices=[
             ("screenscraper", "ScreenScraper"),
+            ("romm", "RomM"),
             ("demo", "Demo metadata (development)"),
         ],
         verbose_name="Metadata provider",
@@ -118,6 +119,26 @@ class AppSetting(models.Model):
         max_length=255,
         blank=True,
         verbose_name="ScreenScraper password",
+    )
+    romm_url = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="RomM URL",
+        help_text="Base URL of your RomM instance, e.g. http://romm:8080.",
+    )
+    romm_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="RomM API key",
+        help_text="API token with read access to platforms and ROMs.",
+    )
+    romm_ignore_ssl = models.BooleanField(
+        default=False,
+        verbose_name="Ignore RomM SSL certificate",
+        help_text=(
+            "Allow self-signed or otherwise untrusted HTTPS certificates. "
+            "Only use this for a RomM server you control."
+        ),
     )
     one_game_one_rom_enabled = models.BooleanField(
         default=True,

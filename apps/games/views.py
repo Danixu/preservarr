@@ -490,6 +490,16 @@ def platform_games_events(request, pk):
             .annotate(file_count=Count("files"))
             .order_by("pk")
         )
+        counts = Game.objects.filter(platform=platform).aggregate(
+            total=Count("id"),
+            owned=Count("id", filter=Q(status=Game.Status.OWNED)),
+            missing=Count(
+                "id", filter=Q(status__in=MISSING_STATUSES)
+            ),
+            downloading=Count(
+                "id", filter=Q(status=Game.Status.DOWNLOADING)
+            ),
+        )
         return {
             "games": [
                 {
@@ -500,6 +510,55 @@ def platform_games_events(request, pk):
                     "file_count": game.file_count,
                 }
                 for game in games
+            ],
+            "counts": counts,
+        }
+
+    return sse_response(snapshot_stream(snapshot, interval=1.0))
+
+
+@login_required
+def platform_index_events(request):
+    ids = []
+    for value in request.GET.get("ids", "").split(","):
+        if value.isdigit():
+            ids.append(int(value))
+    ids = ids[:100]
+
+    def snapshot():
+        close_old_connections()
+        platforms = (
+            Platform.objects.filter(pk__in=ids, managed=True)
+            .annotate(
+                game_count=Count("games", distinct=True),
+                owned_count=Count(
+                    "games",
+                    filter=Q(games__status=Game.Status.OWNED),
+                    distinct=True,
+                ),
+                missing_count=Count(
+                    "games",
+                    filter=Q(games__status__in=MISSING_STATUSES),
+                    distinct=True,
+                ),
+                downloading_count=Count(
+                    "games",
+                    filter=Q(games__status=Game.Status.DOWNLOADING),
+                    distinct=True,
+                ),
+            )
+            .order_by("pk")
+        )
+        return {
+            "platforms": [
+                {
+                    "id": platform.pk,
+                    "game_count": platform.game_count,
+                    "owned_count": platform.owned_count,
+                    "missing_count": platform.missing_count,
+                    "downloading_count": platform.downloading_count,
+                }
+                for platform in platforms
             ]
         }
 

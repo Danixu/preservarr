@@ -12,6 +12,8 @@ import fcntl
 import logging
 import os
 import threading
+import time
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
@@ -263,6 +265,87 @@ def active_jobs():
     )
 
 
+@dataclass(frozen=True)
+class ActiveJobGroup:
+    """Read-only summary shown in the notification panel.
+
+    Background jobs stay individual so the worker can process them, but the
+    UI groups jobs of the same kind on the same platform. Otherwise a platform
+    search with dozens of ROMs fills the panel with identical entries.
+    """
+
+    pk: str
+    label: str
+    status: str
+    progress_current: int
+    progress_total: int
+    percent: int
+    detail: str = ""
+
+
+def group_active_jobs(jobs) -> list[ActiveJobGroup]:
+    grouped: dict[tuple, list[BackgroundJob]] = {}
+    for job in jobs:
+        key = (
+            (job.kind, job.platform_id)
+            if job.platform_id is not None
+            else ("job", job.pk)
+        )
+        grouped.setdefault(key, []).append(job)
+
+    summaries = []
+    for group in grouped.values():
+        first = group[0]
+        if len(group) == 1:
+            label = first.label
+        elif first.platform_id is not None:
+            label = f"{first.get_kind_display()}: {first.platform.name}"
+        else:
+            label = first.label
+
+        current = sum(job.progress_current for job in group)
+        total = sum(job.progress_total for job in group)
+        if total:
+            percent = min(100, round(current / total * 100))
+        elif group:
+            percent = round(sum(job.percent for job in group) / len(group))
+        else:
+            percent = 0
+        running = [
+            job for job in group if job.status == BackgroundJob.Status.RUNNING
+        ]
+        summaries.append(
+            ActiveJobGroup(
+                pk=(
+                    f"{first.kind}-{first.platform_id}"
+                    if first.platform_id is not None
+                    else f"job-{first.pk}"
+                ),
+                label=label,
+                status=(
+                    BackgroundJob.Status.RUNNING
+                    if running
+                    else BackgroundJob.Status.QUEUED
+                ),
+                progress_current=current,
+                progress_total=total,
+                percent=percent,
+                detail=(running[-1] if running else first).message,
+            )
+        )
+    return summaries
+
+
+def active_job_groups() -> list[ActiveJobGroup]:
+    """Summaries for the app's own queue: search, preparation and import.
+
+    Deliberately excludes the torrents currently downloading inside
+    qBittorrent; those belong to the download queue page, not to the active
+    background tasks.
+    """
+    return group_active_jobs(active_jobs())
+
+
 def _expire_stale_jobs(platform, kind) -> None:
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     stale = BackgroundJob.objects.filter(
@@ -494,12 +577,16 @@ def _run_metadata_update(job_id: int) -> None:
         error = result.get("error")
         if error == "not_configured":
             job.status = BackgroundJob.Status.ERROR
-            job.message = "ScreenScraper credentials are not configured."
+            job.message = (
+                "The selected metadata provider is not configured. "
+                "Check Settings."
+            )
             level = Notification.Level.WARNING
         elif error == "unsupported":
             job.status = BackgroundJob.Status.ERROR
             job.message = (
-                f"No ScreenScraper system matched {platform.name}."
+                f"The metadata provider has no system matching "
+                f"{platform.name}."
             )
             level = Notification.Level.WARNING
         elif error:
@@ -667,15 +754,117 @@ def _run_library_scan(job_id: int) -> None:
         close_old_connections()
 
 
+def _prepare_torrent_item(
+    item,
+    release,
+    client,
+    *,
+    reuse: bool,
+    wait: bool = True,
+    torrent_client=None,
+) -> bool:
+    """Add/reuse a torrent and leave only the requested file enabled.
+
+    With ``wait=False`` this only adds the torrent and selects the file when
+    qBittorrent already has its metadata. Pending items are completed later by
+    the download sync. That keeps a platform batch from blocking for minutes
+    on a single slow magnet.
+    """
+    from apps.downloadclients.models import DownloadItem
+    from apps.downloadclients.qbittorrent import (
+        QBittorrentClient,
+        QBittorrentError,
+        QBittorrentUnavailable,
+    )
+
+    # The sync loop may have marked the item failed before this preparation
+    # had a chance to select the file. Reset it now.
+    item.status = DownloadItem.Status.QUEUED
+    item.error = ""
+    item.save(update_fields=["status", "error", "updated_at"])
+
+    filename = release.filename or release.title
+    try:
+        if torrent_client is None:
+            torrent_client = QBittorrentClient(client)
+        if wait:
+            if reuse:
+                selected = torrent_client.select_file(
+                    item.external_id, filename
+                )
+            else:
+                selected = torrent_client.add_torrent_selective(
+                    release.url,
+                    filename,
+                    category=client.category,
+                )
+            prepared = True
+        else:
+            selected = ""
+            torrent_hash = torrent_client._hash_from_url(release.url)
+            if not torrent_hash:
+                # Without a hash we cannot select files: add it normally.
+                torrent_client.add_torrent(
+                    release.url, category=client.category
+                )
+                prepared = True
+            else:
+                existing = torrent_client.torrent_info(torrent_hash)
+                if not existing:
+                    torrent_client.add_torrent(
+                        release.url,
+                        category=client.category,
+                        paused=True,
+                    )
+                    # Metadata is resolved asynchronously; the sync will
+                    # start the torrent, select the file and resume it.
+                    prepared = False
+                else:
+                    selected = torrent_client.select_file_now(
+                        item.external_id, filename
+                    )
+                    prepared = bool(selected)
+        if selected:
+            item.target_file = selected[:1024]
+    except QBittorrentUnavailable as exc:
+        # Connection problems are not download failures. Keep the item queued
+        # so the next sync/batch pass can retry it.
+        item.status = DownloadItem.Status.QUEUED
+        item.error = f"qBittorrent unavailable: {exc}"[:255]
+        item.save(update_fields=["status", "error", "updated_at"])
+        if wait:
+            raise
+        return False
+    except QBittorrentError as exc:
+        item.status = DownloadItem.Status.FAILED
+        item.error = str(exc)[:255]
+        item.schedule_retry()
+        item.save(
+            update_fields=[
+                "status",
+                "error",
+                "retry_count",
+                "next_retry_at",
+                "updated_at",
+            ]
+        )
+        raise
+
+    if prepared:
+        item.prepared = True
+        item.save(
+            update_fields=["prepared", "target_file", "updated_at"]
+        )
+    elif selected:
+        item.save(update_fields=["target_file", "updated_at"])
+    return prepared
+
+
 def _run_torrent_download(job_id: int) -> None:
     """Add a torrent paused, select only the requested file and resume it."""
     close_old_connections()
     try:
         from apps.downloadclients.models import DownloadClient, DownloadItem
-        from apps.downloadclients.qbittorrent import (
-            QBittorrentClient,
-            QBittorrentError,
-        )
         from apps.games.models import Game
         from apps.indexers.services import Release
 
@@ -695,12 +884,6 @@ def _run_torrent_download(job_id: int) -> None:
         if game is None or item is None or client is None:
             raise RuntimeError("The torrent job references missing data.")
 
-        # The sync loop may have marked the item failed before this
-        # preparation job had a chance to select the file. Reset it now.
-        item.status = DownloadItem.Status.QUEUED
-        item.error = ""
-        item.save(update_fields=["status", "error", "updated_at"])
-
         release = Release(**data["release"])
         reuse = bool(data.get("reuse"))
         job.status = BackgroundJob.Status.RUNNING
@@ -712,27 +895,7 @@ def _run_torrent_download(job_id: int) -> None:
         )
         job.save(update_fields=["status", "started_at", "message"])
 
-        try:
-            torrent_client = QBittorrentClient(client)
-            if reuse:
-                torrent_client.select_file(
-                    item.external_id,
-                    release.filename or release.title,
-                )
-            else:
-                torrent_client.add_torrent_selective(
-                    release.url,
-                    release.filename or release.title,
-                    category=client.category,
-                )
-        except QBittorrentError as exc:
-            item.status = DownloadItem.Status.FAILED
-            item.error = str(exc)[:255]
-            item.save(update_fields=["status", "error", "updated_at"])
-            raise
-
-        item.prepared = True
-        item.save(update_fields=["prepared", "updated_at"])
+        _prepare_torrent_item(item, release, client, reuse=reuse)
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
             f"Added another file to the existing torrent for {game.title}."
@@ -771,15 +934,333 @@ def _run_torrent_download(job_id: int) -> None:
         close_old_connections()
 
 
+def _download_direct_item(game, release, progress=None):
+    """Download one direct release and import it into the game's platform."""
+    from apps.indexers.downloads import download_release
+    from apps.library.importing import import_source
+
+    path = download_release(game, release, progress=progress)
+    result = import_source(path, game)
+    if not result.written and not result.skipped:
+        detail = "; ".join(result.errors) or "no importable ROM files found"
+        raise RuntimeError(detail)
+    if not result.errors:
+        path.unlink(missing_ok=True)
+    return result
+
+
+def _run_download_batch(job_id: int) -> None:
+    """Process every release queued by one platform automatic search.
+
+    A platform search can queue dozens of releases at once. Creating one
+    background job per game caused a burst of identical "Game download"
+    entries and one notification per ROM. This single job processes them
+    together, advances once per game and reports one aggregated result.
+    """
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        from apps.downloadclients.models import DownloadItem
+        from apps.downloadclients.qbittorrent import (
+            QBittorrentClient,
+            QBittorrentError,
+            QBittorrentUnavailable,
+        )
+        from apps.games.models import Game
+        from apps.indexers.services import Release
+
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        entries = list((job.data or {}).get("items") or [])
+        tracker.set_total(len(entries))
+        tracker.start()
+        torrent_clients: dict[int, object] = {}
+
+        job.status = BackgroundJob.Status.RUNNING
+        job.started_at = job.started_at or timezone.now()
+        job.message = (
+            f"Processing {len(entries)} download"
+            f"{'' if len(entries) == 1 else 's'}…"
+        )
+        job.save(update_fields=["status", "started_at", "message"])
+
+        queued = downloaded = pending = 0
+        pending_ids: set[int] = set()
+        errors: list[str] = []
+        for index, entry in enumerate(entries, start=1):
+            mode = entry.get("mode") or (
+                "torrent" if entry.get("item_id") else "direct"
+            )
+            label = f"download {index}"
+            try:
+                release = Release(**entry["release"])
+                label = release.title
+                if mode == "torrent":
+                    item = (
+                        DownloadItem.objects.select_related("client", "game")
+                        .filter(pk=entry.get("item_id"))
+                        .first()
+                    )
+                    if item is None or item.client is None:
+                        raise RuntimeError("The queue item no longer exists.")
+                    torrent_client = torrent_clients.get(item.client_id)
+                    if torrent_client is None:
+                        torrent_client = QBittorrentClient(item.client)
+                        torrent_clients[item.client_id] = torrent_client
+                    prepared = _prepare_torrent_item(
+                        item,
+                        release,
+                        item.client,
+                        reuse=bool(entry.get("reuse")),
+                        wait=False,
+                        torrent_client=torrent_client,
+                    )
+                    queued += 1
+                    if not prepared:
+                        pending_ids.add(item.pk)
+                elif mode == "direct":
+                    game = (
+                        Game.objects.select_related("platform")
+                        .filter(pk=entry.get("game_id"))
+                        .first()
+                    )
+                    if game is None:
+                        raise RuntimeError("The game no longer exists.")
+                    _download_direct_item(game, release)
+                    downloaded += 1
+                else:
+                    raise RuntimeError(f"Unknown download mode: {mode}")
+            except Exception as exc:  # noqa: BLE001 - keep other downloads
+                errors.append(f"{label}: {exc}")
+            job.message = f"Processing downloads… {index}/{len(entries)}"
+            job.save(update_fields=["message"])
+            tracker.advance()
+
+        # Notify as soon as the releases have been added/direct downloads have
+        # finished. Waiting for every magnet's metadata delayed this feedback
+        # for minutes and made the app look idle.
+        platform = job.platform
+        if downloaded and not queued:
+            action = "Downloads finished"
+        elif queued and not downloaded:
+            action = "Downloads queued"
+        else:
+            action = "Downloads started"
+        early = []
+        if downloaded:
+            early.append(f"{downloaded} downloaded")
+        if queued:
+            early.append(f"{queued} torrent{'' if queued == 1 else 's'} queued")
+        if errors:
+            early.append(f"{len(errors)} failed")
+        notify(
+            job.user,
+            f"{action}: {platform.name}" if platform else action,
+            (", ".join(early) or "Nothing to process") + ".",
+            level=(
+                Notification.Level.WARNING
+                if errors
+                else Notification.Level.SUCCESS
+            ),
+            url=(
+                reverse("games:platform", args=[platform.pk])
+                if platform
+                else reverse("downloads:queue")
+            ),
+        )
+
+        if pending_ids:
+            # Metadata for magnets is resolved asynchronously. Poll all
+            # pending torrents together instead of blocking ~2 minutes on
+            # each one before adding the next.
+            pending_entries = {
+                entry.get("item_id"): entry
+                for entry in entries
+                if entry.get("item_id") in pending_ids
+            }
+            initial_pending = len(pending_ids)
+            tracker.set_total(len(entries) + initial_pending)
+            deadline = time.monotonic() + int(
+                getattr(
+                    settings,
+                    "PRESERVARR_QBITTORRENT_METADATA_TIMEOUT",
+                    120,
+                )
+            )
+            while pending_ids and time.monotonic() < deadline:
+                item_map = {
+                    item.pk: item
+                    for item in DownloadItem.objects.select_related("client")
+                    .filter(pk__in=pending_ids)
+                }
+                by_client: dict[int, list] = {}
+                for item in item_map.values():
+                    if item.client is not None:
+                        by_client.setdefault(item.client_id, []).append(item)
+                for client_id, group in by_client.items():
+                    torrent_client = torrent_clients.get(client_id)
+                    if torrent_client is None:
+                        torrent_client = QBittorrentClient(group[0].client)
+                        torrent_clients[client_id] = torrent_client
+                    try:
+                        torrents = torrent_client.torrents(
+                            hashes=[item.external_id for item in group]
+                        )
+                    except QBittorrentError:
+                        continue
+                    by_hash = {
+                        str(torrent.get("hash") or "").lower(): torrent
+                        for torrent in torrents
+                    }
+                    for item in group:
+                        entry = pending_entries.get(item.pk) or {}
+                        torrent = by_hash.get(
+                            (item.external_id or "").lower()
+                        )
+                        if torrent is None and entry.get("release"):
+                            # A previous add may have failed because the
+                            # connection dropped. Retry it quietly.
+                            try:
+                                torrent_client.add_torrent(
+                                    entry["release"]["url"],
+                                    category=item.client.category,
+                                    paused=True,
+                                )
+                            except QBittorrentError:
+                                continue
+                            continue
+                        if torrent is None:
+                            continue
+                        if not int(torrent.get("size") or 0):
+                            # New torrents are added paused so they do not
+                            # download unwanted files before selection. Start
+                            # them briefly to fetch the metadata.
+                            try:
+                                torrent_client.start(item.external_id)
+                            except QBittorrentError:
+                                pass
+                            continue
+                        try:
+                            selected = torrent_client.select_file_now(
+                                item.external_id, item.target_file
+                            )
+                            if selected:
+                                item.target_file = selected[:1024]
+                                item.prepared = True
+                                item.save(
+                                    update_fields=[
+                                        "prepared",
+                                        "target_file",
+                                        "updated_at",
+                                    ]
+                                )
+                                pending_ids.discard(item.pk)
+                                tracker.advance()
+                        except QBittorrentUnavailable:
+                            continue
+                        except QBittorrentError as exc:
+                            if "does not contain" in str(exc):
+                                item.status = DownloadItem.Status.FAILED
+                                item.error = str(exc)[:255]
+                                item.schedule_retry()
+                                item.save(
+                                    update_fields=[
+                                        "status",
+                                        "error",
+                                        "retry_count",
+                                        "next_retry_at",
+                                        "updated_at",
+                                    ]
+                                )
+                                pending_ids.discard(item.pk)
+                remaining = len(pending_ids)
+                job.message = (
+                    f"Waiting for torrent metadata… "
+                    f"{initial_pending - remaining}/{initial_pending}"
+                )
+                job.save(update_fields=["message"])
+                if pending_ids:
+                    time.sleep(2)
+            pending = len(pending_ids)
+
+        tracker.stop()
+        failed = len(errors)
+        completed = queued + downloaded
+        job.data = {
+            **(job.data or {}),
+            "counts": {
+                "queued": queued,
+                "downloaded": downloaded,
+                "pending": pending,
+                "failed": failed,
+            },
+            "errors": errors,
+        }
+        job.status = (
+            BackgroundJob.Status.ERROR
+            if failed and not completed
+            else BackgroundJob.Status.SUCCESS
+        )
+        parts = []
+        if downloaded:
+            parts.append(
+                f"{downloaded} downloaded"
+            )
+        if queued:
+            parts.append(f"{queued} torrent{'' if queued == 1 else 's'} queued")
+        if pending:
+            parts.append(
+                f"{pending} waiting for metadata"
+            )
+        if failed:
+            parts.append(f"{failed} failed")
+        job.message = (", ".join(parts) or "Nothing to process") + "."
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "finished_at",
+            ]
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Download batch job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Download batch failed: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Download batch failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed download batch %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def _run_torrent_batch(job_id: int) -> None:
+    """Backward-compatible entry point for torrent-only batch jobs."""
+    _run_download_batch(job_id)
+
+
 def _run_game_download(job_id: int) -> None:
     """Download one direct release and rescan the platform folder."""
     close_old_connections()
     tracker = ProgressTracker(job_id)
     try:
         from apps.games.models import Game
-        from apps.indexers.downloads import download_release
         from apps.indexers.services import Release
-        from apps.library.importing import import_source
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -787,6 +1268,9 @@ def _run_game_download(job_id: int) -> None:
         data = job.data or {}
         if data.get("mode") == "torrent":
             _run_torrent_download(job_id)
+            return
+        if data.get("mode") in {"torrent_batch", "download_batch"}:
+            _run_download_batch(job_id)
             return
         game = (
             Game.objects.select_related("platform")
@@ -810,15 +1294,8 @@ def _run_game_download(job_id: int) -> None:
         tracker.start()
         if release.size:
             tracker.set_total(release.size)
-        path = download_release(game, release, progress=tracker)
+        result = _download_direct_item(game, release, progress=tracker)
         tracker.stop()
-
-        result = import_source(path, game)
-        if not result.written and not result.skipped:
-            detail = "; ".join(result.errors) or "no importable ROM files found"
-            raise RuntimeError(detail)
-        if not result.errors:
-            path.unlink(missing_ok=True)
 
         imported_names = ", ".join(
             p.name for p in (result.written or result.skipped)[:5]
@@ -906,8 +1383,15 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
     return job, True
 
 
-def start_torrent_download(game, release, client, user, *, reuse=False):
-    """Queue a torrent that will be prepared with only one selected file."""
+def start_torrent_download(
+    game, release, client, user, *, reuse=False, defer=False
+):
+    """Queue a torrent that will be prepared with only one selected file.
+
+    ``defer=True`` only creates the queue item. The caller is expected to
+    collect several deferred items and hand them to :func:`start_torrent_batch`
+    so one platform search does not create a job and a notification per ROM.
+    """
     from apps.downloadclients.models import DownloadItem
     from apps.downloadclients.qbittorrent import QBittorrentClient
     from apps.games.models import Game
@@ -919,10 +1403,15 @@ def start_torrent_download(game, release, client, user, *, reuse=False):
         title=release.title[:255],
         target_file=release.filename[:1024],
         external_id=(torrent_hash or release.url)[:255],
+        release_url=release.url[:2048],
         status=DownloadItem.Status.QUEUED,
         prepared=False,
         size_bytes=release.size or 0,
     )
+    Game.objects.filter(pk=game.pk).update(status=Game.Status.DOWNLOADING)
+    if defer:
+        return None, item
+
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.DOWNLOAD,
         platform=game.platform,
@@ -942,10 +1431,38 @@ def start_torrent_download(game, release, client, user, *, reuse=False):
             "client_id": client.pk,
         },
     )
-    Game.objects.filter(pk=game.pk).update(status=Game.Status.DOWNLOADING)
     ensure_cover_worker()
     _worker_wakeup.set()
     return job, item
+
+
+def start_download_batch(entries, user, platform) -> BackgroundJob:
+    """Queue one job for every torrent/direct release of a platform search."""
+    entries = list(entries)
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.DOWNLOAD,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=(
+            f"Waiting to process {len(entries)} download"
+            f"{'' if len(entries) == 1 else 's'}…"
+        ),
+        data={"mode": "download_batch", "items": entries},
+        progress_total=len(entries),
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job
+
+
+def start_torrent_batch(entries, user, platform) -> BackgroundJob:
+    """Backward-compatible alias for torrent-only batch jobs."""
+    normalized = [
+        {**entry, "mode": entry.get("mode") or "torrent"}
+        for entry in entries
+    ]
+    return start_download_batch(normalized, user, platform)
 
 
 def _run_indexer_search(job_id: int) -> None:
@@ -1211,6 +1728,7 @@ def _run_platform_auto_search(job_id: int) -> None:
             Indexer.objects.filter(enabled=True).order_by("priority", "name")
         )
         counts = {"grabbed": 0, "no_release": 0, "queued": 0, "error": 0}
+        batch_entries: list[dict] = []
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
         job.progress_current = 0
@@ -1249,16 +1767,39 @@ def _run_platform_auto_search(job_id: int) -> None:
                     counts["no_release"] += 1
                 else:
                     try:
-                        _job, status = queue_release_download(game, best, job.user)
+                        queued, status = queue_release_download(
+                            game,
+                            best,
+                            job.user,
+                            defer_torrents=True,
+                            defer_directs=True,
+                        )
                     except Exception:  # noqa: BLE001 - count and continue
                         counts["error"] += 1
                     else:
-                        if status in {
-                            "torrent_reuse",
-                            "torrent_new",
-                            "direct",
-                        }:
+                        if status == "direct":
                             counts["grabbed"] += 1
+                            Game.objects.filter(pk=game.pk).update(
+                                status=Game.Status.DOWNLOADING
+                            )
+                            batch_entries.append(
+                                {
+                                    "mode": "direct",
+                                    "game_id": game.pk,
+                                    "release": best.as_dict(),
+                                }
+                            )
+                        elif status in {"torrent_reuse", "torrent_new"}:
+                            counts["grabbed"] += 1
+                            if queued is not None:
+                                batch_entries.append(
+                                    {
+                                        "mode": "torrent",
+                                        "item_id": queued.pk,
+                                        "release": best.as_dict(),
+                                        "reuse": status == "torrent_reuse",
+                                    }
+                                )
                         elif status in {
                             "queued",
                             "already",
@@ -1271,6 +1812,10 @@ def _run_platform_auto_search(job_id: int) -> None:
             job.data["counts"] = counts
             job.progress_current += 1
             job.save(update_fields=["data", "progress_current"])
+
+        if batch_entries:
+            # One shared job for every release from this platform search.
+            start_download_batch(batch_entries, job.user, platform)
 
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (

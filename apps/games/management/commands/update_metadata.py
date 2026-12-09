@@ -1,10 +1,9 @@
-"""Refresh game metadata from ScreenScraper."""
+"""Refresh game metadata from the configured provider."""
 
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.games.metadata import (
-    metadata_provider,
-    screen_scraper_configured,
+    metadata_provider_configured,
     update_platform_metadata,
 )
 from apps.platforms.models import Platform
@@ -21,12 +20,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        if (
-            metadata_provider() != "demo"
-            and not screen_scraper_configured()
-        ):
+        if not metadata_provider_configured():
             raise CommandError(
-                "Configure the ScreenScraper credentials in Settings first."
+                "Configure the selected metadata provider in Settings first."
             )
 
         platforms = Platform.objects.filter(managed=True)

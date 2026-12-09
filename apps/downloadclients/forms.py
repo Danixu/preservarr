@@ -14,6 +14,7 @@ class DownloadClientForm(StyledModelForm):
             "use_ssl",
             "username",
             "password",
+            "api_key",
             "category",
             "remote_path",
             "local_path",
@@ -22,7 +23,25 @@ class DownloadClientForm(StyledModelForm):
         ]
         widgets = {
             "password": forms.PasswordInput(render_value=True),
+            "api_key": forms.PasswordInput(render_value=True),
+            "remote_path": forms.TextInput(attrs={"placeholder": "/downloads"}),
+            "local_path": forms.TextInput(
+                attrs={"placeholder": "/data/downloads"}
+            ),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        remote = (cleaned.get("remote_path") or "").strip()
+        local = (cleaned.get("local_path") or "").strip()
+        if bool(remote) != bool(local):
+            raise forms.ValidationError(
+                "Fill in both path mapping fields, or leave both empty if "
+                "qBittorrent and Preservarr use the same path."
+            )
+        cleaned["remote_path"] = remote
+        cleaned["local_path"] = local
+        return cleaned
 
 
 class DownloadItemForm(StyledModelForm):

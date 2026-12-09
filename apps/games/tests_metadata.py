@@ -117,6 +117,16 @@ class MetadataPlatformTests(TestCase):
         self.assertEqual(params["devpassword"], "env-secret")
         self.assertEqual(params["softname"], "env-soft")
 
+    @patch(
+        "apps.games.metadata._request_json",
+        return_value={"systemes": [{"id": 1}]},
+    )
+    def test_test_metadata_provider_screenscraper(self, request_json):
+        message = metadata.test_metadata_provider()
+
+        self.assertIn("Connected to ScreenScraper", message)
+        request_json.assert_called_once_with("systemesListe.php", {})
+
     @patch("apps.games.metadata._request_json")
     def test_demo_provider_needs_no_credentials(self, request_json):
         app_settings = AppSetting.get_solo()
@@ -165,6 +175,104 @@ class MetadataPlatformTests(TestCase):
         self.assertTrue(
             Game.objects.filter(description="Sinopsis en español.").count(), 2
         )
+
+
+ROMM_ROM = {
+    "id": 42,
+    "name": "Super Mario World",
+    "fs_name_no_ext": "Super Mario World (USA)",
+    "summary": "Mario explores Dinosaur Land.",
+    "metadatum": {
+        "genres": ["Platform"],
+        "companies": ["Nintendo"],
+        "developers": ["Nintendo EAD"],
+        "publishers": ["Nintendo"],
+        "first_release_date": 661737600000,
+    },
+}
+
+
+class RommMetadataTests(TestCase):
+    def setUp(self):
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+        app_settings = AppSetting.get_solo()
+        app_settings.metadata_provider = "romm"
+        app_settings.metadata_language = "en"
+        app_settings.romm_url = "http://romm:8080"
+        app_settings.romm_api_key = "rmm_test"
+        app_settings.save()
+
+    def test_extract_romm_metadata(self):
+        result = metadata.extract_romm_metadata(ROMM_ROM)
+
+        self.assertEqual(
+            result["description"], "Mario explores Dinosaur Land."
+        )
+        self.assertEqual(result["developer"], "Nintendo EAD")
+        self.assertEqual(result["publisher"], "Nintendo")
+        self.assertEqual(result["genre"], "Platform")
+        self.assertEqual(result["release_year"], 1990)
+
+    @patch(
+        "apps.games.metadata._fetch_romm_roms",
+        return_value=[ROMM_ROM],
+    )
+    def test_platform_update_uses_romm(self, fetch_roms):
+        result = metadata.update_platform_metadata(self.platform)
+
+        self.assertEqual(result["error"], None)
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["updated"], 1)
+        self.game.refresh_from_db()
+        self.assertEqual(
+            self.game.description, "Mario explores Dinosaur Land."
+        )
+        self.assertEqual(self.game.developer, "Nintendo EAD")
+        fetch_roms.assert_called_once_with(self.platform)
+
+    def test_romm_requires_url_and_api_key(self):
+        app_settings = AppSetting.get_solo()
+        app_settings.romm_api_key = ""
+        app_settings.save(update_fields=["romm_api_key"])
+
+        result = metadata.update_platform_metadata(self.platform)
+
+        self.assertEqual(result["error"], "not_configured")
+
+    @patch(
+        "apps.games.metadata._romm_request",
+        return_value=[{"id": 1}, {"id": 2}],
+    )
+    def test_test_metadata_provider_romm(self, request):
+        message = metadata.test_metadata_provider()
+
+        self.assertIn("Connected to RomM", message)
+        self.assertIn("2 platforms", message)
+        request.assert_called_once_with("platforms")
+
+    @patch("apps.games.metadata.urlopen")
+    def test_romm_can_ignore_ssl_certificate(self, urlopen):
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc_info):
+                return None
+
+            def read(self):
+                return b"[]"
+
+        urlopen.return_value = Response()
+        app_settings = AppSetting.get_solo()
+        app_settings.romm_ignore_ssl = True
+        app_settings.save(update_fields=["romm_ignore_ssl"])
+
+        metadata._romm_request("platforms")
+
+        self.assertIsNotNone(urlopen.call_args.kwargs["context"])
 
 
 class MetadataBackgroundJobTests(TestCase):

@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
 from datetime import timedelta
 from pathlib import Path
 
+from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
-from apps.downloadclients.qbittorrent import QBittorrentClient, QBittorrentError
+from apps.downloadclients.qbittorrent import (
+    QBittorrentClient,
+    QBittorrentError,
+    QBittorrentUnavailable,
+)
 from apps.library.services import normalize_title
 
 COMPLETED_STATES = {
@@ -18,12 +26,120 @@ COMPLETED_STATES = {
     "pausedUP",
     "stoppedUP",
     "queuedUP",
-    "checkingUP",
     "forcedUP",
 }
 ERROR_STATES = {"error", "missingFiles"}
 
 logger = logging.getLogger(__name__)
+
+_TORRENT_HASH = re.compile(r"^[a-fA-F0-9]{40}$")
+_HASH_CHUNK_SIZE = 80
+
+
+def _cache_key(client: DownloadClient) -> str:
+    # The updated_at/client fields make the key unique even when a test (or a
+    # recreated database) reuses the same primary key with different settings.
+    fingerprint = (
+        f"{client.pk}:{client.base_url}:{client.username}:"
+        f"{client.updated_at.timestamp() if client.updated_at else 0}"
+    )
+    return f"downloadclients:torrents:{fingerprint}"
+
+
+def _cache_seconds() -> int:
+    return int(getattr(settings, "PRESERVARR_QBITTORRENT_CACHE_SECONDS", 10))
+
+
+def _merge_torrents(cached: dict[str, dict], fresh: list[dict]) -> set[str]:
+    returned = set()
+    for torrent in fresh:
+        torrent_hash = str(torrent.get("hash") or "").lower()
+        if not torrent_hash:
+            continue
+        returned.add(torrent_hash)
+        merged = dict(cached.get(torrent_hash) or {})
+        merged.update(torrent)
+        merged["hash"] = torrent_hash
+        cached[torrent_hash] = merged
+    return returned
+
+
+def fetch_torrents(
+    client: DownloadClient,
+    items: list[DownloadItem],
+    *,
+    force: bool = False,
+) -> list[dict]:
+    """Return the client's torrents using a local cache.
+
+    The queue only needs the torrents that are actually tracked. When every
+    item has a real infohash we ask qBittorrent for those hashes only, which
+    keeps the response small and fast. A full listing is reserved for old or
+    manually created items that must be matched by title.
+    """
+    key = _cache_key(client)
+    state = None if force else cache.get(key)
+    hashes = []
+    # A manual refresh still asks only for tracked hashes when possible; the
+    # full listing is only needed for items without a real infohash.
+    needs_full_list = False
+    for item in items:
+        value = (item.external_id or "").strip()
+        if _TORRENT_HASH.match(value):
+            hashes.append(value.lower())
+        else:
+            needs_full_list = True
+
+    if state is not None:
+        fetched_at = float(state.get("fetched_at") or 0)
+        cache_is_usable = not needs_full_list or state.get("full")
+        if cache_is_usable and time.time() - fetched_at < _cache_seconds():
+            return list((state.get("torrents") or {}).values())
+
+    torrent_client = QBittorrentClient(client)
+    try:
+        if needs_full_list:
+            fresh = torrent_client.torrents()
+            torrents: dict[str, dict] = {}
+            _merge_torrents(torrents, fresh)
+            is_full = True
+        else:
+            torrents = dict((state or {}).get("torrents") or {})
+            is_full = bool((state or {}).get("full"))
+            requested = list(dict.fromkeys(hashes))
+            returned: set[str] = set()
+            for start in range(0, len(requested), _HASH_CHUNK_SIZE):
+                chunk = requested[start : start + _HASH_CHUNK_SIZE]
+                returned.update(
+                    _merge_torrents(
+                        torrents, torrent_client.torrents(hashes=chunk)
+                    )
+                )
+            # A tracked hash missing from the response was removed in
+            # qBittorrent (or deleted from another client).
+            for torrent_hash in set(requested) - returned:
+                torrents.pop(torrent_hash, None)
+    except QBittorrentError:
+        # A transient qBittorrent hiccup must not empty the app's queue while
+        # we still have a recent snapshot.
+        if state and state.get("torrents"):
+            logger.warning(
+                "Could not refresh qBittorrent %s; using cached torrents",
+                client.name,
+            )
+            return list(state["torrents"].values())
+        raise
+
+    cache.set(
+        key,
+        {
+            "torrents": torrents,
+            "fetched_at": time.time(),
+            "full": is_full,
+        },
+        timeout=max(_cache_seconds() * 10, 60),
+    )
+    return list(torrents.values())
 
 
 def _rescan_platforms(platform_ids: set[int]) -> None:
@@ -68,10 +184,67 @@ def _path_for(item: DownloadItem, torrent: dict) -> Path:
     return _map_path(item.client, value) if value else Path()
 
 
-def import_completed(item: DownloadItem, torrent: dict):
+def _filesystem_index(base: Path) -> tuple[dict[str, Path], dict[str, Path]]:
+    """Index the files under a shared torrent root once per sync."""
+    by_name: dict[str, Path] = {}
+    by_stem: dict[str, Path] = {}
+    try:
+        for path in base.rglob("*"):
+            if not path.is_file():
+                continue
+            by_name.setdefault(path.name.casefold(), path)
+            by_stem.setdefault(path.stem.casefold(), path)
+    except OSError:
+        pass
+    return by_name, by_stem
+
+
+def _source_for_item(
+    item: DownloadItem,
+    torrent: dict,
+    indexes: dict[str, tuple[dict[str, Path], dict[str, Path]]] | None = None,
+) -> Path:
+    """Resolve the selected file instead of scanning the torrent root.
+
+    A shared torrent can expose its whole collection as ``content_path``. If
+    we imported that directory we would walk thousands of unrelated files (and
+    placeholder files qBittorrent leaves for unselected entries).
+    """
+    base = _path_for(item, torrent)
+    if not base or base.is_file() or not item.target_file:
+        return base
+    candidate = base / item.target_file
+    if candidate.is_file():
+        return candidate
+    if not base.is_dir():
+        return candidate
+
+    # Older queue items stored only the basename. Locate it in the local
+    # torrent root without depending on a qBittorrent request that may be
+    # timing out.
+    key = str(base)
+    if indexes is not None and key in indexes:
+        by_name, by_stem = indexes[key]
+    else:
+        by_name, by_stem = _filesystem_index(base)
+        if indexes is not None:
+            indexes[key] = (by_name, by_stem)
+    target = Path(item.target_file).name.casefold()
+    return (
+        by_name.get(target)
+        or by_stem.get(Path(target).stem)
+        or candidate
+    )
+
+
+def import_completed(
+    item: DownloadItem,
+    torrent: dict,
+    indexes: dict[str, tuple[dict[str, Path], dict[str, Path]]] | None = None,
+):
     if item.game_id is None or item.game.platform_id is None:
         raise ValueError("The queue item has no game or platform.")
-    source = _path_for(item, torrent)
+    source = _source_for_item(item, torrent, indexes)
     if not source.exists():
         raise FileNotFoundError(
             f"Path {source} is not visible to Preservarr. Set the remote/local "
@@ -86,7 +259,60 @@ def import_completed(item: DownloadItem, torrent: dict):
     return result
 
 
-def sync_client(client: DownloadClient) -> dict:
+def _prepare_pending_item(item, torrent: dict, torrent_client=None) -> bool:
+    """Select the target file as soon as qBittorrent has the metadata.
+
+    Platform batches add torrents without waiting. This helper finishes the
+    job on later sync passes, so a slow magnet no longer blocks the whole
+    batch for up to two minutes.
+    """
+    if item.prepared:
+        return True
+    if not item.external_id or not item.target_file:
+        return False
+    if not _TORRENT_HASH.match(item.external_id.strip()):
+        return False
+    try:
+        if torrent_client is None:
+            torrent_client = QBittorrentClient(item.client)
+        if not int(torrent.get("size") or 0):
+            # New batch torrents are added paused. Start them to resolve the
+            # magnet metadata; the next pass will select the target file.
+            torrent_client.start(item.external_id)
+            return False
+        selected = torrent_client.select_file_now(
+            item.external_id,
+            item.target_file,
+        )
+        prepared = bool(selected)
+        if selected:
+            item.target_file = selected[:1024]
+    except QBittorrentError as exc:
+        if "does not contain" in str(exc):
+            item.status = DownloadItem.Status.FAILED
+            item.error = str(exc)[:255]
+            item.schedule_retry()
+            item.save(
+                update_fields=[
+                    "status",
+                    "error",
+                    "retry_count",
+                    "next_retry_at",
+                    "updated_at",
+                ]
+            )
+        return False
+    if prepared:
+        item.prepared = True
+        item.save(
+            update_fields=["prepared", "target_file", "updated_at"]
+        )
+    elif selected:
+        item.save(update_fields=["target_file", "updated_at"])
+    return prepared
+
+
+def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
     """Update queued items for one qBittorrent client."""
     items = list(
         DownloadItem.objects.select_related(
@@ -97,9 +323,10 @@ def sync_client(client: DownloadClient) -> dict:
         return {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
 
     try:
-        # Match against every torrent, not only the configured category: a
-        # changed category must not make existing queue items look orphaned.
-        torrents = QBittorrentClient(client).torrents()
+        # Match against every tracked torrent, not only the configured
+        # category: a changed category must not make existing queue items
+        # look orphaned.
+        torrents = fetch_torrents(client, items, force=force)
     except QBittorrentError as exc:
         return {"error": str(exc), "tracked": len(items)}
 
@@ -108,12 +335,20 @@ def sync_client(client: DownloadClient) -> dict:
     }
     updated = imported = failed = 0
     rescan_platforms: set[int] = set()
+    pending_client = None
+    filesystem_indexes: dict[
+        str, tuple[dict[str, Path], dict[str, Path]]
+    ] = {}
     now = timezone.now()
     for item in items:
-        if not item.prepared:
-            # The preparation job still has to add/reuse the torrent and
-            # select the target file. Do not import or purge it yet.
-            continue
+        if item.status == DownloadItem.Status.FAILED:
+            if item.next_retry_at and item.next_retry_at > now:
+                continue
+            # The delay has elapsed (or this is an old failed item without a
+            # schedule): give it another chance.
+            item.status = DownloadItem.Status.QUEUED
+            item.error = ""
+            item.next_retry_at = None
         torrent = by_hash.get((item.external_id or "").lower())
         if torrent is None and item.title:
             target = normalize_title(item.title)
@@ -128,12 +363,54 @@ def sync_client(client: DownloadClient) -> dict:
                     ).lower()[:255]
                     break
         if torrent is None:
+            if (
+                not item.prepared
+                and item.release_url
+                and _TORRENT_HASH.match((item.external_id or "").strip())
+            ):
+                # The batch could not add it (for example qBittorrent was
+                # briefly unreachable). Retry instead of showing an error.
+                if pending_client is None:
+                    pending_client = QBittorrentClient(client)
+                try:
+                    pending_client.add_torrent(
+                        item.release_url,
+                        category=client.category,
+                        paused=True,
+                    )
+                except QBittorrentUnavailable:
+                    pass
+                except QBittorrentError as exc:
+                    item.status = DownloadItem.Status.FAILED
+                    item.error = str(exc)[:255]
+                    item.schedule_retry(now)
+                    item.save(
+                        update_fields=[
+                            "status",
+                            "error",
+                            "retry_count",
+                            "next_retry_at",
+                            "updated_at",
+                        ]
+                    )
+                else:
+                    if item.error:
+                        item.error = ""
+                        item.save(update_fields=["error", "updated_at"])
+                continue
             # A queue item without its torrent in the client is stale. Remove
             # it after a short grace period so a just-added torrent has time to
             # appear in the API.
             if now - item.added_at > timedelta(minutes=2):
                 item.delete()
             continue
+        if not item.prepared:
+            if pending_client is None:
+                pending_client = QBittorrentClient(client)
+            _prepare_pending_item(item, torrent, pending_client)
+            if not item.prepared:
+                # Metadata is still being fetched. Do not import or purge it.
+                continue
 
         before = (
             item.status,
@@ -142,28 +419,36 @@ def sync_client(client: DownloadClient) -> dict:
             item.content_path,
             item.error,
             item.imported_at,
+            item.prepared,
+            item.retry_count,
+            item.next_retry_at,
         )
         item.content_path = str(_path_for(item, torrent))[:1024]
         item.size_bytes = int(torrent.get("size") or item.size_bytes or 0)
         state = torrent.get("state") or ""
-        item.progress = min(
-            100, max(0, round(float(torrent.get("progress") or 0) * 100))
-        )
+        torrent_progress = float(torrent.get("progress") or 0)
+        item.progress = min(100, max(0, round(torrent_progress * 100)))
         if state in ERROR_STATES:
             item.status = DownloadItem.Status.FAILED
             item.error = f"qBittorrent state: {state}"
-        elif state in COMPLETED_STATES:
+            item.schedule_retry(now)
+        elif state in COMPLETED_STATES and torrent_progress >= 1.0:
             item.progress = 100
             if item.imported_at is None:
                 try:
-                    result = import_completed(item, torrent)
+                    result = import_completed(
+                        item, torrent, filesystem_indexes
+                    )
                 except Exception as exc:  # noqa: BLE001 - record import failure
                     item.status = DownloadItem.Status.FAILED
                     item.error = str(exc)[:255]
+                    item.schedule_retry(now)
                     failed += 1
                 else:
                     item.imported_at = now
                     item.error = ""
+                    item.retry_count = 0
+                    item.next_retry_at = None
                     if not result.written and result.skipped:
                         item.status = DownloadItem.Status.SKIPPED
                         if item.game is not None:
@@ -189,6 +474,9 @@ def sync_client(client: DownloadClient) -> dict:
             item.content_path,
             item.error,
             item.imported_at,
+            item.prepared,
+            item.retry_count,
+            item.next_retry_at,
         )
         if after != before:
             item.save(
@@ -199,6 +487,9 @@ def sync_client(client: DownloadClient) -> dict:
                     "content_path",
                     "error",
                     "imported_at",
+                    "prepared",
+                    "retry_count",
+                    "next_retry_at",
                     "updated_at",
                 ]
             )
@@ -259,7 +550,7 @@ def reconcile_game_statuses(game_ids=None) -> int:
     return changed
 
 
-def sync_all() -> dict:
+def sync_all(*, force: bool = False) -> dict:
     """Poll every enabled qBittorrent client."""
     totals = {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
     errors = []
@@ -268,7 +559,7 @@ def sync_all() -> dict:
         implementation=DownloadClient.Implementation.QBITTORRENT,
     ).order_by("priority", "name")
     for client in clients:
-        result = sync_client(client)
+        result = sync_client(client, force=force)
         if result.get("error"):
             errors.append(f"{client.name}: {result['error']}")
             continue
@@ -279,4 +570,9 @@ def sync_all() -> dict:
     return totals
 
 
-__all__ = ["import_completed", "sync_all", "sync_client"]
+__all__ = [
+    "fetch_torrents",
+    "import_completed",
+    "sync_all",
+    "sync_client",
+]

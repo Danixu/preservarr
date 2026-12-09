@@ -20,6 +20,16 @@ urlpatterns = [
         views.DownloadQueueSyncView.as_view(),
         name="queue_sync",
     ),
+    path(
+        "queue/retry-all/",
+        views.DownloadQueueRetryAllView.as_view(),
+        name="queue_retry_all",
+    ),
+    path(
+        "queue/<int:pk>/retry/",
+        views.DownloadItemRetryView.as_view(),
+        name="queue_retry",
+    ),
     path("queue/add/", views.DownloadItemCreateView.as_view(), name="queue_add"),
     path("queue/<int:pk>/delete/", views.DownloadItemDeleteView.as_view(), name="queue_delete"),
 ]

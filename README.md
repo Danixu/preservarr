@@ -205,6 +205,10 @@ La prioridad de idioma es:
 3. idioma predeterminado del servidor en **Settings**;
 4. `PRESERVARR_LANGUAGE` como último respaldo.
 
+Solo se traducen las cadenas de interfaz: los nombres de plataformas, títulos
+de juegos, descripciones y metadatos se muestran siempre tal cual están en la
+base de datos.
+
 Cada usuario puede cambiarlo desde el selector de la cabecera o desde
 **Profile**. Para añadir otro idioma, añade su código a `LANGUAGES` en
 `preservarr/settings.py`, crea `apps/core/locales/<código>.json` y usa el inglés

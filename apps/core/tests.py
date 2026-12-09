@@ -61,6 +61,12 @@ class LanguageTests(AuthenticatedTestCase):
         self.assertEqual(
             translate_text("Page 2 of 10", "es"), "Página 2 de 10"
         )
+        self.assertEqual(
+            translate_text("Nintendo Entertainment System", "es"),
+            "Nintendo Entertainment System",
+        )
+        self.assertEqual(translate_text("A fun game.", "es"), "A fun game.")
+        self.assertEqual(translate_text("0", "es"), "0")
 
     def test_header_language_switch_overrides_server_default(self):
         response = self.client.post(

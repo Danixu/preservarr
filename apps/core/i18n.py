@@ -75,6 +75,12 @@ def patterns(language: str):
     for source, translated in catalog(language).items():
         if "{%" in source or "{{" not in source:
             continue
+        literal = PLACEHOLDER_RE.sub("", source)
+        words = re.findall(r"[A-Za-z0-9]+", literal)
+        if len(words) < 2:
+            # Fragments such as "game{{ count }}" or a lone placeholder would
+            # match arbitrary text when converted to a regex.
+            continue
         parts = PLACEHOLDER_RE.split(source)
         regex = "^"
         tokens = []

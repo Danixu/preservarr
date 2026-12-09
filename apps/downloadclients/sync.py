@@ -15,6 +15,7 @@ COMPLETED_STATES = {
     "uploading",
     "stalledUP",
     "pausedUP",
+    "stoppedUP",
     "queuedUP",
     "checkingUP",
     "forcedUP",
@@ -136,6 +137,14 @@ def sync_client(client: DownloadClient) -> dict:
                         else DownloadItem.Status.COMPLETED
                     )
                     imported += 1
+            elif item.status not in {
+                DownloadItem.Status.COMPLETED,
+                DownloadItem.Status.SKIPPED,
+            }:
+                # The file was imported previously but a later poll left an
+                # intermediate status behind.
+                item.status = DownloadItem.Status.COMPLETED
+                item.error = ""
         else:
             item.status = DownloadItem.Status.DOWNLOADING
             item.error = ""

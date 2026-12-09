@@ -31,7 +31,7 @@ from apps.core.tasks import (
     start_metadata_update,
     start_torrent_download,
 )
-from apps.downloadclients.models import DownloadClient
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
@@ -367,9 +367,30 @@ class GameReleaseSearchView(PageMixin, View):
         )
 
 
+def existing_download_for_game(game):
+    return (
+        DownloadItem.objects.filter(game=game)
+        .exclude(status=DownloadItem.Status.FAILED)
+        .order_by("-added_at")
+        .first()
+    )
+
+
+def _download_summary(item):
+    if item is None:
+        return None
+    return {
+        "id": item.pk,
+        "title": item.title,
+        "status": item.status,
+        "status_label": item.get_status_display(),
+    }
+
+
 def release_search_payload(job: BackgroundJob) -> dict:
     close_old_connections()
     data = job.data or {}
+    game = Game.objects.filter(pk=data.get("game_id")).first()
     return {
         "status": job.status,
         "message": job.message,
@@ -379,6 +400,11 @@ def release_search_payload(job: BackgroundJob) -> dict:
         "errors": data.get("errors", []),
         "progress_current": job.progress_current,
         "progress_total": job.progress_total,
+        "existing_download": (
+            _download_summary(existing_download_for_game(game))
+            if game is not None
+            else None
+        ),
     }
 
 
@@ -424,6 +450,19 @@ class GameReleaseDownloadView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
+        if game.files.exists():
+            messages.info(
+                request, f"{game.title} already has files in the library."
+            )
+            return redirect(game.get_absolute_url())
+        existing = existing_download_for_game(game)
+        if existing is not None:
+            messages.info(
+                request,
+                f"{game.title} is already in the download queue "
+                f"({existing.get_status_display()}).",
+            )
+            return redirect(game.get_absolute_url())
         url = request.POST.get("url", "").strip()
         indexer = get_object_or_404(
             Indexer, pk=request.POST.get("indexer_id"), enabled=True

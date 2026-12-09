@@ -619,6 +619,9 @@
   const empty = root.querySelector("[data-release-empty]");
   const errorBox = root.querySelector("[data-release-errors]");
   const errorList = root.querySelector("[data-release-error-list]");
+  const existingBox = root.querySelector("[data-existing-download]");
+  const existingText = root.querySelector("[data-existing-download-text]");
+  let hasExistingDownload = false;
 
   const LABELS = {
     pending: "Pending",
@@ -689,6 +692,18 @@
 
     const actionsCell = document.createElement("td");
     actionsCell.className = "actions";
+    if (hasExistingDownload) {
+      const badge = document.createElement("span");
+      badge.className = "badge badge-warning";
+      badge.textContent = "Already in queue";
+      actionsCell.appendChild(badge);
+      tr.appendChild(releaseCell);
+      tr.appendChild(indexerCell);
+      tr.appendChild(sizeCell);
+      tr.appendChild(typeCell);
+      tr.appendChild(actionsCell);
+      return tr;
+    }
     const form = document.createElement("form");
     form.method = "post";
     form.action = downloadUrl;
@@ -742,6 +757,18 @@
     }
 
     updateStatuses(data.statuses);
+
+    hasExistingDownload = Boolean(data.existing_download);
+    if (existingBox && existingText) {
+      existingBox.hidden = !hasExistingDownload;
+      existingBox.classList.toggle("is-hidden", !hasExistingDownload);
+      existingText.textContent = hasExistingDownload
+        ? data.existing_download.title +
+          " is already " +
+          String(data.existing_download.status_label || "in the queue").toLowerCase() +
+          "."
+        : "";
+    }
 
     const releases = data.releases || [];
     if (rows) {

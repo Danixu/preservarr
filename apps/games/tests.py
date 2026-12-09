@@ -10,7 +10,7 @@ from django.urls import NoReverseMatch, reverse
 from PIL import Image
 
 from apps.core.models import BackgroundJob
-from apps.downloadclients.models import DownloadClient
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games import covers
 from apps.games.models import Game
 from apps.indexers.models import Indexer
@@ -311,6 +311,15 @@ class GameViewTests(TestCase):
         start_search.assert_called_once_with(self.game, self.user)
 
     def test_release_search_status_returns_partial_results(self):
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        DownloadItem.objects.create(
+            client=client,
+            game=self.game,
+            title="Super Mario World (USA).zip",
+            status=DownloadItem.Status.QUEUED,
+        )
         job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.SEARCH,
             platform=self.platform,
@@ -320,6 +329,7 @@ class GameViewTests(TestCase):
             progress_current=1,
             progress_total=2,
             data={
+                "game_id": self.game.pk,
                 "current": "MiNERVA",
                 "statuses": {"1": "done", "2": "checking"},
                 "releases": [
@@ -349,6 +359,9 @@ class GameViewTests(TestCase):
         self.assertEqual(payload["current"], "MiNERVA")
         self.assertEqual(len(payload["releases"]), 1)
         self.assertEqual(payload["statuses"]["2"], "checking")
+        self.assertEqual(
+            payload["existing_download"]["status"], "queued"
+        )
 
         streamed = self.client.get(
             reverse(
@@ -429,6 +442,36 @@ class GameViewTests(TestCase):
         self.assertEqual(release.filename, "Super Mario World (USA).zip")
         self.assertEqual(selected_client, client)
         self.assertEqual(user, self.user)
+
+    @patch("apps.games.views.start_torrent_download")
+    def test_duplicate_torrent_download_is_blocked(self, start):
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        DownloadItem.objects.create(
+            client=client,
+            game=self.game,
+            title="Super Mario World (USA).zip",
+            status=DownloadItem.Status.QUEUED,
+        )
+        indexer = Indexer.objects.create(
+            name="Duplicate torrent indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": indexer.pk,
+                "url": "magnet:?xt=urn:btih:abcdef",
+                "title": "Super Mario World (USA).zip",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start.assert_not_called()
 
     def test_find_download_is_disabled_when_game_has_files(self):
         root = RootFolder.objects.create(

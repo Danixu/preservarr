@@ -224,6 +224,29 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(updated["items"][0]["progress"], 42)
         self.assertGreaterEqual(updated["version"], initial["version"])
 
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_previously_imported_item_is_marked_completed(self, torrents):
+        from django.utils import timezone
+
+        self.item.imported_at = timezone.now()
+        self.item.status = DownloadItem.Status.DOWNLOADING
+        self.item.progress = 100
+        self.item.save()
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+
     @patch("apps.library.importing.import_source")
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_completed_torrent_is_imported(self, torrents, import_source):
@@ -234,7 +257,7 @@ class DownloadSyncTests(TestCase):
         torrents.return_value = [
             {
                 "hash": "abc123",
-                "state": "uploading",
+                "state": "stoppedUP",
                 "progress": 1.0,
                 "size": 3,
                 "content_path": "/downloads/Super Mario World (USA).zip",

@@ -2,10 +2,22 @@
   "use strict";
 
   window.PreservarrT = function (key) {
-    const messages = window.PreservarrI18n || {};
-    return Object.prototype.hasOwnProperty.call(messages, key)
-      ? messages[key]
-      : key;
+    if (typeof window.gettext === "function") return window.gettext(key);
+    return key;
+  };
+
+  window.PreservarrFormat = function (message, values) {
+    if (typeof window.interpolate === "function") {
+      return window.interpolate(message, values);
+    }
+    return message;
+  };
+
+  window.PreservarrN = function (singular, plural, count) {
+    if (typeof window.ngettext === "function") {
+      return window.ngettext(singular, plural, count);
+    }
+    return count === 1 ? singular : plural;
   };
 
   window.PreservarrDisableGameActions = function (gameId, disabled) {
@@ -212,7 +224,7 @@
       const close = document.createElement("button");
       close.type = "button";
       close.className = "toast-close";
-      close.setAttribute("aria-label", "Dismiss");
+      close.setAttribute("aria-label", window.PreservarrT("Dismiss"));
       close.textContent = "×";
       toast.appendChild(text);
       toast.appendChild(close);
@@ -394,7 +406,10 @@
       remove.className = "region-remove";
       remove.type = "button";
       remove.setAttribute("data-region-remove", "");
-      remove.setAttribute("aria-label", "Remove " + label);
+      remove.setAttribute(
+        "aria-label",
+        window.PreservarrT("Remove") + " " + label
+      );
       remove.textContent = "×";
 
       item.appendChild(grip);
@@ -624,18 +639,43 @@
         const parts = [];
         parts.push(
           renameCount
-            ? renameCount + " file" + (renameCount === 1 ? "" : "s") +
-              " will be renamed"
-            : "No files need renaming"
+            ? window.PreservarrFormat(
+                window.PreservarrN(
+                  "%(count)s file will be renamed",
+                  "%(count)s files will be renamed",
+                  renameCount
+                ),
+                { count: renameCount }
+              )
+            : window.PreservarrT("No files need renaming")
         );
         if (counts.unchanged) {
-          parts.push(counts.unchanged + " already correct");
+          parts.push(
+            window.PreservarrFormat(
+              window.PreservarrT("%(count)s already correct"),
+              { count: counts.unchanged }
+            )
+          );
         }
         if (counts.conflict) {
-          parts.push(counts.conflict + " conflict" + (counts.conflict === 1 ? "" : "s"));
+          parts.push(
+            window.PreservarrFormat(
+              window.PreservarrN(
+                "%(count)s conflict",
+                "%(count)s conflicts",
+                counts.conflict
+              ),
+              { count: counts.conflict }
+            )
+          );
         }
         if (counts.missing) {
-          parts.push(counts.missing + " missing");
+          parts.push(
+            window.PreservarrFormat(
+              window.PreservarrT("%(count)s missing"),
+              { count: counts.missing }
+            )
+          );
         }
         summary.textContent = parts.join(" · ") + ".";
         summary.classList.remove("is-hidden");
@@ -813,7 +853,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
     type.className =
       "badge " +
       (release.protocol === "torrent" ? "badge-info" : "badge-success");
-    type.textContent = release.protocol === "torrent" ? "Torrent" : "Direct";
+    type.textContent = window.PreservarrT(
+      release.protocol === "torrent" ? "Torrent" : "Direct"
+    );
     typeCell.appendChild(type);
 
     const actionsCell = document.createElement("td");
@@ -1394,9 +1436,14 @@ window.PreservarrReleaseSearchView = function (root, config) {
       "[data-queue-pagination-summary]"
     );
     if (summary) {
-      summary.textContent =
-        "Page " + page + " of " + pages + " · " + count +
-        " item" + (count === 1 ? "" : "s");
+      summary.textContent = window.PreservarrFormat(
+        window.PreservarrN(
+          "Page %(page)s of %(total)s · %(count)s item",
+          "Page %(page)s of %(total)s · %(count)s items",
+          count
+        ),
+        { page: page, total: pages, count: count }
+      );
     }
     const previous = pagination.querySelector("[data-queue-prev]");
     const next = pagination.querySelector("[data-queue-next]");
@@ -1473,7 +1520,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
     trigger = button;
     button.disabled = true;
     modal.hidden = false;
-    if (title) title.textContent = button.getAttribute("data-game-title") || "Interactive search";
+    if (title) {
+      title.textContent =
+        button.getAttribute("data-game-title") ||
+        window.PreservarrT("Interactive search");
+    }
     const fragment = template.content.cloneNode(true);
     content.replaceChildren(fragment);
     const root = content.querySelector("[data-release-search]");

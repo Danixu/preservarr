@@ -1,16 +1,14 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'indexers:list' %}">Back to indexers</a>
+  <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Back to indexers" %}</a>
 {% endblock %}
 
 {% block content %}
 <section class="panel form-panel">
   <div class="panel-body">
-    <p class="muted">
-      Preservarr will read the indexers configured in Prowlarr and create or
-      update them locally. Prowlarr must be reachable from this server.
-    </p>
+    <p class="muted">{% trans "Preservarr will read the indexers configured in Prowlarr and create or update them locally. Prowlarr must be reachable from this server." %}</p>
     <form method="post" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}
@@ -28,8 +26,8 @@
         {% endfor %}
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" type="submit">Import indexers</button>
-        <a class="btn btn-ghost" href="{% url 'indexers:list' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{% trans "Import indexers" %}</button>
+        <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Cancel" %}</a>
       </div>
     </form>
   </div>

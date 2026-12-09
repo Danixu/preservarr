@@ -1,17 +1,18 @@
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class HistoryEvent(models.Model):
     """Audit trail of everything Preservarr does."""
 
     class EventType(models.TextChoices):
-        GRABBED = "grabbed", "Grabbed"
-        IMPORTED = "imported", "Imported"
-        FAILED = "failed", "Failed"
-        DELETED = "deleted", "Deleted"
-        SCANNED = "scanned", "Scanned"
-        SETTINGS = "settings", "Settings changed"
-        OTHER = "other", "Other"
+        GRABBED = "grabbed", _("Grabbed")
+        IMPORTED = "imported", _("Imported")
+        FAILED = "failed", _("Failed")
+        DELETED = "deleted", _("Deleted")
+        SCANNED = "scanned", _("Scanned")
+        SETTINGS = "settings", _("Settings changed")
+        OTHER = "other", _("Other")
 
     event_type = models.CharField(
         max_length=20, choices=EventType.choices, default=EventType.OTHER

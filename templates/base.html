@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load static preservarr %}<!doctype html>
 <html lang="{{ current_language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
 <head>
@@ -15,45 +16,45 @@
         <span class="brand-mark">P</span>
         <span class="brand-text">
           <strong>{{ app_settings.instance_name|default:"Preservarr" }}</strong>
-          <small>ROM library</small>
+          <small>{% trans "ROM library" %}</small>
         </span>
       </a>
 
       <nav class="nav">
-        <p class="nav-section">Collection</p>
+        <p class="nav-section">{% trans "Collection" %}</p>
         <a class="nav-link {% exact_nav_class 'home' %}" href="{% url 'core:home' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="dashboard" %}</span>Dashboard
+          <span class="nav-icon">{% include "includes/icon.html" with name="dashboard" %}</span>{% trans "Dashboard" %}
         </a>
         <a class="nav-link {% nav_class 'games' %}" href="{% url 'games:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="games" %}</span>Games
+          <span class="nav-icon">{% include "includes/icon.html" with name="games" %}</span>{% trans "Games" %}
         </a>
         <a class="nav-link {% nav_class 'platforms' %}" href="{% url 'platforms:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="platforms" %}</span>Platforms
+          <span class="nav-icon">{% include "includes/icon.html" with name="platforms" %}</span>{% trans "Platforms" %}
         </a>
         <a class="nav-link {% exact_nav_class 'files' %}" href="{% url 'library:files' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>Files
+          <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>{% trans "Files" %}
         </a>
         <a class="nav-link {% exact_nav_class 'scans' %}" href="{% url 'library:scans' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="scans" %}</span>Scans
+          <span class="nav-icon">{% include "includes/icon.html" with name="scans" %}</span>{% trans "Scans" %}
         </a>
 
-        <p class="nav-section">Sources</p>
+        <p class="nav-section">{% trans "Sources" %}</p>
         <a class="nav-link {% nav_class 'indexers' %}" href="{% url 'indexers:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="indexers" %}</span>Indexers
+          <span class="nav-icon">{% include "includes/icon.html" with name="indexers" %}</span>{% trans "Indexers" %}
         </a>
         <a class="nav-link {% exact_nav_class 'clients' %}" href="{% url 'downloads:clients' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="downloads" %}</span>Download clients
+          <span class="nav-icon">{% include "includes/icon.html" with name="downloads" %}</span>{% trans "Download clients" %}
         </a>
         <a class="nav-link {% exact_nav_class 'queue' %}" href="{% url 'downloads:queue' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>Queue
+          <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>{% trans "Queue" %}
         </a>
 
-        <p class="nav-section">System</p>
+        <p class="nav-section">{% trans "System" %}</p>
         <a class="nav-link {% nav_class 'history' %}" href="{% url 'history:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="history" %}</span>History
+          <span class="nav-icon">{% include "includes/icon.html" with name="history" %}</span>{% trans "History" %}
         </a>
         <a class="nav-link {% exact_nav_class 'settings' %}" href="{% url 'core:settings' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="settings" %}</span>Settings
+          <span class="nav-icon">{% include "includes/icon.html" with name="settings" %}</span>{% trans "Settings" %}
         </a>
       </nav>
 
@@ -67,12 +68,12 @@
 
     <main class="main">
       <header class="topbar">
-        <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="Toggle navigation">
+        <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-label="{% trans "Toggle navigation" %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <form class="global-search" method="get" action="{% url 'games:search' %}">
           <span class="search-icon">{% include "includes/icon.html" with name="search" %}</span>
-          <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search games…" aria-label="Search games">
+          <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="{% trans "Search games…" %}" aria-label="{% trans "Search games" %}">
         </form>
         <div class="topbar-meta">
           <span class="pill">v{{ preservarr_version }}</span>
@@ -83,7 +84,7 @@
           <form class="language-switch" method="post" action="{% url 'core:set_language' %}">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <select name="language" aria-label="Language" onchange="this.form.submit()">
+            <select name="language" aria-label="{% trans "Language" %}" onchange="this.form.submit()">
               {% for code, label in language_choices %}
               <option value="{{ code }}" {% if code == current_language %}selected{% endif %}>{{ label }}</option>
               {% endfor %}
@@ -94,7 +95,7 @@
             {% csrf_token %}
             <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
             <a class="user-name" href="{% url 'core:profile' %}">{{ user.get_full_name|default:user.username }}</a>
-            <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
+            <button class="btn btn-ghost btn-sm" type="submit">{% trans "Sign out" %}</button>
           </form>
           {% endif %}
         </div>
@@ -114,7 +115,7 @@
           {% for message in messages %}
           <div class="toast toast-{{ message.tags|default:'info' }}">
             <span>{{ message }}</span>
-            <button type="button" class="toast-close" aria-label="Dismiss">&times;</button>
+            <button type="button" class="toast-close" aria-label="{% trans "Dismiss" %}">&times;</button>
           </div>
           {% endfor %}
         </div>
@@ -125,7 +126,7 @@
   </div>
 
   {% if user.is_authenticated %}{% include "includes/release_search_modal.html" %}{% endif %}
-  <script>window.PreservarrI18n = {{ js_translations|safe }};</script>
+  <script src="{% url 'core:javascript-catalog' %}"></script>
   <script src="{% static 'js/preservarr.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>

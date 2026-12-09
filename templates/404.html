@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block title %}Page not found · Preservarr{% endblock %}
 
@@ -6,9 +7,9 @@
 <section class="panel" style="max-width:560px;margin:40px auto;">
   <div class="empty-state">
     <div class="empty-icon">{% include "includes/icon.html" with name="search" %}</div>
-    <h3>Page not found</h3>
-    <p>The page you were looking for does not exist or has been moved.</p>
-    <a class="btn btn-primary" href="{% url 'core:home' %}">Back to dashboard</a>
+    <h3>{% trans "Page not found" %}</h3>
+    <p>{% trans "The page you were looking for does not exist or has been moved." %}</p>
+    <a class="btn btn-primary" href="{% url 'core:home' %}">{% trans "Back to dashboard" %}</a>
   </div>
 </section>
 {% endblock %}

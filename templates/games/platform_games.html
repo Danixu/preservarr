@@ -1,48 +1,49 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block page_actions %}
-  <button class="btn btn-ghost" type="button" data-rename-open title="Preview how the ROM files on disk will be renamed from their game titles">
+  <button class="btn btn-ghost" type="button" data-rename-open title="{% trans "Preview how the ROM files on disk will be renamed from their game titles" %}">
     {% include "includes/icon.html" with name="files" %}Preview renaming
   </button>
   {% if scan_job %}
-    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+    <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
       {% if scan_job.status == "queued" %}Scan queued…{% else %}Scanning library…{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_scan' platform.pk %}">
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" title="Scan the platform folder: add new ROMs and remove files that disappeared">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Scan the platform folder: add new ROMs and remove files that disappeared" %}">
       {% include "includes/icon.html" with name="scans" %}Refresh
     </button>
   </form>
   {% endif %}
   <form method="post" action="{% url 'games:platform_auto_search' platform.pk %}" data-auto-search-form>
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" title="Search all monitored missing games and queue the best release automatically">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Search all monitored missing games and queue the best release automatically" %}">
       {% include "includes/icon.html" with name="search" %}Auto search
     </button>
   </form>
   {% if cover_job %}
-    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+    <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
       {% if cover_job.status == "queued" %}Covers queued…{% else %}Updating covers…{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" title="Update missing and broken covers for every game on this platform">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Update missing and broken covers for every game on this platform" %}">
       {% include "includes/icon.html" with name="scans" %}Update covers
     </button>
   </form>
   {% endif %}
   {% if metadata_job %}
-    <span class="pill" title="This runs in the background; you will be notified when it finishes.">
+    <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
       {% if metadata_job.status == "queued" %}Metadata queued…{% else %}Updating metadata…{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_metadata' platform.pk %}">
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" title="Download description, developer, publisher, genre and year for every game on this platform">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Download description, developer, publisher, genre and year for every game on this platform" %}">
       {% include "includes/icon.html" with name="search" %}Update metadata
     </button>
   </form>
@@ -53,8 +54,8 @@
 <section class="panel collection-toolbar" data-game-filters="{{ platform.pk }}">
   <div class="collection-meter">
     <div class="collection-meter-text">
-      <span><strong data-game-count="owned">{{ counts.owned }}</strong> of <strong data-game-count="total">{{ counts.total }}</strong> owned</span>
-      <span class="muted"><span data-game-count="missing">{{ counts.missing }}</span> missing · <span data-game-count="downloading">{{ counts.downloading }}</span> downloading</span>
+      <span><strong data-game-count="owned">{{ counts.owned }}</strong> {% trans "of" %} <strong data-game-count="total">{{ counts.total }}</strong> {% trans "owned" %}</span>
+      <span class="muted"><span data-game-count="missing">{{ counts.missing }}</span> {% trans "missing ·" %} <span data-game-count="downloading">{{ counts.downloading }}</span> {% trans "downloading" %}</span>
     </div>
     <div class="progress">
       <span data-game-progress style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
@@ -63,37 +64,37 @@
 
   <div class="filter-bar">
     <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      All <strong data-game-count="total">{{ counts.total }}</strong>
+      {% trans "All" %} <strong data-game-count="total">{{ counts.total }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'owned' %}active{% endif %}" href="?status=owned{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Owned <strong data-game-count="owned">{{ counts.owned }}</strong>
+      {% trans "Owned" %} <strong data-game-count="owned">{{ counts.owned }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'missing' %}active{% endif %}" href="?status=missing{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Missing <strong data-game-count="missing">{{ counts.missing }}</strong>
+      {% trans "Missing" %} <strong data-game-count="missing">{{ counts.missing }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Downloading <strong data-game-count="downloading">{{ counts.downloading }}</strong>
+      {% trans "Downloading" %} <strong data-game-count="downloading">{{ counts.downloading }}</strong>
     </a>
     <a class="filter-chip {% if active_filter == 'unverified' %}active{% endif %}" href="?status=unverified{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
-      Unverified <strong data-game-count="unverified">{{ counts.unverified }}</strong>
+      {% trans "Unverified" %} <strong data-game-count="unverified">{{ counts.unverified }}</strong>
     </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
-      <input type="search" name="q" value="{{ search_query }}" placeholder="Search this platform…" aria-label="Search games on this platform">
-      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="Clear search">&times;</a>{% endif %}
+      <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search this platform…" %}" aria-label="{% trans "Search games on this platform" %}">
+      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
     </form>
-    <div class="view-switch" role="group" aria-label="Game view">
-      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">Posters</a>
-      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=table">Table</a>
+    <div class="view-switch" role="group" aria-label="{% trans "Game view" %}">
+      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
+      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=table">{% trans "Table" %}</a>
     </div>
   </div>
 </section>
 
 {% if object_list %}
 {% if is_paginated %}
-<nav class="alphabet-nav panel" aria-label="Jump to a starting letter">
-  <span class="alphabet-title">Jump to</span>
+<nav class="alphabet-nav panel" aria-label="{% trans "Jump to a starting letter" %}">
+  <span class="alphabet-title">{% trans "Jump to" %}</span>
   {% for item in alphabet %}
     {% if item.page %}
       <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ page_link_prefix }}page={{ item.page }}" title="Games starting with {{ item.label }}">{{ item.label }}</a>
@@ -108,13 +109,13 @@
   <table class="data-table">
     <thead>
       <tr>
-        <th>Game</th>
-        <th>Region</th>
-        <th>Year</th>
-        <th>Status</th>
-        <th>Verified</th>
-        <th>Files</th>
-        <th class="actions-col"><span class="sr-only">Search</span></th>
+        <th>{% trans "Game" %}</th>
+        <th>{% trans "Region" %}</th>
+        <th>{% trans "Year" %}</th>
+        <th>{% trans "Status" %}</th>
+        <th>{% trans "Verified" %}</th>
+        <th>{% trans "Files" %}</th>
+        <th class="actions-col"><span class="sr-only">{% trans "Search" %}</span></th>
       </tr>
     </thead>
     <tbody>
@@ -146,13 +147,13 @@
         <td class="actions" data-game-actions="{{ game.pk }}">
           <span class="table-actions">
             {% if game.file_count or game.status == "downloading" %}
-            <span class="icon-btn is-disabled" title="Automatic search (already in library or downloading)">{% include "includes/icon.html" with name="downloads" %}</span>
-            <span class="icon-btn is-disabled" title="Interactive search (already in library or downloading)">{% include "includes/icon.html" with name="search" %}</span>
+            <span class="icon-btn is-disabled" title="{% trans "Automatic search (already in library or downloading)" %}">{% include "includes/icon.html" with name="downloads" %}</span>
+            <span class="icon-btn is-disabled" title="{% trans "Interactive search (already in library or downloading)" %}">{% include "includes/icon.html" with name="search" %}</span>
             {% else %}
             <form method="post" action="{% url 'games:auto_search' game.pk %}" data-auto-search-form>
               {% csrf_token %}
               <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button class="icon-btn" type="submit" title="Automatic search and download the best match">{% include "includes/icon.html" with name="downloads" %}</button>
+              <button class="icon-btn" type="submit" title="{% trans "Automatic search and download the best match" %}">{% include "includes/icon.html" with name="downloads" %}</button>
             </form>
             <button
               class="icon-btn"
@@ -161,7 +162,7 @@
               data-start-url="{% url 'games:release_search_start' game.pk %}"
               data-game-id="{{ game.pk }}"
               data-game-title="{{ game.title }}"
-              title="Interactive search: choose a release manually"
+              title="{% trans "Interactive search: choose a release manually" %}"
             >{% include "includes/icon.html" with name="search" %}</button>
             {% endif %}
           </span>
@@ -183,13 +184,13 @@
       {% endif %}
       <span class="badge badge-{{ game.display_status_badge }} game-status">{{ game.display_status_label }}</span>
       {% if game.status == "owned" %}
-      <span class="owned-mark" title="In library">✓</span>
+      <span class="owned-mark" title="{% trans "In library" %}">✓</span>
       {% endif %}
     </div>
     <div class="game-card-body">
       <h3 class="game-card-title">{{ game.title }}</h3>
       <p class="game-card-sub">{{ game.get_region_display }}{% if game.release_year %} · {{ game.release_year }}{% endif %}</p>
-      <p class="game-card-files">{{ game.file_count }} file{{ game.file_count|pluralize }}</p>
+      <p class="game-card-files">{% blocktrans count counter=game.file_count %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktrans %}</p>
     </div>
   </a>
   {% endfor %}
@@ -197,29 +198,29 @@
 {% endif %}
 
 {% if is_paginated %}
-<nav class="pagination panel" aria-label="Pagination">
+<nav class="pagination panel" aria-label="{% trans "Pagination" %}">
   <div class="pagination-summary">
-    <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
+    <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games{% endblocktrans %}</span>
     <form class="page-jump" method="get">
       {% for key, value in request.GET.items %}
         {% if key != "page" and key != "letter" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
       {% endfor %}
-      <label for="page-jump-input">Jump to</label>
+      <label for="page-jump-input">{% trans "Jump to" %}</label>
       <input id="page-jump-input" type="number" name="page" min="1" max="{{ paginator.num_pages }}" value="{{ page_obj.number }}" inputmode="numeric">
-      <span class="page-total">of {{ paginator.num_pages }}</span>
-      <button class="btn btn-ghost" type="submit">Go</button>
+      <span class="page-total">{% blocktrans with total=paginator.num_pages %}of {{ total }}{% endblocktrans %}</span>
+      <button class="btn btn-ghost" type="submit">{% trans "Go" %}</button>
     </form>
   </div>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="{{ page_link_prefix }}page={{ page_obj.previous_page_number }}">Previous</a>
+      <a href="{{ page_link_prefix }}page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
     {% else %}
-      <span class="disabled">Previous</span>
+      <span class="disabled">{% trans "Previous" %}</span>
     {% endif %}
     {% if page_obj.has_next %}
-      <a href="{{ page_link_prefix }}page={{ page_obj.next_page_number }}">Next</a>
+      <a href="{{ page_link_prefix }}page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
     {% else %}
-      <span class="disabled">Next</span>
+      <span class="disabled">{% trans "Next" %}</span>
     {% endif %}
   </div>
 </nav>
@@ -230,23 +231,23 @@
   <div class="empty-state">
     <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
     {% if active_filter == 'owned' %}
-      <h3>No owned games yet</h3>
-      <p>Nothing from {{ platform.name }} is in the library. Update the DAT catalogue or run a library scan.</p>
+      <h3>{% trans "No owned games yet" %}</h3>
+      <p>{% blocktrans %}Nothing from {{ platform.name }} is in the library. Update the DAT catalogue or run a library scan.{% endblocktrans %}</p>
     {% elif active_filter == 'missing' %}
-      <h3>Nothing missing</h3>
-      <p>Every game tracked for {{ platform.name }} is either owned or downloading.</p>
+      <h3>{% trans "Nothing missing" %}</h3>
+      <p>{% blocktrans %}Every game tracked for {{ platform.name }} is either owned or downloading.{% endblocktrans %}</p>
     {% elif active_filter == 'downloading' %}
-      <h3>Nothing downloading</h3>
-      <p>There are no active downloads for {{ platform.name }}.</p>
+      <h3>{% trans "Nothing downloading" %}</h3>
+      <p>{% blocktrans %}There are no active downloads for {{ platform.name }}.{% endblocktrans %}</p>
     {% elif active_filter == 'unverified' %}
-      <h3>No unverified games</h3>
-      <p>No games on {{ platform.name }} have files with a failed or unverified CRC.</p>
+      <h3>{% trans "No unverified games" %}</h3>
+      <p>{% blocktrans %}No games on {{ platform.name }} have files with a failed or unverified CRC.{% endblocktrans %}</p>
     {% elif search_query %}
-      <h3>No matches</h3>
-      <p>No games on {{ platform.name }} match “{{ search_query }}”.</p>
+      <h3>{% trans "No matches" %}</h3>
+      <p>{% blocktrans %}No games on {{ platform.name }} match “{{ search_query }}”.{% endblocktrans %}</p>
     {% else %}
-      <h3>No games yet</h3>
-      <p>Update the DAT catalogue for {{ platform.name }} to populate its games.</p>
+      <h3>{% trans "No games yet" %}</h3>
+      <p>{% blocktrans %}Update the DAT catalogue for {{ platform.name }} to populate its games.{% endblocktrans %}</p>
     {% endif %}
     </div>
 </section>
@@ -257,38 +258,38 @@
   <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-preview-title">
     <header class="modal-header">
       <div>
-        <h2 id="rename-preview-title">Preview renaming</h2>
-        <p class="modal-subtitle">{{ platform.name }} · files are renamed from their catalogue game title and keep their folder and extension.</p>
+        <h2 id="rename-preview-title">{% trans "Preview renaming" %}</h2>
+        <p class="modal-subtitle">{% blocktrans %}{{ platform.name }} · files are renamed from their catalogue game title and keep their folder and extension.{% endblocktrans %}</p>
       </div>
-      <button class="modal-close" type="button" data-rename-close aria-label="Close">&times;</button>
+      <button class="modal-close" type="button" data-rename-close aria-label="{% trans "Close" %}">&times;</button>
     </header>
     <div class="modal-body">
-      <div class="rename-loading" data-rename-loading>Building the rename preview…</div>
+      <div class="rename-loading" data-rename-loading>{% trans "Building the rename preview…" %}</div>
       <div class="rename-error is-hidden" data-rename-error></div>
       <div class="rename-summary is-hidden" data-rename-summary></div>
       <div class="table-wrap is-hidden" data-rename-results>
         <table class="data-table rename-table">
           <thead>
             <tr>
-              <th>Current file</th>
-              <th>New file</th>
-              <th>Status</th>
+              <th>{% trans "Current file" %}</th>
+              <th>{% trans "New file" %}</th>
+              <th>{% trans "Status" %}</th>
             </tr>
           </thead>
           <tbody data-rename-rows></tbody>
         </table>
       </div>
       <div class="empty-state rename-empty is-hidden" data-rename-empty>
-        <h3>Nothing to rename</h3>
-        <p>No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first.</p>
+        <h3>{% trans "Nothing to rename" %}</h3>
+        <p>{% blocktrans %}No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first.{% endblocktrans %}</p>
       </div>
     </div>
     <footer class="modal-footer">
       <form method="post" action="{% url 'games:platform_rename' platform.pk %}" data-rename-form>
         {% csrf_token %}
-        <button class="btn btn-primary" type="submit" data-rename-apply disabled>Do it</button>
+        <button class="btn btn-primary" type="submit" data-rename-apply disabled>{% trans "Do it" %}</button>
       </form>
-      <button class="btn btn-ghost" type="button" data-rename-close>Cancel</button>
+      <button class="btn btn-ghost" type="button" data-rename-close>{% trans "Cancel" %}</button>
     </footer>
   </div>
 </div>

@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.utils import unique_slugify
 
@@ -9,24 +10,24 @@ class Game(models.Model):
     """A game tracked by Preservarr, independent from its ROM files."""
 
     class Status(models.TextChoices):
-        DOWNLOADING = "downloading", "Downloading"
-        OWNED = "owned", "Owned"
-        MISSING = "missing", "Missing"
-        IGNORED = "ignored", "Ignored"
+        DOWNLOADING = "downloading", _("Downloading")
+        OWNED = "owned", _("Owned")
+        MISSING = "missing", _("Missing")
+        IGNORED = "ignored", _("Ignored")
 
     class Region(models.TextChoices):
-        WORLD = "world", "World"
-        USA = "usa", "USA"
-        EUROPE = "europe", "Europe"
-        JAPAN = "japan", "Japan"
-        GERMANY = "germany", "Germany"
-        FRANCE = "france", "France"
-        SPAIN = "spain", "Spain"
-        ITALY = "italy", "Italy"
-        BRAZIL = "brazil", "Brazil"
-        KOREA = "korea", "Korea"
-        AUSTRALIA = "australia", "Australia"
-        OTHER = "other", "Other"
+        WORLD = "world", _("World")
+        USA = "usa", _("USA")
+        EUROPE = "europe", _("Europe")
+        JAPAN = "japan", _("Japan")
+        GERMANY = "germany", _("Germany")
+        FRANCE = "france", _("France")
+        SPAIN = "spain", _("Spain")
+        ITALY = "italy", _("Italy")
+        BRAZIL = "brazil", _("Brazil")
+        KOREA = "korea", _("Korea")
+        AUSTRALIA = "australia", _("Australia")
+        OTHER = "other", _("Other")
 
     title = models.CharField(max_length=255)
     sort_title = models.CharField(max_length=255, blank=True, editable=False)

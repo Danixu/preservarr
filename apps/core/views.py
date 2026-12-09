@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -162,8 +163,11 @@ class SettingsView(PageMixin, UpdateView):
             totals = reapply_all_one_game_one_rom()
             messages.info(
                 self.request,
-                f"1G1R catalogue updated: {totals['created']} added, "
-                f"{totals['removed']} removed.",
+                _("1G1R catalogue updated: %(created)s added, %(removed)s removed.")
+                % {
+                    "created": totals["created"],
+                    "removed": totals["removed"],
+                },
             )
 
         if old_language != self.object.metadata_language:
@@ -183,18 +187,26 @@ class SettingsView(PageMixin, UpdateView):
                     queued += int(started)
                 messages.info(
                     self.request,
-                    f"Metadata language set to {self.get_object().get_metadata_language_display()}. "
-                    f"Refresh queued for {queued} platform"
-                    f"{'' if queued == 1 else 's'}.",
+                    _(
+                        "Metadata language set to %(language)s. "
+                        "Refresh queued for %(count)s platform%(plural)s."
+                    )
+                    % {
+                        "language": self.get_object().get_metadata_language_display(),
+                        "count": queued,
+                        "plural": "" if queued == 1 else "s",
+                    },
                 )
             else:
                 messages.warning(
                     self.request,
-                    "Metadata language saved, but the selected metadata "
-                    "provider is not configured yet.",
+                    _(
+                        "Metadata language saved, but the selected metadata "
+                        "provider is not configured yet."
+                    ),
                 )
 
-        messages.success(self.request, "Settings saved.")
+        messages.success(self.request, _("Settings saved."))
         if "_test_metadata" in self.request.POST:
             from apps.games.metadata import (
                 MetadataError,
@@ -208,7 +220,8 @@ class SettingsView(PageMixin, UpdateView):
             except Exception as exc:  # noqa: BLE001 - report to the UI
                 messages.error(
                     self.request,
-                    f"Metadata connection failed: {exc}",
+                    _("Metadata connection failed: %(error)s")
+                    % {"error": exc},
                 )
             else:
                 messages.success(self.request, detail)
@@ -251,7 +264,7 @@ class SetLanguageView(View):
     def post(self, request):
         language = request.POST.get("language", "").strip()
         if language not in {"en", "es"}:
-            messages.error(request, "Unsupported language.")
+            messages.error(request, _("Unsupported language."))
             return redirect(_safe_next(request, reverse("core:home")))
         request.session[LANGUAGE_SESSION_KEY] = language
         profile, _created = UserProfile.objects.get_or_create(
@@ -259,7 +272,7 @@ class SetLanguageView(View):
         )
         profile.language = language
         profile.save(update_fields=["language"])
-        messages.success(request, "Language updated.")
+        messages.success(request, _("Language updated."))
         return redirect(_safe_next(request, reverse("core:home")))
 
 
@@ -383,22 +396,20 @@ class NotificationMarkAllReadView(View):
 
 
 def notifications_snapshot(request) -> dict:
-    from apps.core.i18n import translate_text
     from apps.core.tasks import active_job_groups
 
     close_old_connections()
-    language = getattr(request, "preservarr_language", None)
     unread = request.user.notifications.filter(read_at__isnull=True)
     latest = unread.first()
     jobs = [
         {
             "id": job.pk,
-            "label": translate_text(job.label, language),
+            "label": job.label,
             "status": job.status,
             "current": job.progress_current,
             "total": job.progress_total,
             "percent": job.percent,
-            "detail": translate_text(job.detail, language),
+            "detail": job.detail,
         }
         for job in active_job_groups()
     ]
@@ -407,8 +418,8 @@ def notifications_snapshot(request) -> dict:
         "latest": (
             {
                 "id": latest.pk,
-                "title": translate_text(latest.title, language),
-                "message": translate_text(latest.message, language),
+                "title": latest.title,
+                "message": latest.message,
                 "level": latest.level,
             }
             if latest

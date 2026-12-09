@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">Back to platforms</a>
-  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">Browse games</a>
-  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">Edit</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% trans "Back to platforms" %}</a>
+  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% trans "Browse games" %}</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">{% trans "Edit" %}</a>
   <form method="post" action="{% url 'platforms:disable' object.pk %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-    <button class="btn btn-danger" type="submit">Stop managing</button>
+    <button class="btn btn-danger" type="submit">{% trans "Stop managing" %}</button>
   </form>
 {% endblock %}
 
@@ -19,10 +20,10 @@
     <h2>{{ object.name }}</h2>
     <div class="hero-sub">{{ object.manufacturer|default:"Unknown manufacturer" }}{% if object.release_year %} · {{ object.release_year }}{% endif %}</div>
     <div class="hero-meta">
-      {% if object.monitored %}<span class="badge badge-info">Monitored</span>{% else %}<span class="badge badge-muted">Unmonitored</span>{% endif %}
-      {% if object.bios_required %}<span class="badge badge-warning">BIOS required</span>{% endif %}
-      <span class="badge badge-muted">{{ game_count }} game{{ game_count|pluralize }}</span>
-      <span class="badge badge-muted">{{ file_count }} file{{ file_count|pluralize }}</span>
+      {% if object.monitored %}<span class="badge badge-info">{% trans "Monitored" %}</span>{% else %}<span class="badge badge-muted">{% trans "Unmonitored" %}</span>{% endif %}
+      {% if object.bios_required %}<span class="badge badge-warning">{% trans "BIOS required" %}</span>{% endif %}
+      <span class="badge badge-muted">{% blocktrans count counter=game_count %}{{ counter }} game{% plural %}{{ counter }} games{% endblocktrans %}</span>
+      <span class="badge badge-muted">{% blocktrans count counter=file_count %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktrans %}</span>
     </div>
   </div>
 </section>
@@ -30,11 +31,11 @@
 <div class="detail-grid">
   <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>Games</h2><a href="{% url 'games:platform' object.pk %}">Browse all</a></div>
+      <div class="section-title"><h2>{% trans "Games" %}</h2><a href="{% url 'games:platform' object.pk %}">{% trans "Browse all" %}</a></div>
       {% if games %}
       <div class="table-wrap">
         <table class="data-table">
-          <thead><tr><th>Game</th><th>Region</th><th>Year</th><th>Status</th><th>Files</th></tr></thead>
+          <thead><tr><th>{% trans "Game" %}</th><th>{% trans "Region" %}</th><th>{% trans "Year" %}</th><th>{% trans "Status" %}</th><th>{% trans "Files" %}</th></tr></thead>
           <tbody>
             {% for game in games %}
             <tr>
@@ -51,24 +52,24 @@
       {% else %}
       <div class="empty-state" style="padding:38px 24px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
-        <h3>No games yet</h3>
-        <p>Run <strong>Update DATs</strong> from Platforms to load the catalogue for {{ object.name }}.</p>
-        <a class="btn btn-primary btn-sm" href="{% url 'platforms:list' %}">Go to platforms</a>
+        <h3>{% trans "No games yet" %}</h3>
+        <p>{% trans "Run" %} <strong>{% trans "Update DATs" %}</strong> {% blocktrans %}from Platforms to load the catalogue for {{ object.name }}.{% endblocktrans %}</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'platforms:list' %}">{% trans "Go to platforms" %}</a>
       </div>
       {% endif %}
     </section>
 
     <section class="panel">
-      <div class="section-title"><h2>Details</h2></div>
+      <div class="section-title"><h2>{% trans "Details" %}</h2></div>
       <div class="panel-body">
         <div class="meta-grid">
-          <div class="meta-item"><div class="label">Manufacturer</div><div class="value">{{ object.manufacturer|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Generation</div><div class="value">{{ object.generation|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Release year</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Folder</div><div class="value mono">{{ object.folder_name|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Supported extensions</div><div class="value mono">{{ object.extension_list|join:", "|default:"Any" }}</div></div>
-          <div class="meta-item"><div class="label">Import format</div><div class="value">{{ object.get_import_format_display }} · level {{ object.compression_level }}</div></div>
-          <div class="meta-item"><div class="label">BIOS required</div><div class="value">{{ object.bios_required|yesno:"Yes,No" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Manufacturer" %}</div><div class="value">{{ object.manufacturer|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Generation" %}</div><div class="value">{{ object.generation|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Release year" %}</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Folder" %}</div><div class="value mono">{{ object.folder_name|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Supported extensions" %}</div><div class="value mono">{{ object.extension_list|join:", "|default:"Any" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Import format" %}</div><div class="value">{% blocktrans %}{{ object.get_import_format_display }} · level {{ object.compression_level }}{% endblocktrans %}</div></div>
+          <div class="meta-item"><div class="label">{% trans "BIOS required" %}</div><div class="value">{{ object.bios_required|yesno:"Yes,No" }}</div></div>
         </div>
         {% if object.description %}
         <p class="description mt-3">{{ object.description }}</p>
@@ -79,24 +80,24 @@
 
   <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>Destination</h2><a href="{% url 'platforms:edit' object.pk %}">Edit</a></div>
+      <div class="section-title"><h2>{% trans "Destination" %}</h2><a href="{% url 'platforms:edit' object.pk %}">{% trans "Edit" %}</a></div>
       <div class="info-list">
         <div class="info-row">
-          <span class="info-label">Subfolder</span>
+          <span class="info-label">{% trans "Subfolder" %}</span>
           <span class="info-value mono">{{ object.folder_name }}</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Full path</span>
+          <span class="info-label">{% trans "Full path" %}</span>
           <span class="info-value mono path-truncate" title="{{ destination_path }}">{{ destination_path }}</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Status</span>
+          <span class="info-label">{% trans "Status" %}</span>
           <span class="info-value">
             {% if root %}
-              {% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">Missing</span>{% endif %}
-              {% if root.free_space %}<span class="muted" style="font-size:11px;margin-left:6px;">{{ root.free_space|human_bytes }} free</span>{% endif %}
+              {% if root.accessible %}<span class="badge badge-success">OK</span>{% else %}<span class="badge badge-danger">{% trans "Missing" %}</span>{% endif %}
+              {% if root.free_space %}<span class="muted" style="font-size:11px;margin-left:6px;">{% blocktrans with free=root.free_space|human_bytes %}{{ free }} free{% endblocktrans %}</span>{% endif %}
             {% else %}
-              <span class="badge badge-warning">Not created</span>
+              <span class="badge badge-warning">{% trans "Not created" %}</span>
             {% endif %}
           </span>
         </div>
@@ -104,11 +105,11 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>Metadata</h2></div>
+      <div class="panel-head"><h2>{% trans "Metadata" %}</h2></div>
       <div class="info-list">
         <div class="info-row"><span class="info-label">Slug</span><span class="info-value mono">{{ object.slug }}</span></div>
-        <div class="info-row"><span class="info-label">Added</span><span class="info-value">{{ object.created_at|date:"M j, Y H:i" }}</span></div>
-        <div class="info-row"><span class="info-label">Sort order</span><span class="info-value">{{ object.sort_order }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Added" %}</span><span class="info-value">{{ object.created_at|date:"M j, Y H:i" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Sort order" %}</span><span class="info-value">{{ object.sort_order }}</span></div>
       </div>
     </section>
   </div>

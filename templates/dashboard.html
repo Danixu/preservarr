@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block page_actions %}
@@ -11,35 +12,35 @@
   <div class="stat-card">
     <div class="stat-label">{% include "includes/icon.html" with name="games" %}Games</div>
     <div class="stat-value">{{ game_count }}</div>
-    <div class="stat-sub">{{ monitored_count }} monitored</div>
+    <div class="stat-sub">{% blocktrans %}{{ monitored_count }} monitored{% endblocktrans %}</div>
   </div>
   <div class="stat-card accent-success">
     <div class="stat-label">{% include "includes/icon.html" with name="files" %}Owned</div>
     <div class="stat-value">{{ owned_count }}</div>
-    <div class="stat-sub">{{ file_count }} ROM file{{ file_count|pluralize }}</div>
+    <div class="stat-sub">{% blocktrans count counter=file_count %}{{ counter }} ROM file{% plural %}{{ counter }} ROM files{% endblocktrans %}</div>
   </div>
   <div class="stat-card accent-warning">
     <div class="stat-label">{% include "includes/icon.html" with name="eye" %}Monitored</div>
     <div class="stat-value">{{ monitored_missing_count }}</div>
-    <div class="stat-sub">monitored games missing from disk</div>
+    <div class="stat-sub">{% trans "monitored games missing from disk" %}</div>
   </div>
   <div class="stat-card accent-info">
     <div class="stat-label">{% include "includes/icon.html" with name="platforms" %}Platforms</div>
     <div class="stat-value">{{ platform_count }}</div>
-    <div class="stat-sub">managed systems</div>
+    <div class="stat-sub">{% trans "managed systems" %}</div>
   </div>
   <div class="stat-card">
     <div class="stat-label">{% include "includes/icon.html" with name="library" %}Library size</div>
     <div class="stat-value">{{ library_size|human_bytes }}</div>
-    <div class="stat-sub">across destination folders</div>
+    <div class="stat-sub">{% trans "across destination folders" %}</div>
   </div>
 </div>
 
 <div class="dashboard-grid">
   <section class="panel">
     <div class="panel-head">
-      <h2>Recently added games</h2>
-      <a href="{% url 'games:list' %}">Browse platforms</a>
+      <h2>{% trans "Recently added games" %}</h2>
+      <a href="{% url 'games:list' %}">{% trans "Browse platforms" %}</a>
     </div>
     {% if recent_games %}
     <div class="list-rows">
@@ -57,23 +58,23 @@
     {% if recent_games_page.paginator.num_pages > 1 %}
     <div class="panel-pager">
       {% if recent_games_page.has_previous %}
-      <a href="?recent_page={{ recent_games_page.previous_page_number }}">Previous</a>
+      <a href="?recent_page={{ recent_games_page.previous_page_number }}">{% trans "Previous" %}</a>
       {% else %}
-      <span class="disabled">Previous</span>
+      <span class="disabled">{% trans "Previous" %}</span>
       {% endif %}
-      <span>Page {{ recent_games_page.number }} of {{ recent_games_page.paginator.num_pages }}</span>
+      <span>{% blocktrans with page=recent_games_page.number total=recent_games_page.paginator.num_pages %}Page {{ page }} of {{ total }}{% endblocktrans %}</span>
       {% if recent_games_page.has_next %}
-      <a href="?recent_page={{ recent_games_page.next_page_number }}">Next</a>
+      <a href="?recent_page={{ recent_games_page.next_page_number }}">{% trans "Next" %}</a>
       {% else %}
-      <span class="disabled">Next</span>
+      <span class="disabled">{% trans "Next" %}</span>
       {% endif %}
     </div>
     {% endif %}
     {% else %}
     <div class="empty-state">
       <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
-      <h3>Your library is empty</h3>
-      <p>Enable a platform and update its DAT catalogue to populate the game list.</p>
+      <h3>{% trans "Your library is empty" %}</h3>
+      <p>{% trans "Enable a platform and update its DAT catalogue to populate the game list." %}</p>
       <a class="btn btn-primary" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="platforms" %}Go to platforms</a>
     </div>
     {% endif %}
@@ -81,8 +82,8 @@
 
   <section class="panel">
     <div class="panel-head">
-      <h2>Library status</h2>
-      <span class="muted">{{ game_count }} game{{ game_count|pluralize }}</span>
+      <h2>{% trans "Library status" %}</h2>
+      <span class="muted">{% blocktrans count counter=game_count %}{{ counter }} game{% plural %}{{ counter }} games{% endblocktrans %}</span>
     </div>
     <div class="status-list">
       {% for row in status_breakdown %}
@@ -99,14 +100,14 @@
 <div class="dashboard-grid">
   <section class="panel">
     <div class="panel-head">
-      <h2>Recent activity</h2>
-      <a href="{% url 'history:list' %}">Full history</a>
+      <h2>{% trans "Recent activity" %}</h2>
+      <a href="{% url 'history:list' %}">{% trans "Full history" %}</a>
     </div>
     {% if recent_history %}
     <div class="timeline">
       {% for event in recent_history %}
       <div class="timeline-item">
-        <div class="timeline-time">{{ event.created_at|date:"M j, Y H:i" }} · <span class="badge badge-{{ event.event_type|badge_class }}" style="height:18px;padding:0 7px;">{{ event.get_event_type_display }}</span></div>
+        <div class="timeline-time">{% blocktrans with when=event.created_at|date:"M j, Y H:i" %}{{ when }} ·{% endblocktrans %} <span class="badge badge-{{ event.event_type|badge_class }}" style="height:18px;padding:0 7px;">{{ event.get_event_type_display }}</span></div>
         <div class="timeline-text">{{ event.message }}{% if event.game %} — <a href="{{ event.game.get_absolute_url }}">{{ event.game.title }}</a>{% endif %}</div>
       </div>
       {% endfor %}
@@ -114,8 +115,8 @@
     {% else %}
     <div class="empty-state">
       <div class="empty-icon">{% include "includes/icon.html" with name="history" %}</div>
-      <h3>No activity yet</h3>
-      <p>Library scans, imports and configuration changes will show up here.</p>
+      <h3>{% trans "No activity yet" %}</h3>
+      <p>{% trans "Library scans, imports and configuration changes will show up here." %}</p>
     </div>
     {% endif %}
   </section>
@@ -123,8 +124,8 @@
   <div class="stack">
     <section class="panel">
       <div class="panel-head">
-        <h2>Destination folders</h2>
-        <a href="{% url 'core:settings' %}">Configure</a>
+        <h2>{% trans "Destination folders" %}</h2>
+        <a href="{% url 'core:settings' %}">{% trans "Configure" %}</a>
       </div>
       {% if root_folders %}
       <div class="info-list">
@@ -141,17 +142,17 @@
       {% else %}
       <div class="empty-state" style="padding:30px 20px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="library" %}</div>
-        <h3>No destination yet</h3>
-        <p>Enable a platform and set a destination folder in Settings.</p>
-        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">Open settings</a>
+        <h3>{% trans "No destination yet" %}</h3>
+        <p>{% trans "Enable a platform and set a destination folder in Settings." %}</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">{% trans "Open settings" %}</a>
       </div>
       {% endif %}
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <h2>Last scan</h2>
-        <a href="{% url 'library:scans' %}">History</a>
+        <h2>{% trans "Last scan" %}</h2>
+        <a href="{% url 'library:scans' %}">{% trans "History" %}</a>
       </div>
       {% if last_scan %}
       <div class="panel-body">
@@ -161,13 +162,13 @@
         </div>
         <p class="muted mt-1">{{ last_scan.message|default:"No details available." }}</p>
         <p class="mt-2" style="font-size:12.5px;">
-          Found <strong>{{ last_scan.files_found }}</strong> files ·
-          <strong>{{ last_scan.files_imported }}</strong> new
+          {% trans "Found" %} <strong>{{ last_scan.files_found }}</strong> {% trans "files ·" %}
+          <strong>{{ last_scan.files_imported }}</strong> {% trans "new" %}
         </p>
       </div>
       {% else %}
       <div class="panel-body">
-        <p class="muted">No scans have run yet. Configure a root folder and run <code>python manage.py scan_library</code>.</p>
+        <p class="muted">{% trans "No scans have run yet. Configure a root folder and run" %} <code>python manage.py scan_library</code>.</p>
       </div>
       {% endif %}
     </section>

@@ -20,9 +20,11 @@ from pathlib import Path
 from django.conf import settings
 from django.db import close_old_connections
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
-from apps.core.models import BackgroundJob, Notification
+from apps.core.models import AppSetting, BackgroundJob, Notification
 
 logger = logging.getLogger(__name__)
 
@@ -111,21 +113,33 @@ def _cover_result_message(result: dict) -> str:
     parts = []
     if result.get("updated"):
         parts.append(
-            f"{result['updated']} cover"
-            f"{'' if result['updated'] == 1 else 's'} added or repaired"
+            ngettext(
+                "%(count)s cover added or repaired",
+                "%(count)s covers added or repaired",
+                result["updated"],
+            )
+            % {"count": result["updated"]}
         )
     if result.get("broken"):
         parts.append(
-            f"{result['broken']} broken cover"
-            f"{'' if result['broken'] == 1 else 's'} removed"
+            ngettext(
+                "%(count)s broken cover removed",
+                "%(count)s broken covers removed",
+                result["broken"],
+            )
+            % {"count": result["broken"]}
         )
     if result.get("failed"):
         parts.append(
-            f"{result['failed']} cover"
-            f"{'' if result['failed'] == 1 else 's'} could not be downloaded"
+            ngettext(
+                "%(count)s cover could not be downloaded",
+                "%(count)s covers could not be downloaded",
+                result["failed"],
+            )
+            % {"count": result["failed"]}
         )
     if not parts:
-        return "No missing or broken covers were found."
+        return _("No missing or broken covers were found.")
     return ", ".join(parts) + "."
 
 
@@ -140,7 +154,7 @@ def _run_cover_update(job_id: int) -> None:
         platform = job.platform
         if platform is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The platform no longer exists."
+            job.message = _("The platform no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -148,7 +162,9 @@ def _run_cover_update(job_id: int) -> None:
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
-        job.message = f"Updating covers for {platform.name}…"
+        job.message = _("Updating covers for %(platform)s…") % {
+            "platform": platform.name
+        }
         job.save(update_fields=["status", "started_at", "message"])
 
         tracker.start()
@@ -164,18 +180,19 @@ def _run_cover_update(job_id: int) -> None:
 
         if result.get("error") == "unsupported":
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"No cover source is available for {platform.name}."
+            job.message = _("No cover source is available for %(platform)s.") % {
+                "platform": platform.name
+            }
             level = Notification.Level.WARNING
         elif result.get("error") == "disabled":
             job.status = BackgroundJob.Status.ERROR
-            job.message = "Cover downloads are disabled in Settings."
+            job.message = _("Cover downloads are disabled in Settings.")
             level = Notification.Level.WARNING
         elif result.get("error"):
             job.status = BackgroundJob.Status.ERROR
-            job.message = (
-                f"Could not download covers for {platform.name}: "
-                f"{result['error']}"
-            )
+            job.message = _(
+                "Could not download covers for %(platform)s: %(error)s"
+            ) % {"platform": platform.name, "error": result["error"]}
             level = Notification.Level.ERROR
         else:
             job.status = BackgroundJob.Status.SUCCESS
@@ -198,7 +215,7 @@ def _run_cover_update(job_id: int) -> None:
         )
         notify(
             job.user,
-            f"Cover update finished: {platform.name}",
+            _("Cover update finished: %(platform)s") % {"platform": platform.name},
             job.message,
             level=level,
             url=reverse("games:platform", args=[platform.pk]),
@@ -212,12 +229,12 @@ def _run_cover_update(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Unexpected error: {exc}"
+            job.message = _("Unexpected error: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Cover update failed",
+                _("Cover update failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -296,12 +313,11 @@ def group_active_jobs(jobs) -> list[ActiveJobGroup]:
     summaries = []
     for group in grouped.values():
         first = group[0]
-        if len(group) == 1:
-            label = first.label
-        elif first.platform_id is not None:
-            label = f"{first.get_kind_display()}: {first.platform.name}"
+        kind_label = _(first.get_kind_display())
+        if first.platform_id is not None:
+            label = f"{kind_label}: {first.platform.name}"
         else:
-            label = first.label
+            label = kind_label
 
         current = sum(job.progress_current for job in group)
         total = sum(job.progress_total for job in group)
@@ -367,12 +383,13 @@ def _expire_stale_jobs(platform, kind) -> None:
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
-        job.message = "The job was interrupted or timed out."
+        job.message = _("The job was interrupted or timed out.")
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
             job.user,
-            f"{label} stopped: {platform.name}",
+            _("%(label)s stopped: %(platform)s")
+            % {"label": _(label), "platform": platform.name},
             job.message,
             level=Notification.Level.WARNING,
         )
@@ -448,25 +465,39 @@ def _claim_next_job() -> int | None:
             return job.pk
 
 
+def _user_language(user) -> str:
+    if user is not None:
+        try:
+            language = user.preservarr_profile.language
+        except Exception:
+            language = ""
+        if language:
+            return language
+    return AppSetting.get_solo().language or "en"
+
+
 def _run_job(job_id: int) -> None:
     """Dispatch a claimed job to its runner."""
-    kind = (
-        BackgroundJob.objects.filter(pk=job_id)
-        .values_list("kind", flat=True)
+    job = (
+        BackgroundJob.objects.select_related("user")
+        .filter(pk=job_id)
         .first()
     )
-    if kind == BackgroundJob.Kind.METADATA:
-        _run_metadata_update(job_id)
-    elif kind == BackgroundJob.Kind.SCAN:
-        _run_library_scan(job_id)
-    elif kind == BackgroundJob.Kind.DOWNLOAD:
-        _run_game_download(job_id)
-    elif kind == BackgroundJob.Kind.SEARCH:
-        _run_indexer_search(job_id)
-    elif kind == BackgroundJob.Kind.AUTO_SEARCH:
-        _run_platform_auto_search(job_id)
-    else:
-        _run_cover_update(job_id)
+    if job is None:
+        return
+    with translation.override(_user_language(job.user)):
+        if job.kind == BackgroundJob.Kind.METADATA:
+            _run_metadata_update(job_id)
+        elif job.kind == BackgroundJob.Kind.SCAN:
+            _run_library_scan(job_id)
+        elif job.kind == BackgroundJob.Kind.DOWNLOAD:
+            _run_game_download(job_id)
+        elif job.kind == BackgroundJob.Kind.SEARCH:
+            _run_indexer_search(job_id)
+        elif job.kind == BackgroundJob.Kind.AUTO_SEARCH:
+            _run_platform_auto_search(job_id)
+        else:
+            _run_cover_update(job_id)
 
 
 def _queue_loop() -> None:
@@ -523,7 +554,9 @@ def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to update covers for {platform.name}…",
+        message=_("Waiting to update covers for %(platform)s…") % {
+            "platform": platform.name
+        },
     )
     ensure_cover_worker()
     _worker_wakeup.set()
@@ -534,15 +567,19 @@ def _metadata_result_message(result: dict) -> str:
     parts = []
     if result.get("updated"):
         parts.append(
-            f"{result['updated']} game"
-            f"{'' if result['updated'] == 1 else 's'} updated"
+            ngettext(
+                "%(count)s game updated",
+                "%(count)s games updated",
+                result["updated"],
+            )
+            % {"count": result["updated"]}
         )
     if result.get("failed"):
         parts.append(
-            f"{result['failed']} could not be updated"
+            _("%(count)s could not be updated") % {"count": result["failed"]}
         )
     if not parts:
-        return "Metadata is already up to date."
+        return _("Metadata is already up to date.")
     return ", ".join(parts) + "."
 
 
@@ -557,7 +594,7 @@ def _run_metadata_update(job_id: int) -> None:
         platform = job.platform
         if platform is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The platform no longer exists."
+            job.message = _("The platform no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -565,7 +602,9 @@ def _run_metadata_update(job_id: int) -> None:
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
-        job.message = f"Updating metadata for {platform.name}…"
+        job.message = _("Updating metadata for %(platform)s…") % {
+            "platform": platform.name
+        }
         job.save(update_fields=["status", "started_at", "message"])
 
         tracker.start()
@@ -577,23 +616,22 @@ def _run_metadata_update(job_id: int) -> None:
         error = result.get("error")
         if error == "not_configured":
             job.status = BackgroundJob.Status.ERROR
-            job.message = (
+            job.message = _(
                 "The selected metadata provider is not configured. "
                 "Check Settings."
             )
             level = Notification.Level.WARNING
         elif error == "unsupported":
             job.status = BackgroundJob.Status.ERROR
-            job.message = (
-                f"The metadata provider has no system matching "
-                f"{platform.name}."
-            )
+            job.message = _(
+                "The metadata provider has no system matching %(platform)s."
+            ) % {"platform": platform.name}
             level = Notification.Level.WARNING
         elif error:
             job.status = BackgroundJob.Status.ERROR
-            job.message = (
-                f"Could not update metadata for {platform.name}: {error}"
-            )
+            job.message = _(
+                "Could not update metadata for %(platform)s: %(error)s"
+            ) % {"platform": platform.name, "error": error}
             level = Notification.Level.ERROR
         else:
             job.status = BackgroundJob.Status.SUCCESS
@@ -616,7 +654,7 @@ def _run_metadata_update(job_id: int) -> None:
         )
         notify(
             job.user,
-            f"Metadata update finished: {platform.name}",
+            _("Metadata update finished: %(platform)s") % {"platform": platform.name},
             job.message,
             level=level,
             url=reverse("games:platform", args=[platform.pk]),
@@ -630,12 +668,12 @@ def _run_metadata_update(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Unexpected error: {exc}"
+            job.message = _("Unexpected error: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Metadata update failed",
+                _("Metadata update failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -657,7 +695,9 @@ def start_metadata_update(platform, user) -> tuple[BackgroundJob, bool]:
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to update metadata for {platform.name}…",
+        message=_("Waiting to update metadata for %(platform)s…") % {
+            "platform": platform.name
+        },
     )
     ensure_cover_worker()
     _worker_wakeup.set()
@@ -666,12 +706,14 @@ def start_metadata_update(platform, user) -> tuple[BackgroundJob, bool]:
 
 def _scan_result_message(result: dict) -> str:
     parts = [
-        f"{result.get('files_found', 0)} files indexed",
-        f"{result.get('files_imported', 0)} new",
-        f"{result.get('files_removed', 0)} removed",
+        _("%(count)s files indexed") % {"count": result.get("files_found", 0)},
+        _("%(count)s new") % {"count": result.get("files_imported", 0)},
+        _("%(count)s removed") % {"count": result.get("files_removed", 0)},
     ]
     if result.get("failed"):
-        parts.append(f"{result['failed']} root(s) failed")
+        parts.append(
+            _("%(count)s root(s) failed") % {"count": result["failed"]}
+        )
     return ", ".join(parts) + "."
 
 
@@ -686,7 +728,7 @@ def _run_library_scan(job_id: int) -> None:
         platform = job.platform
         if platform is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The platform no longer exists."
+            job.message = _("The platform no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -694,7 +736,9 @@ def _run_library_scan(job_id: int) -> None:
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
-        job.message = f"Scanning library for {platform.name}…"
+        job.message = _("Scanning library for %(platform)s…") % {
+            "platform": platform.name
+        }
         job.save(update_fields=["status", "started_at", "message"])
 
         tracker.start()
@@ -705,9 +749,9 @@ def _run_library_scan(job_id: int) -> None:
 
         if result["roots"] and result["failed"] == result["roots"]:
             job.status = BackgroundJob.Status.ERROR
-            job.message = (
-                f"Could not scan {platform.name}. Check that its folder exists."
-            )
+            job.message = _(
+                "Could not scan %(platform)s. Check that its folder exists."
+            ) % {"platform": platform.name}
             level = Notification.Level.ERROR
         else:
             job.status = BackgroundJob.Status.SUCCESS
@@ -725,7 +769,7 @@ def _run_library_scan(job_id: int) -> None:
         )
         notify(
             job.user,
-            f"Library scan finished: {platform.name}",
+            _("Library scan finished: %(platform)s") % {"platform": platform.name},
             job.message,
             level=level,
             url=reverse("games:platform", args=[platform.pk]),
@@ -739,12 +783,12 @@ def _run_library_scan(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Unexpected error: {exc}"
+            job.message = _("Unexpected error: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Library scan failed",
+                _("Library scan failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -903,27 +947,30 @@ def _run_torrent_download(job_id: int) -> None:
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
         job.message = (
-            f"Adding another file from the existing torrent for {game.title}…"
+            _("Adding another file from the existing torrent for %(game)s…")
+            % {"game": game.title}
             if reuse
-            else f"Preparing torrent for {game.title}…"
+            else _("Preparing torrent for %(game)s…") % {"game": game.title}
         )
         job.save(update_fields=["status", "started_at", "message"])
 
         _prepare_torrent_item(item, release, client, reuse=reuse)
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
-            f"Added another file to the existing torrent for {game.title}."
+            _("Added another file to the existing torrent for %(game)s.")
+            % {"game": game.title}
             if reuse
-            else (
-                f"Torrent added for {game.title}; only the selected file will "
+            else _(
+                "Torrent added for %(game)s; only the selected file will "
                 "download."
             )
+            % {"game": game.title}
         )
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
             job.user,
-            f"Torrent queued: {game.title}",
+            _("Torrent queued: %(game)s") % {"game": game.title},
             job.message,
             level=Notification.Level.SUCCESS,
             url=game.get_absolute_url(),
@@ -933,12 +980,14 @@ def _run_torrent_download(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Torrent preparation failed: {exc}"
+            job.message = _("Torrent preparation failed: %(error)s") % {
+                "error": exc
+            }
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Torrent preparation failed",
+                _("Torrent preparation failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -993,10 +1042,11 @@ def _run_download_batch(job_id: int) -> None:
 
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.message = (
-            f"Processing {len(entries)} download"
-            f"{'' if len(entries) == 1 else 's'}…"
-        )
+        job.message = ngettext(
+            "Processing %(count)s download…",
+            "Processing %(count)s downloads…",
+            len(entries),
+        ) % {"count": len(entries)}
         job.save(update_fields=["status", "started_at", "message"])
 
         queued = downloaded = pending = 0
@@ -1047,7 +1097,10 @@ def _run_download_batch(job_id: int) -> None:
                     raise RuntimeError(f"Unknown download mode: {mode}")
             except Exception as exc:  # noqa: BLE001 - keep other downloads
                 errors.append(f"{label}: {exc}")
-            job.message = f"Processing downloads… {index}/{len(entries)}"
+            job.message = _("Processing downloads… %(index)s/%(total)s") % {
+                "index": index,
+                "total": len(entries),
+            }
             job.save(update_fields=["message"])
             tracker.advance()
 
@@ -1056,22 +1109,36 @@ def _run_download_batch(job_id: int) -> None:
         # for minutes and made the app look idle.
         platform = job.platform
         if downloaded and not queued:
-            action = "Downloads finished"
+            action = _("Downloads finished")
         elif queued and not downloaded:
-            action = "Downloads queued"
+            action = _("Downloads queued")
         else:
-            action = "Downloads started"
+            action = _("Downloads started")
         early = []
         if downloaded:
-            early.append(f"{downloaded} downloaded")
+            early.append(
+                _("%(count)s downloaded") % {"count": downloaded}
+            )
         if queued:
-            early.append(f"{queued} torrent{'' if queued == 1 else 's'} queued")
+            early.append(
+                ngettext(
+                    "%(count)s torrent queued",
+                    "%(count)s torrents queued",
+                    queued,
+                )
+                % {"count": queued}
+            )
         if errors:
-            early.append(f"{len(errors)} failed")
+            early.append(_("%(count)s failed") % {"count": len(errors)})
         notify(
             job.user,
-            f"{action}: {platform.name}" if platform else action,
-            (", ".join(early) or "Nothing to process") + ".",
+            _("%(action)s: %(platform)s")
+            % {"action": action, "platform": platform.name}
+            if platform
+            else action,
+            _("%(details)s.") % {
+                "details": ", ".join(early) or _("Nothing to process")
+            },
             level=(
                 Notification.Level.WARNING
                 if errors
@@ -1189,10 +1256,12 @@ def _run_download_batch(job_id: int) -> None:
                                 )
                                 pending_ids.discard(item.pk)
                 remaining = len(pending_ids)
-                job.message = (
-                    f"Waiting for torrent metadata… "
-                    f"{initial_pending - remaining}/{initial_pending}"
-                )
+                job.message = _(
+                    "Waiting for torrent metadata… %(done)s/%(total)s"
+                ) % {
+                    "done": initial_pending - remaining,
+                    "total": initial_pending,
+                }
                 job.save(update_fields=["message"])
                 if pending_ids:
                     time.sleep(2)
@@ -1219,17 +1288,26 @@ def _run_download_batch(job_id: int) -> None:
         parts = []
         if downloaded:
             parts.append(
-                f"{downloaded} downloaded"
+                _("%(count)s downloaded") % {"count": downloaded}
             )
         if queued:
-            parts.append(f"{queued} torrent{'' if queued == 1 else 's'} queued")
+            parts.append(
+                ngettext(
+                    "%(count)s torrent queued",
+                    "%(count)s torrents queued",
+                    queued,
+                )
+                % {"count": queued}
+            )
         if pending:
             parts.append(
-                f"{pending} waiting for metadata"
+                _("%(count)s waiting for metadata") % {"count": pending}
             )
         if failed:
-            parts.append(f"{failed} failed")
-        job.message = (", ".join(parts) or "Nothing to process") + "."
+            parts.append(_("%(count)s failed") % {"count": failed})
+        job.message = _("%(details)s.") % {
+            "details": ", ".join(parts) or _("Nothing to process")
+        }
         job.finished_at = timezone.now()
         job.save(
             update_fields=[
@@ -1248,12 +1326,14 @@ def _run_download_batch(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Download batch failed: {exc}"
+            job.message = _("Download batch failed: %(error)s") % {
+                "error": exc
+            }
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Download batch failed",
+                _("Download batch failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -1293,7 +1373,7 @@ def _run_game_download(job_id: int) -> None:
         )
         if game is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The game no longer exists."
+            job.message = _("The game no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -1302,7 +1382,9 @@ def _run_game_download(job_id: int) -> None:
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
-        job.message = f"Downloading {release.title}…"
+        job.message = _("Downloading %(title)s…") % {
+            "title": release.title
+        }
         job.save(update_fields=["status", "started_at", "message"])
 
         tracker.start()
@@ -1315,15 +1397,14 @@ def _run_game_download(job_id: int) -> None:
             p.name for p in (result.written or result.skipped)[:5]
         )
         job.status = BackgroundJob.Status.SUCCESS
-        job.message = (
-            f"Downloaded and imported {imported_names} into "
-            f"{game.platform.name}."
-        )
+        job.message = _(
+            "Downloaded and imported %(files)s into %(platform)s."
+        ) % {"files": imported_names, "platform": game.platform.name}
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
             job.user,
-            f"Download finished: {game.title}",
+            _("Download finished: %(game)s") % {"game": game.title},
             job.message,
             level=Notification.Level.SUCCESS,
             url=game.get_absolute_url(),
@@ -1342,7 +1423,7 @@ def _run_game_download(job_id: int) -> None:
 
                 game = Game.objects.filter(pk=job.data["game_id"]).first()
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Download failed: {exc}"
+            job.message = _("Download failed: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             if game is not None and not game.files.exists():
@@ -1350,7 +1431,7 @@ def _run_game_download(job_id: int) -> None:
                 game.save(update_fields=["status"])
             notify(
                 job.user,
-                "Game download failed",
+                _("Game download failed"),
                 job.message,
                 level=Notification.Level.ERROR,
                 url=game.get_absolute_url() if game else "",
@@ -1386,7 +1467,7 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
         platform=game.platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to download {game.title}…",
+        message=_("Waiting to download %(game)s…") % {"game": game.title},
         data={"game_id": game.pk, "release": release.as_dict()},
     )
     from apps.games.models import Game
@@ -1432,9 +1513,10 @@ def start_torrent_download(
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=(
-            f"Waiting to reuse torrent for {game.title}…"
+            _("Waiting to reuse torrent for %(game)s…") % {"game": game.title}
             if reuse
-            else f"Waiting to prepare torrent for {game.title}…"
+            else _("Waiting to prepare torrent for %(game)s…")
+            % {"game": game.title}
         ),
         data={
             "mode": "torrent",
@@ -1458,10 +1540,11 @@ def start_download_batch(entries, user, platform) -> BackgroundJob:
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=(
-            f"Waiting to process {len(entries)} download"
-            f"{'' if len(entries) == 1 else 's'}…"
-        ),
+        message=ngettext(
+            "Waiting to process %(count)s download…",
+            "Waiting to process %(count)s downloads…",
+            len(entries),
+        ) % {"count": len(entries)},
         data={"mode": "download_batch", "items": entries},
         progress_total=len(entries),
     )
@@ -1498,7 +1581,7 @@ def _run_indexer_search(job_id: int) -> None:
         )
         if game is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The game no longer exists."
+            job.message = _("The game no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -1520,7 +1603,9 @@ def _run_indexer_search(job_id: int) -> None:
         )
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.message = f"Searching indexers for {game.title}…"
+        job.message = _("Searching indexers for %(game)s…") % {
+            "game": game.title
+        }
         job.progress_current = 0
         job.progress_total = len(indexer_entries)
         job.data = data
@@ -1612,24 +1697,25 @@ def _run_indexer_search(job_id: int) -> None:
 
         job.status = BackgroundJob.Status.SUCCESS
         if auto_selected:
-            job.message = (
-                f"Automatic search queued the best match for {game.title}: "
-                f"{auto_selected}"
-            )
+            job.message = _(
+                "Automatic search queued the best match for %(game)s: "
+                "%(release)s"
+            ) % {"game": game.title, "release": auto_selected}
         elif data.get("auto"):
-            job.message = (
-                f"No suitable release was found for {game.title}."
-            )
+            job.message = _(
+                "No suitable release was found for %(game)s."
+            ) % {"game": game.title}
         else:
-            job.message = (
-                f"Found {len(releases)} release"
-                f"{'' if len(releases) == 1 else 's'} for {game.title}."
-            )
+            job.message = ngettext(
+                "Found %(count)s release for %(game)s.",
+                "Found %(count)s releases for %(game)s.",
+                len(releases),
+            ) % {"count": len(releases), "game": game.title}
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
             job.user,
-            f"Indexer search finished: {game.title}",
+            _("Indexer search finished: %(game)s") % {"game": game.title},
             job.message,
             level=Notification.Level.SUCCESS,
             url=game.get_absolute_url(),
@@ -1639,12 +1725,12 @@ def _run_indexer_search(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Search failed: {exc}"
+            job.message = _("Search failed: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Indexer search failed",
+                _("Indexer search failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -1691,9 +1777,11 @@ def start_indexer_search(
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=(
-            f"Waiting for automatic search of {game.title}…"
+            _("Waiting for automatic search of %(game)s…")
+            % {"game": game.title}
             if auto
-            else f"Waiting to search indexers for {game.title}…"
+            else _("Waiting to search indexers for %(game)s…")
+            % {"game": game.title}
         ),
         data={
             "game_id": game.pk,
@@ -1726,7 +1814,7 @@ def _run_platform_auto_search(job_id: int) -> None:
         platform = job.platform
         if platform is None:
             job.status = BackgroundJob.Status.ERROR
-            job.message = "The platform no longer exists."
+            job.message = _("The platform no longer exists.")
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             return
@@ -1748,7 +1836,9 @@ def _run_platform_auto_search(job_id: int) -> None:
         job.progress_current = 0
         job.progress_total = len(games)
         job.data = {"counts": counts, "current": ""}
-        job.message = f"Searching {len(games)} missing games…"
+        job.message = _("Searching %(count)s missing games…") % {
+            "count": len(games)
+        }
         job.save(
             update_fields=[
                 "status",
@@ -1762,7 +1852,7 @@ def _run_platform_auto_search(job_id: int) -> None:
 
         for game in games:
             job.data["current"] = game.title
-            job.message = f"Searching {game.title}…"
+            job.message = _("Searching %(game)s…") % {"game": game.title}
             job.save(update_fields=["data", "message"])
 
             if game.files.exists() or DownloadItem.objects.filter(
@@ -1832,12 +1922,16 @@ def _run_platform_auto_search(job_id: int) -> None:
             start_download_batch(batch_entries, job.user, platform)
 
         job.status = BackgroundJob.Status.SUCCESS
-        job.message = (
-            f"Automatic search finished: {counts['grabbed']} queued, "
-            f"{counts['queued']} already queued, "
-            f"{counts['no_release']} without results, "
-            f"{counts['error']} errors."
-        )
+        job.message = _(
+            "Automatic search finished: %(grabbed)s queued, "
+            "%(queued)s already queued, %(missing)s without results, "
+            "%(errors)s errors."
+        ) % {
+            "grabbed": counts["grabbed"],
+            "queued": counts["queued"],
+            "missing": counts["no_release"],
+            "errors": counts["error"],
+        }
         job.data["current"] = ""
         job.finished_at = timezone.now()
         job.save(
@@ -1845,7 +1939,9 @@ def _run_platform_auto_search(job_id: int) -> None:
         )
         notify(
             job.user,
-            f"Automatic search finished: {platform.name}",
+            _("Automatic search finished: %(platform)s") % {
+                "platform": platform.name
+            },
             job.message,
             level=(
                 Notification.Level.WARNING
@@ -1859,12 +1955,14 @@ def _run_platform_auto_search(job_id: int) -> None:
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
-            job.message = f"Automatic search failed: {exc}"
+            job.message = _("Automatic search failed: %(error)s") % {
+                "error": exc
+            }
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
             notify(
                 job.user,
-                "Automatic search failed",
+                _("Automatic search failed"),
                 job.message,
                 level=Notification.Level.ERROR,
             )
@@ -1884,7 +1982,8 @@ def start_platform_auto_search(platform, user) -> tuple[BackgroundJob, bool]:
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to search missing games for {platform.name}…",
+        message=_("Waiting to search missing games for %(platform)s…")
+        % {"platform": platform.name},
         data={"counts": {"grabbed": 0, "no_release": 0, "queued": 0, "error": 0}},
     )
     ensure_cover_worker()
@@ -1904,7 +2003,7 @@ def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to scan {platform.name}…",
+        message=_("Waiting to scan %(platform)s…") % {"platform": platform.name},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

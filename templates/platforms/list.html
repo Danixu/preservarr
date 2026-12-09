@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block page_actions %}
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-    <button class="btn btn-ghost" type="submit" title="Refresh DAT catalogues for managed platforms">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Refresh DAT catalogues for managed platforms" %}">
       {% include "includes/icon.html" with name="scans" %}Update DATs
     </button>
   </form>
@@ -19,10 +20,10 @@
 {% block content %}
 <div class="list-toolbar panel platform-toolbar">
   <form method="get" role="search">
-    <input type="search" name="q" value="{{ search_query }}" placeholder="Search managed platforms…" aria-label="Search managed platforms">
+    <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search managed platforms…" %}" aria-label="{% trans "Search managed platforms" %}">
     {% if search_query %}<a class="clear-search" href="?">×</a>{% endif %}
   </form>
-  <span class="result-count">{{ paginator.count }} managed platform{{ paginator.count|pluralize }}</span>
+  <span class="result-count">{% blocktrans count counter=paginator.count %}{{ counter }} managed platform{% plural %}{{ counter }} managed platforms{% endblocktrans %}</span>
 </div>
 
 {% if object_list %}
@@ -37,7 +38,7 @@
       </span>
       <span class="managed-platform-count">
         <strong>{{ platform.game_count }}</strong>
-        <small>game{{ platform.game_count|pluralize }}</small>
+        <small>{% blocktrans count counter=platform.game_count %}game{% plural %}games{% endblocktrans %}</small>
       </span>
     </a>
     <div class="managed-platform-meta">
@@ -45,12 +46,12 @@
       {% if platform.extensions %}<span class="mono">{{ platform.extensions }}</span>{% endif %}
     </div>
     <div class="managed-platform-actions">
-      <a class="btn btn-ghost btn-sm" href="{% url 'games:platform' platform.pk %}">Games</a>
-      <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}">Edit</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'games:platform' platform.pk %}">{% trans "Games" %}</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}">{% trans "Edit" %}</a>
       <form method="post" action="{% url 'platforms:disable' platform.pk %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-        <button class="btn btn-ghost btn-sm" type="submit">Stop managing</button>
+        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Stop managing" %}</button>
       </form>
     </div>
   </article>
@@ -59,14 +60,14 @@
 
 {% if is_paginated %}
 <nav class="pagination panel">
-  <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms</span>
+  <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms{% endblocktrans %}</span>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>
-    {% else %}<span class="disabled">Previous</span>{% endif %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Previous" %}</a>
+    {% else %}<span class="disabled">{% trans "Previous" %}</span>{% endif %}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>
-    {% else %}<span class="disabled">Next</span>{% endif %}
+      <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Next" %}</a>
+    {% else %}<span class="disabled">{% trans "Next" %}</span>{% endif %}
   </div>
 </nav>
 {% endif %}
@@ -76,11 +77,11 @@
   <div class="empty-state">
     <div class="empty-icon">{% include "includes/icon.html" with name="platforms" %}</div>
     {% if search_query %}
-      <h3>No matching platforms</h3>
-      <p>No managed platform matches “{{ search_query }}”.</p>
+      <h3>{% trans "No matching platforms" %}</h3>
+      <p>{% blocktrans %}No managed platform matches “{{ search_query }}”.{% endblocktrans %}</p>
     {% else %}
-      <h3>No platforms managed yet</h3>
-      <p>Choose the consoles and systems you want to preserve from the RomM catalogue.</p>
+      <h3>{% trans "No platforms managed yet" %}</h3>
+      <p>{% trans "Choose the consoles and systems you want to preserve from the RomM catalogue." %}</p>
     {% endif %}
     <a class="btn btn-primary" href="{{ catalog_url }}">{% include "includes/icon.html" with name="plus" %}Browse platform catalog</a>
   </div>

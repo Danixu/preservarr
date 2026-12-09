@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <div class="settings-grid">
   <form method="post" class="panel form-panel" novalidate>
     {% csrf_token %}
     <div class="panel-head" style="margin:-22px -22px 20px;border-bottom:1px solid var(--border-soft);">
-      <h2>Instance preferences</h2>
-      <span class="muted">Updated {{ object.updated_at|date:"M j, Y H:i" }}</span>
+      <h2>{% trans "Instance preferences" %}</h2>
+      <span class="muted">{% blocktrans with updated_at=object.updated_at|date:"M j, Y H:i" %}Updated {{ updated_at }}{% endblocktrans %}</span>
     </div>
 
     {% if form.non_field_errors %}
@@ -18,7 +19,7 @@
     <section class="settings-section">
       <div class="settings-section-head">
         <h3>General</h3>
-        <p>Instance name, folder layout, language and look of the web interface.</p>
+        <p>{% trans "Instance name, folder layout, language and look of the web interface." %}</p>
       </div>
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.instance_name %}
@@ -32,8 +33,8 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Library behaviour</h3>
-        <p>What Preservarr does with files and games when the library changes.</p>
+        <h3>{% trans "Library behaviour" %}</h3>
+        <p>{% trans "What Preservarr does with files and games when the library changes." %}</p>
       </div>
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.rename_files %}
@@ -45,7 +46,7 @@
     <section class="settings-section">
       <div class="settings-section-head">
         <h3>1G1R</h3>
-        <p>Keep only one release per game. The order below decides which regional variant wins.</p>
+        <p>{% trans "Keep only one release per game. The order below decides which regional variant wins." %}</p>
       </div>
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.one_game_one_rom_enabled %}
@@ -57,12 +58,12 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">Demo mode</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% endif %}</h3>
+        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% endif %}</h3>
         <p>
-          Text metadata comes from <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>
-          or from your <a href="https://romm.app/" target="_blank" rel="noopener">RomM</a> instance.
-          Preservarr stores one language at a time; changing it queues a refresh for every managed platform.
-          Games without a translation fall back to English or to the only text available.
+          {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>
+          {% trans "or from your" %} <a href="https://romm.app/" target="_blank" rel="noopener">RomM</a> {% trans "instance." %}
+          {% trans "Preservarr stores one language at a time; changing it queues a refresh for every managed platform." %}
+          {% trans "Games without a translation fall back to English or to the only text available." %}
         </p>
       </div>
       <div class="form-grid">
@@ -71,11 +72,8 @@
       </div>
 
       <div class="settings-subsection" data-romm-config>
-        <h4>RomM server <span class="badge badge-muted">optional</span></h4>
-        <p>
-          Reuse the metadata already collected by RomM. Preservarr only needs
-          the base URL and an API key with read access to platforms and ROMs.
-        </p>
+        <h4>{% trans "RomM server" %} <span class="badge badge-muted">{% trans "optional" %}</span></h4>
+        <p>{% trans "Reuse the metadata already collected by RomM. Preservarr only needs the base URL and an API key with read access to platforms and ROMs." %}</p>
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.romm_url %}
           {% include "crud/_field.html" with field=form.romm_api_key %}
@@ -84,8 +82,8 @@
       </div>
 
       <div class="settings-subsection" data-screen-scraper-config>
-        <h4>ScreenScraper member account <span class="badge badge-muted">optional</span></h4>
-        <p>Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty.</p>
+        <h4>{% trans "ScreenScraper member account" %} <span class="badge badge-muted">{% trans "optional" %}</span></h4>
+        <p>{% trans "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty." %}</p>
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.screenscraper_username %}
           {% include "crud/_field.html" with field=form.screenscraper_password %}
@@ -93,14 +91,11 @@
       </div>
 
       <details class="settings-advanced" data-screen-scraper-config>
-        <summary>Application developer credentials</summary>
+        <summary>{% trans "Application developer credentials" %}</summary>
         <p>
-          The ScreenScraper API is authorised by the application, not by your member account.
-          These <strong>Dev ID</strong> and <strong>Dev Password</strong> values belong to the
-          developer account registered for Preservarr and do not appear on the normal member page.
-          Self-hosted users normally do not need to fill them: the Preservarr build can supply
-          them through the <code>SCREENSCRAPER_DEVID</code>, <code>SCREENSCRAPER_DEVPASSWORD</code>
-          and <code>SCREENSCRAPER_SOFTNAME</code> environment variables.
+          {% trans "The ScreenScraper API is authorised by the application, not by your member account." %}
+          {% trans "The Dev ID and Dev Password values belong to the developer account registered for Preservarr and do not appear on the normal member page." %}
+          {% trans "Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the SCREENSCRAPER_DEVID, SCREENSCRAPER_DEVPASSWORD and SCREENSCRAPER_SOFTNAME environment variables." %}
         </p>
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.screenscraper_softname %}
@@ -111,39 +106,39 @@
 
       <div class="metadata-test">
         <button class="btn btn-ghost" type="submit" name="_test_metadata" value="1">
-          Test metadata API
+          {% trans "Test metadata API" %}
         </button>
-        <span class="muted">Saves the settings and tests the selected provider.</span>
+        <span class="muted">{% trans "Saves the settings and tests the selected provider." %}</span>
       </div>
     </section>
 
     <div class="form-actions">
-      <button type="submit" class="btn btn-primary">Save changes</button>
+      <button type="submit" class="btn btn-primary">{% trans "Save changes" %}</button>
       <span class="spacer"></span>
-      <span class="muted" style="font-size:11.5px;">Environment variables override some settings</span>
+      <span class="muted" style="font-size:11.5px;">{% trans "Environment variables override some settings" %}</span>
     </div>
   </form>
 
   <div class="stack">
     <section class="panel">
       <div class="panel-head">
-        <h2>System information</h2>
+        <h2>{% trans "System information" %}</h2>
       </div>
       <div class="info-list">
         <div class="info-row"><span class="info-label">Preservarr</span><span class="info-value">v{{ preservarr_version }}</span></div>
         <div class="info-row"><span class="info-label">Django</span><span class="info-value">{{ django_version }}</span></div>
-        <div class="info-row"><span class="info-label">Debug mode</span><span class="info-value">{% if debug %}<span class="badge badge-warning">Enabled</span>{% else %}<span class="badge badge-success">Disabled</span>{% endif %}</span></div>
-        <div class="info-row"><span class="info-label">Database</span><span class="info-value mono" style="font-size:11px;">{{ db_path }}</span></div>
-        <div class="info-row"><span class="info-label">Media root</span><span class="info-value mono" style="font-size:11px;">{{ media_root }}</span></div>
-        <div class="info-row"><span class="info-label">Scans</span><span class="info-value">{{ scan_count }}</span></div>
-        <div class="info-row"><span class="info-label">Health check</span><span class="info-value"><a href="{% url 'core:health' %}" target="_blank" rel="noopener">/health/</a></span></div>
+        <div class="info-row"><span class="info-label">{% trans "Debug mode" %}</span><span class="info-value">{% if debug %}<span class="badge badge-warning">{% trans "Enabled" %}</span>{% else %}<span class="badge badge-success">{% trans "Disabled" %}</span>{% endif %}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Database" %}</span><span class="info-value mono" style="font-size:11px;">{{ db_path }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Media root" %}</span><span class="info-value mono" style="font-size:11px;">{{ media_root }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Scans" %}</span><span class="info-value">{{ scan_count }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Health check" %}</span><span class="info-value"><a href="{% url 'core:health' %}" target="_blank" rel="noopener">{% trans "/health/" %}</a></span></div>
       </div>
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <h2>API keys</h2>
-        <a href="/admin/core/apikey/add/">Create key</a>
+        <h2>{% trans "API keys" %}</h2>
+        <a href="/admin/core/apikey/add/">{% trans "Create key" %}</a>
       </div>
       {% if api_keys %}
       <div class="key-list">
@@ -151,7 +146,7 @@
         <div class="key-row">
           <span>
             <span class="key-name">{{ key.name }}</span>
-            {% if key.enabled %}<span class="badge badge-success" style="height:19px;margin-left:6px;">Active</span>{% else %}<span class="badge badge-danger" style="height:19px;margin-left:6px;">Disabled</span>{% endif %}
+            {% if key.enabled %}<span class="badge badge-success" style="height:19px;margin-left:6px;">{% trans "Active" %}</span>{% else %}<span class="badge badge-danger" style="height:19px;margin-left:6px;">{% trans "Disabled" %}</span>{% endif %}
           </span>
           <span class="key-value">{{ key.masked_key }}</span>
         </div>
@@ -159,12 +154,12 @@
       </div>
       {% else %}
       <div class="panel-body">
-        <p class="muted">No API keys yet. Create one in the admin to access <code>/api/v1/</code>.</p>
-        <a class="btn btn-ghost btn-sm mt-1" href="/admin/core/apikey/add/">Create API key</a>
+        <p class="muted">{% trans "No API keys yet. Create one in the admin to access" %} <code>/api/v1/</code>.</p>
+        <a class="btn btn-ghost btn-sm mt-1" href="/admin/core/apikey/add/">{% trans "Create API key" %}</a>
       </div>
       {% endif %}
       <div class="panel-body" style="border-top:1px solid var(--border-soft);">
-        <p class="muted" style="font-size:11.5px;">Send keys as an <code>X-Api-Key</code> header. The API requires a key (or a staff session) for every request.</p>
+        <p class="muted" style="font-size:11.5px;">{% trans "Send keys as an" %} <code>X-Api-Key</code> {% trans "header. The API requires a key (or a staff session) for every request." %}</p>
       </div>
     </section>
   </div>

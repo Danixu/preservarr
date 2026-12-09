@@ -1,3 +1,5 @@
+from django.utils.translation import ngettext
+from django.utils.translation import gettext as _
 import re
 
 from django.contrib import messages
@@ -11,7 +13,6 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
-from apps.core.i18n import translate_text
 from apps.core.mixins import (
     PreservarrCreateView,
     PreservarrDeleteView,
@@ -66,12 +67,15 @@ class DownloadClientTestMixin:
                 version = test_connection(self.object)
             except QBittorrentError as exc:
                 messages.error(
-                    self.request, f"Could not connect to qBittorrent: {exc}"
+                    self.request,
+                    _("Could not connect to qBittorrent: %(error)s")
+                    % {"error": exc},
                 )
             else:
                 messages.success(
                     self.request,
-                    f"Connected to qBittorrent {version}.",
+                    _("Connected to qBittorrent %(version)s.")
+                    % {"version": version},
                 )
             return redirect("downloads:client_edit", pk=self.object.pk)
         return response
@@ -141,18 +145,16 @@ def queue_snapshot(request) -> dict:
     paginator = Paginator(queryset, 50)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
     items = list(page_obj.object_list)
-    language = getattr(request, "preservarr_language", None)
 
     def retry_label(item):
         if (
             item.status == DownloadItem.Status.FAILED
             and item.next_retry_at
         ):
-            text = (
-                f"Retry {item.retry_count} scheduled for "
-                f"{item.next_retry_at:%Y-%m-%d %H:%M}"
-            )
-            return translate_text(text, language)
+            return _("Retry %(count)s scheduled for %(when)s") % {
+                "count": item.retry_count,
+                "when": f"{item.next_retry_at:%Y-%m-%d %H:%M}",
+            }
         return ""
 
     return {
@@ -173,11 +175,7 @@ def queue_snapshot(request) -> dict:
                 "progress": item.progress,
                 "size_bytes": item.size_bytes,
                 "imported_at": item.imported_at,
-                "error": (
-                    translate_text(item.error, language)
-                    if item.error
-                    else ""
-                ),
+                "error": item.error,
                 "retry_label": retry_label(item),
                 "retry_url": (
                     reverse("downloads:queue_retry", args=[item.pk])
@@ -241,7 +239,7 @@ class DownloadItemRetryView(View):
 
         item = get_object_or_404(DownloadItem, pk=pk)
         if item.status != DownloadItem.Status.FAILED:
-            messages.info(request, "Only failed downloads can be retried.")
+            messages.info(request, _("Only failed downloads can be retried."))
             return queue_redirect(request)
 
         DownloadItem.objects.filter(pk=item.pk).update(
@@ -257,7 +255,9 @@ class DownloadItemRetryView(View):
             Game.objects.filter(pk=item.game_id).update(
                 status=Game.Status.DOWNLOADING
             )
-        messages.success(request, f"Retrying {item.title}.")
+        messages.success(
+            request, _("Retrying %(title)s.") % {"title": item.title}
+        )
         return queue_redirect(request)
 
 
@@ -272,7 +272,9 @@ class DownloadQueueRetryAllView(View):
         )
         count = failed.count()
         if not count:
-            messages.info(request, "There are no failed downloads to retry.")
+            messages.info(
+                request, _("There are no failed downloads to retry.")
+            )
             return queue_redirect(request)
 
         game_ids = list(
@@ -293,7 +295,11 @@ class DownloadQueueRetryAllView(View):
             )
         messages.success(
             request,
-            f"Retrying {count} failed download{'' if count == 1 else 's'}.",
+            ngettext(
+                "Retrying %(count)s failed download.",
+                "Retrying %(count)s failed downloads.",
+                count,
+            ) % {"count": count},
         )
         return queue_redirect(request)
 
@@ -310,7 +316,7 @@ class DownloadQueueBulkDeleteView(View):
             DownloadItem.objects.select_related("client").filter(pk__in=ids)
         )
         if not items:
-            messages.info(request, "Select at least one queue item.")
+            messages.info(request, _("Select at least one queue item."))
             return queue_redirect(request)
 
         game_ids = {item.game_id for item in items if item.game_id}
@@ -339,14 +345,20 @@ class DownloadQueueBulkDeleteView(View):
             reconcile_game_statuses(game_ids)
         messages.success(
             request,
-            f"Deleted {count} queue item{'' if count == 1 else 's'}.",
+            ngettext(
+                "Deleted %(count)s queue item.",
+                "Deleted %(count)s queue items.",
+                count,
+            ) % {"count": count},
         )
         if torrent_errors:
             messages.warning(
                 request,
-                f"{torrent_errors} torrent"
-                f"{'' if torrent_errors == 1 else 's'} could not be deleted "
-                "from qBittorrent.",
+                ngettext(
+                    "%(count)s torrent could not be deleted from qBittorrent.",
+                    "%(count)s torrents could not be deleted from qBittorrent.",
+                    torrent_errors,
+                ) % {"count": torrent_errors},
             )
         return queue_redirect(request)
 
@@ -361,14 +373,21 @@ class DownloadQueueSyncView(View):
         if result.get("errors"):
             messages.warning(
                 request,
-                "Queue refreshed with errors: "
-                + "; ".join(result["errors"]),
+                _("Queue refreshed with errors: %(errors)s")
+                % {"errors": "; ".join(result["errors"])},
             )
         else:
             messages.success(
                 request,
-                f"Queue refreshed: {result['updated']} updated, "
-                f"{result['imported']} imported, {result['failed']} failed.",
+                _(
+                    "Queue refreshed: %(updated)s updated, "
+                    "%(imported)s imported, %(failed)s failed."
+                )
+                % {
+                    "updated": result["updated"],
+                    "imported": result["imported"],
+                    "failed": result["failed"],
+                },
             )
         return queue_redirect(request)
 
@@ -401,8 +420,11 @@ class DownloadItemDeleteView(PreservarrDeleteView):
             except QBittorrentError as exc:
                 messages.warning(
                     self.request,
-                    "Removed from the queue, but qBittorrent could not "
-                    f"delete the torrent: {exc}",
+                    _(
+                        "Removed from the queue, but qBittorrent could not "
+                        "delete the torrent: %(error)s"
+                    )
+                    % {"error": exc},
                 )
         response = super().form_valid(form)
         if game_id:

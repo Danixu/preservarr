@@ -4,6 +4,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.games.regions import default_region_priority
 
@@ -17,14 +18,14 @@ class AppSetting(models.Model):
     """Singleton row holding instance-wide preferences."""
 
     class Theme(models.TextChoices):
-        DARK = "dark", "Dark"
-        LIGHT = "light", "Light"
+        DARK = "dark", _("Dark")
+        LIGHT = "light", _("Light")
 
     class LogLevel(models.TextChoices):
-        DEBUG = "debug", "Debug"
-        INFO = "info", "Info"
-        WARNING = "warning", "Warning"
-        ERROR = "error", "Error"
+        DEBUG = "debug", _("Debug")
+        INFO = "info", _("Info")
+        WARNING = "warning", _("Warning")
+        ERROR = "error", _("Error")
 
     instance_name = models.CharField(max_length=100, default="Preservarr")
     url_base = models.CharField(
@@ -44,7 +45,7 @@ class AppSetting(models.Model):
     language = models.CharField(
         max_length=10,
         default="en",
-        choices=[("en", "English"), ("es", "Español")],
+        choices=[("en", _("English")), ("es", _("Español"))],
     )
     theme = models.CharField(
         max_length=10, choices=Theme.choices, default=Theme.DARK
@@ -68,9 +69,9 @@ class AppSetting(models.Model):
         max_length=20,
         default="screenscraper",
         choices=[
-            ("screenscraper", "ScreenScraper"),
-            ("romm", "RomM"),
-            ("demo", "Demo metadata (development)"),
+            ("screenscraper", _("ScreenScraper")),
+            ("romm", _("RomM")),
+            ("demo", _("Demo metadata (development)")),
         ],
         verbose_name="Metadata provider",
     )
@@ -78,23 +79,23 @@ class AppSetting(models.Model):
         max_length=8,
         default="en",
         choices=[
-            ("en", "English"),
-            ("es", "Spanish"),
-            ("fr", "French"),
-            ("de", "German"),
-            ("it", "Italian"),
-            ("pt", "Portuguese"),
-            ("ja", "Japanese"),
-            ("ru", "Russian"),
-            ("nl", "Dutch"),
-            ("pl", "Polish"),
-            ("zh", "Chinese"),
-            ("ko", "Korean"),
-            ("tr", "Turkish"),
-            ("sv", "Swedish"),
-            ("da", "Danish"),
-            ("fi", "Finnish"),
-            ("no", "Norwegian"),
+            ("en", _("English")),
+            ("es", _("Spanish")),
+            ("fr", _("French")),
+            ("de", _("German")),
+            ("it", _("Italian")),
+            ("pt", _("Portuguese")),
+            ("ja", _("Japanese")),
+            ("ru", _("Russian")),
+            ("nl", _("Dutch")),
+            ("pl", _("Polish")),
+            ("zh", _("Chinese")),
+            ("ko", _("Korean")),
+            ("tr", _("Turkish")),
+            ("sv", _("Swedish")),
+            ("da", _("Danish")),
+            ("fi", _("Finnish")),
+            ("no", _("Norwegian")),
         ],
         verbose_name="Metadata language",
     )
@@ -217,18 +218,18 @@ class BackgroundJob(models.Model):
     """Track a long-running task started from the web UI."""
 
     class Kind(models.TextChoices):
-        COVERS = "covers", "Cover update"
-        METADATA = "metadata", "Metadata update"
-        SCAN = "scan", "Library scan"
-        DOWNLOAD = "download", "Game download"
-        SEARCH = "indexer_search", "Indexer search"
-        AUTO_SEARCH = "auto_search", "Automatic search"
+        COVERS = "covers", _("Cover update")
+        METADATA = "metadata", _("Metadata update")
+        SCAN = "scan", _("Library scan")
+        DOWNLOAD = "download", _("Game download")
+        SEARCH = "indexer_search", _("Indexer search")
+        AUTO_SEARCH = "auto_search", _("Automatic search")
 
     class Status(models.TextChoices):
-        QUEUED = "queued", "Queued"
-        RUNNING = "running", "Running"
-        SUCCESS = "success", "Success"
-        ERROR = "error", "Error"
+        QUEUED = "queued", _("Queued")
+        RUNNING = "running", _("Running")
+        SUCCESS = "success", _("Success")
+        ERROR = "error", _("Error")
 
     kind = models.CharField(max_length=30, choices=Kind.choices)
     status = models.CharField(
@@ -303,8 +304,8 @@ class UserProfile(models.Model):
         default="",
         choices=[
             ("", "Server default"),
-            ("en", "English"),
-            ("es", "Español"),
+            ("en", _("English")),
+            ("es", _("Español")),
         ],
     )
 
@@ -320,10 +321,10 @@ class Notification(models.Model):
     """In-app notification shown in the topbar bell."""
 
     class Level(models.TextChoices):
-        INFO = "info", "Info"
-        SUCCESS = "success", "Success"
-        WARNING = "warning", "Warning"
-        ERROR = "error", "Error"
+        INFO = "info", _("Info")
+        SUCCESS = "success", _("Success")
+        WARNING = "warning", _("Warning")
+        ERROR = "error", _("Error")
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

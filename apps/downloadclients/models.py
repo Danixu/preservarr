@@ -4,16 +4,17 @@ from django.core.validators import MaxValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class DownloadClient(models.Model):
     """A qBittorrent instance used to fetch torrent releases."""
 
     class Protocol(models.TextChoices):
-        TORRENT = "torrent", "Torrent"
+        TORRENT = "torrent", _("Torrent")
 
     class Implementation(models.TextChoices):
-        QBITTORRENT = "qbittorrent", "qBittorrent"
+        QBITTORRENT = "qbittorrent", _("qBittorrent")
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(
@@ -83,11 +84,11 @@ class DownloadItem(models.Model):
     """An item currently tracked in a download client queue."""
 
     class Status(models.TextChoices):
-        QUEUED = "queued", "Queued"
-        DOWNLOADING = "downloading", "Downloading"
-        COMPLETED = "completed", "Completed"
-        SKIPPED = "skipped", "Skipped"
-        FAILED = "failed", "Failed"
+        QUEUED = "queued", _("Queued")
+        DOWNLOADING = "downloading", _("Downloading")
+        COMPLETED = "completed", _("Completed")
+        SKIPPED = "skipped", _("Skipped")
+        FAILED = "failed", _("Failed")
 
     client = models.ForeignKey(
         DownloadClient, on_delete=models.CASCADE, related_name="items"

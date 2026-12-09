@@ -3,9 +3,8 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
-
-from apps.core.i18n import translate_html, translate_text
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 from apps.core.models import (
     AppSetting,
     BackgroundJob,
@@ -88,70 +87,49 @@ class LanguageTests(AuthenticatedTestCase):
 
         self.assertContains(response, "Juegos")
         self.assertContains(response, "Ajustes")
-        self.assertEqual(
-            translate_text("Page 2 of 10", "es"), "Página 2 de 10"
-        )
-        self.assertEqual(
-            translate_text("Nintendo Entertainment System", "es"),
-            "Nintendo Entertainment System",
-        )
-        self.assertEqual(translate_text("A fun game.", "es"), "A fun game.")
-        self.assertEqual(
-            translate_text("CRC matches the DAT.", "es"),
-            "La CRC coincide con el DAT.",
-        )
-        self.assertEqual(
-            translate_text("CRC matches the DAT (game.zip).", "es"),
-            "La CRC coincide con el DAT (game.zip).",
-        )
-        self.assertEqual(
-            translate_text("qBittorrent state: error", "es"),
-            "Estado de qBittorrent: error",
-        )
-        self.assertEqual(
-            translate_text("Searching Super Mario World…", "es"),
-            "Buscando Super Mario World…",
-        )
-        self.assertEqual(
-            translate_text("Delete queue item", "es"),
-            "Eliminar elemento de la cola",
-        )
-        self.assertEqual(
-            translate_text("Monitored — click to stop monitoring", "es"),
-            "Monitorizado — haz clic para dejar de monitorizar",
-        )
-        self.assertEqual(
-            translate_text("Unmonitored — click to monitor", "es"),
-            "Sin monitorizar — haz clic para monitorizar",
-        )
-        self.assertEqual(
-            translate_html(
-                '<button data-tooltip="Delete" title="Delete"></button>',
-                "es",
-            ),
-            '<button data-tooltip="Eliminar" title="Eliminar"></button>',
-        )
-        self.assertEqual(translate_text("0", "es"), "0")
+        with translation.override("es"):
+            self.assertEqual(_("Delete"), "Eliminar")
+            self.assertEqual(
+                _("Searching %(game)s…") % {"game": "Super Mario World"},
+                "Buscando Super Mario World…",
+            )
+
+    def test_javascript_catalog_is_translated(self):
+        response = self.client.get(reverse("core:javascript-catalog"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Eliminar")
+        self.assertContains(response, "No hay archivos que renombrar")
 
     def test_notification_snapshot_translates_dynamic_text(self):
         from apps.platforms.models import Platform
 
         platform = Platform.objects.create(name="NES")
-        Notification.objects.create(
-            user=self.user,
-            title="Automatic search finished: NES",
-            message=(
-                "Automatic search finished: 10 queued, 2 already queued, "
-                "3 without results, 0 errors."
-            ),
-        )
-        BackgroundJob.objects.create(
-            kind=BackgroundJob.Kind.DOWNLOAD,
-            platform=platform,
-            user=self.user,
-            status=BackgroundJob.Status.RUNNING,
-            message="Processing downloads… 4/10",
-        )
+        with translation.override("es"):
+            Notification.objects.create(
+                user=self.user,
+                title=_("Automatic search finished: %(platform)s")
+                % {"platform": "NES"},
+                message=_(
+                    "Automatic search finished: %(grabbed)s queued, "
+                    "%(queued)s already queued, %(missing)s without results, "
+                    "%(errors)s errors."
+                )
+                % {
+                    "grabbed": 10,
+                    "queued": 2,
+                    "missing": 3,
+                    "errors": 0,
+                },
+            )
+            BackgroundJob.objects.create(
+                kind=BackgroundJob.Kind.DOWNLOAD,
+                platform=platform,
+                user=self.user,
+                status=BackgroundJob.Status.RUNNING,
+                message=_("Processing downloads… %(index)s/%(total)s")
+                % {"index": 4, "total": 10},
+            )
 
         payload = self.client.get(
             reverse("core:notifications_poll")

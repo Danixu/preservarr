@@ -1,16 +1,16 @@
 {% extends "crud/form.html" %}
+{% load i18n %}
 
 {% block form_extra %}
 <div class="connection-test">
   <p class="muted">
-    <strong>Path mapping:</strong> if qBittorrent saves to
-    <code>/downloads</code> but Preservarr sees that folder as
-    <code>/data/downloads</code>, set both paths above. Leave both empty when
-    they are already the same path.
+    <strong>{% trans "Path mapping:" %}</strong>
+    {% trans "If qBittorrent saves to /downloads but Preservarr sees that folder as /data/downloads, set both paths above." %}
+    {% trans "Leave both empty when they are already the same path." %}
   </p>
   <button class="btn btn-ghost" type="submit" name="_test_connection" value="1">
-    Test connection
+    {% trans "Test connection" %}
   </button>
-  <span class="muted">Saves the settings and asks qBittorrent for its version.</span>
+  <span class="muted">{% trans "Saves the settings and asks qBittorrent for its version." %}</span>
 </div>
 {% endblock %}

@@ -1,17 +1,18 @@
+{% load i18n %}
 {% load preservarr %}
 <div class="notifications" data-notifications data-poll-url="{% url 'core:notifications_poll' %}" data-events-url="{% url 'core:notifications_events' %}" data-latest-id="{{ latest_notification_id }}">
-  <button class="icon-btn notification-btn" type="button" data-notifications-toggle aria-label="Notifications" aria-expanded="false">
+  <button class="icon-btn notification-btn" type="button" data-notifications-toggle aria-label="{% trans "Notifications" %}" aria-expanded="false">
     {% include "includes/icon.html" with name="bell" %}
     <span class="notification-badge{% if not notifications_unread_count %} is-hidden{% endif %}" data-notifications-count>{{ notifications_unread_count }}</span>
   </button>
 
   <div class="notification-panel" data-notifications-panel hidden>
     <div class="notification-head">
-      <strong>Notifications</strong>
+      <strong>{% trans "Notifications" %}</strong>
       <form method="post" action="{% url 'core:notifications_read_all' %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button class="link-btn" type="submit">Mark all read</button>
+        <button class="link-btn" type="submit">{% trans "Mark all read" %}</button>
       </form>
     </div>
     {% include "includes/active_jobs.html" %}
@@ -22,13 +23,13 @@
         <span class="notification-copy">
           <strong>{{ notification.title }}</strong>
           {% if notification.message %}<span>{{ notification.message }}</span>{% endif %}
-          <small>{{ notification.created_at|timesince }} ago</small>
+          <small>{% blocktrans with elapsed=notification.created_at|timesince %}{{ elapsed }} ago{% endblocktrans %}</small>
         </span>
       </a>
       {% empty %}
-      <p class="notification-empty">You are all caught up.</p>
+      <p class="notification-empty">{% trans "You are all caught up." %}</p>
       {% endfor %}
     </div>
-    <a class="notification-footer" href="{% url 'core:notifications' %}">View all notifications</a>
+    <a class="notification-footer" href="{% url 'core:notifications' %}">{% trans "View all notifications" %}</a>
   </div>
 </div>

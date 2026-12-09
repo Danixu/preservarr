@@ -1,6 +1,7 @@
 {% extends "crud/list.html" %}
+{% load i18n %}
 
 {% block page_actions %}
   {{ block.super }}
-  <a class="btn btn-ghost" href="{% url 'indexers:prowlarr_import' %}">Import from Prowlarr</a>
+  <a class="btn btn-ghost" href="{% url 'indexers:prowlarr_import' %}">{% trans "Import from Prowlarr" %}</a>
 {% endblock %}

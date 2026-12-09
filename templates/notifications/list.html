@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <section class="panel notification-page">
   <div class="notification-page-head">
-    <span class="muted">{{ unread_count }} unread</span>
+    <span class="muted">{% blocktrans %}{{ unread_count }} unread{% endblocktrans %}</span>
     {% if unread_count %}
     <form method="post" action="{% url 'core:notifications_read_all' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <button class="btn btn-ghost btn-sm" type="submit">Mark all read</button>
+      <button class="btn btn-ghost btn-sm" type="submit">{% trans "Mark all read" %}</button>
     </form>
     {% endif %}
   </div>
@@ -22,20 +23,20 @@
       <span class="notification-copy">
         <strong>{{ notification.title }}</strong>
         {% if notification.message %}<span>{{ notification.message }}</span>{% endif %}
-        <small>{{ notification.created_at|date:"Y-m-d H:i" }} · {{ notification.created_at|timesince }} ago</small>
+        <small>{% blocktrans with when=notification.created_at|date:"Y-m-d H:i" elapsed=notification.created_at|timesince %}{{ when }} · {{ elapsed }} ago{% endblocktrans %}</small>
       </span>
     </a>
     {% empty %}
-    <p class="empty-state">No notifications yet.</p>
+    <p class="empty-state">{% trans "No notifications yet." %}</p>
     {% endfor %}
   </div>
 </section>
 
 {% if is_paginated %}
 <div class="pagination">
-  {% if page_obj.has_previous %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
-  <span class="muted">Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+  {% if page_obj.has_previous %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+  <span class="muted">{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }}{% endblocktrans %}</span>
+  {% if page_obj.has_next %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

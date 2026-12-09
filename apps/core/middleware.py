@@ -1,7 +1,7 @@
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.utils import translation
 
-from apps.core.i18n import normalize_language, translate_html
+from apps.core.i18n import normalize_language
 
 LANGUAGE_SESSION_KEY = "preservarr_language"
 
@@ -49,31 +49,6 @@ class LanguagePreferenceMiddleware:
             return self.get_response(request)
         finally:
             translation.deactivate()
-
-
-class TranslationMiddleware:
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        response = self.get_response(request)
-        language = getattr(request, "preservarr_language", "en")
-        if (
-            language == "en"
-            or getattr(response, "streaming", False)
-            or response.status_code != 200
-        ):
-            return response
-        content_type = response.get("Content-Type", "")
-        if "text/html" not in content_type:
-            return response
-        try:
-            response.content = translate_html(
-                response.content.decode(response.charset), language
-            ).encode(response.charset)
-        except (UnicodeDecodeError, AttributeError):
-            return response
-        return response
 
 
 class PreservarrLoginRequiredMiddleware(LoginRequiredMiddleware):

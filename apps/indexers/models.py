@@ -1,21 +1,22 @@
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 
 class Indexer(models.Model):
     """A source Preservarr can search for ROM releases."""
 
     class Protocol(models.TextChoices):
-        TORRENT = "torrent", "Torrent"
-        USENET = "usenet", "Usenet"
-        DIRECT = "direct", "Direct download"
+        TORRENT = "torrent", _("Torrent")
+        USENET = "usenet", _("Usenet")
+        DIRECT = "direct", _("Direct download")
 
     class Implementation(models.TextChoices):
-        ARCHIVE_ORG = "archive_org", "Internet Archive"
-        MINERVA = "minerva", "MiNERVA (torrents)"
-        PROWLARR = "prowlarr", "Prowlarr indexer"
-        TORZNAB = "torznab", "Torznab"
-        RSS = "rss", "RSS feed"
+        ARCHIVE_ORG = "archive_org", _("Internet Archive")
+        MINERVA = "minerva", _("MiNERVA (torrents)")
+        PROWLARR = "prowlarr", _("Prowlarr indexer")
+        TORZNAB = "torznab", _("Torznab")
+        RSS = "rss", _("RSS feed")
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(

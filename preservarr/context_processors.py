@@ -1,9 +1,7 @@
-import json
-
 from django.conf import settings
 from django.utils.translation import get_language
 
-from apps.core.i18n import available_languages, js_translations
+from apps.core.i18n import available_languages
 
 
 def preservarr(request):
@@ -49,7 +47,4 @@ def preservarr(request):
         "active_jobs": active_jobs,
         "language_choices": available_languages(),
         "current_language": get_language() or "en",
-        "js_translations": json.dumps(
-            js_translations(get_language()), ensure_ascii=False
-        ),
     }

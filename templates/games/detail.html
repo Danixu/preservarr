@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block page_breadcrumb %}
@@ -9,17 +10,17 @@
 {% endblock %}
 
 {% block page_actions %}
-  <div class="action-menu" data-action-menu aria-label="Search actions">
-    <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="This game already has files in the library"{% endif %}>
-      Search <span class="action-menu-caret" aria-hidden="true">▾</span>
+  <div class="action-menu" data-action-menu aria-label="{% trans "Search actions" %}">
+    <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="{% trans "This game already has files in the library" %}"{% endif %}>
+      {% trans "Search" %} <span class="action-menu-caret" aria-hidden="true">▾</span>
     </button>
     {% if not files %}
     <div class="action-menu-panel" data-action-menu-panel hidden>
       <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
         {% csrf_token %}
         <button class="action-menu-item" type="submit">
-          <span>Automatic search</span>
-          <small>Search indexers and download the best match</small>
+          <span>{% trans "Automatic search" %}</span>
+          <small>{% trans "Search indexers and download the best match" %}</small>
         </button>
       </form>
       <button
@@ -30,13 +31,13 @@
         data-game-id="{{ object.pk }}"
         data-game-title="{{ object.title }}"
       >
-        <span>Interactive search</span>
-        <small>Choose a release manually</small>
+        <span>{% trans "Interactive search" %}</span>
+        <small>{% trans "Choose a release manually" %}</small>
       </button>
     </div>
     {% endif %}
   </div>
-  <div class="action-menu" data-action-menu aria-label="Cover actions">
+  <div class="action-menu" data-action-menu aria-label="{% trans "Cover actions" %}">
     <button class="btn btn-ghost action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false">
       {% include "includes/icon.html" with name="scans" %}Cover <span class="action-menu-caret" aria-hidden="true">▾</span>
     </button>
@@ -44,18 +45,18 @@
       <form method="post" action="{% url 'games:cover' object.pk %}">
         {% csrf_token %}
         <button class="action-menu-item" type="submit" name="force" value="0">
-          <span>Update cover</span>
-          <small>Fill in a missing or broken cover</small>
+          <span>{% trans "Update cover" %}</span>
+          <small>{% trans "Fill in a missing or broken cover" %}</small>
         </button>
         <button class="action-menu-item" type="submit" name="force" value="1">
-          <span>Force cover</span>
-          <small>Ignore the current cover and search again</small>
+          <span>{% trans "Force cover" %}</span>
+          <small>{% trans "Ignore the current cover and search again" %}</small>
         </button>
       </form>
     </div>
   </div>
-  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
-  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete game</a>
+  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>{% trans "Edit" %}</a>
+  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">{% trans "Delete game" %}</a>
 {% endblock %}
 
 {% block content %}
@@ -76,48 +77,48 @@
     <div class="hero-meta">
       <span class="badge badge-{{ object.display_status_badge }}">{{ object.display_status_label }}</span>
       {% if not object.monitored %}
-      <span class="badge badge-muted">Unmonitored</span>
+      <span class="badge badge-muted">{% trans "Unmonitored" %}</span>
       {% endif %}
-      <span class="badge badge-muted">{{ files|length }} file{{ files|length|pluralize }}</span>
+      <span class="badge badge-muted">{% blocktrans count counter=files|length %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktrans %}</span>
     </div>
   </div>
 </section>
 
 <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>Overview</h2></div>
+      <div class="section-title"><h2>{% trans "Overview" %}</h2></div>
       <div class="panel-body">
         <div class="meta-grid">
-          <div class="meta-item"><div class="label">Platform</div><div class="value">{{ object.platform.name }}</div></div>
-          <div class="meta-item"><div class="label">Region</div><div class="value">{{ object.get_region_display }}</div></div>
-          <div class="meta-item"><div class="label">Release year</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Developer</div><div class="value">{{ object.developer|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Publisher</div><div class="value">{{ object.publisher|default:"—" }}</div></div>
-          <div class="meta-item"><div class="label">Genre</div><div class="value">{{ object.genre|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Platform" %}</div><div class="value">{{ object.platform.name }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Region" %}</div><div class="value">{{ object.get_region_display }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Release year" %}</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Developer" %}</div><div class="value">{{ object.developer|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Publisher" %}</div><div class="value">{{ object.publisher|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Genre" %}</div><div class="value">{{ object.genre|default:"—" }}</div></div>
         </div>
         <div class="mt-3">
-          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">Description</div>
-          <p class="description mt-1">{% if object.description %}{{ object.description }}{% else %}<span class="muted">No description has been added yet.</span>{% endif %}</p>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Description" %}</div>
+          <p class="description mt-1">{% if object.description %}{{ object.description }}{% else %}<span class="muted">{% trans "No description has been added yet." %}</span>{% endif %}</p>
         </div>
       </div>
     </section>
 
     <section class="panel">
       <div class="section-title">
-        <h2>ROM files</h2>
-        <a href="{% url 'library:files' %}?q={{ object.title|urlencode }}">All files</a>
+        <h2>{% trans "ROM files" %}</h2>
+        <a href="{% url 'library:files' %}?q={{ object.title|urlencode }}">{% trans "All files" %}</a>
       </div>
       {% if files %}
       <div class="table-wrap file-table-wrap">
         <table class="data-table file-table">
-          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>Validation</th><th>ROM CRC32</th><th class="actions-col"><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>{% trans "File" %}</th><th>{% trans "Root" %}</th><th>{% trans "Size" %}</th><th>{% trans "Validation" %}</th><th>{% trans "ROM CRC32" %}</th><th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
           <tbody>
             {% for file in files %}
             <tr>
               <td>
                 <div class="cell-main">{{ file.file_name }}</div>
                 <div class="cell-sub">{{ file.relative_path }}</div>
-                {% if file.archive_member %}<div class="cell-sub">Inside: {{ file.archive_member }}</div>{% endif %}
+                {% if file.archive_member %}<div class="cell-sub">{% blocktrans %}Inside: {{ file.archive_member }}{% endblocktrans %}</div>{% endif %}
               </td>
               <td><span class="path-truncate" title="{{ file.root.path }}">{{ file.root.path }}</span></td>
               <td class="nowrap">{{ file.size_bytes|human_bytes }}</td>
@@ -127,7 +128,7 @@
               </td>
               <td><code>{{ file.crc32|default:"—" }}</code></td>
               <td class="actions">
-                <button class="icon-btn icon-action danger" type="button" data-file-delete-open data-delete-url="{% url 'games:file_delete' object.pk file.pk %}" data-file-name="{{ file.file_name }}" data-tooltip="Delete file" aria-label="Delete file">
+                <button class="icon-btn icon-action danger" type="button" data-file-delete-open data-delete-url="{% url 'games:file_delete' object.pk file.pk %}" data-file-name="{{ file.file_name }}" data-tooltip="{% trans "Delete file" %}" aria-label="{% trans "Delete file" %}">
                   {% include "includes/icon.html" with name="trash" %}
                 </button>
               </td>
@@ -139,16 +140,16 @@
       {% else %}
       <div class="empty-state" style="padding:36px 24px;">
         <div class="empty-icon">{% include "includes/icon.html" with name="files" %}</div>
-        <h3>No ROM files linked</h3>
-        <p>Set a destination folder and scan the library to match ROM files to this game.</p>
-        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">Open settings</a>
+        <h3>{% trans "No ROM files linked" %}</h3>
+        <p>{% trans "Set a destination folder and scan the library to match ROM files to this game." %}</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">{% trans "Open settings" %}</a>
       </div>
       {% endif %}
     </section>
 </div>
 
 <section class="panel related-panel">
-  <div class="section-title"><h2>More on {{ object.platform.name }}</h2></div>
+  <div class="section-title"><h2>{% blocktrans %}More on {{ object.platform.name }}{% endblocktrans %}</h2></div>
   {% if related_games %}
   <div class="related-list">
     {% for game in related_games %}
@@ -160,7 +161,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="panel-body"><p class="muted">No other games tracked for this platform.</p></div>
+  <div class="panel-body"><p class="muted">{% trans "No other games tracked for this platform." %}</p></div>
   {% endif %}
 </section>
 
@@ -171,18 +172,18 @@
       {% csrf_token %}
       <header class="modal-header">
         <div>
-          <h2 id="file-delete-title">Delete file from disk?</h2>
-          <p class="modal-subtitle">Remove this file from disk?</p>
+          <h2 id="file-delete-title">{% trans "Delete file from disk?" %}</h2>
+          <p class="modal-subtitle">{% trans "Remove this file from disk?" %}</p>
           <p class="modal-subtitle"><strong data-file-delete-name></strong></p>
         </div>
-        <button class="modal-close" type="button" data-file-delete-close aria-label="Close">&times;</button>
+        <button class="modal-close" type="button" data-file-delete-close aria-label="{% trans "Close" %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">This permanently deletes the ROM file from the library folder.</p>
+        <p class="muted">{% trans "This permanently deletes the ROM file from the library folder." %}</p>
       </div>
       <footer class="modal-footer">
-        <button class="btn btn-danger" type="submit">Delete</button>
-        <button class="btn btn-ghost" type="button" data-file-delete-close>Cancel</button>
+        <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>
+        <button class="btn btn-ghost" type="button" data-file-delete-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>
@@ -195,10 +196,10 @@
       {% csrf_token %}
       <header class="modal-header">
         <div>
-          <h2 id="game-edit-title">Edit {{ object.title }}</h2>
-          <p class="modal-subtitle">Update the game details. The platform cannot be changed.</p>
+          <h2 id="game-edit-title">{% blocktrans with title=object.title %}Edit {{ title }}{% endblocktrans %}</h2>
+          <p class="modal-subtitle">{% trans "Update the game details. The platform cannot be changed." %}</p>
         </div>
-        <button class="modal-close" type="button" data-game-edit-close aria-label="Close">&times;</button>
+        <button class="modal-close" type="button" data-game-edit-close aria-label="{% trans "Close" %}">&times;</button>
       </header>
       <div class="modal-body">
         <div class="form-grid">
@@ -206,8 +207,8 @@
         </div>
       </div>
       <footer class="modal-footer">
-        <button class="btn btn-primary" type="submit">Save changes</button>
-        <button class="btn btn-ghost" type="button" data-game-edit-close>Cancel</button>
+        <button class="btn btn-primary" type="submit">{% trans "Save changes" %}</button>
+        <button class="btn btn-ghost" type="button" data-game-edit-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>

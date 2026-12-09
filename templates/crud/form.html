@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <div class="form-layout">
@@ -10,9 +11,9 @@
     {% block form_extra %}{% endblock %}
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
-      {% if cancel_url %}<a class="btn btn-ghost" href="{{ cancel_url }}">Cancel</a>{% endif %}
+      {% if cancel_url %}<a class="btn btn-ghost" href="{{ cancel_url }}">{% trans "Cancel" %}</a>{% endif %}
       <span class="spacer"></span>
-      <span class="muted" style="font-size:11.5px;">Fields marked <span style="color:var(--accent)">*</span> are required</span>
+      <span class="muted" style="font-size:11.5px;">{% trans "Fields marked" %} <span style="color:var(--accent)">*</span> {% trans "are required" %}</span>
     </div>
   </form>
 </div>

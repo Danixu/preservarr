@@ -202,12 +202,19 @@ sistema estándar de Django/gettext:
 ```text
 locale/es/LC_MESSAGES/django.po
 locale/es/LC_MESSAGES/django.mo
+locale/es/LC_MESSAGES/djangojs.po
+locale/es/LC_MESSAGES/djangojs.mo
 ```
+
+Las plantillas usan `{% trans %}` y `{% blocktrans %}`, los mensajes de Python
+usan `gettext`/`ngettext`, y JavaScript usa el catálogo estándar
+`JavaScriptCatalog` de Django.
 
 Para actualizar las cadenas:
 
 ```bash
 python manage.py makemessages -l es --no-wrap
+python manage.py makemessages -d djangojs -l es --no-wrap
 python manage.py compilemessages -l es
 ```
 

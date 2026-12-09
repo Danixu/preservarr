@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load preservarr %}
 <div class="region-priority" data-region-priority data-input="{{ input_name|default:'regions_order' }}">
   <ul class="region-list" data-region-list>
@@ -10,16 +11,16 @@
     {% endfor %}
   </ul>
   <p class="region-empty muted {% if selected_regions %}is-hidden{% endif %}" data-region-empty>
-    No regions selected. Add at least one to enable 1G1R.
+    {% trans "No regions selected. Add at least one to enable 1G1R." %}
   </p>
   <div class="region-add">
-    <select class="select" data-region-select aria-label="Add region">
+    <select class="select" data-region-select aria-label="{% trans "Add region" %}">
       {% for code, label in region_choices %}
       <option value="{{ code }}" {% if code in selected_regions %}disabled{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <button class="btn btn-ghost btn-sm" type="button" data-region-add>Add region</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-region-add>{% trans "Add region" %}</button>
   </div>
-  <p class="help">Drag the regions to set the priority order. The first one wins.</p>
+  <p class="help">{% trans "Drag the regions to set the priority order. The first one wins." %}</p>
   <input type="hidden" name="{{ input_name|default:'regions_order' }}" value="{{ selected_regions|join:',' }}" data-region-input>
 </div>

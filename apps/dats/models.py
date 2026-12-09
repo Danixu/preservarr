@@ -1,14 +1,15 @@
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class DatFile(models.Model):
     """Locally cached ROM catalogue for one managed platform."""
 
     class Source(models.TextChoices):
-        NO_INTRO = "no-intro", "No-Intro"
-        REDUMP = "redump", "Redump"
-        LIBRETRO = "libretro", "Libretro"
-        MANUAL = "manual", "Manual"
+        NO_INTRO = "no-intro", _("No-Intro")
+        REDUMP = "redump", _("Redump")
+        LIBRETRO = "libretro", _("Libretro")
+        MANUAL = "manual", _("Manual")
 
     platform = models.OneToOneField(
         "platforms.Platform",

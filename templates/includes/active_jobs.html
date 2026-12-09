@@ -1,5 +1,6 @@
+{% load i18n %}
 <div class="active-jobs{% if not active_jobs %} is-hidden{% endif %}" data-active-jobs>
-  <p class="active-jobs-title">Active tasks</p>
+  <p class="active-jobs-title">{% trans "Active tasks" %}</p>
   {% for job in active_jobs %}
   <div class="job-progress" data-job-id="{{ job.pk }}">
     <div class="job-progress-head">

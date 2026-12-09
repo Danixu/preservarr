@@ -51,6 +51,7 @@ sync-downloads:
 
 messages:
 	$(PYTHON) manage.py makemessages -l es --no-wrap
+	$(PYTHON) manage.py makemessages -d djangojs -l es --no-wrap
 
 compilemessages:
 	$(PYTHON) manage.py compilemessages -l es

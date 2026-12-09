@@ -1,0 +1,109 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%(count)s already correct"
+msgstr "%(count)s ya correctos"
+
+msgid "%(count)s missing"
+msgstr "%(count)s ausentes"
+
+msgid "Add this file to the existing torrent"
+msgstr "Añadir este archivo al torrent existente"
+
+msgid "Already in queue"
+msgstr "Ya está en cola"
+
+msgid "Checking"
+msgstr "Comprobando"
+
+msgid "Checking…"
+msgstr "Comprobando…"
+
+msgid "Connection lost; retrying…"
+msgstr "Conexión perdida; reintentando…"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Direct"
+msgstr "Directa"
+
+msgid "Dismiss"
+msgstr "Descartar"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Download"
+msgstr "Descargar"
+
+msgid "In torrent:"
+msgstr "En el torrent:"
+
+msgid "Interactive search"
+msgstr "Búsqueda interactiva"
+
+msgid "No files need renaming"
+msgstr "No hay archivos que renombrar"
+
+msgid "No releases"
+msgstr "Sin descargas"
+
+msgid "Open the release description"
+msgstr "Abrir la descripción del lanzamiento"
+
+msgid "Pending"
+msgstr "Pendiente"
+
+msgid "Queued"
+msgstr "En cola"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Retry"
+msgstr "Reintentar"
+
+msgid "Reuse existing torrent"
+msgstr "Reutilizar torrent existente"
+
+msgid "Search failed."
+msgstr "La búsqueda ha fallado."
+
+msgid "Search finished."
+msgstr "Búsqueda completada."
+
+msgid "Send to qBittorrent"
+msgstr "Enviar a qBittorrent"
+
+msgid "This game already has downloads in the queue. Matching files are marked; other files can reuse the same torrent."
+msgstr "Este juego ya tiene descargas en la cola. Los archivos coincidentes están marcados; los demás pueden reutilizar el mismo torrent."
+
+msgid "Waiting for the worker…"
+msgstr "Esperando al trabajador…"
+
+msgid "Working…"
+msgstr "Trabajando…"
+
+msgid "selected"
+msgstr "seleccionados"
+
+msgid "%(count)s file will be renamed"
+msgid_plural "%(count)s files will be renamed"
+msgstr[0] "%(count)s archivo se renombrará"
+msgstr[1] "%(count)s archivos se renombrarán"
+
+msgid "%(count)s conflict"
+msgid_plural "%(count)s conflicts"
+msgstr[0] "%(count)s conflicto"
+msgstr[1] "%(count)s conflictos"
+
+msgid "Page %(page)s of %(total)s · %(count)s item"
+msgid_plural "Page %(page)s of %(total)s · %(count)s items"
+msgstr[0] "Página %(page)s de %(total)s · %(count)s elemento"
+msgstr[1] "Página %(page)s de %(total)s · %(count)s elementos"

@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% load i18n %}
 
 {% block content %}
 <div class="panel danger-panel">
-  <h2>Delete this entry?</h2>
-  <p>This action cannot be undone. Related data may be removed as well.</p>
+  <h2>{% trans "Delete this entry?" %}</h2>
+  <p>{% trans "This action cannot be undone. Related data may be removed as well." %}</p>
   <div class="object-name">{{ object }}</div>
   <form method="post">
     {% csrf_token %}
     {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
     <div class="form-actions" style="margin-top:0;padding-top:0;border-top:0;">
-      <button type="submit" class="btn btn-danger">Delete</button>
-      <a class="btn btn-ghost" href="{% if cancel_url %}{{ cancel_url }}{% else %}javascript:history.back(){% endif %}">Cancel</a>
+      <button type="submit" class="btn btn-danger">{% trans "Delete" %}</button>
+      <a class="btn btn-ghost" href="{% if cancel_url %}{{ cancel_url }}{% else %}javascript:history.back(){% endif %}">{% trans "Cancel" %}</a>
     </div>
   </form>
 </div>

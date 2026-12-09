@@ -1,8 +1,9 @@
+{% load i18n %}
 {% load preservarr %}
 {% if col.kind == "badge" %}
   <span class="badge badge-{{ obj|display_of:col.field|badge_class }}">{{ obj|display_of:col.field|default:"—" }}</span>
 {% elif col.kind == "bool" %}
-  {% if obj|value_of:col.field %}<span class="bool yes" title="Yes">✓</span>{% else %}<span class="bool no" title="No">—</span>{% endif %}
+  {% if obj|value_of:col.field %}<span class="bool yes" title="{% trans "Yes" %}">✓</span>{% else %}<span class="bool no" title="No">—</span>{% endif %}
 {% elif col.kind == "bytes" %}
   <span class="nowrap">{{ obj|value_of:col.field|human_bytes }}</span>
 {% elif col.kind == "number" %}

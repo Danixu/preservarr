@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
@@ -60,8 +61,14 @@ class ProwlarrImportView(PageMixin, View):
             else:
                 messages.success(
                     request,
-                    f"Imported {result['created']} new and updated "
-                    f"{result['updated']} Prowlarr indexers.",
+                    _(
+                        "Imported %(created)s new and updated "
+                        "%(updated)s Prowlarr indexers."
+                    )
+                    % {
+                        "created": result["created"],
+                        "updated": result["updated"],
+                    },
                 )
                 return redirect("indexers:list")
         return render(request, self.template_name, {"form": form})

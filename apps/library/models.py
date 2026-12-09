@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class RootFolder(models.Model):
@@ -32,10 +33,10 @@ class RootFolder(models.Model):
 
 class LibraryScan(models.Model):
     class Status(models.TextChoices):
-        QUEUED = "queued", "Queued"
-        RUNNING = "running", "Running"
-        COMPLETED = "completed", "Completed"
-        FAILED = "failed", "Failed"
+        QUEUED = "queued", _("Queued")
+        RUNNING = "running", _("Running")
+        COMPLETED = "completed", _("Completed")
+        FAILED = "failed", _("Failed")
 
     root = models.ForeignKey(
         RootFolder, on_delete=models.CASCADE, related_name="scans"
@@ -63,10 +64,10 @@ class GameFile(models.Model):
     """A ROM file discovered inside a root folder."""
 
     class Validation(models.TextChoices):
-        VALID = "valid", "Valid"
-        INVALID = "invalid", "Invalid"
-        UNVERIFIED = "unverified", "Unverified"
-        UNSUPPORTED = "unsupported", "Can't verify"
+        VALID = "valid", _("Valid")
+        INVALID = "invalid", _("Invalid")
+        UNVERIFIED = "unverified", _("Unverified")
+        UNSUPPORTED = "unsupported", _("Can't verify")
 
     root = models.ForeignKey(
         RootFolder, on_delete=models.CASCADE, related_name="files"

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
@@ -180,8 +181,11 @@ class PlatformUpdateView(PreservarrUpdateView):
         if result.get("created") or result.get("removed"):
             messages.info(
                 self.request,
-                f"1G1R catalogue updated: {result.get('created', 0)} added, "
-                f"{result.get('removed', 0)} removed.",
+                _("1G1R catalogue updated: %(created)s added, %(removed)s removed.")
+                % {
+                    "created": result.get("created", 0),
+                    "removed": result.get("removed", 0),
+                },
             )
         return response
 
@@ -204,15 +208,28 @@ class PlatformDatSyncView(View):
         if counts["error"]:
             messages.error(
                 request,
-                f"DAT sync finished with {counts['error']} error(s): "
-                f"{counts['updated']} updated, {counts['unchanged']} unchanged.",
+                _(
+                    "DAT sync finished with %(errors)s error(s): "
+                    "%(updated)s updated, %(unchanged)s unchanged."
+                )
+                % {
+                    "errors": counts["error"],
+                    "updated": counts["updated"],
+                    "unchanged": counts["unchanged"],
+                },
             )
         else:
             messages.success(
                 request,
-                f"DAT sync finished: {counts['updated']} updated, "
-                f"{counts['unchanged']} unchanged, "
-                f"{counts['unsupported']} without source.",
+                _(
+                    "DAT sync finished: %(updated)s updated, "
+                    "%(unchanged)s unchanged, %(unsupported)s without source."
+                )
+                % {
+                    "updated": counts["updated"],
+                    "unchanged": counts["unchanged"],
+                    "unsupported": counts["unsupported"],
+                },
             )
 
         target = request.POST.get("next")
@@ -293,7 +310,9 @@ class PlatformToggleView(View):
             platform.managed = False
             platform.save(update_fields=["managed"])
             messages.success(
-                request, f"{platform.name} removed from managed platforms."
+                request,
+                _("%(platform)s removed from managed platforms.")
+                % {"platform": platform.name},
             )
 
         target = request.POST.get("next")

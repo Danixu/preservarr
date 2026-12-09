@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load i18n %}
 {% load preservarr %}
 
 {% block content %}
@@ -19,20 +20,20 @@
     <div class="form-grid">
       <div class="field field-check">
         <input class="checkbox" type="checkbox" id="id_monitor_all" name="monitor_all" checked>
-        <label for="id_monitor_all">Monitor all games</label>
-        <p class="help">Mark every game on this platform as monitored, including games added later by the DAT catalogue.</p>
+        <label for="id_monitor_all">{% trans "Monitor all games" %}</label>
+        <p class="help">{% trans "Mark every game on this platform as monitored, including games added later by the DAT catalogue." %}</p>
       </div>
 
       <div class="field field-check">
         <input class="checkbox" type="checkbox" id="id_search_missing" name="search_missing">
-        <label for="id_search_missing">Search them when accepting</label>
-        <p class="help">Use unowned games as search targets and keep future catalogue additions searchable.</p>
+        <label for="id_search_missing">{% trans "Search them when accepting" %}</label>
+        <p class="help">{% trans "Use unowned games as search targets and keep future catalogue additions searchable." %}</p>
       </div>
     </div>
 
     <div class="form-actions">
-      <button type="submit" class="btn btn-primary">Add platform</button>
-      <a class="btn btn-ghost" href="{{ cancel_url }}">Cancel</a>
+      <button type="submit" class="btn btn-primary">{% trans "Add platform" %}</button>
+      <a class="btn btn-ghost" href="{{ cancel_url }}">{% trans "Cancel" %}</a>
     </div>
   </form>
 </div>

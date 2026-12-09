@@ -4,12 +4,12 @@
 {% block page_actions %}
   {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
   {% if failed_count %}
-  <button class="btn btn-ghost" type="button" data-queue-retry-all-open>Retry failed <span>({{ failed_count }})</span></button>
+  <button class="btn btn-ghost" type="button" data-queue-retry-all-open>{% trans "Retry failed" %} <span>({{ failed_count }})</span></button>
   {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button class="btn btn-ghost" type="submit">Refresh queue</button>
+    <button class="btn btn-ghost" type="submit">{% trans "Refresh queue" %}</button>
   </form>
 {% endblock %}
 
@@ -22,17 +22,17 @@
 >
   <div class="list-toolbar">
     <form method="get" role="search" class="queue-filters">
-      <input type="search" name="q" value="{{ search_query }}" placeholder="Search queue…" aria-label="Search queue">
-      <select name="status" aria-label="Filter by status">
-        <option value="">All statuses</option>
+      <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search queue…" %}" aria-label="{% trans "Search queue" %}">
+      <select name="status" aria-label="{% trans "Filter by status" %}">
+        <option value="">{% trans "All statuses" %}</option>
         {% for value, label in status_choices %}
         <option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
-      <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
-      {% if search_query or status_filter %}<a class="clear-search" href="?" aria-label="Clear filters">&times;</a>{% endif %}
+      <button class="btn btn-ghost btn-sm" type="submit">{% trans "Filter" %}</button>
+      {% if search_query or status_filter %}<a class="clear-search" href="?" aria-label="{% trans "Clear filters" %}">&times;</a>{% endif %}
     </form>
-    <span class="result-count">{{ paginator.count }} item{{ paginator.count|pluralize }}</span>
+    <span class="result-count">{% blocktrans count counter=paginator.count %}{{ counter }} item{% plural %}{{ counter }} items{% endblocktrans %}</span>
   </div>
 
   <div class="queue-bulk-bar" data-queue-bulk-bar hidden>
@@ -45,14 +45,14 @@
       <thead>
         <tr>
           <th class="select-col"><input type="checkbox" data-queue-select-all aria-label="{% trans 'Select all' %}"></th>
-          <th>Release</th>
-          <th>Client</th>
-          <th>Status</th>
-          <th>Progress</th>
-          <th>Size</th>
-          <th>Imported</th>
-          <th>Error</th>
-          <th class="actions-col"><span class="sr-only">Actions</span></th>
+          <th>{% trans "Release" %}</th>
+          <th>{% trans "Client" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th>{% trans "Progress" %}</th>
+          <th>{% trans "Size" %}</th>
+          <th>{% trans "Imported" %}</th>
+          <th>{% trans "Error" %}</th>
+          <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
         </tr>
       </thead>
       <tbody data-queue-rows>
@@ -73,7 +73,7 @@
           <td>
             <div>{{ item.error|default:"—" }}</div>
             {% if item.status == 'failed' and item.next_retry_at %}
-            <div class="cell-sub">Retry {{ item.retry_count }} scheduled for {{ item.next_retry_at|date:"Y-m-d H:i" }}</div>
+            <div class="cell-sub">{% blocktrans with count=item.retry_count when=item.next_retry_at|date:"Y-m-d H:i" %}Retry {{ count }} scheduled for {{ when }}{% endblocktrans %}</div>
             {% endif %}
           </td>
           <td class="actions">
@@ -82,12 +82,12 @@
               <form method="post" action="{% url 'downloads:queue_retry' item.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button class="icon-btn icon-action" type="submit" data-tooltip="Retry" aria-label="Retry">
+                <button class="icon-btn icon-action" type="submit" data-tooltip="{% trans "Retry" %}" aria-label="{% trans "Retry" %}">
                   {% include "includes/icon.html" with name="retry" %}
                 </button>
               </form>
               {% endif %}
-              <button class="icon-btn icon-action danger" type="button" data-queue-delete-open data-delete-url="{% url 'downloads:queue_delete' item.pk %}" data-item-title="{{ item.title }}" data-tooltip="Delete" aria-label="Delete">
+              <button class="icon-btn icon-action danger" type="button" data-queue-delete-open data-delete-url="{% url 'downloads:queue_delete' item.pk %}" data-item-title="{{ item.title }}" data-tooltip="{% trans "Delete" %}" aria-label="{% trans "Delete" %}">
                 {% include "includes/icon.html" with name="trash" %}
               </button>
             </div>
@@ -105,10 +105,10 @@
   </div>
 
   <div class="pagination{% if not is_paginated %} is-hidden{% endif %}" data-queue-pagination>
-    <span data-queue-pagination-summary>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} item{{ paginator.count|pluralize }}</span>
+    <span data-queue-pagination-summary>{% blocktrans with page=page_obj.number total=paginator.num_pages count counter=paginator.count %}Page {{ page }} of {{ total }} · {{ counter }} item{% plural %}Page {{ page }} of {{ total }} · {{ counter }} items{% endblocktrans %}</span>
     <div class="pages">
-      <a href="?page={{ page_obj.number|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-prev{% if not page_obj.has_previous %} class="disabled" aria-disabled="true"{% endif %}>Previous</a>
-      <a href="?page={{ page_obj.number|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-next{% if not page_obj.has_next %} class="disabled" aria-disabled="true"{% endif %}>Next</a>
+      <a href="?page={{ page_obj.number|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-prev{% if not page_obj.has_previous %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Previous" %}</a>
+      <a href="?page={{ page_obj.number|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}" data-queue-next{% if not page_obj.has_next %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Next" %}</a>
     </div>
   </div>
 </section>
@@ -121,18 +121,18 @@
       <input type="hidden" name="next" value="{{ request.get_full_path }}" data-queue-delete-next>
       <header class="modal-header">
         <div>
-          <h2 id="queue-delete-title">Delete queue item</h2>
-          <p class="modal-subtitle">Remove this item from the queue?</p>
+          <h2 id="queue-delete-title">{% trans "Delete queue item" %}</h2>
+          <p class="modal-subtitle">{% trans "Remove this item from the queue?" %}</p>
           <p class="modal-subtitle"><strong data-queue-delete-title></strong></p>
         </div>
-        <button class="modal-close" type="button" data-queue-delete-close aria-label="Close">&times;</button>
+        <button class="modal-close" type="button" data-queue-delete-close aria-label="{% trans "Close" %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted.</p>
+        <p class="muted">{% trans "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted." %}</p>
       </div>
       <footer class="modal-footer">
-        <button class="btn btn-danger" type="submit">Delete</button>
-        <button class="btn btn-ghost" type="button" data-queue-delete-close>Cancel</button>
+        <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>
+        <button class="btn btn-ghost" type="button" data-queue-delete-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>
@@ -172,17 +172,17 @@
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <header class="modal-header">
         <div>
-          <h2 id="queue-retry-all-title">Retry failed downloads?</h2>
-          <p class="modal-subtitle">Queue {{ failed_count }} failed download{{ failed_count|pluralize }} again?</p>
+          <h2 id="queue-retry-all-title">{% trans "Retry failed downloads?" %}</h2>
+          <p class="modal-subtitle">{% blocktrans count counter=failed_count %}Queue {{ counter }} failed download again?{% plural %}Queue {{ counter }} failed downloads again?{% endblocktrans %}</p>
         </div>
-        <button class="modal-close" type="button" data-queue-retry-all-close aria-label="Close">&times;</button>
+        <button class="modal-close" type="button" data-queue-retry-all-close aria-label="{% trans "Close" %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">They will be queued again and retried automatically.</p>
+        <p class="muted">{% trans "They will be queued again and retried automatically." %}</p>
       </div>
       <footer class="modal-footer">
-        <button class="btn btn-primary" type="submit">Retry</button>
-        <button class="btn btn-ghost" type="button" data-queue-retry-all-close>Cancel</button>
+        <button class="btn btn-primary" type="submit">{% trans "Retry" %}</button>
+        <button class="btn btn-ghost" type="button" data-queue-retry-all-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>

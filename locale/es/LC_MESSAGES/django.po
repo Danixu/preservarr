@@ -1,1925 +1,2443 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 21:43+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid ". Preservarr stores one language at a time; changing it queues a refresh for every managed platform. Games without a translation fall back to English or to the only text available."
-msgstr ". Preservarr almacena un idioma cada vez; al cambiarlo, se pone en cola una actualización para cada plataforma gestionada. Los juegos sin traducción vuelven al inglés o al único texto disponible."
+#: apps/core/models.py:21
+msgid "Dark"
+msgstr "Oscuro"
+
+#: apps/core/models.py:22
+msgid "Light"
+msgstr "Claro"
+
+#: apps/core/models.py:25
+msgid "Debug"
+msgstr "Depuración"
+
+#: apps/core/models.py:26 apps/core/models.py:324
+msgid "Info"
+msgstr "Información"
+
+#: apps/core/models.py:27 apps/core/models.py:326
+msgid "Warning"
+msgstr "Advertencia"
+
+#: apps/core/models.py:28 apps/core/models.py:232 apps/core/models.py:327
+#: templates/downloads/queue.html:54
+msgid "Error"
+msgstr "Error"
+
+#: apps/core/models.py:48 apps/core/models.py:82 apps/core/models.py:307
+msgid "English"
+msgstr "Inglés"
+
+#: apps/core/models.py:48 apps/core/models.py:308
+msgid "Español"
+msgstr "Español"
+
+#: apps/core/models.py:72
+msgid "ScreenScraper"
+msgstr "ScreenScraper"
+
+#: apps/core/models.py:73
+msgid "RomM"
+msgstr "RomM"
+
+#: apps/core/models.py:74
+msgid "Demo metadata (development)"
+msgstr "Metadatos de demostración (desarrollo)"
+
+#: apps/core/models.py:83
+msgid "Spanish"
+msgstr "Español"
+
+#: apps/core/models.py:84
+msgid "French"
+msgstr "Francés"
+
+#: apps/core/models.py:85
+msgid "German"
+msgstr "Alemán"
+
+#: apps/core/models.py:86
+msgid "Italian"
+msgstr "Italiano"
+
+#: apps/core/models.py:87
+msgid "Portuguese"
+msgstr "Portugués"
+
+#: apps/core/models.py:88
+msgid "Japanese"
+msgstr "Japonés"
+
+#: apps/core/models.py:89
+msgid "Russian"
+msgstr "Ruso"
+
+#: apps/core/models.py:90
+msgid "Dutch"
+msgstr "Neerlandés"
+
+#: apps/core/models.py:91
+msgid "Polish"
+msgstr "Polaco"
+
+#: apps/core/models.py:92
+msgid "Chinese"
+msgstr "Chino"
+
+#: apps/core/models.py:93
+msgid "Korean"
+msgstr "Coreano"
+
+#: apps/core/models.py:94
+msgid "Turkish"
+msgstr "Turco"
+
+#: apps/core/models.py:95
+msgid "Swedish"
+msgstr "Sueco"
+
+#: apps/core/models.py:96
+msgid "Danish"
+msgstr "Danés"
+
+#: apps/core/models.py:97
+msgid "Finnish"
+msgstr "Finlandés"
 
-msgid "/health/"
-msgstr "Salud"
+#: apps/core/models.py:98
+msgid "Norwegian"
+msgstr "Noruego"
 
-msgid "1G1R region priority"
-msgstr "Prioridad de la región 1G1R"
-
-msgid "API key"
-msgstr "Clave API"
-
-msgid "API keys"
-msgstr "Claves API"
-
-msgid "API token with read access to platforms and ROMs."
-msgstr "Token de API con acceso de lectura a plataformas y ROM."
-
-msgid "Account"
-msgstr "Cuenta"
-
-msgid "Actions"
-msgstr "Acciones"
-
-msgid "Active"
-msgstr "Activo"
-
-msgid "Active and recent downloads"
-msgstr "Descargas activas y recientes"
-
-msgid "Active tasks"
-msgstr "Tareas activas"
-
-msgid "Activity across the library"
-msgstr "Actividad en toda la biblioteca"
-
-msgid "Add"
-msgstr "Añadir"
-
-msgid "Add client"
-msgstr "Añadir cliente"
-
-msgid "Add download client"
-msgstr "Añadir cliente de descarga"
-
-msgid "Add indexer"
-msgstr "Añadir indexador"
-
-msgid "Add item"
-msgstr "Añadir elemento"
-
-msgid "Add platform"
-msgstr "Añadir plataforma"
-
-msgid "Add queue item"
-msgstr "Añadir cola"
-
-msgid "Add region"
-msgstr "Añadir región"
-
-msgid "Add this file to the existing torrent"
-msgstr "Añadir este archivo al torrent existente"
-
-msgid "Added"
-msgstr "Agregado"
-
-msgid "Added another file to the existing torrent for {{ value }}."
-msgstr "Añadido otro archivo al torrent existente para {{ value }}."
-
-msgid "Adding another file from the existing torrent for {{ value }}…"
-msgstr "Añadiendo otro archivo del torrent existente para {{ value }}…"
-
-msgid "All"
-msgstr "Todos"
-
-msgid "All files"
-msgstr "Todos los archivos"
-
-msgid "All statuses"
-msgstr "Todos los estados"
-
-msgid "Already in queue"
-msgstr "Ya está en cola"
-
-msgid "Application developer credentials"
-msgstr "Credenciales del desarrollador de la aplicación"
-
-msgid "Authentication is required to access this instance."
-msgstr "Se requiere autenticación para acceder a esta instancia."
-
-msgid "Auto search"
-msgstr "Búsqueda automática"
-
-msgid "Automatic search"
-msgstr "Búsqueda automática"
-
-msgid "Automatic search (already in library)"
-msgstr "Búsqueda automática (ya está en la biblioteca)"
-
-msgid "Automatic search and download the best match"
-msgstr "Búsqueda automática y descarga de la mejor coincidencia"
-
-msgid "Automatic search failed"
-msgstr "Error en la búsqueda automática"
-
-msgid "Automatic search failed: {{ value }}"
-msgstr "Búsqueda automática fallida: {{ value }}"
-
-msgid "Automatic search finished: {{ v1 }} queued, {{ v2 }} already queued, {{ v3 }} without results, {{ v4 }} errors."
-msgstr "Búsqueda automática finalizada: {{ v1 }} en cola, {{ v2 }} ya en cola, {{ v3 }} sin resultados, {{ v4 }} errores."
-
-msgid "Automatic search finished: {{ value }}"
-msgstr "Búsqueda automática finalizada: {{ value }}"
-
-msgid "Automatic search queued the best match for {{ v1 }}: {{ v2 }}"
-msgstr "La búsqueda automática encoló la mejor coincidencia para {{ v1 }}: {{ v2 }}"
-
-msgid "Automatic search: {{ value }}"
-msgstr "Búsqueda automática: {{ value }}"
-
-msgid "Available"
-msgstr "Disponible"
-
-msgid "BIOS required"
-msgstr "BIOS necesaria"
-
-msgid "Back"
-msgstr "Volver"
-
-msgid "Back to dashboard"
-msgstr "Volver al panel"
-
-msgid "Back to game"
-msgstr "Volver al juego"
-
-msgid "Back to indexers"
-msgstr "Volver a indexadores"
-
-msgid "Back to platforms"
-msgstr "Volver a plataformas"
-
-msgid "Back to {{ object.platform.name }}"
-msgstr "Volver a {{ object.platform.name }}"
-
-msgid "Background tasks and system messages"
-msgstr "Tareas en segundo plano y mensajes del sistema"
-
-msgid "Base URL of your RomM instance. Preservarr reads metadata from its API instead of calling ScreenScraper directly."
-msgstr "URL base de tu instancia de RomM. Preservarr lee los metadatos de su API en lugar de llamar directamente a ScreenScraper."
-
-msgid "Browse all"
-msgstr "Explorar todo"
-
-msgid "Browse games"
-msgstr "Explorar juegos"
-
-msgid "Browse platforms"
-msgstr "Explorar plataformas"
-
-msgid "Building the rename preview…"
-msgstr "Creando la vista previa del cambio de nombre..."
-
-msgid "CRC does not match any DAT entry."
-msgstr "La CRC no coincide con ninguna entrada del DAT."
-
-msgid "CRC matches the DAT ({{ name }})."
-msgstr "La CRC coincide con el DAT ({{ name }})."
-
-msgid "CRC matches the DAT after removing the cartridge header."
-msgstr "La CRC coincide con el DAT tras quitar la cabecera del cartucho."
-
-msgid "CRC matches the DAT."
-msgstr "La CRC coincide con el DAT."
-
-msgid "Can't verify"
-msgstr "No verificable"
-
-msgid "Cancel"
-msgstr "Cancelar"
-
-msgid "Category"
-msgstr "Categoría"
-
-msgid "Checking"
-msgstr "Comprobando"
-
-msgid "Checking…"
-msgstr "Comprobando…"
-
-msgid "Choose ScreenScraper, an existing RomM instance, or the local demo provider."
-msgstr "Elige ScreenScraper, una instancia de RomM existente o el proveedor de demostración local."
-
-msgid "Choose a platform to browse its catalogue"
-msgstr "Elige una plataforma para explorar su catálogo"
-
-msgid "Choose a release manually"
-msgstr "Elige una descarga manualmente"
-
-msgid "Choose the consoles and systems you want to preserve from the RomM catalogue."
-msgstr "Elige las consolas y los sistemas que quieres conservar del catálogo de RomM."
-
-msgid "Choose what to monitor and search"
-msgstr "Elige qué monitorizar y buscar"
-
-msgid "Clear search"
-msgstr "Borrar búsqueda"
-
-msgid "Client"
-msgstr "Cliente"
-
-msgid "Close"
-msgstr "Cerrar"
-
-msgid "Collection"
-msgstr "Colección"
-
-msgid "Comma separated ROM extensions, e.g. .sfc,.smc. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
-msgstr "Extensiones ROM separadas por comas, por ejemplo, .sfc,.smc. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden para las plataformas basadas en discos."
-
-msgid "Completed"
-msgstr "Completado"
-
-msgid "Compression format used when importing files into the library."
-msgstr "Formato de compresión utilizado al importar archivos a la biblioteca."
-
-msgid "Compression level"
-msgstr "Nivel de compresión"
-
-msgid "Compression level from 0 (fastest) to 9 (smallest)."
-msgstr "Nivel de compresión de 0 (el más rápido) a 9 (el más pequeño)."
-
-msgid "Configure"
-msgstr "Configurar"
-
-msgid "Conflict"
-msgstr "Conflicto"
-
-msgid "Connect a torrent or Usenet client"
-msgstr "Conecta un cliente de descarga"
-
-msgid "Connect qBittorrent"
-msgstr "Conectar qBittorrent"
-
-msgid "Connection lost; retrying…"
-msgstr "Conexión perdida; reintentando…"
-
-msgid "Console generation, e.g. 4 for 16-bit."
-msgstr "Generación de la consola, p. ej., 4 para 16 bits."
-
-msgid "Consoles and systems managed by the library"
-msgstr "Consolas y sistemas gestionados por la biblioteca"
-
-msgid "Could not download covers for {{ v1 }}: {{ v2 }}"
-msgstr "No se pudieron descargar carátulas para {{ v1 }}: {{ v2 }}"
-
-msgid "Could not scan {{ value }}. Check that its folder exists."
-msgstr "No se pudo escanear {{ value }}. Comprueba que su carpeta exista."
-
-msgid "Cover"
-msgstr "Carátula"
-
-msgid "Cover actions"
-msgstr "Acciones de carátula"
-
-msgid "Cover downloads are disabled in Settings."
-msgstr "Las descargas de carátulas están desactivadas en Ajustes."
-
+#: apps/core/models.py:221
 msgid "Cover update"
 msgstr "Actualización de carátulas"
 
-msgid "Cover update failed"
-msgstr "Error al actualizar carátulas"
-
-msgid "Cover update finished: {{ value }}"
-msgstr "Actualización de carátulas finalizada: {{ value }}"
-
-msgid "Cover update: {{ value }}"
-msgstr "Actualización de carátulas: {{ value }}"
-
-msgid "Create API key"
-msgstr "Crear clave API"
-
-msgid "Create Preservarr indexers from your Prowlarr instance"
-msgstr "Crea indexadores de Preservarr desde tu instancia de Prowlarr"
-
-msgid "Create key"
-msgstr "Crear clave"
-
-msgid "Create the first administrator from the server:"
-msgstr "Cree el primer administrador desde el servidor:"
-
-msgid "Current file"
-msgstr "Fichero actual"
-
-msgid "DAT catalogues"
-msgstr "Catálogos DAT"
-
-msgid "DAT file"
-msgstr "Archivo DAT"
-
-msgid "DAT game"
-msgstr "Juego DAT"
-
-msgid "DAT parent/clone group used for 1G1R selection."
-msgstr "Grupo principal/clon de DAT utilizado para la selección 1G1R."
-
-msgid "Dashboard"
-msgstr "Panel"
-
-msgid "Database"
-msgstr "Base de datos"
-
-msgid "Debug mode"
-msgstr "Modo depuración"
-
-msgid "Delete"
-msgstr "Eliminar"
-
-msgid "Delete download client"
-msgstr "Eliminar cliente de descarga"
-
-msgid "Delete file"
-msgstr "Eliminar archivo"
-
-msgid "Delete file from disk?"
-msgstr "¿Eliminar archivo del disco?"
-
-msgid "Delete file record"
-msgstr "Eliminar registro de archivo"
-
-msgid "Delete game"
-msgstr "Eliminar juego"
-
-msgid "Delete indexer"
-msgstr "Eliminar indexador"
-
-msgid "Delete queue item"
-msgstr "Eliminar elemento de la cola"
-
-msgid "Delete selected"
-msgstr "Eliminar seleccionados"
-
-msgid "Delete selected queue items"
-msgstr "Eliminar elementos seleccionados de la cola"
-
-msgid "Delete this entry?"
-msgstr "¿Suprimir esta entrada?"
-
-msgid "Delete this file from disk?"
-msgstr "¿Eliminar este archivo del disco?"
-
-msgid "Deleted {{ count }} queue item."
-msgstr "Se eliminó {{ count }} elemento de la cola."
-
-msgid "Deleted {{ count }} queue items."
-msgstr "Se eliminaron {{ count }} elementos de la cola."
-
-msgid "Demo mode"
-msgstr "Modo de demostración"
-
-msgid "Description"
-msgstr "Descripción"
-
-msgid "Destination folder"
-msgstr "Carpeta de destino"
-
-msgid "Destination folder for ROMs. Each managed platform gets a subfolder named after its RomM folder."
-msgstr "Carpeta de destino para las ROM. Cada plataforma gestionada recibe una subcarpeta con el nombre de su carpeta RomM."
-
-msgid "Destination folders"
-msgstr "Carpetas de destino"
-
-msgid "Details"
-msgstr "Detalles"
-
-msgid "Dev ID"
-msgstr "ID de Dev:"
-
-msgid "Dev Password"
-msgstr "Contraseña de desarrollador"
-
-msgid "Developer"
-msgstr "Desarrollador"
-
-msgid "Disabled"
-msgstr "Desactivado"
-
-msgid "Dismiss"
-msgstr "Descartar"
-
-msgid "Do it"
-msgstr "Hazlo"
-
-msgid "Done"
-msgstr "Listo"
-
-msgid "Download"
-msgstr "Descargar"
-
-msgid "Download batch failed"
-msgstr "Error en el lote de descargas"
-
-msgid "Download batch failed: {{ value }}"
-msgstr "Error en el lote de descargas: {{ value }}"
-
-msgid "Download client"
-msgstr "Cliente de descarga"
-
-msgid "Download client deleted."
-msgstr "Cliente de descarga eliminado."
-
-msgid "Download clients"
-msgstr "Clientes de descarga"
-
-msgid "Download description, developer, publisher, genre and year for every game on this platform"
-msgstr "Descarga la descripción, el desarrollador, el editor, el género y el año de cada juego de esta plataforma"
-
-msgid "Download failed: {{ value }}"
-msgstr "Descarga fallida: {{ value }}"
-
-msgid "Download finished: {{ value }}"
-msgstr "Descarga finalizada: {{ value }}"
-
-msgid "Download queue"
-msgstr "Cola de descargas"
-
-msgid "Downloaded and imported {{ v1 }} into {{ v2 }}."
-msgstr "Descargado e importado {{ v1 }} en {{ v2 }}."
-
-msgid "Downloading"
-msgstr "Descargando"
-
-msgid "Downloading {{ value }}…"
-msgstr "Descargando {{ value }}…"
-
-msgid "Downloads finished"
-msgstr "Descargas finalizadas"
-
-msgid "Downloads queued"
-msgstr "Descargas en cola"
-
-msgid "Downloads started"
-msgstr "Descargas iniciadas"
-
-msgid "Drag the regions to set the priority order. The first one wins."
-msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera gana."
-
-msgid "Edit"
-msgstr "Editar"
-
-msgid "Edit download client"
-msgstr "Editar cliente de descarga"
-
-msgid "Edit game"
-msgstr "Editar juego"
-
-msgid "Edit indexer"
-msgstr "Editar indexador"
-
-msgid "Edit metadata"
-msgstr "Editar metadatos"
-
-msgid "Edit platform"
-msgstr "Editar Plataforma"
-
-msgid "Enable Internet Archive, MiNERVA or Prowlarr in Indexers, or try again later."
-msgstr "Activa Internet Archive, MiNERVA o Prowlarr en Indexadores, o inténtalo más tarde."
-
-msgid "Enable a platform and set a destination folder in Settings."
-msgstr "Habilita una plataforma y establece una carpeta de destino en Ajustes."
-
-msgid "Enable a platform and update its DAT catalogue to populate the game list."
-msgstr "Habilita una plataforma y actualiza su catálogo DAT para rellenar la lista de juegos."
-
-msgid "Enabled"
-msgstr "Activado"
-
-msgid "Enforce 1G1R (hard filter)"
-msgstr "Aplicar 1G1R (filtro estricto)"
-
-msgid "English is the source language; other catalogs are optional translations."
-msgstr "El inglés es el idioma de origen; los demás catálogos son traducciones opcionales."
-
-msgid "Entry deleted."
-msgstr "Entrada eliminada."
-
-msgid "Environment variables override some settings"
-msgstr "Las variables de entorno anulan algunos ajustes"
-
-msgid "Event"
-msgstr "Actividad"
-
-msgid "Every game tracked for {{ platform.name }} is either owned or downloading."
-msgstr "Todos los juegos de {{ platform.name }} están en la biblioteca o descargándose."
-
-msgid "Every platform supported by RomM — add the ones you want to manage"
-msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
-
-msgid "Existing download"
-msgstr "Descarga existente"
-
-msgid "External URL, used for links in notifications."
-msgstr "URL externa, utilizada para los enlaces en las notificaciones."
-
-msgid "External cover waiting to be downloaded into the library."
-msgstr "Portada externa pendiente de descargarse en la biblioteca."
-
-msgid "Failed"
-msgstr "Fallido"
-
-msgid "Fields marked"
-msgstr "Los campos marcados con"
-
-msgid "File"
-msgstr "Archivo"
-
-msgid "File is not a zip file"
-msgstr "El archivo no es un ZIP válido"
-
-msgid "File record deleted. The ROM on disk was left untouched."
-msgstr "Registro de archivo eliminado. La ROM del disco no se ha modificado."
-
-msgid "Files"
-msgstr "Archivos"
-
-msgid "Fill in a missing or broken cover"
-msgstr "Rellena una carátula ausente o rota"
-
-msgid "Filter"
-msgstr "Filtrar"
-
-msgid "Filter by status"
-msgstr "Filtrar por estado"
-
-msgid "Find download"
-msgstr "Buscar descarga"
-
-msgid "Finished"
-msgstr "Finalizado"
-
-msgid "Folder"
-msgstr "Carpeta"
-
-msgid "Folder name used inside root folders when importing."
-msgstr "Nombre de carpeta utilizado dentro de las carpetas raíz al importar."
-
-msgid "Force cover"
-msgstr "Forzar carátula"
-
-msgid "Found"
-msgstr "Encontrado"
-
-msgid "Found {{ v1 }} release{{ v2 }} for {{ v3 }}."
-msgstr "Se encontraron releases para {{ v1 }}."
-
-msgid "Full history"
-msgstr "Historial completo"
-
-msgid "Full path"
-msgstr "Ruta"
-
-msgid "Game"
-msgstr "Juego"
-
-msgid "Game deleted."
-msgstr "Juego eliminado"
-
-msgid "Game download"
-msgstr "Descarga de juego"
-
-msgid "Game download failed"
-msgstr "Error en la descarga del juego"
-
-msgid "Game download: {{ value }}"
-msgstr "Descarga de juego: {{ value }}"
-
-msgid "Game view"
-msgstr "Vista del juego"
-
-msgid "Games"
-msgstr "Juegos"
-
-msgid "Generation"
-msgstr "Generación"
-
-msgid "Genre"
-msgstr "Género"
-
-msgid "Go"
-msgstr "Ir"
-
-msgid "Go to platforms"
-msgstr "Ir a las plataformas"
-
-msgid "Health check"
-msgstr "Comprobación de estado"
-
-msgid "History"
-msgstr "Historial"
-
-msgid "History of library scans"
-msgstr "Historial de escaneos de la biblioteca"
-
-msgid "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted."
-msgstr "Si estos elementos están vinculados a torrents de qBittorrent, también se eliminarán los torrents y sus archivos descargados."
-
-msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."
-msgstr "Si este elemento está vinculado a un torrent de qBittorrent, también se eliminarán el torrent y sus archivos descargados."
-
-msgid "Ignore RomM SSL certificate"
-msgstr "Ignorar certificado SSL de RomM"
-
-msgid "Ignore the current URL and search again"
-msgstr "Ignorar la URL actual y buscar de nuevo"
-
-msgid "Ignore the current cover and search again"
-msgstr "Ignora la carátula actual y busca de nuevo"
-
-msgid "Ignored"
-msgstr "Ignorado"
-
-msgid "Implementation"
-msgstr "Implementación"
-
-msgid "Import format"
-msgstr "Formato de importación"
-
-msgid "Import from Prowlarr"
-msgstr "Importar desde Prowlarr"
-
-msgid "Import indexers"
-msgstr "Importar indexadores"
-
-msgid "Imported"
-msgstr "Importado"
-
-msgid "In library"
-msgstr "En la biblioteca"
-
-msgid "In torrent:"
-msgstr "En el torrent:"
-
-msgid "Indexer"
-msgstr "Indexador"
-
-msgid "Indexer deleted."
-msgstr "Se ha eliminado el indexador."
-
-msgid "Indexer messages"
-msgstr "Mensajes de los indexadores"
-
-msgid "Indexer search"
-msgstr "Búsqueda en indexadores"
-
-msgid "Indexer search failed"
-msgstr "Error en la búsqueda de indexadores"
-
-msgid "Indexer search finished: {{ value }}"
-msgstr "Búsqueda en indexadores finalizada: {{ value }}"
-
-msgid "Indexer search: {{ value }}"
-msgstr "Búsqueda en indexadores: {{ value }}"
-
-msgid "Indexers"
-msgstr "Indexadores"
-
-msgid "Inside: {{ file.archive_member }}"
-msgstr "Interior: {{ file.archive_member }}"
-
-msgid "Instance name, folder layout, language and look of the web interface."
-msgstr "Nombre de la instancia, estructura de carpetas, idioma y aspecto de la interfaz."
-
-msgid "Instance preferences"
-msgstr "Preferencias de la instancia"
-
-msgid "Instance preferences and system information"
-msgstr "Preferencias de la instancia e información del sistema"
-
-msgid "Interactive search"
-msgstr "Búsqueda interactiva"
-
-msgid "Interactive search (already in library)"
-msgstr "Búsqueda interactiva (ya está en la biblioteca)"
-
-msgid "Interactive search: choose a release manually"
-msgstr "Búsqueda interactiva: elegir una descarga manualmente"
-
-msgid "Interface language"
-msgstr "Idioma de la interfaz"
-
-msgid "Invalid"
-msgstr "Inválido"
-
-msgid "Invalid response from qBittorrent."
-msgstr "Respuesta no válida de qBittorrent."
-
-msgid "Item"
-msgstr "Elemento"
-
-msgid "JSON list of category IDs, e.g. [1000, 4050]."
-msgstr "Lista JSON de ID de categorías, por ejemplo, [1000, 4050]."
-
-msgid "Jump to"
-msgstr "Ir a"
-
-msgid "Jump to a starting letter"
-msgstr "Ir a una letra inicial"
-
-msgid "Keep only one release per game. The order below decides which regional variant wins."
-msgstr "Conserva solo una versión por juego. El orden que aparece a continuación determina qué variante regional prevalece."
-
-msgid "Language"
-msgstr "Idioma"
-
-msgid "Language updated."
-msgstr "Idioma actualizado."
-
-msgid "Last scan"
-msgstr "Último escaneo"
-
-msgid "Library"
-msgstr "Biblioteca"
-
-msgid "Library behaviour"
-msgstr "Comportamiento de la biblioteca"
-
-msgid "Library scan"
-msgstr "Escaneo de biblioteca"
-
-msgid "Library scan failed"
-msgstr "Error en el escaneo de biblioteca"
-
-msgid "Library scan finished: {{ value }}"
-msgstr "Escaneo de biblioteca finalizado: {{ value }}"
-
-msgid "Library scan: {{ value }}"
-msgstr "Escaneo de biblioteca: {{ value }}"
-
-msgid "Library scans, imports and configuration changes will show up here."
-msgstr "Aquí aparecerán los escaneos de la biblioteca, las importaciones y los cambios de configuración."
-
-msgid "Library status"
-msgstr "Estado de la biblioteca"
-
-msgid "Local cover file, relative to the media directory."
-msgstr "Archivo de portada local, relativo al directorio de elementos multimedia."
-
-msgid "Local path"
-msgstr "Ruta local"
-
-msgid "Login failed. Check the username and password."
-msgstr "Error de inicio de sesión. Comprueba el usuario y la contraseña."
-
-msgid "Lower values are searched first."
-msgstr "Primero se buscan los valores más bajos."
-
-msgid "Lower values are used first."
-msgstr "Primero se utilizan los valores más bajos."
-
-msgid "Manage platforms"
-msgstr "Gestionar plataformas"
-
-msgid "Managed"
-msgstr "Gestionado"
-
-msgid "Managed platforms"
-msgstr "Plataformas gestionadas"
-
-msgid "Managed platforms appear in Games and can be used by the library."
-msgstr "Las plataformas gestionadas aparecen en Juegos y pueden ser utilizadas por la biblioteca."
-
-msgid "Manufacturer"
-msgstr "Fabricante"
-
-msgid "Mark all read"
-msgstr "Marcar todas como leídas"
-
-msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
-msgstr "Marcar todos los juegos de esta plataforma como supervisados, incluidos los juegos añadidos posteriormente por el catálogo DAT."
-
-msgid "Media root"
-msgstr "Carpeta multimedia"
-
-msgid "Message"
-msgstr "Mensaje"
-
-msgid "Metadata"
-msgstr "Metadatos"
-
-msgid "Metadata is already up to date."
-msgstr "Los metadatos ya están actualizados."
-
-msgid "Metadata language"
-msgstr "Lengua de los metadatos"
-
-msgid "Metadata provider"
-msgstr "Proveedor de metadatos"
-
+#: apps/core/models.py:222
 msgid "Metadata update"
 msgstr "Actualización de metadatos"
 
-msgid "Metadata update failed"
-msgstr "Error al actualizar metadatos"
-
-msgid "Metadata update finished: {{ value }}"
-msgstr "Actualización de metadatos finalizada: {{ value }}"
-
-msgid "Metadata update: {{ value }}"
-msgstr "Actualización de metadatos: {{ value }}"
-
-msgid "Missing"
-msgstr "Faltante"
-
-msgid "Monitor all games"
-msgstr "Monitorizar todos los juegos"
-
-msgid "Monitored"
-msgstr "Monitorizado"
-
-msgid "Monitored — click to stop monitoring"
-msgstr "Monitorizado — haz clic para dejar de monitorizar"
-
-msgid "More on {{ object.platform.name }}"
-msgstr "Más información sobre {{ object.platform.name }}"
-
-msgid "New"
-msgstr "Nuevo"
-
-msgid "New file"
-msgstr "Nuevo archivo"
-
-msgid "Next"
-msgstr "Siguiente"
-
-msgid "No API keys yet. Create one in the admin to access"
-msgstr "Aún no hay claves API. Cree una en el panel de administración para acceder"
-
-msgid "No DAT hashes are available for this platform."
-msgstr "No hay hashes DAT disponibles para esta plataforma."
-
-msgid "No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first."
-msgstr "Todavía no hay archivos ROM vinculados a juegos en {{ platform.name }}. Primero, ejecuta un análisis de la biblioteca."
-
-msgid "No ROM files linked"
-msgstr "No hay archivos ROM vinculados"
-
-msgid "No activity recorded yet."
-msgstr "Todavía no se ha registrado ninguna actividad."
-
-msgid "No activity yet"
-msgstr "Aún no hay actividad"
-
-msgid "No cover source is available for {{ value }}."
-msgstr "No hay una fuente de carátulas disponible para {{ value }}."
-
-msgid "No description has been added yet."
-msgstr "No se ha agregado ninguna descripción."
-
-msgid "No destination yet"
-msgstr "Aún no hay destino"
-
-msgid "No download clients configured yet."
-msgstr "Aún no se han configurado clientes de descarga."
-
-msgid "No events recorded for this game yet."
-msgstr "Aún no se han registrado eventos para este partido."
-
-msgid "No files indexed yet. Run a library scan."
-msgstr "Aún no hay archivos indexados. Ejecuta un análisis de la biblioteca."
-
-msgid "No games on {{ platform.name }} have files with a failed or unverified CRC."
-msgstr "Ningún juego de {{ platform.name }} tiene archivos con CRC fallido o sin verificar."
-
-msgid "No games on {{ platform.name }} match “{{ search_query }}”."
-msgstr "No hay juegos en {{ platform.name }} que coincidan con «{{ search_query }}»."
-
-msgid "No games yet"
-msgstr "Aún no hay juegos"
-
-msgid "No indexers configured yet."
-msgstr "Aún no se han configurado indexadores."
-
-msgid "No library scans have run yet."
-msgstr "Aún no se ha ejecutado ningún análisis de la biblioteca."
-
-msgid "No managed platform matches “{{ search_query }}”."
-msgstr "Ninguna plataforma gestionada coincide con «{{ search_query }}»."
-
-msgid "No matches"
-msgstr "Sin coincidencias"
-
-msgid "No matching platforms"
-msgstr "No hay plataformas coincidentes"
-
-msgid "No missing or broken covers were found."
-msgstr "No se encontraron carátulas ausentes ni rotas."
-
-msgid "No notifications yet."
-msgstr "Todavía no hay notificaciones."
-
-msgid "No other games tracked for this platform."
-msgstr "No se ha hecho seguimiento de ningún otro juego para esta plataforma."
-
-msgid "No owned games yet"
-msgstr "Aún no hay juegos en la biblioteca"
-
-msgid "No platforms found"
-msgstr "No se encontraron plataformas"
-
-msgid "No platforms managed yet"
-msgstr "Aún no hay plataformas gestionadas"
-
-msgid "No regions selected. Add at least one to enable 1G1R."
-msgstr "No se ha seleccionado ninguna región. Añade al menos una para activar 1G1R."
-
-msgid "No releases"
-msgstr "Sin descargas"
-
-msgid "No releases found"
-msgstr "No se encontraron descargas"
-
-msgid "No scans have run yet. Configure a root folder and run"
-msgstr "Todavía no se ha ejecutado ningún escaneo. Configura una carpeta raíz y ejecuta"
-
-msgid "No suitable release was found for {{ value }}."
-msgstr "No se encontró una release adecuada para {{ value }}."
-
-msgid "No unverified games"
-msgstr "No hay juegos sin verificar"
-
-msgid "No users configured yet."
-msgstr "Aún no hay usuarios configurados."
-
-msgid "Not created"
-msgstr "El usuario no se ha creado"
-
-msgid "Nothing downloading"
-msgstr "No se está descargando nada"
-
-msgid "Nothing from {{ platform.name }} is in the library. Update the DAT catalogue or run a library scan."
-msgstr "No hay nada de {{ platform.name }} en la biblioteca. Actualiza el catálogo DAT o ejecuta un escaneo."
-
-msgid "Nothing here yet."
-msgstr "Nada, aún."
-
-msgid "Nothing missing"
-msgstr "No falta nada"
-
-msgid "Nothing to rename"
-msgstr "No hay nada que renombrar"
-
-msgid "Notifications"
-msgstr "Notificaciones"
-
-msgid "Only failed downloads can be retried."
-msgstr "Solo se pueden reintentar las descargas fallidas."
-
-msgid "Open"
-msgstr "Abrir"
-
-msgid "Open settings"
-msgstr "Abrir ajustes"
-
-msgid "Open the release description"
-msgstr "Abrir la descripción del lanzamiento"
-
-msgid "Optional User used to audit API requests."
-msgstr "Usuario opcional utilizado para auditar las solicitudes de la API."
-
-msgid "Optional platform hint for files found in this folder."
-msgstr "Sugerencia opcional de la plataforma para los archivos encontrados en esta carpeta."
-
-msgid "Ordered regions used to keep one release per game. The first region wins."
-msgstr "Regiones ordenadas utilizadas para mantener un lanzamiento por juego. Gana la primera región."
-
-msgid "Ordered regions used when this platform overrides the global order."
-msgstr "Regiones ordenadas utilizadas cuando esta plataforma anula el orden global."
-
-msgid "Overview"
-msgstr "Resumen"
-
-msgid "Owned"
-msgstr "En biblioteca"
-
-msgid "Page"
-msgstr "Página"
-
-msgid "Page not found"
-msgstr "Página no encontrada"
-
-msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }}"
-msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }}"
-
-msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} entries"
-msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} entradas"
-
-msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games"
-msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} juegos"
-
-msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} items"
-msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} artículos"
-
-msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms"
-msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} plataformas"
-
-msgid "Pagination"
-msgstr "Paginación"
-
-msgid "Partial"
-msgstr "Parcial"
-
-msgid "Password"
-msgstr "Contraseña"
-
-msgid "Path inside qBittorrent, e.g. /downloads."
-msgstr "Ruta dentro de qBittorrent, p. ej., /downloads."
-
-msgid "Path visible to Preservarr, e.g. /data/downloads."
-msgstr "Ruta visible para Preservarr, por ejemplo, /data/downloads."
-
-msgid "Path {{ source }} is not visible to Preservarr. Set the remote/local path mapping on the download client."
-msgstr "La ruta {{ source }} no es visible para Preservarr. Configura el mapeo de rutas remota/local en el cliente de descarga."
-
-msgid "Pending"
-msgstr "Pendiente"
-
-msgid "Personal preferences for this account"
-msgstr "Preferencias personales de esta cuenta"
-
-msgid "Platform"
-msgstr "Plataforma"
-
-msgid "Platform 1G1R region priority"
-msgstr "Prioridad regional de la plataforma 1G1R"
-
-msgid "Platform catalog"
-msgstr "Catálogo de plataformas"
-
-msgid "Platforms"
-msgstr "Plataformas"
-
-msgid "Port"
-msgstr "Puerto"
-
-msgid "Posters"
-msgstr "Pósteres"
-
-msgid "Preparing torrent for {{ value }}…"
-msgstr "Preparando el torrent de {{ value }}…"
-
-msgid "Preservarr hit an unexpected error. Check the server logs for details."
-msgstr "Preservarr encontró un error inesperado. Revisa los logs del servidor."
-
-msgid "Preservarr will read the indexers configured in Prowlarr and create or update them locally. Prowlarr must be reachable from this server."
-msgstr "Preservarr leerá los indexadores configurados en Prowlarr y los creará o actualizará localmente. Debe poder accederse a Prowlarr desde este servidor."
-
-msgid "Preview how the ROM files on disk will be renamed from their game titles"
-msgstr "Previsualiza cómo se cambiará el nombre de los archivos ROM del disco a partir de los títulos de los juegos"
-
-msgid "Preview renaming"
-msgstr "Previsualizar renombrado"
-
-msgid "Previous"
-msgstr "Anterior"
-
-msgid "Primary"
-msgstr "Principal"
-
-msgid "Priority"
-msgstr "Prioridad"
-
-msgid "Processing downloads… {{ v1 }}/{{ v2 }}"
-msgstr "Procesando descargas… {{ v1 }}/{{ v2 }}"
-
-msgid "Processing {{ v1 }} download{{ v2 }}…"
-msgstr "Procesando descargas… {{ v1 }}"
-
-msgid "Profile"
-msgstr "Perfil"
-
-msgid "Progress"
-msgstr "Progreso"
-
-msgid "Protocol"
-msgstr "Protocolo"
-
-msgid "Prowlarr API key"
-msgstr "Clave API de Prowlarr"
-
-msgid "Prowlarr URL"
-msgstr "URL de Prowlarr"
-
-msgid "Publisher"
-msgstr "Editor"
-
-msgid "Queue"
-msgstr "Cola"
-
-msgid "Queue item removed."
-msgstr "\"Elemento de cola eliminado.\","
-
-msgid "Queue {{ count }} failed downloads again?"
-msgstr "¿Volver a encolar {{ count }} descargas fallidas?"
-
+#: apps/core/models.py:223
+msgid "Library scan"
+msgstr "Escaneo de biblioteca"
+
+#: apps/core/models.py:224
+msgid "Game download"
+msgstr "Descarga de juego"
+
+#: apps/core/models.py:225
+msgid "Indexer search"
+msgstr "Búsqueda en indexadores"
+
+#: apps/core/models.py:226 templates/games/detail.html:22
+msgid "Automatic search"
+msgstr "Búsqueda automática"
+
+#: apps/core/models.py:229 apps/downloadclients/models.py:87
+#: apps/library/models.py:36
 msgid "Queued"
 msgstr "En cola"
 
-msgid "ROM files"
-msgstr "Archivos ROM"
-
-msgid "ROM files discovered in the library"
-msgstr "Archivos ROM descubiertos en la biblioteca"
-
-msgid "ROM library"
-msgstr "Biblioteca ROM"
-
-msgid "ROM name inside the ZIP/7z container, when applicable."
-msgstr "Nombre de la ROM dentro del contenedor ZIP/7z, cuando corresponda."
-
-msgid "Recent activity"
-msgstr "Actividad reciente"
-
-msgid "Recent library scans"
-msgstr "Escaneos recientes de la biblioteca"
-
-msgid "Recently added games"
-msgstr "Juegos añadidos recientemente"
-
-msgid "Refresh DAT catalogues for managed platforms"
-msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
-
-msgid "Refresh queue"
-msgstr "Actualizar cola"
-
-msgid "Region"
-msgstr "Región"
-
-msgid "Register a ROM source"
-msgstr "Registrar una fuente ROM"
-
-msgid "Release"
-msgstr "Lanzamiento"
-
-msgid "Release year"
-msgstr "Año de lanzamiento"
-
-msgid "Remote indexer ID when imported from Prowlarr."
-msgstr "ID del indexador remoto cuando se importa desde Prowlarr."
-
-msgid "Remote path"
-msgstr "Ruta remota"
-
-msgid "Remove"
-msgstr "Quitar"
-
-msgid "Remove empty platform folders after a library scan."
-msgstr "Eliminar las carpetas vacías de la plataforma después de analizar una biblioteca."
-
-msgid "Remove queue item"
-msgstr "Eliminar cola"
-
-msgid "Remove the selected items from the queue?"
-msgstr "¿Eliminar los elementos seleccionados de la cola?"
-
-msgid "Remove this file from disk?"
-msgstr "¿Eliminar este archivo del disco?"
-
-msgid "Remove this item from the queue?"
-msgstr "¿Eliminar este elemento de la cola?"
-
-msgid "Rename ROMs on import using the configured naming scheme."
-msgstr "Cambiar el nombre de las ROM al importarlas utilizando el esquema de nomenclatura configurado."
-
-msgid "Results across every platform"
-msgstr "Resultados en todas las plataformas"
-
-msgid "Retry"
-msgstr "Reintentar"
-
-msgid "Retry failed"
-msgstr "Reintentar fallidos"
-
-msgid "Retry failed downloads?"
-msgstr "¿Reintentar descargas fallidas?"
-
-msgid "Retry {{ count }} scheduled for {{ time }}"
-msgstr "Reintento {{ count }} programado para {{ time }}"
-
-msgid "Reuse existing torrent"
-msgstr "Reutilizar torrent existente"
-
-msgid "Reuse the metadata already collected by RomM. Preservarr only needs the base URL and an API key with read access to platforms and ROMs."
-msgstr "Reutiliza los metadatos que RomM ya ha recopilado. Preservarr solo necesita la URL base y una API Key con acceso de lectura a plataformas y ROMs."
-
-msgid "RomM API key"
-msgstr "API Key de RomM"
-
-msgid "RomM API key with read access. Stored as a secret and sent as a Bearer token."
-msgstr "API Key de RomM con acceso de lectura. Se guarda como secreto y se envía como token Bearer."
-
-msgid "RomM URL"
-msgstr "URL de RomM"
-
-msgid "RomM server"
-msgstr "Servidor RomM"
-
-msgid "Root"
-msgstr "Raíz"
-
-msgid "Run"
-msgstr "Corrida"
-
-msgid "SCREENSCRAPER_DEVPASSWORD"
-msgstr "SCREENSCRAPER_CONTRASEÑADEV"
-
-msgid "SCREENSCRAPER_SOFTNAME"
-msgstr "NOMBRE_SOFTWARE_SCREENSCRAPER"
-
-msgid "Save changes"
-msgstr "Guardar cambios"
-
-msgid "Saves the settings and asks qBittorrent for its version."
-msgstr "Guarda la configuración y le pregunta a qBittorrent cuál es su versión."
-
-msgid "Saves the settings and tests the selected provider."
-msgstr "Guarda la configuración y prueba el proveedor seleccionado."
-
-msgid "Scan the platform folder: add new ROMs and remove files that disappeared"
-msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido"
-
-msgid "Scanning library for {{ value }}…"
-msgstr "Escaneando la biblioteca de {{ value }}…"
-
-msgid "Scans"
-msgstr "Escaneos"
-
-msgid "ScreenScraper dev ID"
-msgstr "ID de desarrollador de ScreenScraper"
-
-msgid "ScreenScraper dev password"
-msgstr "Contraseña de desarrollador de ScreenScraper"
-
-msgid "ScreenScraper member account"
-msgstr "Cuenta de miembro de ScreenScraper"
-
-msgid "ScreenScraper password"
-msgstr "Contraseña de ScreenScraper"
-
-msgid "ScreenScraper software name"
-msgstr "Nombre del software ScreenScraper"
-
-msgid "ScreenScraper username"
-msgstr "Nombre de usuario de ScreenScraper"
-
-msgid "Search"
-msgstr "Buscar"
-
-msgid "Search actions"
-msgstr "Acciones de búsqueda"
-
-msgid "Search all monitored missing games and queue the best release automatically"
-msgstr "Buscar todos los juegos monitorizados que faltan y encolar automáticamente la mejor descarga"
-
-msgid "Search all platforms"
-msgstr "Buscar en todas las plataformas"
-
-msgid "Search all platforms…"
-msgstr "Buscar en todas las plataformas…"
-
-msgid "Search failed."
-msgstr "La búsqueda ha fallado."
-
-msgid "Search failed: {{ value }}"
-msgstr "Búsqueda fallida: {{ value }}"
-
-msgid "Search finished"
-msgstr "Búsqueda completada"
-
-msgid "Search finished."
-msgstr "Búsqueda completada."
-
-msgid "Search for a game by title, platform, developer or publisher."
-msgstr "Busca un juego por título, plataforma, desarrollador o editor."
-
-msgid "Search games"
-msgstr "Buscar juegos"
-
-msgid "Search games on this platform"
-msgstr "Buscar juegos en esta plataforma"
-
-msgid "Search games…"
-msgstr "Buscar juegos…"
-
-msgid "Search indexers and automatically download the best match"
-msgstr "Buscar en los indexadores y descargar automáticamente la mejor coincidencia"
-
-msgid "Search indexers and download the best match"
-msgstr "Busca en los indexadores y descarga la mejor coincidencia"
-
-msgid "Search managed platforms"
-msgstr "Buscar plataformas gestionadas"
-
-msgid "Search managed platforms…"
-msgstr "Buscar plataformas gestionadas…"
-
-msgid "Search platforms"
-msgstr "Buscar plataformas"
-
-msgid "Search platforms…"
-msgstr "Buscar plataformas…"
-
-msgid "Search queue"
-msgstr "Búsqueda por Cola"
-
-msgid "Search queue…"
-msgstr "Buscar en la cola…"
-
-msgid "Search them when accepting"
-msgstr "Búscalas al aceptar"
-
-msgid "Search this platform…"
-msgstr "Buscar en esta plataforma…"
-
-msgid "Searching enabled indexers. Results appear as each indexer answers."
-msgstr "Buscando en los indexadores activos. Los resultados aparecen según responde cada uno."
-
-msgid "Searching indexers for {{ value }}…"
-msgstr "Buscando en indexadores para {{ value }}…"
-
-msgid "Searching {{ value }} missing games…"
-msgstr "Buscando {{ value }} juegos faltantes…"
-
-msgid "Searching {{ value }}…"
-msgstr "Buscando {{ value }}…"
-
-msgid "Searching…"
-msgstr "Buscando…"
-
-msgid "Search…"
-msgstr "Buscar…"
-
-msgid "Select all"
-msgstr "Seleccionar todo"
-
-msgid "Select at least one queue item."
-msgstr "Selecciona al menos un elemento de la cola."
-
-msgid "Send keys as an"
-msgstr "Enviar teclas como"
-
-msgid "Send to qBittorrent"
-msgstr "Enviar a qBittorrent"
-
-msgid "Server default"
-msgstr "Predeterminado del servidor"
-
-msgid "Server error · Preservarr"
-msgstr "Error del servidor · Preservarr"
-
-msgid "Set a destination folder and scan the library to match ROM files to this game."
-msgstr "Establece una carpeta de destino y escanea la biblioteca para encontrar los archivos ROM que coincidan con este juego."
-
-msgid "Settings"
-msgstr "Ajustes"
-
-msgid "Sign in"
-msgstr "Iniciar sesión"
-
-msgid "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty."
-msgstr "Inicie sesión con su propia cuenta de ScreenScraper para aumentar la cuota diaria de solicitudes. Puede dejar esto en blanco."
-
-msgid "Sign in · {{ app_settings.instance_name|default:\"Preservarr\" }}"
-msgstr "Iniciar sesión · {{ app_settings.instance_name|default:\"Preservarr\" }}"
-
-msgid "Sign out"
-msgstr "Cerrar sesión"
-
-msgid "Size"
-msgstr "Tamaño"
-
-msgid "Skip certificate verification when connecting to RomM. Useful for a self-signed certificate on a trusted local server."
-msgstr "Omite la verificación del certificado al conectar con RomM. Útil para un certificado autofirmado en un servidor local de confianza."
-
-msgid "Skipped"
-msgstr "Omitido"
-
-msgid "Something went wrong"
-msgstr "Algo ha ido mal"
-
-msgid "Sort order"
-msgstr "Orden de clasificación"
-
-msgid "Source"
-msgstr "Fuente"
-
-msgid "Sources"
-msgstr "Fuentes"
-
-msgid "Sources searched when a game is monitored"
-msgstr "Fuentes consultadas cuando se supervisa un partido"
-
-msgid "Started"
-msgstr "Iniciado"
-
-msgid "Starting search…"
-msgstr "Iniciando búsqueda…"
-
-msgid "Static artwork shipped with the predefined RomM catalogue."
-msgstr "Diseño gráfico estático enviado con el catálogo RomM predefinido."
-
-msgid "Status"
-msgstr "Estado"
-
-msgid "Stop managing"
-msgstr "Dejar de gestionar"
-
-msgid "Store only one release per game variant group. Disable it to keep every regional variant in the database."
-msgstr "Almacenar solo una versión por grupo de variantes de juego. Desactívalo para conservar todas las variantes regionales en la base de datos."
-
-msgid "Subfolder"
-msgstr "Directorio"
-
-msgid "Supported extensions"
-msgstr "Extensiones compatibles"
-
-msgid "System"
-msgstr "Sistema"
-
-msgid "System health"
-msgstr "Estado del sistema"
-
-msgid "System information"
-msgstr "Información del sistema"
-
-msgid "Table"
-msgstr "Tabla"
-
-msgid "Test connection"
-msgstr "Probar conexión"
-
-msgid "Test metadata API"
-msgstr "Probar API de metadatos"
-
-msgid "Text metadata comes from"
-msgstr "Los metadatos del texto proceden de"
-
-msgid "The ScreenScraper API is authorised by the application, not by your member account. These"
-msgstr "La API de ScreenScraper está autorizada por la aplicación, no por tu cuenta de miembro. Estas"
-
-msgid "The archive contains no readable ROM files."
-msgstr "El archivo no contiene archivos ROM legibles."
-
-msgid "The download queue is empty."
-msgstr "La cola de descargas está vacía."
-
-msgid "The file is outside its library root."
-msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
-
-msgid "The game no longer exists."
-msgstr "El juego ya no existe."
-
-msgid "The job was interrupted or timed out."
-msgstr "El trabajo se interrumpió o agotó el tiempo."
-
-msgid "The metadata provider has no system matching {{ value }}."
-msgstr "El proveedor de metadatos no tiene un sistema que coincida con {{ value }}."
-
-msgid "The page you were looking for does not exist or has been moved."
-msgstr "La página que buscas no existe o se ha movido."
-
+#: apps/core/models.py:230 apps/library/models.py:37
+msgid "Running"
+msgstr "En ejecución"
+
+#: apps/core/models.py:231 apps/core/models.py:325
+msgid "Success"
+msgstr "Éxito"
+
+#: apps/core/tasks.py:117
+#, python-format
+msgid "%(count)s cover added or repaired"
+msgid_plural "%(count)s covers added or repaired"
+msgstr[0] "%(count)s carátula añadida o reparada"
+msgstr[1] "%(count)s carátulas añadidas o reparadas"
+
+#: apps/core/tasks.py:126
+#, python-format
+msgid "%(count)s broken cover removed"
+msgid_plural "%(count)s broken covers removed"
+msgstr[0] "%(count)s carátula rota eliminada"
+msgstr[1] "%(count)s carátulas rotas eliminadas"
+
+#: apps/core/tasks.py:135
+#, python-format
+msgid "%(count)s cover could not be downloaded"
+msgid_plural "%(count)s covers could not be downloaded"
+msgstr[0] "%(count)s carátula no se pudo descargar"
+msgstr[1] "%(count)s carátulas no se pudieron descargar"
+
+#: apps/core/tasks.py:142
+msgid "No missing or broken covers were found."
+msgstr "No se encontraron carátulas ausentes ni rotas."
+
+#: apps/core/tasks.py:157 apps/core/tasks.py:597 apps/core/tasks.py:731
+#: apps/core/tasks.py:1817
 msgid "The platform no longer exists."
 msgstr "La plataforma ya no existe."
 
-msgid "The queue item has no game or platform."
-msgstr "El elemento de la cola no tiene juego ni plataforma."
+#: apps/core/tasks.py:165
+#, python-format
+msgid "Updating covers for %(platform)s…"
+msgstr "Actualizando carátulas de %(platform)s…"
 
-msgid "The queue item no longer exists."
-msgstr "El elemento de la cola ya no existe."
+#: apps/core/tasks.py:183
+#, python-format
+msgid "No cover source is available for %(platform)s."
+msgstr "No hay una fuente de carátulas disponible para %(platform)s."
 
+#: apps/core/tasks.py:189
+msgid "Cover downloads are disabled in Settings."
+msgstr "Las descargas de carátulas están desactivadas en Ajustes."
+
+#: apps/core/tasks.py:194
+#, python-format
+msgid "Could not download covers for %(platform)s: %(error)s"
+msgstr "No se pudieron descargar carátulas para %(platform)s: %(error)s"
+
+#: apps/core/tasks.py:218
+#, python-format
+msgid "Cover update finished: %(platform)s"
+msgstr "Actualización de carátulas finalizada: %(platform)s"
+
+#: apps/core/tasks.py:232 apps/core/tasks.py:671 apps/core/tasks.py:786
+#, python-format
+msgid "Unexpected error: %(error)s"
+msgstr "Error inesperado: %(error)s"
+
+#: apps/core/tasks.py:237
+msgid "Cover update failed"
+msgstr "Error al actualizar carátulas"
+
+#: apps/core/tasks.py:386
+msgid "The job was interrupted or timed out."
+msgstr "El trabajo se interrumpió o agotó el tiempo."
+
+#: apps/core/tasks.py:391
+#, python-format
+msgid "%(label)s stopped: %(platform)s"
+msgstr "%(label)s detenido: %(platform)s"
+
+#: apps/core/tasks.py:557
+#, python-format
+msgid "Waiting to update covers for %(platform)s…"
+msgstr "Esperando para actualizar carátulas de %(platform)s…"
+
+#: apps/core/tasks.py:571
+#, python-format
+msgid "%(count)s game updated"
+msgid_plural "%(count)s games updated"
+msgstr[0] "%(count)s juego actualizado"
+msgstr[1] "%(count)s juegos actualizados"
+
+#: apps/core/tasks.py:579
+#, python-format
+msgid "%(count)s could not be updated"
+msgstr "%(count)s no se pudieron actualizar"
+
+#: apps/core/tasks.py:582
+msgid "Metadata is already up to date."
+msgstr "Los metadatos ya están actualizados."
+
+#: apps/core/tasks.py:605
+#, python-format
+msgid "Updating metadata for %(platform)s…"
+msgstr "Actualizando metadatos de %(platform)s…"
+
+#: apps/core/tasks.py:620
 msgid "The selected metadata provider is not configured. Check Settings."
 msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
 
-msgid "The torrent does not contain {{ filename }}."
-msgstr "El torrent no contiene {{ filename }}."
+#: apps/core/tasks.py:627
+#, python-format
+msgid "The metadata provider has no system matching %(platform)s."
+msgstr "El proveedor de metadatos no tiene un sistema que coincida con %(platform)s."
 
-msgid "The torrent job references missing data."
-msgstr "El trabajo del torrent hace referencia a datos que ya no existen."
+#: apps/core/tasks.py:633
+#, python-format
+msgid "Could not update metadata for %(platform)s: %(error)s"
+msgstr "No se pudieron actualizar los metadatos de %(platform)s: %(error)s"
 
-msgid "There are no active downloads for {{ platform.name }}."
-msgstr "No hay descargas activas para {{ platform.name }}."
+#: apps/core/tasks.py:657
+#, python-format
+msgid "Metadata update finished: %(platform)s"
+msgstr "Actualización de metadatos finalizada: %(platform)s"
 
-msgid "There are no failed downloads to retry."
-msgstr "No hay descargas fallidas para reintentar."
+#: apps/core/tasks.py:676
+msgid "Metadata update failed"
+msgstr "Error al actualizar metadatos"
 
-msgid "They will be queued again and retried automatically."
-msgstr "Se volverán a encolar y se reintentarán automáticamente."
+#: apps/core/tasks.py:698
+#, python-format
+msgid "Waiting to update metadata for %(platform)s…"
+msgstr "Esperando para actualizar metadatos de %(platform)s…"
 
-msgid "This action cannot be undone. Related data may be removed as well."
-msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
+#: apps/core/tasks.py:709
+#, python-format
+msgid "%(count)s files indexed"
+msgstr "%(count)s archivos indexados"
 
-msgid "This game already has downloads in the queue. Matching files are marked; other files can reuse the same torrent."
-msgstr "Este juego ya tiene descargas en la cola. Los archivos coincidentes están marcados; los demás pueden reutilizar el mismo torrent."
+#: apps/core/tasks.py:710
+#, python-format
+msgid "%(count)s new"
+msgstr "%(count)s nuevos"
 
-msgid "This game already has files in the library"
-msgstr "Este juego ya tiene archivos en la biblioteca"
+#: apps/core/tasks.py:711
+#, python-format
+msgid "%(count)s removed"
+msgstr "%(count)s eliminados"
 
-msgid "This language only affects your account. The server default is configured in Settings and is used for users who have no personal preference."
-msgstr "Este idioma solo afecta a tu cuenta. El idioma predeterminado del servidor se configura en Ajustes y se usa para los usuarios sin preferencia personal."
+#: apps/core/tasks.py:715
+#, python-format
+msgid "%(count)s root(s) failed"
+msgstr "%(count)s raíz(ces) fallidas"
 
-msgid "This override is used only when"
-msgstr "Esta anulación solo se utiliza cuando"
+#: apps/core/tasks.py:739
+#, python-format
+msgid "Scanning library for %(platform)s…"
+msgstr "Escaneando la biblioteca de %(platform)s…"
 
-msgid "This permanently deletes the ROM file from the library folder."
-msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
+#: apps/core/tasks.py:753
+#, python-format
+msgid "Could not scan %(platform)s. Check that its folder exists."
+msgstr "No se pudo escanear %(platform)s. Comprueba que su carpeta exista."
 
-msgid "This runs in the background; you will be notified when it finishes."
-msgstr "Esto se ejecuta en segundo plano; se te notificará cuando termine."
+#: apps/core/tasks.py:772
+#, python-format
+msgid "Library scan finished: %(platform)s"
+msgstr "Escaneo de biblioteca finalizado: %(platform)s"
 
-msgid "Toggle navigation"
-msgstr "Alternar navegación"
+#: apps/core/tasks.py:791
+msgid "Library scan failed"
+msgstr "Error en el escaneo de biblioteca"
 
-msgid "Torrent added for {{ value }}; only the selected file will download."
-msgstr "Torrent añadido para {{ value }}; solo se descargará el archivo seleccionado."
+#: apps/core/tasks.py:950
+#, python-format
+msgid "Adding another file from the existing torrent for %(game)s…"
+msgstr "Añadiendo otro archivo del torrent existente para %(game)s…"
 
+#: apps/core/tasks.py:953
+#, python-format
+msgid "Preparing torrent for %(game)s…"
+msgstr "Preparando el torrent de %(game)s…"
+
+#: apps/core/tasks.py:960
+#, python-format
+msgid "Added another file to the existing torrent for %(game)s."
+msgstr "Añadido otro archivo al torrent existente para %(game)s."
+
+#: apps/core/tasks.py:964
+#, python-format
+msgid "Torrent added for %(game)s; only the selected file will download."
+msgstr "Torrent añadido para %(game)s; solo se descargará el archivo seleccionado."
+
+#: apps/core/tasks.py:973
+#, python-format
+msgid "Torrent queued: %(game)s"
+msgstr "Torrent en cola: %(game)s"
+
+#: apps/core/tasks.py:983
+#, python-format
+msgid "Torrent preparation failed: %(error)s"
+msgstr "Error al preparar el torrent: %(error)s"
+
+#: apps/core/tasks.py:990
 msgid "Torrent preparation failed"
 msgstr "Error al preparar el torrent"
 
-msgid "Torrent preparation failed: {{ value }}"
-msgstr "Error al preparar el torrent: {{ value }}"
+#: apps/core/tasks.py:1046
+#, python-format
+msgid "Processing %(count)s download…"
+msgid_plural "Processing %(count)s downloads…"
+msgstr[0] "Procesando %(count)s descarga…"
+msgstr[1] "Procesando %(count)s descargas…"
 
-msgid "Torrent queued: {{ value }}"
-msgstr "Torrent en cola: {{ value }}"
+#: apps/core/tasks.py:1100 apps/core/tests.py:123
+#, python-format
+msgid "Processing downloads… %(index)s/%(total)s"
+msgstr "Procesando descargas… %(index)s/%(total)s"
 
-msgid "Track a download manually"
-msgstr "Seguir una descarga manualmente"
+#: apps/core/tasks.py:1112
+msgid "Downloads finished"
+msgstr "Descargas finalizadas"
 
-msgid "Treat unowned games as search targets for indexers."
-msgstr "Tratar los juegos que no son propiedad del usuario como objetivos de búsqueda para los indexadores."
+#: apps/core/tasks.py:1114
+msgid "Downloads queued"
+msgstr "Descargas en cola"
 
-msgid "Type"
-msgstr "Tipo"
+#: apps/core/tasks.py:1116
+msgid "Downloads started"
+msgstr "Descargas iniciadas"
 
-msgid "Unexpected error: {{ value }}"
-msgstr "Error inesperado: {{ value }}"
+#: apps/core/tasks.py:1120 apps/core/tasks.py:1291
+#, python-format
+msgid "%(count)s downloaded"
+msgstr "%(count)s descargadas"
 
-msgid "Unknown download mode: {{ mode }}"
-msgstr "Modo de descarga desconocido: {{ mode }}"
+#: apps/core/tasks.py:1125 apps/core/tasks.py:1296
+#, python-format
+msgid "%(count)s torrent queued"
+msgid_plural "%(count)s torrents queued"
+msgstr[0] "%(count)s torrent en cola"
+msgstr[1] "%(count)s torrents en cola"
 
-msgid "Unmonitor games whose files are deleted from the library."
-msgstr "Dejar de monitorizar los juegos cuyos archivos se eliminen de la biblioteca."
+#: apps/core/tasks.py:1132 apps/core/tasks.py:1307
+#, python-format
+msgid "%(count)s failed"
+msgstr "%(count)s fallidas"
 
-msgid "Unmonitored"
-msgstr "Sin monitorizar"
+#: apps/core/tasks.py:1135
+#, python-format
+msgid "%(action)s: %(platform)s"
+msgstr "%(action)s: %(platform)s"
 
-msgid "Unmonitored — click to monitor"
-msgstr "Sin monitorizar — haz clic para monitorizar"
+#: apps/core/tasks.py:1139 apps/core/tasks.py:1308
+#, python-format
+msgid "%(details)s."
+msgstr "%(details)s."
 
+#: apps/core/tasks.py:1140 apps/core/tasks.py:1309
+msgid "Nothing to process"
+msgstr "No hay nada que procesar"
+
+#: apps/core/tasks.py:1260
+#, python-format
+msgid "Waiting for torrent metadata… %(done)s/%(total)s"
+msgstr "Esperando metadatos del torrent… %(done)s/%(total)s"
+
+#: apps/core/tasks.py:1304
+#, python-format
+msgid "%(count)s waiting for metadata"
+msgstr "%(count)s esperando metadatos"
+
+#: apps/core/tasks.py:1329
+#, python-format
+msgid "Download batch failed: %(error)s"
+msgstr "Error en el lote de descargas: %(error)s"
+
+#: apps/core/tasks.py:1336
+msgid "Download batch failed"
+msgstr "Error en el lote de descargas"
+
+#: apps/core/tasks.py:1376 apps/core/tasks.py:1584
+msgid "The game no longer exists."
+msgstr "El juego ya no existe."
+
+#: apps/core/tasks.py:1385
+#, python-format
+msgid "Downloading %(title)s…"
+msgstr "Descargando %(title)s…"
+
+#: apps/core/tasks.py:1401
+#, python-format
+msgid "Downloaded and imported %(files)s into %(platform)s."
+msgstr "Descargado e importado %(files)s en %(platform)s."
+
+#: apps/core/tasks.py:1407
+#, python-format
+msgid "Download finished: %(game)s"
+msgstr "Descarga finalizada: %(game)s"
+
+#: apps/core/tasks.py:1426
+#, python-format
+msgid "Download failed: %(error)s"
+msgstr "Descarga fallida: %(error)s"
+
+#: apps/core/tasks.py:1434
+msgid "Game download failed"
+msgstr "Error en la descarga del juego"
+
+#: apps/core/tasks.py:1470
+#, python-format
+msgid "Waiting to download %(game)s…"
+msgstr "Esperando para descargar %(game)s…"
+
+#: apps/core/tasks.py:1516
+#, python-format
+msgid "Waiting to reuse torrent for %(game)s…"
+msgstr "Esperando para reutilizar el torrent de %(game)s…"
+
+#: apps/core/tasks.py:1518
+#, python-format
+msgid "Waiting to prepare torrent for %(game)s…"
+msgstr "Esperando para preparar el torrent de %(game)s…"
+
+#: apps/core/tasks.py:1544
+#, python-format
+msgid "Waiting to process %(count)s download…"
+msgid_plural "Waiting to process %(count)s downloads…"
+msgstr[0] "Esperando para procesar %(count)s descarga…"
+msgstr[1] "Esperando para procesar %(count)s descargas…"
+
+#: apps/core/tasks.py:1606
+#, python-format
+msgid "Searching indexers for %(game)s…"
+msgstr "Buscando en indexadores para %(game)s…"
+
+#: apps/core/tasks.py:1701
+#, python-format
+msgid "Automatic search queued the best match for %(game)s: %(release)s"
+msgstr "La búsqueda automática encoló la mejor coincidencia para %(game)s: %(release)s"
+
+#: apps/core/tasks.py:1706
+#, python-format
+msgid "No suitable release was found for %(game)s."
+msgstr "No se encontró una release adecuada para %(game)s."
+
+#: apps/core/tasks.py:1710
+#, python-format
+msgid "Found %(count)s release for %(game)s."
+msgid_plural "Found %(count)s releases for %(game)s."
+msgstr[0] "Encontrada %(count)s release para %(game)s."
+msgstr[1] "Encontradas %(count)s releases para %(game)s."
+
+#: apps/core/tasks.py:1718
+#, python-format
+msgid "Indexer search finished: %(game)s"
+msgstr "Búsqueda en indexadores finalizada: %(game)s"
+
+#: apps/core/tasks.py:1728
+#, python-format
+msgid "Search failed: %(error)s"
+msgstr "Búsqueda fallida: %(error)s"
+
+#: apps/core/tasks.py:1733
+msgid "Indexer search failed"
+msgstr "Error en la búsqueda de indexadores"
+
+#: apps/core/tasks.py:1780
+#, python-format
+msgid "Waiting for automatic search of %(game)s…"
+msgstr "Esperando la búsqueda automática de %(game)s…"
+
+#: apps/core/tasks.py:1783
+#, python-format
+msgid "Waiting to search indexers for %(game)s…"
+msgstr "Esperando para buscar en indexadores para %(game)s…"
+
+#: apps/core/tasks.py:1839
+#, python-format
+msgid "Searching %(count)s missing games…"
+msgstr "Buscando %(count)s juegos faltantes…"
+
+#: apps/core/tasks.py:1855 apps/core/tests.py:93
+#, python-format
+msgid "Searching %(game)s…"
+msgstr "Buscando %(game)s…"
+
+#: apps/core/tasks.py:1926 apps/core/tests.py:107
+#, python-format
+msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
+msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
+
+#: apps/core/tasks.py:1942 apps/core/tests.py:104
+#, python-format
+msgid "Automatic search finished: %(platform)s"
+msgstr "Búsqueda automática finalizada: %(platform)s"
+
+#: apps/core/tasks.py:1958
+#, python-format
+msgid "Automatic search failed: %(error)s"
+msgstr "Búsqueda automática fallida: %(error)s"
+
+#: apps/core/tasks.py:1965
+msgid "Automatic search failed"
+msgstr "Error en la búsqueda automática"
+
+#: apps/core/tasks.py:1985
+#, python-format
+msgid "Waiting to search missing games for %(platform)s…"
+msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
+
+#: apps/core/tasks.py:2006
+#, python-format
+msgid "Waiting to scan %(platform)s…"
+msgstr "Esperando para escanear %(platform)s…"
+
+#: apps/core/tests.py:91 templates/crud/confirm_delete.html:13
+#: templates/crud/list.html:50 templates/crud/list.html:52
+#: templates/downloads/queue.html:90 templates/downloads/queue.html:134
+#: templates/downloads/queue.html:160 templates/games/detail.html:185
+msgid "Delete"
+msgstr "Eliminar"
+
+#: apps/core/views.py:166 apps/platforms/views.py:184
+#, python-format
+msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
+msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
+
+#: apps/core/views.py:191
+#, python-format
+msgid "Metadata language set to %(language)s. Refresh queued for %(count)s platform%(plural)s."
+msgstr "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataforma%(plural)s."
+
+#: apps/core/views.py:204
+msgid "Metadata language saved, but the selected metadata provider is not configured yet."
+msgstr "Se guardó el idioma de los metadatos, pero el proveedor seleccionado aún no está configurado."
+
+#: apps/core/views.py:209
+msgid "Settings saved."
+msgstr "Ajustes guardados."
+
+#: apps/core/views.py:223
+#, python-format
+msgid "Metadata connection failed: %(error)s"
+msgstr "Error de conexión de metadatos: %(error)s"
+
+#: apps/core/views.py:267
 msgid "Unsupported language."
 msgstr "Idioma no compatible."
 
-msgid "Unverified"
-msgstr "Sin verificar"
+#: apps/core/views.py:275
+msgid "Language updated."
+msgstr "Idioma actualizado."
 
-msgid "Update DATs"
-msgstr "Actualizar los DAT"
+#: apps/dats/models.py:9
+msgid "No-Intro"
+msgstr "No-Intro"
 
-msgid "Update cover"
-msgstr "Actualizar carátula"
+#: apps/dats/models.py:10
+msgid "Redump"
+msgstr "Redump"
 
-msgid "Update missing and broken covers for every game on this platform"
-msgstr "Actualiza las portadas que faltan o están dañadas de todos los juegos de esta plataforma"
+#: apps/dats/models.py:11
+msgid "Libretro"
+msgstr "Libretro"
 
-msgid "Update the DAT catalogue for {{ platform.name }} to populate its games."
-msgstr "Actualiza el catálogo DAT de {{ platform.name }} para rellenar sus juegos."
+#: apps/dats/models.py:12
+msgid "Manual"
+msgstr "Manual"
 
-msgid "Update the game details. The platform cannot be changed."
-msgstr "Actualiza los datos del juego. La plataforma no se puede cambiar."
+#: apps/downloadclients/models.py:14 apps/indexers/models.py:10
+msgid "Torrent"
+msgstr "Torrent"
 
-msgid "Updated {{ object.updated_at|date:\"M j, Y H:i\" }}"
-msgstr "Actualizado el {{ object.updated_at|date:\"M j, Y H:i\" }}"
+#: apps/downloadclients/models.py:17
+msgid "qBittorrent"
+msgstr "qBittorrent"
 
-msgid "Updating covers for {{ value }}…"
-msgstr "Actualizando carátulas de {{ value }}…"
+#: apps/downloadclients/models.py:88 apps/games/models.py:13
+#: templates/games/platform_games.html:76
+msgid "Downloading"
+msgstr "Descargando"
 
-msgid "Updating metadata for {{ value }}…"
-msgstr "Actualizando metadatos de {{ value }}…"
+#: apps/downloadclients/models.py:89 apps/library/models.py:38
+msgid "Completed"
+msgstr "Completado"
 
-msgid "Use SSL"
-msgstr "Usar SSL"
+#: apps/downloadclients/models.py:90
+msgid "Skipped"
+msgstr "Omitido"
 
-msgid "Use global 1G1R regions"
-msgstr "Usar regiones globales 1G1R"
+#: apps/downloadclients/models.py:91 apps/history/models.py:11
+#: apps/library/models.py:39
+msgid "Failed"
+msgstr "Fallido"
 
-msgid "Use the region priority configured in Settings."
-msgstr "Utiliza la prioridad de región configurada en Ajustes."
+#: apps/downloadclients/views.py:71
+#, python-format
+msgid "Could not connect to qBittorrent: %(error)s"
+msgstr "No se pudo conectar con qBittorrent: %(error)s"
 
-msgid "Use unowned games as search targets and keep future catalogue additions searchable."
-msgstr "Utiliza los juegos que no tengas como objetivos de búsqueda y haz que las futuras incorporaciones al catálogo se puedan buscar."
+#: apps/downloadclients/views.py:77
+#, python-format
+msgid "Connected to qBittorrent %(version)s."
+msgstr "Conectado a qBittorrent %(version)s."
 
-msgid "User"
-msgstr "Usuario"
+#: apps/downloadclients/views.py:154 templates/downloads/queue.html:76
+#, python-format
+msgid "Retry %(count)s scheduled for %(when)s"
+msgstr "Reintento %(count)s programado para %(when)s"
 
-msgid "Username"
-msgstr "Usuario"
+#: apps/downloadclients/views.py:242
+msgid "Only failed downloads can be retried."
+msgstr "Solo se pueden reintentar las descargas fallidas."
 
+#: apps/downloadclients/views.py:259
+#, python-format
+msgid "Retrying %(title)s."
+msgstr "Reintentando %(title)s."
+
+#: apps/downloadclients/views.py:276
+msgid "There are no failed downloads to retry."
+msgstr "No hay descargas fallidas para reintentar."
+
+#: apps/downloadclients/views.py:299
+#, python-format
+msgid "Retrying %(count)s failed download."
+msgid_plural "Retrying %(count)s failed downloads."
+msgstr[0] "Reintentando %(count)s descarga fallida."
+msgstr[1] "Reintentando %(count)s descargas fallidas."
+
+#: apps/downloadclients/views.py:319
+msgid "Select at least one queue item."
+msgstr "Selecciona al menos un elemento de la cola."
+
+#: apps/downloadclients/views.py:349
+#, python-format
+msgid "Deleted %(count)s queue item."
+msgid_plural "Deleted %(count)s queue items."
+msgstr[0] "Eliminado %(count)s elemento de la cola."
+msgstr[1] "Eliminados %(count)s elementos de la cola."
+
+#: apps/downloadclients/views.py:358
+#, python-format
+msgid "%(count)s torrent could not be deleted from qBittorrent."
+msgid_plural "%(count)s torrents could not be deleted from qBittorrent."
+msgstr[0] "%(count)s torrent no se pudo eliminar de qBittorrent."
+msgstr[1] "%(count)s torrents no se pudieron eliminar de qBittorrent."
+
+#: apps/downloadclients/views.py:376
+#, python-format
+msgid "Queue refreshed with errors: %(errors)s"
+msgstr "Cola actualizada con errores: %(errors)s"
+
+#: apps/downloadclients/views.py:383
+#, python-format
+msgid "Queue refreshed: %(updated)s updated, %(imported)s imported, %(failed)s failed."
+msgstr "Cola actualizada: %(updated)s actualizados, %(imported)s importados, %(failed)s fallidos."
+
+#: apps/downloadclients/views.py:424
+#, python-format
+msgid "Removed from the queue, but qBittorrent could not delete the torrent: %(error)s"
+msgstr "Eliminado de la cola, pero qBittorrent no pudo borrar el torrent: %(error)s"
+
+#: apps/games/models.py:14 templates/games/platform_games.html:70
+msgid "Owned"
+msgstr "En biblioteca"
+
+#: apps/games/models.py:15 templates/games/platform_games.html:73
+#: templates/platforms/detail.html:97
+msgid "Missing"
+msgstr "Faltante"
+
+#: apps/games/models.py:16
+msgid "Ignored"
+msgstr "Ignorado"
+
+#: apps/games/models.py:19
+msgid "World"
+msgstr "Mundial"
+
+#: apps/games/models.py:20
+msgid "USA"
+msgstr "EE. UU."
+
+#: apps/games/models.py:21
+msgid "Europe"
+msgstr "Europa"
+
+#: apps/games/models.py:22
+msgid "Japan"
+msgstr "Japón"
+
+#: apps/games/models.py:23
+msgid "Germany"
+msgstr "Alemania"
+
+#: apps/games/models.py:24
+msgid "France"
+msgstr "Francia"
+
+#: apps/games/models.py:25
+msgid "Spain"
+msgstr "España"
+
+#: apps/games/models.py:26
+msgid "Italy"
+msgstr "Italia"
+
+#: apps/games/models.py:27
+msgid "Brazil"
+msgstr "Brasil"
+
+#: apps/games/models.py:28
+msgid "Korea"
+msgstr "Corea"
+
+#: apps/games/models.py:29
+msgid "Australia"
+msgstr "Australia"
+
+#: apps/games/models.py:30 apps/history/models.py:15
+msgid "Other"
+msgstr "Otro"
+
+#: apps/games/views.py:395
+msgid "The file is outside its library root."
+msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
+
+#: apps/games/views.py:409
+#, python-format
+msgid "%(file)s was already missing from disk."
+msgstr "%(file)s ya faltaba en el disco."
+
+#: apps/games/views.py:415
+#, python-format
+msgid "Could not delete %(file)s: %(error)s"
+msgstr "No se pudo eliminar %(file)s: %(error)s"
+
+#: apps/games/views.py:427
+#, python-format
+msgid "Deleted %(file)s from disk%(suffix)s."
+msgstr "Eliminado %(file)s del disco%(suffix)s."
+
+#: apps/games/views.py:726 apps/games/views.py:789 apps/games/views.py:838
+#, python-format
+msgid "%(game)s already has files in the library."
+msgstr "%(game)s ya tiene archivos en la biblioteca."
+
+#: apps/games/views.py:791
+msgid "This file is already in the download queue."
+msgstr "Este archivo ya está en la cola de descargas."
+
+#: apps/games/views.py:793
+msgid "Configure an enabled qBittorrent client before sending torrents."
+msgstr "Configura un cliente qBittorrent habilitado antes de enviar torrents."
+
+#: apps/games/views.py:797
+#, python-format
+msgid "File added to the existing torrent for %(game)s."
+msgstr "Archivo añadido al torrent existente para %(game)s."
+
+#: apps/games/views.py:801
+#, python-format
+msgid "Torrent queued for %(game)s; qBittorrent will download only the selected file."
+msgstr "Torrent en cola para %(game)s; qBittorrent solo descargará el archivo seleccionado."
+
+#: apps/games/views.py:806
+#, python-format
+msgid "Download queued for %(game)s. You will be notified when it finishes."
+msgstr "Descarga encolada para %(game)s. Se te avisará al terminar."
+
+#: apps/games/views.py:811
+#, python-format
+msgid "A download for %(game)s is already running."
+msgstr "Ya hay una descarga en curso para %(game)s."
+
+#: apps/games/views.py:816
+#, python-format
+msgid "Download status: %(status)s."
+msgstr "Estado de descarga: %(status)s."
+
+#: apps/games/views.py:847
+#, python-format
+msgid "%(game)s already has a download in the queue."
+msgstr "%(game)s ya tiene una descarga en la cola."
+
+#: apps/games/views.py:858
+#, python-format
+msgid "Automatic search queued for %(game)s. The best release will be downloaded automatically."
+msgstr "Búsqueda automática encolada para %(game)s. La mejor release se descargará automáticamente."
+
+#: apps/games/views.py:866
+#, python-format
+msgid "An automatic search for %(game)s is already running."
+msgstr "Ya hay una búsqueda automática en curso para %(game)s."
+
+#: apps/games/views.py:882
+#, python-format
+msgid "Automatic search queued for the missing monitored games of %(platform)s."
+msgstr "Búsqueda automática encolada para los juegos monitorizados faltantes de %(platform)s."
+
+#: apps/games/views.py:890
+#, python-format
+msgid "An automatic search for %(platform)s is already running."
+msgstr "Ya hay una búsqueda automática en curso para %(platform)s."
+
+#: apps/games/views.py:910
+#, python-format
+msgid "Cover updated for %(game)s."
+msgstr "Carátula actualizada para %(game)s."
+
+#: apps/games/views.py:912
+#, python-format
+msgid "Cover added for %(game)s."
+msgstr "Carátula añadida para %(game)s."
+
+#: apps/games/views.py:917
+msgid "The broken cover was removed, but no replacement was found."
+msgstr "Se eliminó la carátula rota, pero no se encontró un reemplazo."
+
+#: apps/games/views.py:922
+#, python-format
+msgid "No alternative cover found for %(game)s."
+msgstr "No se encontró una carátula alternativa para %(game)s."
+
+#: apps/games/views.py:928
+#, python-format
+msgid "%(game)s already has a cover."
+msgstr "%(game)s ya tiene carátula."
+
+#: apps/games/views.py:933
+#, python-format
+msgid "No cover found for %(game)s."
+msgstr "No se encontró carátula para %(game)s."
+
+#: apps/games/views.py:979
+#, python-format
+msgid "Updating covers for every game on %(platform)s in the background. You will be notified when it finishes."
+msgstr "Actualizando carátulas de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
+
+#: apps/games/views.py:987
+#, python-format
+msgid "A cover update is already running for %(platform)s."
+msgstr "Ya hay una actualización de carátulas en curso para %(platform)s."
+
+#: apps/games/views.py:1005
+#, python-format
+msgid "Scanning the library folder of %(platform)s in the background. You will be notified when it finishes."
+msgstr "Escaneando la carpeta de biblioteca de %(platform)s en segundo plano. Se te notificará al terminar."
+
+#: apps/games/views.py:1013
+#, python-format
+msgid "A library scan is already running for %(platform)s."
+msgstr "Ya hay un escaneo de biblioteca en curso para %(platform)s."
+
+#: apps/games/views.py:1031
+#, python-format
+msgid "Updating metadata for every game on %(platform)s in the background. You will be notified when it finishes."
+msgstr "Actualizando metadatos de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
+
+#: apps/games/views.py:1039
+#, python-format
+msgid "A metadata update is already running for %(platform)s."
+msgstr "Ya hay una actualización de metadatos en curso para %(platform)s."
+
+#: apps/games/views.py:1075
+#, python-format
+msgid "Renamed %(count)s file on %(platform)s."
+msgid_plural "Renamed %(count)s files on %(platform)s."
+msgstr[0] "Renombrado %(count)s archivo en %(platform)s."
+msgstr[1] "Renombrados %(count)s archivos en %(platform)s."
+
+#: apps/games/views.py:1082
+msgid "No files needed renaming."
+msgstr "No era necesario renombrar archivos."
+
+#: apps/games/views.py:1088
+#, python-format
+msgid "%(count)s file could not be renamed."
+msgid_plural "%(count)s files could not be renamed."
+msgstr[0] "%(count)s archivo no se pudo renombrar."
+msgstr[1] "%(count)s archivos no se pudieron renombrar."
+
+#: apps/history/models.py:9
+msgid "Grabbed"
+msgstr "Capturado"
+
+#: apps/history/models.py:10 templates/downloads/queue.html:53
+msgid "Imported"
+msgstr "Importado"
+
+#: apps/history/models.py:12
+msgid "Deleted"
+msgstr "Eliminado"
+
+#: apps/history/models.py:13
+msgid "Scanned"
+msgstr "Escaneado"
+
+#: apps/history/models.py:14
+msgid "Settings changed"
+msgstr "Ajustes cambiados"
+
+#: apps/indexers/models.py:11
+msgid "Usenet"
+msgstr "Usenet"
+
+#: apps/indexers/models.py:12
+msgid "Direct download"
+msgstr "Descarga directa"
+
+#: apps/indexers/models.py:15
+msgid "Internet Archive"
+msgstr "Internet Archive"
+
+#: apps/indexers/models.py:16
+msgid "MiNERVA (torrents)"
+msgstr "MiNERVA (torrents)"
+
+#: apps/indexers/models.py:17
+msgid "Prowlarr indexer"
+msgstr "Indexador de Prowlarr"
+
+#: apps/indexers/models.py:18
+msgid "Torznab"
+msgstr "Torznab"
+
+#: apps/indexers/models.py:19
+msgid "RSS feed"
+msgstr "Feed RSS"
+
+#: apps/indexers/views.py:65
+#, python-format
+msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
+msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
+
+#: apps/library/models.py:67
 msgid "Valid"
 msgstr "Válido"
 
-msgid "Validation"
-msgstr "Validación"
+#: apps/library/models.py:68
+msgid "Invalid"
+msgstr "Inválido"
 
-msgid "Verified"
-msgstr "Verificado"
+#: apps/library/models.py:69 templates/games/platform_games.html:79
+msgid "Unverified"
+msgstr "Sin verificar"
 
-msgid "View all notifications"
-msgstr "Ver todas las notificaciones"
+#: apps/library/models.py:70
+msgid "Can't verify"
+msgstr "No verificable"
 
-msgid "Waiting for automatic search of {{ value }}…"
-msgstr "Esperando la búsqueda automática de {{ value }}…"
+#: apps/platforms/views.py:212
+#, python-format
+msgid "DAT sync finished with %(errors)s error(s): %(updated)s updated, %(unchanged)s unchanged."
+msgstr "Sincronización DAT finalizada con %(errors)s error(es): %(updated)s actualizados, %(unchanged)s sin cambios."
 
-msgid "Waiting for the worker…"
-msgstr "Esperando al trabajador…"
+#: apps/platforms/views.py:225
+#, python-format
+msgid "DAT sync finished: %(updated)s updated, %(unchanged)s unchanged, %(unsupported)s without source."
+msgstr "Sincronización DAT finalizada: %(updated)s actualizados, %(unchanged)s sin cambios, %(unsupported)s sin fuente."
 
-msgid "Waiting for torrent metadata… {{ v1 }}/{{ v2 }}"
-msgstr "Esperando metadatos del torrent… {{ v1 }}/{{ v2 }}"
+#: apps/platforms/views.py:314
+#, python-format
+msgid "%(platform)s removed from managed platforms."
+msgstr "%(platform)s eliminada de las plataformas gestionadas."
 
-msgid "Waiting to download {{ value }}…"
-msgstr "Esperando para descargar {{ value }}…"
+#: templates/404.html:10
+msgid "Page not found"
+msgstr "Página no encontrada"
 
-msgid "Waiting to prepare torrent for {{ value }}…"
-msgstr "Esperando para preparar el torrent de {{ value }}…"
+#: templates/404.html:11
+msgid "The page you were looking for does not exist or has been moved."
+msgstr "La página que buscas no existe o se ha movido."
 
-msgid "Waiting to reuse torrent for {{ value }}…"
-msgstr "Esperando para reutilizar el torrent de {{ value }}…"
+#: templates/404.html:12 templates/core/profile.html:5
+msgid "Back to dashboard"
+msgstr "Volver al panel"
 
-msgid "Waiting to scan {{ value }}…"
-msgstr "Esperando para escanear {{ value }}…"
+#: templates/500.html:7
+msgid "Server error · Preservarr"
+msgstr "Error del servidor · Preservarr"
 
-msgid "Waiting to search indexers for {{ value }}…"
-msgstr "Esperando para buscar en indexadores para {{ value }}…"
+#: templates/500.html:17
+msgid "Something went wrong"
+msgstr "Algo ha ido mal"
 
-msgid "Waiting to search missing games for {{ value }}…"
-msgstr "Esperando para buscar juegos faltantes de {{ value }}…"
+#: templates/500.html:18
+msgid "Preservarr hit an unexpected error. Check the server logs for details."
+msgstr "Preservarr encontró un error inesperado. Revisa los logs del servidor."
 
-msgid "Waiting to update covers for {{ value }}…"
-msgstr "Esperando para actualizar carátulas de {{ value }}…"
+#: templates/base.html:19 templates/registration/login.html:18
+msgid "ROM library"
+msgstr "Biblioteca ROM"
 
-msgid "Waiting to update metadata for {{ value }}…"
-msgstr "Esperando para actualizar metadatos de {{ value }}…"
+#: templates/base.html:24
+msgid "Collection"
+msgstr "Colección"
 
-msgid "What Preservarr does with files and games when the library changes."
-msgstr "Qué hace Preservarr con los archivos y los juegos cuando cambia la biblioteca."
+#: templates/base.html:26
+msgid "Dashboard"
+msgstr "Panel"
 
-msgid "When"
-msgstr "Al"
+#: templates/base.html:29 templates/platforms/detail.html:34
+#: templates/platforms/list.html:49
+msgid "Games"
+msgstr "Juegos"
 
-msgid "Working…"
-msgstr "Trabajando…"
+#: templates/base.html:32
+msgid "Platforms"
+msgstr "Plataformas"
 
-msgid "Year"
-msgstr "Año"
+#: templates/base.html:35 templates/games/platform_games.html:117
+#: templates/platforms/detail.html:38
+msgid "Files"
+msgstr "Archivos"
 
+#: templates/base.html:38 templates/settings.html:133
+msgid "Scans"
+msgstr "Escaneos"
+
+#: templates/base.html:41
+msgid "Sources"
+msgstr "Fuentes"
+
+#: templates/base.html:43
+msgid "Indexers"
+msgstr "Indexadores"
+
+#: templates/base.html:46
+msgid "Download clients"
+msgstr "Clientes de descarga"
+
+#: templates/base.html:49
+msgid "Queue"
+msgstr "Cola"
+
+#: templates/base.html:52
+msgid "System"
+msgstr "Sistema"
+
+#: templates/base.html:54 templates/dashboard.html:155
+msgid "History"
+msgstr "Historial"
+
+#: templates/base.html:57
+msgid "Settings"
+msgstr "Ajustes"
+
+#: templates/base.html:71
+msgid "Toggle navigation"
+msgstr "Alternar navegación"
+
+#: templates/base.html:76
+msgid "Search games…"
+msgstr "Buscar juegos…"
+
+#: templates/base.html:76
+msgid "Search games"
+msgstr "Buscar juegos"
+
+#: templates/base.html:87 templates/core/profile.html:16
+msgid "Language"
+msgstr "Idioma"
+
+#: templates/base.html:98
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+#: templates/base.html:118
+msgid "Dismiss"
+msgstr "Descartar"
+
+#: templates/core/profile.html:11
+msgid "This language only affects your account. The server default is configured in Settings and is used for users who have no personal preference."
+msgstr "Este idioma solo afecta a tu cuenta. El idioma predeterminado del servidor se configura en Ajustes y se usa para los usuarios sin preferencia personal."
+
+#: templates/core/profile.html:22
+msgid "English is the source language; other catalogs are optional translations."
+msgstr "El inglés es el idioma de origen; los demás catálogos son traducciones opcionales."
+
+#: templates/core/profile.html:26 templates/games/detail.html:210
+#: templates/settings.html:116
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+#: templates/core/profile.html:27 templates/crud/confirm_delete.html:14
+#: templates/crud/form.html:14 templates/downloads/queue.html:135
+#: templates/downloads/queue.html:161 templates/downloads/queue.html:185
+#: templates/games/detail.html:186 templates/games/detail.html:211
+#: templates/games/platform_games.html:292
+#: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: templates/crud/_cell.html:6
 msgid "Yes"
 msgstr "Sí"
 
-msgid "You are all caught up."
-msgstr "Estás al día."
+#: templates/crud/confirm_delete.html:6
+msgid "Delete this entry?"
+msgstr "¿Suprimir esta entrada?"
 
-msgid "You are not managing any platform yet."
-msgstr "Aún no gestionas ninguna plataforma."
+#: templates/crud/confirm_delete.html:7
+msgid "This action cannot be undone. Related data may be removed as well."
+msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
 
-msgid "Your game preservation library at a glance"
-msgstr "Tu biblioteca de preservación de juegos de un vistazo"
+#: templates/crud/form.html:16
+msgid "Fields marked"
+msgstr "Los campos marcados con"
 
-msgid "Your library is empty"
-msgstr "Tu biblioteca está vacía"
-
-msgid "Your profile"
-msgstr "Tu perfil"
-
-msgid "across destination folders"
-msgstr "entre carpetas de destino"
-
-msgid "and"
-msgstr "y"
-
-msgid "application setting"
-msgstr "configuración de la aplicación"
-
+#: templates/crud/form.html:16
 msgid "are required"
 msgstr "obligatorio"
 
-msgid "background job"
-msgstr "job de fondo"
+#: templates/crud/list.html:16
+msgid "Search…"
+msgstr "Buscar…"
 
-msgid "download client"
-msgstr "Descargar Cliente"
+#: templates/crud/list.html:16 templates/games/detail.html:15
+#: templates/games/platform_games.html:118
+msgid "Search"
+msgstr "Buscar"
 
-msgid "download queue item"
-msgstr "elemento de la cola de descargas"
+#: templates/crud/list.html:17 templates/games/platform_games.html:85
+#: templates/games/platform_index.html:13 templates/platforms/catalog.html:35
+msgid "Clear search"
+msgstr "Borrar búsqueda"
 
-msgid "downloading"
-msgstr "descargando"
+#: templates/crud/list.html:19
+#, python-format
+msgid "%(counter)s result"
+msgid_plural "%(counter)s results"
+msgstr[0] "%(counter)s resultado"
+msgstr[1] "%(counter)s resultados"
 
-msgid "environment variables."
-msgstr "Variables de ambiente."
+#: templates/crud/list.html:29 templates/downloads/queue.html:55
+#: templates/games/detail.html:114 templates/games/releases.html:58
+#: templates/includes/release_search_modal.html:32
+msgid "Actions"
+msgstr "Acciones"
 
-msgid "files ·"
-msgstr "archivos"
+#: templates/crud/list.html:47 templates/games/detail.html:58
+#: templates/platforms/detail.html:8 templates/platforms/detail.html:83
+#: templates/platforms/list.html:50
+msgid "Edit"
+msgstr "Editar"
 
-msgid "from Platforms to load the catalogue for {{ object.name }}."
-msgstr "desde las plataformas para cargar el catálogo de {{ object.name }}."
+#: templates/crud/list.html:74
+#, python-format
+msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s entries"
+msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s entradas"
 
-msgid "game file"
-msgstr "archivo de juego"
+#: templates/crud/list.html:77 templates/crud/list.html:79
+#: templates/dashboard.html:61 templates/dashboard.html:63
+#: templates/downloads/queue.html:110 templates/games/platform_games.html:216
+#: templates/games/platform_games.html:218
+#: templates/games/platform_index.html:56
+#: templates/games/platform_index.html:58 templates/notifications/list.html:37
+#: templates/platforms/catalog.html:78 templates/platforms/catalog.html:79
+#: templates/platforms/list.html:66 templates/platforms/list.html:67
+msgid "Previous"
+msgstr "Anterior"
 
-msgid "game{{ platform.game_count|pluralize }}"
-msgstr "partido{{ platform.game_count|pluralize }}"
+#: templates/crud/list.html:82 templates/crud/list.html:84
+#: templates/dashboard.html:67 templates/dashboard.html:69
+#: templates/downloads/queue.html:111 templates/games/platform_games.html:221
+#: templates/games/platform_games.html:223
+#: templates/games/platform_index.html:61
+#: templates/games/platform_index.html:63 templates/notifications/list.html:39
+#: templates/platforms/catalog.html:81 templates/platforms/catalog.html:82
+#: templates/platforms/list.html:69 templates/platforms/list.html:70
+msgid "Next"
+msgstr "Siguiente"
 
-msgid "header. The API requires a key (or a staff session) for every request."
-msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+#: templates/dashboard.html:15
+#, python-format
+msgid "%(monitored_count)s monitored"
+msgstr "%(monitored_count)s monitorizado"
 
-msgid "history event"
-msgstr "evento histórico"
+#: templates/dashboard.html:20
+#, python-format
+msgid "%(counter)s ROM file"
+msgid_plural "%(counter)s ROM files"
+msgstr[0] "%(counter)s archivo ROM"
+msgstr[1] "%(counter)s archivos ROM"
 
-msgid "library scan"
-msgstr "escaneo de la biblioteca"
-
-msgid "managed"
-msgstr "administrado"
-
-msgid "managed systems"
-msgstr "sistemas gestionados"
-
-msgid "missing"
-msgstr "faltante"
-
-msgid "monitored"
-msgstr "monitorizado"
-
+#: templates/dashboard.html:25
 msgid "monitored games missing from disk"
 msgstr "juegos monitorizados que faltan en el disco"
 
+#: templates/dashboard.html:30
+msgid "managed systems"
+msgstr "sistemas gestionados"
+
+#: templates/dashboard.html:35
+msgid "across destination folders"
+msgstr "entre carpetas de destino"
+
+#: templates/dashboard.html:42
+msgid "Recently added games"
+msgstr "Juegos añadidos recientemente"
+
+#: templates/dashboard.html:43
+msgid "Browse platforms"
+msgstr "Explorar plataformas"
+
+#: templates/dashboard.html:65
+#, python-format
+msgid "Page %(page)s of %(total)s"
+msgstr "Página %(page)s de %(total)s"
+
+#: templates/dashboard.html:76
+msgid "Your library is empty"
+msgstr "Tu biblioteca está vacía"
+
+#: templates/dashboard.html:77
+msgid "Enable a platform and update its DAT catalogue to populate the game list."
+msgstr "Habilita una plataforma y actualiza su catálogo DAT para rellenar la lista de juegos."
+
+#: templates/dashboard.html:85
+msgid "Library status"
+msgstr "Estado de la biblioteca"
+
+#: templates/dashboard.html:86 templates/platforms/detail.html:25
+#, python-format
+msgid "%(counter)s game"
+msgid_plural "%(counter)s games"
+msgstr[0] "%(counter)s juego"
+msgstr[1] "%(counter)s juegos"
+
+#: templates/dashboard.html:103
+msgid "Recent activity"
+msgstr "Actividad reciente"
+
+#: templates/dashboard.html:104
+msgid "Full history"
+msgstr "Historial completo"
+
+#: templates/dashboard.html:110
+#, python-format
+msgid "%(when)s ·"
+msgstr "%(when)s ·"
+
+#: templates/dashboard.html:118
+msgid "No activity yet"
+msgstr "Aún no hay actividad"
+
+#: templates/dashboard.html:119
+msgid "Library scans, imports and configuration changes will show up here."
+msgstr "Aquí aparecerán los escaneos de la biblioteca, las importaciones y los cambios de configuración."
+
+#: templates/dashboard.html:127
+msgid "Destination folders"
+msgstr "Carpetas de destino"
+
+#: templates/dashboard.html:128
+msgid "Configure"
+msgstr "Configurar"
+
+#: templates/dashboard.html:145
+msgid "No destination yet"
+msgstr "Aún no hay destino"
+
+#: templates/dashboard.html:146
+msgid "Enable a platform and set a destination folder in Settings."
+msgstr "Habilita una plataforma y establece una carpeta de destino en Ajustes."
+
+#: templates/dashboard.html:147 templates/games/detail.html:145
+msgid "Open settings"
+msgstr "Abrir ajustes"
+
+#: templates/dashboard.html:154
+msgid "Last scan"
+msgstr "Último escaneo"
+
+#: templates/dashboard.html:165
+msgid "Found"
+msgstr "Encontrado"
+
+#: templates/dashboard.html:165
+msgid "files ·"
+msgstr "archivos"
+
+#: templates/dashboard.html:166
 msgid "new"
 msgstr "nuevos"
 
-msgid "no importable ROM files found"
-msgstr "no se encontraron archivos ROM importables"
+#: templates/dashboard.html:171
+msgid "No scans have run yet. Configure a root folder and run"
+msgstr "Todavía no se ha ejecutado ningún escaneo. Configura una carpeta raíz y ejecuta"
 
-msgid "no importable ROM files were found"
-msgstr "no se encontraron archivos ROM importables"
-
-msgid "of"
-msgstr "de"
-
-msgid "optional"
-msgstr "opcional"
-
-msgid "owned"
-msgstr "en biblioteca"
-
-msgid "qBittorrent did not return the torrent files in time."
-msgstr "qBittorrent no devolvió la lista de archivos del torrent a tiempo."
-
-msgid "qBittorrent returned HTTP {{ code }}."
-msgstr "qBittorrent devolvió HTTP {{ code }}."
-
-msgid "qBittorrent state: {{ state }}"
-msgstr "Estado de qBittorrent: {{ state }}"
-
-msgid "qBittorrent unavailable: {{ exc }}"
-msgstr "qBittorrent no disponible: {{ exc }}"
-
-msgid "qBittorrent used by Preservarr"
-msgstr "qBittorrent utilizado por Preservarr"
-
-msgid "root folder"
-msgstr "carpeta raíz"
-
-msgid "selected"
-msgstr "seleccionados"
-
-msgid "values belong to the developer account registered for Preservarr and do not appear on the normal member page. Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the"
-msgstr "Los valores pertenecen a la cuenta de desarrollador registrada para Preservarr y no aparecen en la página normal de los miembros. Los usuarios autoalojados normalmente no necesitan rellenarlos: la compilación de Preservarr puede proporcionarlos a través de la"
-
-msgid "{{ available_count }} available · {{ total_count }} supported by RomM"
-msgstr "{{ available_count }} disponible · {{ total_count }} compatible con RomM"
-
-msgid "{{ client_count }} enabled"
-msgstr "{{ client_count }} activado"
-
-msgid "{{ counts.missing }} missing · {{ counts.downloading }} downloading"
-msgstr "{{ counts.missing }} faltantes · {{ counts.downloading }} descargando"
-
-msgid "{{ counts.owned }} of {{ counts.total }} owned"
-msgstr "{{ counts.owned }} de {{ counts.total }} en biblioteca"
-
-msgid "{{ file_count }} ROM file{{ file_count|pluralize }}"
-msgstr "{{ file_count }} Archivo ROM{{ file_count|pluralize }}"
-
-msgid "{{ file_count }} file{{ file_count|pluralize }}"
-msgstr "{{ file_count }} archivo{{ file_count|pluralize }}"
-
-msgid "{{ files|length }} file{{ files|length|pluralize }}"
-msgstr "{{ files|length }} archivo{{ files|length|pluralize }}"
-
-msgid "{{ game.file_count }} file{{ game.file_count|pluralize }}"
-msgstr "{{ game.file_count }} archivo{{ game.file_count|pluralize }}"
-
-msgid "{{ game_count }} game{{ game_count|pluralize }}"
-msgstr "{{ game_count }} partido{{ game_count|pluralize }}"
-
-msgid "{{ indexer_count }} enabled"
-msgstr "{{ indexer_count }} activado"
-
-msgid "{{ monitored_count }} monitored"
-msgstr "{{ monitored_count }} monitorizado"
-
-msgid "{{ notification.created_at|date:\"Y-m-d H:i\" }} · {{ notification.created_at|timesince }} ago"
-msgstr "{{ notification.created_at|date:\"Y-m-d H:i\" }} · hace {{ notification.created_at|timesince }}"
-
-msgid "{{ notification.created_at|timesince }} ago"
-msgstr "Hace {{ notification.created_at|timesince }}"
-
-msgid "{{ object.get_import_format_display }} · level {{ object.compression_level }}"
-msgstr "{{ object.get_import_format_display }} · nivel {{ object.compression_level }}"
-
-msgid "{{ paginator.count }} item{{ paginator.count|pluralize }}"
-msgstr "{{ paginator.count }} artículo{{ paginator.count|pluralize }}"
-
-msgid "{{ paginator.count }} managed platform{{ paginator.count|pluralize }}"
-msgstr "{{ paginator.count }} Plataforma gestionada{{ paginator.count|pluralize }}"
-
-msgid "{{ paginator.count }} platform{{ paginator.count|pluralize }}"
-msgstr "{{ paginator.count }} Plataforma{{ paginator.count|pluralize }}"
-
-msgid "{{ paginator.count }} result{{ paginator.count|pluralize }}"
-msgstr "{{ paginator.count }} resultado{{ paginator.count|pluralize }}"
-
-msgid "{{ platform.name }} · files are renamed from their catalogue game title and keep their folder and extension."
-msgstr "{{ platform.name }} · Los archivos se renombran a partir del título del juego en el catálogo y conservan su carpeta y su extensión."
-
-msgid "{{ platform.owned_count }} of {{ platform.game_count }} owned"
-msgstr "{{ platform.owned_count }} de {{ platform.game_count }} en biblioteca"
-
-msgid "{{ queue_count }} item{{ queue_count|pluralize }}"
-msgstr "{{ queue_count }} artículo{{ queue_count|pluralize }}"
-
-msgid "{{ root.free_space|human_bytes }} free"
-msgstr "{{ root.free_space|human_bytes }} gratis"
-
-msgid "{{ unread_count }} unread"
-msgstr "{{ unread_count }} sin leer"
-
-msgid "{{ v1 }} stopped: {{ v2 }}"
-msgstr "{{ v1 }} detenido: {{ v2 }}"
-
-msgid "{{ value }} downloaded"
-msgstr "{{ value }} descargadas"
-
-msgid "{{ value }} failed"
-msgstr "{{ value }} fallidas"
-
-msgid "{{ value }} files indexed"
-msgstr "{{ value }} archivos indexados"
-
-msgid "{{ value }} new"
-msgstr "{{ value }} nuevos"
-
-msgid "{{ value }} removed"
-msgstr "{{ value }} eliminados"
-
-msgid "{{ value }} waiting for metadata"
-msgstr "{{ value }} esperando metadatos"
-
+#: templates/downloadclients/form.html:7
 msgid "Path mapping:"
 msgstr "Mapeo de rutas:"
 
-msgid "if qBittorrent saves to"
-msgstr "si qBittorrent guarda en"
+#: templates/downloadclients/form.html:8
+msgid "If qBittorrent saves to /downloads but Preservarr sees that folder as /data/downloads, set both paths above."
+msgstr "Si qBittorrent guarda en /downloads pero Preservarr ve esa carpeta como /data/downloads, configura ambas rutas arriba."
 
-msgid "but Preservarr sees that folder as"
-msgstr "pero Preservarr ve esa carpeta como"
+#: templates/downloadclients/form.html:9
+msgid "Leave both empty when they are already the same path."
+msgstr "Déjalas vacías si ya es la misma ruta."
 
-msgid ", set both paths above. Leave both empty when they are already the same path."
-msgstr ", configura ambas rutas arriba. Déjalas vacías si ya es la misma ruta."
+#: templates/downloadclients/form.html:12
+msgid "Test connection"
+msgstr "Probar conexión"
 
+#: templates/downloadclients/form.html:14
+msgid "Saves the settings and asks qBittorrent for its version."
+msgstr "Guarda la configuración y le pregunta a qBittorrent cuál es su versión."
+
+#: templates/downloads/queue.html:7
+msgid "Retry failed"
+msgstr "Reintentar fallidos"
+
+#: templates/downloads/queue.html:12
+msgid "Refresh queue"
+msgstr "Actualizar cola"
+
+#: templates/downloads/queue.html:25
+msgid "Search queue…"
+msgstr "Buscar en la cola…"
+
+#: templates/downloads/queue.html:25
+msgid "Search queue"
+msgstr "Búsqueda por Cola"
+
+#: templates/downloads/queue.html:26
+msgid "Filter by status"
+msgstr "Filtrar por estado"
+
+#: templates/downloads/queue.html:27
+msgid "All statuses"
+msgstr "Todos los estados"
+
+#: templates/downloads/queue.html:32
+msgid "Filter"
+msgstr "Filtrar"
+
+#: templates/downloads/queue.html:33
 msgid "Clear filters"
 msgstr "Borrar filtros"
 
+#: templates/downloads/queue.html:35
+#, python-format
+msgid "%(counter)s item"
+msgid_plural "%(counter)s items"
+msgstr[0] "%(counter)s elemento"
+msgstr[1] "%(counter)s elementos"
+
+#: templates/downloads/queue.html:39
+msgid "selected"
+msgstr "seleccionados"
+
+#: templates/downloads/queue.html:40
+msgid "Delete selected"
+msgstr "Eliminar seleccionados"
+
+#: templates/downloads/queue.html:47
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+#: templates/downloads/queue.html:48 templates/games/releases.html:54
+#: templates/includes/release_search_modal.html:28
+msgid "Release"
+msgstr "Lanzamiento"
+
+#: templates/downloads/queue.html:49
+msgid "Client"
+msgstr "Cliente"
+
+#: templates/downloads/queue.html:50 templates/games/platform_games.html:115
+#: templates/games/platform_games.html:276 templates/platforms/detail.html:38
+#: templates/platforms/detail.html:94
+msgid "Status"
+msgstr "Estado"
+
+#: templates/downloads/queue.html:51
+msgid "Progress"
+msgstr "Progreso"
+
+#: templates/downloads/queue.html:52 templates/games/detail.html:114
+#: templates/games/releases.html:56
+#: templates/includes/release_search_modal.html:30
+msgid "Size"
+msgstr "Tamaño"
+
+#: templates/downloads/queue.html:85 templates/downloads/queue.html:184
+msgid "Retry"
+msgstr "Reintentar"
+
+#: templates/downloads/queue.html:108
+#, python-format
+msgid "Page %(page)s of %(total)s · %(counter)s item"
+msgid_plural "Page %(page)s of %(total)s · %(counter)s items"
+msgstr[0] "Página %(page)s de %(total)s · %(counter)s elemento"
+msgstr[1] "Página %(page)s de %(total)s · %(counter)s elementos"
+
+#: templates/downloads/queue.html:124
+msgid "Delete queue item"
+msgstr "Eliminar elemento de la cola"
+
+#: templates/downloads/queue.html:125
+msgid "Remove this item from the queue?"
+msgstr "¿Eliminar este elemento de la cola?"
+
+#: templates/downloads/queue.html:128 templates/downloads/queue.html:154
+#: templates/downloads/queue.html:178 templates/games/detail.html:179
+#: templates/games/detail.html:202 templates/games/platform_games.html:264
+#: templates/includes/release_search_modal.html:10
+msgid "Close"
+msgstr "Cerrar"
+
+#: templates/downloads/queue.html:131
+msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."
+msgstr "Si este elemento está vinculado a un torrent de qBittorrent, también se eliminarán el torrent y sus archivos descargados."
+
+#: templates/downloads/queue.html:150
+msgid "Delete selected queue items"
+msgstr "Eliminar elementos seleccionados de la cola"
+
+#: templates/downloads/queue.html:151
+msgid "Remove the selected items from the queue?"
+msgstr "¿Eliminar los elementos seleccionados de la cola?"
+
+#: templates/downloads/queue.html:157
+msgid "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted."
+msgstr "Si estos elementos están vinculados a torrents de qBittorrent, también se eliminarán los torrents y sus archivos descargados."
+
+#: templates/downloads/queue.html:175
+msgid "Retry failed downloads?"
+msgstr "¿Reintentar descargas fallidas?"
+
+#: templates/downloads/queue.html:176
+#, python-format
+msgid "Queue %(counter)s failed download again?"
+msgid_plural "Queue %(counter)s failed downloads again?"
+msgstr[0] "¿Volver a encolar %(counter)s descarga fallida?"
+msgstr[1] "¿Volver a encolar %(counter)s descargas fallidas?"
+
+#: templates/downloads/queue.html:181
+msgid "They will be queued again and retried automatically."
+msgstr "Se volverán a encolar y se reintentarán automáticamente."
+
+#: templates/games/detail.html:13
+msgid "Search actions"
+msgstr "Acciones de búsqueda"
+
+#: templates/games/detail.html:14
+msgid "This game already has files in the library"
+msgstr "Este juego ya tiene archivos en la biblioteca"
+
+#: templates/games/detail.html:23
+msgid "Search indexers and download the best match"
+msgstr "Busca en los indexadores y descarga la mejor coincidencia"
+
+#: templates/games/detail.html:34
+#: templates/includes/release_search_modal.html:7
+msgid "Interactive search"
+msgstr "Búsqueda interactiva"
+
+#: templates/games/detail.html:35
+msgid "Choose a release manually"
+msgstr "Elige una descarga manualmente"
+
+#: templates/games/detail.html:40
+msgid "Cover actions"
+msgstr "Acciones de carátula"
+
+#: templates/games/detail.html:48
+msgid "Update cover"
+msgstr "Actualizar carátula"
+
+#: templates/games/detail.html:49
+msgid "Fill in a missing or broken cover"
+msgstr "Rellena una carátula ausente o rota"
+
+#: templates/games/detail.html:52
+msgid "Force cover"
+msgstr "Forzar carátula"
+
+#: templates/games/detail.html:53
+msgid "Ignore the current cover and search again"
+msgstr "Ignora la carátula actual y busca de nuevo"
+
+#: templates/games/detail.html:59
+msgid "Delete game"
+msgstr "Eliminar juego"
+
+#: templates/games/detail.html:80 templates/platforms/detail.html:23
+msgid "Unmonitored"
+msgstr "Sin monitorizar"
+
+#: templates/games/detail.html:82 templates/games/platform_games.html:193
+#: templates/platforms/detail.html:26
+#, python-format
+msgid "%(counter)s file"
+msgid_plural "%(counter)s files"
+msgstr[0] "%(counter)s archivo"
+msgstr[1] "%(counter)s archivos"
+
+#: templates/games/detail.html:89
+msgid "Overview"
+msgstr "Resumen"
+
+#: templates/games/detail.html:92
+msgid "Platform"
+msgstr "Plataforma"
+
+#: templates/games/detail.html:93 templates/games/platform_games.html:113
+#: templates/platforms/detail.html:38
+msgid "Region"
+msgstr "Región"
+
+#: templates/games/detail.html:94 templates/platforms/detail.html:68
+msgid "Release year"
+msgstr "Año de lanzamiento"
+
+#: templates/games/detail.html:95
+msgid "Developer"
+msgstr "Desarrollador"
+
+#: templates/games/detail.html:96
+msgid "Publisher"
+msgstr "Editor"
+
+#: templates/games/detail.html:97
+msgid "Genre"
+msgstr "Género"
+
+#: templates/games/detail.html:100
+msgid "Description"
+msgstr "Descripción"
+
+#: templates/games/detail.html:101
+msgid "No description has been added yet."
+msgstr "No se ha agregado ninguna descripción."
+
+#: templates/games/detail.html:108
+msgid "ROM files"
+msgstr "Archivos ROM"
+
+#: templates/games/detail.html:109
+msgid "All files"
+msgstr "Todos los archivos"
+
+#: templates/games/detail.html:114
+msgid "File"
+msgstr "Archivo"
+
+#: templates/games/detail.html:114
+msgid "Root"
+msgstr "Raíz"
+
+#: templates/games/detail.html:114
+msgid "Validation"
+msgstr "Validación"
+
+#: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
 
+#: templates/games/detail.html:121
+#, python-format
+msgid "Inside: %(file.archive_member)s"
+msgstr "Interior: %(file.archive_member)s"
+
+#: templates/games/detail.html:131
+msgid "Delete file"
+msgstr "Eliminar archivo"
+
+#: templates/games/detail.html:143
+msgid "No ROM files linked"
+msgstr "No hay archivos ROM vinculados"
+
+#: templates/games/detail.html:144
+msgid "Set a destination folder and scan the library to match ROM files to this game."
+msgstr "Establece una carpeta de destino y escanea la biblioteca para encontrar los archivos ROM que coincidan con este juego."
+
+#: templates/games/detail.html:152
+#, python-format
+msgid "More on %(object.platform.name)s"
+msgstr "Más información sobre %(object.platform.name)s"
+
+#: templates/games/detail.html:164
+msgid "No other games tracked for this platform."
+msgstr "No se ha hecho seguimiento de ningún otro juego para esta plataforma."
+
+#: templates/games/detail.html:175
+msgid "Delete file from disk?"
+msgstr "¿Eliminar archivo del disco?"
+
+#: templates/games/detail.html:176
+msgid "Remove this file from disk?"
+msgstr "¿Eliminar este archivo del disco?"
+
+#: templates/games/detail.html:182
+msgid "This permanently deletes the ROM file from the library folder."
+msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
+
+#: templates/games/detail.html:199
+#, python-format
+msgid "Edit %(title)s"
+msgstr "Editar %(title)s"
+
+#: templates/games/detail.html:200
+msgid "Update the game details. The platform cannot be changed."
+msgstr "Actualiza los datos del juego. La plataforma no se puede cambiar."
+
+#: templates/games/platform_games.html:6
+msgid "Preview how the ROM files on disk will be renamed from their game titles"
+msgstr "Previsualiza cómo se cambiará el nombre de los archivos ROM del disco a partir de los títulos de los juegos"
+
+#: templates/games/platform_games.html:10
+#: templates/games/platform_games.html:28
+#: templates/games/platform_games.html:40
+msgid "This runs in the background; you will be notified when it finishes."
+msgstr "Esto se ejecuta en segundo plano; se te notificará cuando termine."
+
+#: templates/games/platform_games.html:16
+msgid "Scan the platform folder: add new ROMs and remove files that disappeared"
+msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido"
+
+#: templates/games/platform_games.html:23
+msgid "Search all monitored missing games and queue the best release automatically"
+msgstr "Buscar todos los juegos monitorizados que faltan y encolar automáticamente la mejor descarga"
+
+#: templates/games/platform_games.html:34
+msgid "Update missing and broken covers for every game on this platform"
+msgstr "Actualiza las portadas que faltan o están dañadas de todos los juegos de esta plataforma"
+
+#: templates/games/platform_games.html:46
+msgid "Download description, developer, publisher, genre and year for every game on this platform"
+msgstr "Descarga la descripción, el desarrollador, el editor, el género y el año de cada juego de esta plataforma"
+
+#: templates/games/platform_games.html:57
+msgid "of"
+msgstr "de"
+
+#: templates/games/platform_games.html:57
+#: templates/games/platform_index.html:41
+msgid "owned"
+msgstr "en biblioteca"
+
+#: templates/games/platform_games.html:58
 msgid "missing ·"
 msgstr "faltantes ·"
 
+#: templates/games/platform_games.html:58
+#: templates/games/platform_index.html:44
+msgid "downloading"
+msgstr "descargando"
+
+#: templates/games/platform_games.html:67 templates/platforms/catalog.html:24
+msgid "All"
+msgstr "Todos"
+
+#: templates/games/platform_games.html:84
+msgid "Search this platform…"
+msgstr "Buscar en esta plataforma…"
+
+#: templates/games/platform_games.html:84
+msgid "Search games on this platform"
+msgstr "Buscar juegos en esta plataforma"
+
+#: templates/games/platform_games.html:87
+msgid "Game view"
+msgstr "Vista del juego"
+
+#: templates/games/platform_games.html:88
+msgid "Posters"
+msgstr "Pósteres"
+
+#: templates/games/platform_games.html:89
+msgid "Table"
+msgstr "Tabla"
+
+#: templates/games/platform_games.html:96
+msgid "Jump to a starting letter"
+msgstr "Ir a una letra inicial"
+
+#: templates/games/platform_games.html:97
+#: templates/games/platform_games.html:208
+msgid "Jump to"
+msgstr "Ir a"
+
+#: templates/games/platform_games.html:112 templates/platforms/detail.html:38
+msgid "Game"
+msgstr "Juego"
+
+#: templates/games/platform_games.html:114 templates/platforms/detail.html:38
+msgid "Year"
+msgstr "Año"
+
+#: templates/games/platform_games.html:116
+msgid "Verified"
+msgstr "Verificado"
+
+#: templates/games/platform_games.html:150
 msgid "Automatic search (already in library or downloading)"
 msgstr "Búsqueda automática (ya está en la biblioteca o descargándose)"
 
+#: templates/games/platform_games.html:151
 msgid "Interactive search (already in library or downloading)"
 msgstr "Búsqueda interactiva (ya está en la biblioteca o descargándose)"
 
-msgid "Games starting with {{ item.label }}"
-msgstr "Juegos que empiezan por {{ item.label }}"
+#: templates/games/platform_games.html:156
+msgid "Automatic search and download the best match"
+msgstr "Búsqueda automática y descarga de la mejor coincidencia"
 
-msgid "Select {{ title }}"
-msgstr "Seleccionar {{ title }}"
+#: templates/games/platform_games.html:165
+msgid "Interactive search: choose a release manually"
+msgstr "Búsqueda interactiva: elegir una descarga manualmente"
 
+#: templates/games/platform_games.html:187
+msgid "In library"
+msgstr "En la biblioteca"
+
+#: templates/games/platform_games.html:201
+msgid "Pagination"
+msgstr "Paginación"
+
+#: templates/games/platform_games.html:203
+#, python-format
+msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s games"
+msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s juegos"
+
+#: templates/games/platform_games.html:210
+#, python-format
+msgid "of %(total)s"
+msgstr "de %(total)s"
+
+#: templates/games/platform_games.html:211
+msgid "Go"
+msgstr "Ir"
+
+#: templates/games/platform_games.html:234
+msgid "No owned games yet"
+msgstr "Aún no hay juegos en la biblioteca"
+
+#: templates/games/platform_games.html:235
+#, python-format
+msgid "Nothing from %(platform.name)s is in the library. Update the DAT catalogue or run a library scan."
+msgstr "No hay nada de %(platform.name)s en la biblioteca. Actualiza el catálogo DAT o ejecuta un escaneo."
+
+#: templates/games/platform_games.html:237
+msgid "Nothing missing"
+msgstr "No falta nada"
+
+#: templates/games/platform_games.html:238
+#, python-format
+msgid "Every game tracked for %(platform.name)s is either owned or downloading."
+msgstr "Todos los juegos de %(platform.name)s están en la biblioteca o descargándose."
+
+#: templates/games/platform_games.html:240
+msgid "Nothing downloading"
+msgstr "No se está descargando nada"
+
+#: templates/games/platform_games.html:241
+#, python-format
+msgid "There are no active downloads for %(platform.name)s."
+msgstr "No hay descargas activas para %(platform.name)s."
+
+#: templates/games/platform_games.html:243
+msgid "No unverified games"
+msgstr "No hay juegos sin verificar"
+
+#: templates/games/platform_games.html:244
+#, python-format
+msgid "No games on %(platform.name)s have files with a failed or unverified CRC."
+msgstr "Ningún juego de %(platform.name)s tiene archivos con CRC fallido o sin verificar."
+
+#: templates/games/platform_games.html:246
+msgid "No matches"
+msgstr "Sin coincidencias"
+
+#: templates/games/platform_games.html:247
+#, python-format
+msgid "No games on %(platform.name)s match “%(search_query)s”."
+msgstr "No hay juegos en %(platform.name)s que coincidan con «%(search_query)s»."
+
+#: templates/games/platform_games.html:249 templates/platforms/detail.html:55
+msgid "No games yet"
+msgstr "Aún no hay juegos"
+
+#: templates/games/platform_games.html:250
+#, python-format
+msgid "Update the DAT catalogue for %(platform.name)s to populate its games."
+msgstr "Actualiza el catálogo DAT de %(platform.name)s para rellenar sus juegos."
+
+#: templates/games/platform_games.html:261
+msgid "Preview renaming"
+msgstr "Previsualizar renombrado"
+
+#: templates/games/platform_games.html:262
+#, python-format
+msgid "%(platform.name)s · files are renamed from their catalogue game title and keep their folder and extension."
+msgstr "%(platform.name)s · Los archivos se renombran a partir del título del juego en el catálogo y conservan su carpeta y su extensión."
+
+#: templates/games/platform_games.html:267
+msgid "Building the rename preview…"
+msgstr "Creando la vista previa del cambio de nombre..."
+
+#: templates/games/platform_games.html:274
+msgid "Current file"
+msgstr "Fichero actual"
+
+#: templates/games/platform_games.html:275
+msgid "New file"
+msgstr "Nuevo archivo"
+
+#: templates/games/platform_games.html:283
+msgid "Nothing to rename"
+msgstr "No hay nada que renombrar"
+
+#: templates/games/platform_games.html:284
+#, python-format
+msgid "No ROM files are linked to games on %(platform.name)s yet. Run a library scan first."
+msgstr "Todavía no hay archivos ROM vinculados a juegos en %(platform.name)s. Primero, ejecuta un análisis de la biblioteca."
+
+#: templates/games/platform_games.html:290
+msgid "Do it"
+msgstr "Hazlo"
+
+#: templates/games/platform_index.html:6
+msgid "Manage platforms"
+msgstr "Gestionar plataformas"
+
+#: templates/games/platform_index.html:12
+msgid "Search platforms…"
+msgstr "Buscar plataformas…"
+
+#: templates/games/platform_index.html:12
+msgid "Search platforms"
+msgstr "Buscar plataformas"
+
+#: templates/games/platform_index.html:15
+#, python-format
+msgid "%(counter)s platform"
+msgid_plural "%(counter)s platforms"
+msgstr[0] "%(counter)s plataforma"
+msgstr[1] "%(counter)s plataformas"
+
+#: templates/games/platform_index.html:42
+#, python-format
+msgid "<strong data-platform-count=\"game\">%(counter)s</strong> game"
+msgid_plural "<strong data-platform-count=\"game\">%(counter)s</strong> games"
+msgstr[0] "<strong data-platform-count=\"game\">%(counter)s</strong> juego"
+msgstr[1] "<strong data-platform-count=\"game\">%(counter)s</strong> juegos"
+
+#: templates/games/platform_index.html:43
+msgid "missing"
+msgstr "faltante"
+
+#: templates/games/platform_index.html:53 templates/platforms/catalog.html:75
+#: templates/platforms/list.html:63
+#, python-format
+msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s platforms"
+msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s plataformas"
+
+#: templates/games/releases.html:6
+msgid "Back to game"
+msgstr "Volver al juego"
+
+#: templates/games/releases.html:24
+msgid "Searching enabled indexers. Results appear as each indexer answers."
+msgstr "Buscando en los indexadores activos. Los resultados aparecen según responde cada uno."
+
+#: templates/games/releases.html:29
+#: templates/includes/release_search_modal.html:21
+msgid "Starting search…"
+msgstr "Iniciando búsqueda…"
+
+#: templates/games/releases.html:35
+msgid "Pending"
+msgstr "Pendiente"
+
+#: templates/games/releases.html:44
+msgid "Existing download"
+msgstr "Descarga existente"
+
+#: templates/games/releases.html:55
+#: templates/includes/release_search_modal.html:29
+msgid "Indexer"
+msgstr "Indexador"
+
+#: templates/games/releases.html:57
+#: templates/includes/release_search_modal.html:31
+msgid "Type"
+msgstr "Tipo"
+
+#: templates/games/releases.html:66
+#: templates/includes/release_search_modal.html:40
+msgid "No releases found"
+msgstr "No se encontraron descargas"
+
+#: templates/games/releases.html:67
+#: templates/includes/release_search_modal.html:41
+msgid "Enable Internet Archive, MiNERVA or Prowlarr in Indexers, or try again later."
+msgstr "Activa Internet Archive, MiNERVA o Prowlarr en Indexadores, o inténtalo más tarde."
+
+#: templates/games/releases.html:70
+#: templates/includes/release_search_modal.html:44
+msgid "Indexer messages"
+msgstr "Mensajes de los indexadores"
+
+#: templates/includes/active_jobs.html:3
+msgid "Active tasks"
+msgstr "Tareas activas"
+
+#: templates/includes/notifications.html:4
+#: templates/includes/notifications.html:11
+msgid "Notifications"
+msgstr "Notificaciones"
+
+#: templates/includes/notifications.html:15
+#: templates/notifications/list.html:12
+msgid "Mark all read"
+msgstr "Marcar todas como leídas"
+
+#: templates/includes/notifications.html:26
+#, python-format
+msgid "%(elapsed)s ago"
+msgstr "hace %(elapsed)s"
+
+#: templates/includes/notifications.html:30
+msgid "You are all caught up."
+msgstr "Estás al día."
+
+#: templates/includes/notifications.html:33
+msgid "View all notifications"
+msgstr "Ver todas las notificaciones"
+
+#: templates/includes/region_priority.html:14
+msgid "No regions selected. Add at least one to enable 1G1R."
+msgstr "No se ha seleccionado ninguna región. Añade al menos una para activar 1G1R."
+
+#: templates/includes/region_priority.html:17
+#: templates/includes/region_priority.html:22
+msgid "Add region"
+msgstr "Añadir región"
+
+#: templates/includes/region_priority.html:24
+msgid "Drag the regions to set the priority order. The first one wins."
+msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera gana."
+
+#: templates/includes/release_search_modal.html:8
 msgid "Search enabled indexers and choose a release."
 msgstr "Busca en los indexadores activos y elige una descarga."
 
+#: templates/indexers/list.html:6
+msgid "Import from Prowlarr"
+msgstr "Importar desde Prowlarr"
+
+#: templates/indexers/prowlarr_import.html:5
+msgid "Back to indexers"
+msgstr "Volver a indexadores"
+
+#: templates/indexers/prowlarr_import.html:11
+msgid "Preservarr will read the indexers configured in Prowlarr and create or update them locally. Prowlarr must be reachable from this server."
+msgstr "Preservarr leerá los indexadores configurados en Prowlarr y los creará o actualizará localmente. Debe poder accederse a Prowlarr desde este servidor."
+
+#: templates/indexers/prowlarr_import.html:29
+msgid "Import indexers"
+msgstr "Importar indexadores"
+
+#: templates/notifications/list.html:7
+#, python-format
+msgid "%(unread_count)s unread"
+msgstr "%(unread_count)s sin leer"
+
+#: templates/notifications/list.html:26
+#, python-format
+msgid "%(when)s · %(elapsed)s ago"
+msgstr "%(when)s · hace %(elapsed)s"
+
+#: templates/notifications/list.html:30
+msgid "No notifications yet."
+msgstr "Todavía no hay notificaciones."
+
+#: templates/notifications/list.html:38
+#, python-format
+msgid "Page %(page_obj.number)s of %(paginator.num_pages)s"
+msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s"
+
+#: templates/platforms/add.html:23
+msgid "Monitor all games"
+msgstr "Monitorizar todos los juegos"
+
+#: templates/platforms/add.html:24
+msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
+msgstr "Marcar todos los juegos de esta plataforma como supervisados, incluidos los juegos añadidos posteriormente por el catálogo DAT."
+
+#: templates/platforms/add.html:29
+msgid "Search them when accepting"
+msgstr "Búscalas al aceptar"
+
+#: templates/platforms/add.html:30
+msgid "Use unowned games as search targets and keep future catalogue additions searchable."
+msgstr "Utiliza los juegos que no tengas como objetivos de búsqueda y haz que las futuras incorporaciones al catálogo se puedan buscar."
+
+#: templates/platforms/add.html:35
+msgid "Add platform"
+msgstr "Añadir plataforma"
+
+#: templates/platforms/catalog.html:9 templates/platforms/list.html:9
+msgid "Refresh DAT catalogues for managed platforms"
+msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
+
+#: templates/platforms/catalog.html:13
+msgid "Managed platforms"
+msgstr "Plataformas gestionadas"
+
+#: templates/platforms/catalog.html:19
+msgid "managed"
+msgstr "administrado"
+
+#: templates/platforms/catalog.html:20
+#, python-format
+msgid "%(available_count)s available · %(total_count)s supported by RomM"
+msgstr "%(available_count)s disponible · %(total_count)s compatible con RomM"
+
+#: templates/platforms/catalog.html:27 templates/platforms/catalog.html:49
+msgid "Managed"
+msgstr "Gestionado"
+
+#: templates/platforms/catalog.html:30 templates/platforms/catalog.html:51
+msgid "Available"
+msgstr "Disponible"
+
+#: templates/platforms/catalog.html:34
+msgid "Search all platforms…"
+msgstr "Buscar en todas las plataformas…"
+
+#: templates/platforms/catalog.html:34
+msgid "Search all platforms"
+msgstr "Buscar en todas las plataformas"
+
+#: templates/platforms/catalog.html:59
+msgid "Open"
+msgstr "Abrir"
+
+#: templates/platforms/catalog.html:63
+msgid "Remove"
+msgstr "Quitar"
+
+#: templates/platforms/catalog.html:91
+msgid "No platforms found"
+msgstr "No se encontraron plataformas"
+
+#: templates/platforms/detail.html:6
+msgid "Back to platforms"
+msgstr "Volver a plataformas"
+
+#: templates/platforms/detail.html:7
+msgid "Browse games"
+msgstr "Explorar juegos"
+
+#: templates/platforms/detail.html:12 templates/platforms/list.html:54
+msgid "Stop managing"
+msgstr "Dejar de gestionar"
+
+#: templates/platforms/detail.html:23
+msgid "Monitored"
+msgstr "Monitorizado"
+
+#: templates/platforms/detail.html:24 templates/platforms/detail.html:72
+msgid "BIOS required"
+msgstr "BIOS necesaria"
+
+#: templates/platforms/detail.html:34
+msgid "Browse all"
+msgstr "Explorar todo"
+
+#: templates/platforms/detail.html:56
+msgid "Run"
+msgstr "Corrida"
+
+#: templates/platforms/detail.html:56
+msgid "Update DATs"
+msgstr "Actualizar los DAT"
+
+#: templates/platforms/detail.html:56
+#, python-format
+msgid "from Platforms to load the catalogue for %(object.name)s."
+msgstr "desde las plataformas para cargar el catálogo de %(object.name)s."
+
+#: templates/platforms/detail.html:57
+msgid "Go to platforms"
+msgstr "Ir a las plataformas"
+
+#: templates/platforms/detail.html:63
+msgid "Details"
+msgstr "Detalles"
+
+#: templates/platforms/detail.html:66
+msgid "Manufacturer"
+msgstr "Fabricante"
+
+#: templates/platforms/detail.html:67
+msgid "Generation"
+msgstr "Generación"
+
+#: templates/platforms/detail.html:69
+msgid "Folder"
+msgstr "Carpeta"
+
+#: templates/platforms/detail.html:70
+msgid "Supported extensions"
+msgstr "Extensiones compatibles"
+
+#: templates/platforms/detail.html:71
+msgid "Import format"
+msgstr "Formato de importación"
+
+#: templates/platforms/detail.html:71
+#, python-format
+msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
+msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
+
+#: templates/platforms/detail.html:83
 msgid "Destination"
 msgstr "Destino"
 
+#: templates/platforms/detail.html:86
+msgid "Subfolder"
+msgstr "Directorio"
+
+#: templates/platforms/detail.html:90
+msgid "Full path"
+msgstr "Ruta"
+
+#: templates/platforms/detail.html:98
+#, python-format
+msgid "%(free)s free"
+msgstr "%(free)s libres"
+
+#: templates/platforms/detail.html:100
+msgid "Not created"
+msgstr "El usuario no se ha creado"
+
+#: templates/platforms/detail.html:108
+msgid "Metadata"
+msgstr "Metadatos"
+
+#: templates/platforms/detail.html:111
+msgid "Added"
+msgstr "Agregado"
+
+#: templates/platforms/detail.html:112
+msgid "Sort order"
+msgstr "Orden de clasificación"
+
+#: templates/platforms/form.html:7
+msgid "Platform 1G1R region priority"
+msgstr "Prioridad regional de la plataforma 1G1R"
+
+#: templates/platforms/form.html:9
+msgid "This override is used only when"
+msgstr "Esta anulación solo se utiliza cuando"
+
+#: templates/platforms/form.html:9
+msgid "Use global 1G1R regions"
+msgstr "Usar regiones globales 1G1R"
+
+#: templates/platforms/list.html:23
+msgid "Search managed platforms…"
+msgstr "Buscar plataformas gestionadas…"
+
+#: templates/platforms/list.html:23
+msgid "Search managed platforms"
+msgstr "Buscar plataformas gestionadas"
+
+#: templates/platforms/list.html:26
+#, python-format
+msgid "%(counter)s managed platform"
+msgid_plural "%(counter)s managed platforms"
+msgstr[0] "%(counter)s plataforma gestionada"
+msgstr[1] "%(counter)s plataformas gestionadas"
+
+#: templates/platforms/list.html:41
+msgid "game"
+msgid_plural "games"
+msgstr[0] "Juego DAT"
+msgstr[1] "Juego DAT"
+
+#: templates/platforms/list.html:80
+msgid "No matching platforms"
+msgstr "No hay plataformas coincidentes"
+
+#: templates/platforms/list.html:81
+#, python-format
+msgid "No managed platform matches “%(search_query)s”."
+msgstr "Ninguna plataforma gestionada coincide con «%(search_query)s»."
+
+#: templates/platforms/list.html:83
+msgid "No platforms managed yet"
+msgstr "Aún no hay plataformas gestionadas"
+
+#: templates/platforms/list.html:84
+msgid "Choose the consoles and systems you want to preserve from the RomM catalogue."
+msgstr "Elige las consolas y los sistemas que quieres conservar del catálogo de RomM."
+
+#: templates/registration/login.html:7
+#, python-format
+msgid "Sign in · %(name)s"
+msgstr "Iniciar sesión · %(name)s"
+
+#: templates/registration/login.html:22 templates/registration/login.html:52
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+#: templates/registration/login.html:23
+msgid "Authentication is required to access this instance."
+msgstr "Se requiere autenticación para acceder a esta instancia."
+
+#: templates/registration/login.html:27
+msgid "No users configured yet."
+msgstr "Aún no hay usuarios configurados."
+
+#: templates/registration/login.html:28
+msgid "Create the first administrator from the server:"
+msgstr "Cree el primer administrador desde el servidor:"
+
+#: templates/registration/login.html:43
+msgid "Username"
+msgstr "Usuario"
+
+#: templates/registration/login.html:48
+msgid "Password"
+msgstr "Contraseña"
+
+#: templates/registration/login.html:56
+msgid "System health"
+msgstr "Estado del sistema"
+
+#: templates/settings.html:9
+msgid "Instance preferences"
+msgstr "Preferencias de la instancia"
+
+#: templates/settings.html:10
+#, python-format
+msgid "Updated %(updated_at)s"
+msgstr "Actualizado el %(updated_at)s"
+
+#: templates/settings.html:22
+msgid "Instance name, folder layout, language and look of the web interface."
+msgstr "Nombre de la instancia, estructura de carpetas, idioma y aspecto de la interfaz."
+
+#: templates/settings.html:36
+msgid "Library behaviour"
+msgstr "Comportamiento de la biblioteca"
+
+#: templates/settings.html:37
+msgid "What Preservarr does with files and games when the library changes."
+msgstr "Qué hace Preservarr con los archivos y los juegos cuando cambia la biblioteca."
+
+#: templates/settings.html:49
+msgid "Keep only one release per game. The order below decides which regional variant wins."
+msgstr "Conserva solo una versión por juego. El orden que aparece a continuación determina qué variante regional prevalece."
+
+#: templates/settings.html:61
+msgid "Demo mode"
+msgstr "Modo de demostración"
+
+#: templates/settings.html:63
+msgid "Text metadata comes from"
+msgstr "Los metadatos del texto proceden de"
+
+#: templates/settings.html:64
 msgid "or from your"
 msgstr "o desde tu"
+
+#: templates/settings.html:64
+msgid "instance."
+msgstr "instancia."
+
+#: templates/settings.html:65
+msgid "Preservarr stores one language at a time; changing it queues a refresh for every managed platform."
+msgstr "Preservarr almacena un idioma cada vez; al cambiarlo, se pone en cola una actualización para cada plataforma gestionada."
+
+#: templates/settings.html:66
+msgid "Games without a translation fall back to English or to the only text available."
+msgstr "Los juegos sin traducción vuelven al inglés o al único texto disponible."
+
+#: templates/settings.html:75
+msgid "RomM server"
+msgstr "Servidor RomM"
+
+#: templates/settings.html:75 templates/settings.html:85
+msgid "optional"
+msgstr "opcional"
+
+#: templates/settings.html:76
+msgid "Reuse the metadata already collected by RomM. Preservarr only needs the base URL and an API key with read access to platforms and ROMs."
+msgstr "Reutiliza los metadatos que RomM ya ha recopilado. Preservarr solo necesita la URL base y una API Key con acceso de lectura a plataformas y ROMs."
+
+#: templates/settings.html:85
+msgid "ScreenScraper member account"
+msgstr "Cuenta de miembro de ScreenScraper"
+
+#: templates/settings.html:86
+msgid "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty."
+msgstr "Inicie sesión con su propia cuenta de ScreenScraper para aumentar la cuota diaria de solicitudes. Puede dejar esto en blanco."
+
+#: templates/settings.html:94
+msgid "Application developer credentials"
+msgstr "Credenciales del desarrollador de la aplicación"
+
+#: templates/settings.html:96
+msgid "The ScreenScraper API is authorised by the application, not by your member account."
+msgstr "La API de ScreenScraper está autorizada por la aplicación, no por tu cuenta de miembro."
+
+#: templates/settings.html:97
+msgid "The Dev ID and Dev Password values belong to the developer account registered for Preservarr and do not appear on the normal member page."
+msgstr "Los valores Dev ID y Dev Password pertenecen a la cuenta de desarrollador registrada para Preservarr y no aparecen en la página normal de miembros."
+
+#: templates/settings.html:98
+msgid "Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the SCREENSCRAPER_DEVID, SCREENSCRAPER_DEVPASSWORD and SCREENSCRAPER_SOFTNAME environment variables."
+msgstr "Los usuarios autoalojados normalmente no necesitan rellenarlos: la compilación de Preservarr puede proporcionarlos mediante las variables de entorno SCREENSCRAPER_DEVID, SCREENSCRAPER_DEVPASSWORD y SCREENSCRAPER_SOFTNAME."
+
+#: templates/settings.html:109
+msgid "Test metadata API"
+msgstr "Probar API de metadatos"
+
+#: templates/settings.html:111
+msgid "Saves the settings and tests the selected provider."
+msgstr "Guarda la configuración y prueba el proveedor seleccionado."
+
+#: templates/settings.html:118
+msgid "Environment variables override some settings"
+msgstr "Las variables de entorno anulan algunos ajustes"
+
+#: templates/settings.html:125
+msgid "System information"
+msgstr "Información del sistema"
+
+#: templates/settings.html:130
+msgid "Debug mode"
+msgstr "Modo depuración"
+
+#: templates/settings.html:130
+msgid "Enabled"
+msgstr "Activado"
+
+#: templates/settings.html:130 templates/settings.html:149
+msgid "Disabled"
+msgstr "Desactivado"
+
+#: templates/settings.html:131
+msgid "Database"
+msgstr "Base de datos"
+
+#: templates/settings.html:132
+msgid "Media root"
+msgstr "Carpeta multimedia"
+
+#: templates/settings.html:134
+msgid "Health check"
+msgstr "Comprobación de estado"
+
+#: templates/settings.html:134
+msgid "/health/"
+msgstr "Salud"
+
+#: templates/settings.html:140
+msgid "API keys"
+msgstr "Claves API"
+
+#: templates/settings.html:141
+msgid "Create key"
+msgstr "Crear clave"
+
+#: templates/settings.html:149
+msgid "Active"
+msgstr "Activo"
+
+#: templates/settings.html:157
+msgid "No API keys yet. Create one in the admin to access"
+msgstr "Aún no hay claves API. Cree una en el panel de administración para acceder"
+
+#: templates/settings.html:158
+msgid "Create API key"
+msgstr "Crear clave API"
+
+#: templates/settings.html:162
+msgid "Send keys as an"
+msgstr "Enviar teclas como"
+
+#: templates/settings.html:162
+msgid "header. The API requires a key (or a staff session) for every request."
+msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."

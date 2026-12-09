@@ -1,12 +1,13 @@
+{% load i18n %}
 <div class="modal" id="release-search-modal" data-release-modal hidden>
   <div class="modal-backdrop" data-release-close></div>
   <div class="modal-dialog modal-wide" role="dialog" aria-modal="true" aria-labelledby="release-search-title">
     <header class="modal-header">
       <div>
-        <h2 id="release-search-title" data-release-title>Interactive search</h2>
-        <p class="modal-subtitle">Search enabled indexers and choose a release.</p>
+        <h2 id="release-search-title" data-release-title>{% trans "Interactive search" %}</h2>
+        <p class="modal-subtitle">{% trans "Search enabled indexers and choose a release." %}</p>
       </div>
-      <button class="modal-close" type="button" data-release-close aria-label="Close">&times;</button>
+      <button class="modal-close" type="button" data-release-close aria-label="{% trans "Close" %}">&times;</button>
     </header>
     <div class="modal-body" data-release-content></div>
   </div>
@@ -17,18 +18,18 @@
     <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
     <div class="search-progress">
       <div class="progress"><span data-search-bar style="width: 0%"></span></div>
-      <p class="muted" data-search-current>Starting search…</p>
+      <p class="muted" data-search-current>{% trans "Starting search…" %}</p>
     </div>
     <ul class="indexer-progress" data-indexer-list></ul>
     <div class="table-wrap is-hidden" data-release-results>
       <table class="data-table">
         <thead>
           <tr>
-            <th>Release</th>
-            <th>Indexer</th>
-            <th>Size</th>
-            <th>Type</th>
-            <th class="actions-col"><span class="sr-only">Actions</span></th>
+            <th>{% trans "Release" %}</th>
+            <th>{% trans "Indexer" %}</th>
+            <th>{% trans "Size" %}</th>
+            <th>{% trans "Type" %}</th>
+            <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
           </tr>
         </thead>
         <tbody data-release-rows></tbody>
@@ -36,11 +37,11 @@
     </div>
     <div class="empty-state is-hidden" data-release-empty>
       <div class="empty-icon">{% include "includes/icon.html" with name="indexers" %}</div>
-      <h3>No releases found</h3>
-      <p>Enable Internet Archive, MiNERVA or Prowlarr in Indexers, or try again later.</p>
+      <h3>{% trans "No releases found" %}</h3>
+      <p>{% trans "Enable Internet Archive, MiNERVA or Prowlarr in Indexers, or try again later." %}</p>
     </div>
     <div class="panel-body" data-release-errors hidden>
-      <div class="label muted">Indexer messages</div>
+      <div class="label muted">{% trans "Indexer messages" %}</div>
       <div data-release-error-list></div>
     </div>
   </div>

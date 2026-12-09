@@ -535,10 +535,10 @@ class QueueFilterTests(TestCase):
         self.assertContains(response, "data-queue-bulk-bar")
         self.assertContains(response, "data-queue-bulk-delete-modal")
 
-    def test_live_queue_snapshot_translates_error_messages(self):
+    def test_live_queue_snapshot_translates_retry_label(self):
         from datetime import timedelta
 
-        from django.utils import timezone
+        from django.utils import timezone, translation
 
         item = DownloadItem.objects.get(title="Failed.zip")
         item.error = "no importable ROM files were found"
@@ -548,16 +548,14 @@ class QueueFilterTests(TestCase):
             update_fields=["error", "retry_count", "next_retry_at"]
         )
         request = RequestFactory().get("/downloads/queue/events/")
-        request.preservarr_language = "es"
 
-        snapshot = queue_snapshot(request)
+        with translation.override("es"):
+            snapshot = queue_snapshot(request)
 
         row = next(
             row for row in snapshot["items"] if row["id"] == item.pk
         )
-        self.assertEqual(
-            row["error"], "no se encontraron archivos ROM importables"
-        )
+        self.assertEqual(row["error"], item.error)
         self.assertIn("Reintento 2 programado para", row["retry_label"])
 
 

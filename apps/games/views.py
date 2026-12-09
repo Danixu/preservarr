@@ -1,3 +1,5 @@
+from django.utils.translation import ngettext
+from django.utils.translation import gettext as _
 import string
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -390,7 +392,7 @@ class GameFileDeleteFromDiskView(View):
         path = game_file.full_path.resolve()
         if not path.is_relative_to(root):
             messages.error(
-                request, "The file is outside its library root."
+                request, _("The file is outside its library root.")
             )
             return redirect(game.get_absolute_url())
 
@@ -404,12 +406,14 @@ class GameFileDeleteFromDiskView(View):
         except FileNotFoundError:
             messages.warning(
                 request,
-                f"{game_file.file_name} was already missing from disk.",
+                _("%(file)s was already missing from disk.")
+                % {"file": game_file.file_name},
             )
         except OSError as exc:
             messages.error(
                 request,
-                f"Could not delete {game_file.file_name}: {exc}",
+                _("Could not delete %(file)s: %(error)s")
+                % {"file": game_file.file_name, "error": exc},
             )
             return redirect(game.get_absolute_url())
         else:
@@ -420,7 +424,8 @@ class GameFileDeleteFromDiskView(View):
             )
             messages.success(
                 request,
-                f"Deleted {game_file.file_name} from disk{suffix}.",
+                _("Deleted %(file)s from disk%(suffix)s.")
+                % {"file": game_file.file_name, "suffix": suffix},
             )
 
         siblings.delete()
@@ -718,7 +723,8 @@ class GameReleaseDownloadView(View):
             return _release_response(
                 request,
                 game,
-                f"{game.title} already has files in the library.",
+                _("%(game)s already has files in the library.")
+                % {"game": game.title},
             )
         url = request.POST.get("url", "").strip()
         indexer = get_object_or_404(
@@ -780,29 +786,34 @@ class GameReleaseDownloadView(View):
             )
 
         messages_by_status = {
-            "already": f"{game.title} already has files in the library.",
-            "queued": "This file is already in the download queue.",
-            "no_client": (
+            "already": _("%(game)s already has files in the library.")
+            % {"game": game.title},
+            "queued": _("This file is already in the download queue."),
+            "no_client": _(
                 "Configure an enabled qBittorrent client before sending "
                 "torrents."
             ),
-            "torrent_reuse": (
-                f"File added to the existing torrent for {game.title}."
-            ),
-            "torrent_new": (
-                f"Torrent queued for {game.title}; qBittorrent will download "
+            "torrent_reuse": _(
+                "File added to the existing torrent for %(game)s."
+            )
+            % {"game": game.title},
+            "torrent_new": _(
+                "Torrent queued for %(game)s; qBittorrent will download "
                 "only the selected file."
-            ),
-            "direct": (
-                f"Download queued for {game.title}. You will be notified "
+            )
+            % {"game": game.title},
+            "direct": _(
+                "Download queued for %(game)s. You will be notified "
                 "when it finishes."
-            ),
-            "direct_running": (
-                f"A download for {game.title} is already running."
-            ),
+            )
+            % {"game": game.title},
+            "direct_running": _(
+                "A download for %(game)s is already running."
+            )
+            % {"game": game.title},
         }
         message = messages_by_status.get(
-            status, f"Download status: {status}."
+            status, _("Download status: %(status)s.") % {"status": status}
         )
         ok = status not in {"no_client"}
         return _release_response(
@@ -823,14 +834,18 @@ class GameAutoSearchView(View):
         )
         if game.files.exists():
             messages.info(
-                request, f"{game.title} already has files in the library."
+                request,
+                _("%(game)s already has files in the library.")
+                % {"game": game.title},
             )
             return _redirect_back(request, game.get_absolute_url())
         if DownloadItem.objects.filter(game=game).exclude(
             status=DownloadItem.Status.FAILED
         ).exists():
             messages.info(
-                request, f"{game.title} already has a download in the queue."
+                request,
+                _("%(game)s already has a download in the queue.")
+                % {"game": game.title},
             )
             return _redirect_back(request, game.get_absolute_url())
         _job, started = start_indexer_search(
@@ -839,13 +854,17 @@ class GameAutoSearchView(View):
         if started:
             messages.success(
                 request,
-                f"Automatic search queued for {game.title}. The best release "
-                "will be downloaded automatically.",
+                _(
+                    "Automatic search queued for %(game)s. The best release "
+                    "will be downloaded automatically."
+                )
+                % {"game": game.title},
             )
         else:
             messages.info(
                 request,
-                f"An automatic search for {game.title} is already running.",
+                _("An automatic search for %(game)s is already running.")
+                % {"game": game.title},
             )
         return _redirect_back(request, game.get_absolute_url())
 
@@ -859,13 +878,17 @@ class PlatformAutoSearchView(View):
         if started:
             messages.success(
                 request,
-                f"Automatic search queued for the missing monitored games "
-                f"of {platform.name}.",
+                _(
+                    "Automatic search queued for the missing monitored games "
+                    "of %(platform)s."
+                )
+                % {"platform": platform.name},
             )
         else:
             messages.info(
                 request,
-                f"An automatic search for {platform.name} is already running.",
+                _("An automatic search for %(platform)s is already running.")
+                % {"platform": platform.name},
             )
         return redirect("games:platform", pk=platform.pk)
 
@@ -884,24 +907,30 @@ class GameCoverUpdateView(View):
         if updated:
             messages.success(
                 request,
-                f"Cover updated for {game.title}."
+                _("Cover updated for %(game)s.") % {"game": game.title}
                 if force
-                else f"Cover added for {game.title}.",
+                else _("Cover added for %(game)s.") % {"game": game.title},
             )
         elif force and had_cover and not game.cover_url:
             messages.warning(
                 request,
-                "The broken cover was removed, but no replacement was found.",
+                _("The broken cover was removed, but no replacement was found."),
             )
         elif force:
             messages.info(
-                request, f"No alternative cover found for {game.title}."
+                request,
+                _("No alternative cover found for %(game)s.")
+                % {"game": game.title},
             )
         elif game.cover_url:
-            messages.info(request, f"{game.title} already has a cover.")
+            messages.info(
+                request,
+                _("%(game)s already has a cover.") % {"game": game.title},
+            )
         else:
             messages.warning(
-                request, f"No cover found for {game.title}."
+                request,
+                _("No cover found for %(game)s.") % {"game": game.title},
             )
         return redirect("games:detail", pk=game.pk)
 
@@ -946,13 +975,17 @@ class PlatformCoverUpdateView(View):
         if started:
             messages.success(
                 request,
-                f"Updating covers for every game on {platform.name} in the "
-                "background. You will be notified when it finishes.",
+                _(
+                    "Updating covers for every game on %(platform)s in the "
+                    "background. You will be notified when it finishes."
+                )
+                % {"platform": platform.name},
             )
         else:
             messages.info(
                 request,
-                f"A cover update is already running for {platform.name}.",
+                _("A cover update is already running for %(platform)s.")
+                % {"platform": platform.name},
             )
         return redirect("games:platform", pk=platform.pk)
 
@@ -968,13 +1001,17 @@ class PlatformScanView(View):
         if started:
             messages.success(
                 request,
-                f"Scanning the library folder of {platform.name} in the "
-                "background. You will be notified when it finishes.",
+                _(
+                    "Scanning the library folder of %(platform)s in the "
+                    "background. You will be notified when it finishes."
+                )
+                % {"platform": platform.name},
             )
         else:
             messages.info(
                 request,
-                f"A library scan is already running for {platform.name}.",
+                _("A library scan is already running for %(platform)s.")
+                % {"platform": platform.name},
             )
         return redirect("games:platform", pk=platform.pk)
 
@@ -990,13 +1027,17 @@ class PlatformMetadataUpdateView(View):
         if started:
             messages.success(
                 request,
-                f"Updating metadata for every game on {platform.name} in the "
-                "background. You will be notified when it finishes.",
+                _(
+                    "Updating metadata for every game on %(platform)s in the "
+                    "background. You will be notified when it finishes."
+                )
+                % {"platform": platform.name},
             )
         else:
             messages.info(
                 request,
-                f"A metadata update is already running for {platform.name}.",
+                _("A metadata update is already running for %(platform)s.")
+                % {"platform": platform.name},
             )
         return redirect("games:platform", pk=platform.pk)
 
@@ -1030,17 +1071,25 @@ class PlatformRenameApplyView(View):
         if result["renamed"]:
             messages.success(
                 request,
-                f"Renamed {result['renamed']} file"
-                f"{'' if result['renamed'] == 1 else 's'} on {platform.name}.",
+                ngettext(
+                    "Renamed %(count)s file on %(platform)s.",
+                    "Renamed %(count)s files on %(platform)s.",
+                    result["renamed"],
+                )
+                % {"count": result["renamed"], "platform": platform.name},
             )
         else:
-            messages.info(request, "No files needed renaming.")
+            messages.info(request, _("No files needed renaming."))
 
         if result["failed"]:
             messages.warning(
                 request,
-                f"{result['failed']} file"
-                f"{'' if result['failed'] == 1 else 's'} could not be renamed.",
+                ngettext(
+                    "%(count)s file could not be renamed.",
+                    "%(count)s files could not be renamed.",
+                    result["failed"],
+                )
+                % {"count": result["failed"]},
             )
         return redirect("games:platform", pk=platform.pk)
 

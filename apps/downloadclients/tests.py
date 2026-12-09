@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -12,6 +12,7 @@ from apps.downloadclients.qbittorrent import (
     QBittorrentError,
 )
 from apps.downloadclients.sync import sync_client
+from apps.downloadclients.views import queue_snapshot
 from apps.games.models import Game
 from apps.platforms.models import Platform
 
@@ -180,6 +181,22 @@ class DownloadSyncTests(TestCase):
             self.item.content_path,
             str(self.downloads / "Super Mario World (USA).zip"),
         )
+
+    def test_queue_snapshot_reflects_state_changes(self):
+        request = RequestFactory().get("/downloads/queue/events/")
+
+        initial = queue_snapshot(request)
+        self.assertEqual(initial["items"][0]["status"], "queued")
+
+        self.item.status = DownloadItem.Status.DOWNLOADING
+        self.item.progress = 42
+        self.item.error = ""
+        self.item.save()
+
+        updated = queue_snapshot(request)
+        self.assertEqual(updated["items"][0]["status"], "downloading")
+        self.assertEqual(updated["items"][0]["progress"], 42)
+        self.assertGreaterEqual(updated["version"], initial["version"])
 
     @patch("apps.library.importing.import_source")
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")

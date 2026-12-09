@@ -11,6 +11,11 @@ urlpatterns = [
     path("<int:pk>/delete/", views.DownloadClientDeleteView.as_view(), name="client_delete"),
     path("queue/", views.DownloadQueueListView.as_view(), name="queue"),
     path(
+        "queue/events/",
+        views.download_queue_events,
+        name="queue_events",
+    ),
+    path(
         "queue/sync/",
         views.DownloadQueueSyncView.as_view(),
         name="queue_sync",

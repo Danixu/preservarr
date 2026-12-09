@@ -1,9 +1,86 @@
-{% extends "crud/list.html" %}
+{% extends "base.html" %}
+{% load preservarr %}
 
 {% block page_actions %}
-  {{ block.super }}
+  {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit">Refresh queue</button>
   </form>
+{% endblock %}
+
+{% block content %}
+<section
+  class="panel"
+  data-queue-live
+  data-events-url="{% url 'downloads:queue_events' %}?{{ request.GET.urlencode }}"
+>
+  <div class="list-toolbar">
+    <form method="get" role="search">
+      <input type="search" name="q" value="{{ search_query }}" placeholder="Search queue…" aria-label="Search queue">
+      {% if search_query %}<a class="clear-search" href="?" aria-label="Clear search">&times;</a>{% endif %}
+    </form>
+    <span class="result-count">{{ paginator.count }} item{{ paginator.count|pluralize }}</span>
+  </div>
+
+  <div class="table-wrap {% if not object_list %}is-hidden{% endif %}" data-queue-results>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Release</th>
+          <th>Client</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th>Size</th>
+          <th>Imported</th>
+          <th>Error</th>
+          <th class="actions-col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody data-queue-rows>
+        {% for item in object_list %}
+        <tr data-queue-row-id="{{ item.pk }}">
+          <td><div class="cell-main">{{ item.title }}</div><div class="cell-sub">{{ item.game.title|default:"" }}</div></td>
+          <td>{{ item.client.name }}</td>
+          <td><span class="badge badge-{{ item.status|badge_class }}">{{ item.get_status_display }}</span></td>
+          <td>
+            <div class="progress-cell">
+              <div class="progress"><span style="width: {{ item.progress }}%"></span></div>
+              <small>{{ item.progress }}%</small>
+            </div>
+          </td>
+          <td class="nowrap">{{ item.size_bytes|human_bytes }}</td>
+          <td class="nowrap">{{ item.imported_at|date:"M j, Y H:i"|default:"—" }}</td>
+          <td>{{ item.error|default:"—" }}</td>
+          <td class="actions"><a class="danger" href="{% url 'downloads:queue_delete' item.pk %}">Delete</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="empty-state {% if object_list %}is-hidden{% endif %}" data-queue-empty>
+    <div class="empty-icon">{% include "includes/icon.html" with name="queue" %}</div>
+    <h3>{% if search_query %}No matches{% else %}The download queue is empty{% endif %}</h3>
+    <p>{% if search_query %}No queue items match “{{ search_query }}”.{% else %}Downloads sent to qBittorrent or queued directly will appear here.{% endif %}</p>
+  </div>
+
+  {% if is_paginated %}
+  <div class="pagination">
+    <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} items</span>
+    <div class="pages">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>
+      {% else %}
+        <span class="disabled">Previous</span>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>
+      {% else %}
+        <span class="disabled">Next</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

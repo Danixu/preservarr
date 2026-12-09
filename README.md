@@ -319,6 +319,11 @@ forzarlo con **Refresh queue** o con:
 make sync-downloads
 ```
 
+La página de la cola usa **SSE** (`/downloads/queue/events/`): recibe snapshots
+en cuanto cambia algún item, sin recargar ni hacer polling desde el navegador.
+El servidor de producción usa Gunicorn con workers `gthread` para mantener
+varias conexiones SSE abiertas sin bloquear las peticiones normales.
+
 ### Renombrado de archivos
 
 El listado de una plataforma incluye el botón **Preview renaming**. Abre un

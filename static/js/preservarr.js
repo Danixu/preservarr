@@ -729,3 +729,120 @@
 
   poll();
 })();
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-queue-live]");
+  if (!root || !window.EventSource) return;
+
+  const eventsUrl = root.getAttribute("data-events-url");
+  const rows = root.querySelector("[data-queue-rows]");
+  const results = root.querySelector("[data-queue-results]");
+  const empty = root.querySelector("[data-queue-empty]");
+  if (!eventsUrl || !rows) return;
+
+  const STATUS_BADGES = {
+    queued: "badge-info",
+    downloading: "badge-info",
+    completed: "badge-success",
+    failed: "badge-danger",
+  };
+
+  function humanBytes(value) {
+    const size = Number(value || 0);
+    if (!size) return "—";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    let amount = size;
+    while (amount >= 1024 && index < units.length - 1) {
+      amount /= 1024;
+      index += 1;
+    }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  }
+
+  function cell(text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text;
+    return td;
+  }
+
+  function buildRow(item) {
+    const tr = document.createElement("tr");
+    tr.setAttribute("data-queue-row-id", String(item.id));
+
+    const releaseCell = document.createElement("td");
+    const title = document.createElement("div");
+    title.className = "cell-main";
+    title.textContent = item.title;
+    const game = document.createElement("div");
+    game.className = "cell-sub";
+    game.textContent = item.game || "";
+    releaseCell.appendChild(title);
+    releaseCell.appendChild(game);
+
+    const statusCell = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className =
+      "badge " + (STATUS_BADGES[item.status] || "badge-muted");
+    badge.textContent = item.status_label || item.status;
+    statusCell.appendChild(badge);
+
+    const progressCell = document.createElement("td");
+    const wrap = document.createElement("div");
+    wrap.className = "progress-cell";
+    const progress = document.createElement("div");
+    progress.className = "progress";
+    const fill = document.createElement("span");
+    fill.style.width = Math.max(0, Math.min(100, Number(item.progress || 0))) + "%";
+    progress.appendChild(fill);
+    const label = document.createElement("small");
+    label.textContent = (item.progress || 0) + "%";
+    wrap.appendChild(progress);
+    wrap.appendChild(label);
+    progressCell.appendChild(wrap);
+
+    const imported = item.imported_at
+      ? new Date(item.imported_at).toLocaleString()
+      : "—";
+
+    const actions = document.createElement("td");
+    actions.className = "actions";
+    const link = document.createElement("a");
+    link.className = "danger";
+    link.href = item.delete_url;
+    link.textContent = "Delete";
+    actions.appendChild(link);
+
+    tr.appendChild(releaseCell);
+    tr.appendChild(cell(item.client || ""));
+    tr.appendChild(statusCell);
+    tr.appendChild(progressCell);
+    tr.appendChild(cell(humanBytes(item.size_bytes), "nowrap"));
+    tr.appendChild(cell(imported, "nowrap"));
+    tr.appendChild(cell(item.error || "—"));
+    tr.appendChild(actions);
+    return tr;
+  }
+
+  function render(payload) {
+    const items = payload.items || [];
+    rows.replaceChildren();
+    items.forEach(function (item) {
+      rows.appendChild(buildRow(item));
+    });
+    if (results) results.classList.toggle("is-hidden", items.length === 0);
+    if (empty) empty.classList.toggle("is-hidden", items.length !== 0);
+  }
+
+  const source = new EventSource(eventsUrl);
+  source.addEventListener("snapshot", function (event) {
+    try {
+      render(JSON.parse(event.data));
+    } catch (error) {
+      /* Keep the last good state. */
+    }
+  });
+})();

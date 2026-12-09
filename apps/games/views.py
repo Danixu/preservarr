@@ -117,7 +117,13 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
-        return status if status in {"all", "owned", "missing", "downloading"} else "all"
+        return status if status in {
+            "all",
+            "owned",
+            "missing",
+            "downloading",
+            "unverified",
+        } else "all"
 
     def get_view_mode(self) -> str:
         view = self.request.GET.get("view")
@@ -151,6 +157,14 @@ class PlatformGamesView(PageMixin, ListView):
             queryset = queryset.filter(status__in=MISSING_STATUSES)
         elif active_filter == "downloading":
             queryset = queryset.filter(status=Game.Status.DOWNLOADING)
+        elif active_filter == "unverified":
+            queryset = queryset.filter(
+                files__validation__in=[
+                    GameFile.Validation.INVALID,
+                    GameFile.Validation.UNVERIFIED,
+                    GameFile.Validation.UNSUPPORTED,
+                ]
+            ).distinct()
 
         query = self.request.GET.get("q", "").strip()
         if query:
@@ -234,6 +248,17 @@ class PlatformGamesView(PageMixin, ListView):
             owned=Count("id", filter=Q(status=Game.Status.OWNED)),
             missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
             downloading=Count("id", filter=Q(status=Game.Status.DOWNLOADING)),
+            unverified=Count(
+                "id",
+                filter=Q(
+                    files__validation__in=[
+                        GameFile.Validation.INVALID,
+                        GameFile.Validation.UNVERIFIED,
+                        GameFile.Validation.UNSUPPORTED,
+                    ]
+                ),
+                distinct=True,
+            ),
         )
         params = self.request.GET.copy()
         params.pop("view", None)

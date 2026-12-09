@@ -127,12 +127,9 @@
               </td>
               <td><code>{{ file.crc32|default:"—" }}</code></td>
               <td class="actions">
-                <form method="post" action="{% url 'games:file_delete' object.pk file.pk %}" data-confirm="Delete this file from disk?">
-                  {% csrf_token %}
-                  <button class="icon-btn icon-action danger" type="submit" data-tooltip="Delete file" aria-label="Delete file">
-                    {% include "includes/icon.html" with name="trash" %}
-                  </button>
-                </form>
+                <button class="icon-btn icon-action danger" type="button" data-file-delete-open data-delete-url="{% url 'games:file_delete' object.pk file.pk %}" data-file-name="{{ file.file_name }}" data-tooltip="Delete file" aria-label="Delete file">
+                  {% include "includes/icon.html" with name="trash" %}
+                </button>
               </td>
             </tr>
             {% endfor %}
@@ -166,6 +163,30 @@
   <div class="panel-body"><p class="muted">No other games tracked for this platform.</p></div>
   {% endif %}
 </section>
+
+<div class="modal" data-file-delete-modal hidden>
+  <div class="modal-backdrop" data-file-delete-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="file-delete-title">
+    <form method="post" data-file-delete-form>
+      {% csrf_token %}
+      <header class="modal-header">
+        <div>
+          <h2 id="file-delete-title">Delete file from disk?</h2>
+          <p class="modal-subtitle">Remove this file from disk?</p>
+          <p class="modal-subtitle"><strong data-file-delete-name></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-file-delete-close aria-label="Close">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">This permanently deletes the ROM file from the library folder.</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">Delete</button>
+        <button class="btn btn-ghost" type="button" data-file-delete-close>Cancel</button>
+      </footer>
+    </form>
+  </div>
+</div>
 
 <div class="modal" data-game-edit-modal data-detail-url="{{ object.get_absolute_url }}"{% if not edit_modal_open %} hidden{% endif %}>
   <div class="modal-backdrop" data-game-edit-close></div>

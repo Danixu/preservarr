@@ -4,11 +4,7 @@
 {% block page_actions %}
   {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
   {% if failed_count %}
-  <form method="post" action="{% url 'downloads:queue_retry_all' %}" data-confirm="Retry all {{ failed_count }} failed downloads?">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button class="btn btn-ghost" type="submit">Retry failed <span>({{ failed_count }})</span></button>
-  </form>
+  <button class="btn btn-ghost" type="button" data-queue-retry-all-open>Retry failed <span>({{ failed_count }})</span></button>
   {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
@@ -163,6 +159,30 @@
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>
         <button class="btn btn-ghost" type="button" data-queue-bulk-delete-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="modal" data-queue-retry-all-modal hidden>
+  <div class="modal-backdrop" data-queue-retry-all-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="queue-retry-all-title">
+    <form method="post" action="{% url 'downloads:queue_retry_all' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <header class="modal-header">
+        <div>
+          <h2 id="queue-retry-all-title">Retry failed downloads?</h2>
+          <p class="modal-subtitle">Queue {{ failed_count }} failed download{{ failed_count|pluralize }} again?</p>
+        </div>
+        <button class="modal-close" type="button" data-queue-retry-all-close aria-label="Close">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">They will be queued again and retried automatically.</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-primary" type="submit">Retry</button>
+        <button class="btn btn-ghost" type="button" data-queue-retry-all-close>Cancel</button>
       </footer>
     </form>
   </div>

@@ -74,6 +74,9 @@
     <a class="filter-chip {% if active_filter == 'downloading' %}active{% endif %}" href="?status=downloading{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
       Downloading <strong data-game-count="downloading">{{ counts.downloading }}</strong>
     </a>
+    <a class="filter-chip {% if active_filter == 'unverified' %}active{% endif %}" href="?status=unverified{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">
+      Unverified <strong data-game-count="unverified">{{ counts.unverified }}</strong>
+    </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
@@ -235,6 +238,9 @@
     {% elif active_filter == 'downloading' %}
       <h3>Nothing downloading</h3>
       <p>There are no active downloads for {{ platform.name }}.</p>
+    {% elif active_filter == 'unverified' %}
+      <h3>No unverified games</h3>
+      <p>No games on {{ platform.name }} have files with a failed or unverified CRC.</p>
     {% elif search_query %}
       <h3>No matches</h3>
       <p>No games on {{ platform.name }} match “{{ search_query }}”.</p>

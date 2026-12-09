@@ -19,7 +19,7 @@ from django.utils import translation
 LOCALE_DIR = Path(settings.BASE_DIR) / "locale"
 PLACEHOLDER_RE = re.compile(r"(\{\{.*?\}\})", re.DOTALL)
 ATTRIBUTE_RE = re.compile(
-    r'(placeholder|title|aria-label|data-tooltip|data-confirm)="([^"]*)"'
+    r'(placeholder|title|aria-label|data-tooltip)="([^"]*)"'
 )
 RAW_TAGS = {"script", "style", "pre", "code"}
 

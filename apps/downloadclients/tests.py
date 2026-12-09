@@ -523,7 +523,9 @@ class QueueFilterTests(TestCase):
 
         self.assertContains(response, "data-queue-delete-modal")
         self.assertContains(response, "data-queue-delete-open")
-        self.assertNotContains(response, "data-confirm=\"Delete")
+        self.assertContains(response, "data-queue-retry-all-modal")
+        self.assertContains(response, "data-queue-retry-all-open")
+        self.assertNotContains(response, "data-confirm")
 
     def test_queue_page_has_bulk_selection_controls(self):
         response = self.browser.get(reverse("downloads:queue"))

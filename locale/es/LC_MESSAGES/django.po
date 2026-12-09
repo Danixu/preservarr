@@ -1614,3 +1614,27 @@ msgstr "Reintento {{ count }} programado para {{ time }}"
 
 msgid "Conflict"
 msgstr "Conflicto"
+
+msgid "No unverified games"
+msgstr "No hay juegos sin verificar"
+
+msgid "No games on {{ platform.name }} have files with a failed or unverified CRC."
+msgstr "Ningún juego de {{ platform.name }} tiene archivos con CRC fallido o sin verificar."
+
+msgid "Delete file from disk?"
+msgstr "¿Eliminar archivo del disco?"
+
+msgid "Remove this file from disk?"
+msgstr "¿Eliminar este archivo del disco?"
+
+msgid "This permanently deletes the ROM file from the library folder."
+msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
+
+msgid "Retry failed downloads?"
+msgstr "¿Reintentar descargas fallidas?"
+
+msgid "Queue {{ count }} failed downloads again?"
+msgstr "¿Volver a encolar {{ count }} descargas fallidas?"
+
+msgid "They will be queued again and retried automatically."
+msgstr "Se volverán a encolar y se reintentarán automáticamente."

@@ -5,7 +5,7 @@
   <h2>Delete this entry?</h2>
   <p>This action cannot be undone. Related data may be removed as well.</p>
   <div class="object-name">{{ object }}</div>
-  <form method="post" data-confirm="Delete “{{ object }}”?">
+  <form method="post">
     {% csrf_token %}
     {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
     <div class="form-actions" style="margin-top:0;padding-top:0;border-top:0;">

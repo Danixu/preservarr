@@ -62,6 +62,30 @@ class GameViewTests(TestCase):
         self.assertContains(missing, "F-Zero")
         self.assertNotContains(missing, "Super Mario World")
 
+    def test_platform_catalogue_filters_by_unverified_validation(self):
+        unverified_game = Game.objects.create(
+            title="Unverified Game", platform=self.platform
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/unverified-filter-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=unverified_game,
+            relative_path="Unverified Game.sfc",
+            file_name="Unverified Game.sfc",
+            validation=GameFile.Validation.UNVERIFIED,
+        )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"status": "unverified", "view": "table"},
+        )
+
+        self.assertContains(response, "Unverified Game")
+        self.assertNotContains(response, "Super Mario World")
+        self.assertEqual(response.context["counts"]["unverified"], 1)
+
     def test_global_search(self):
         response = self.client.get(reverse("games:search"), {"q": "mario"})
         self.assertEqual(response.status_code, 200)
@@ -789,6 +813,9 @@ class GameViewTests(TestCase):
         self.assertContains(response, "already has files in the library")
         self.assertNotContains(response, "<th>Primary</th>")
         self.assertContains(response, "Delete file")
+        self.assertContains(response, "data-file-delete-modal")
+        self.assertContains(response, "data-file-delete-open")
+        self.assertNotContains(response, "data-confirm")
         self.assertNotContains(response, "table-action-head")
         self.assertNotContains(
             response, reverse("games:releases", args=[self.game.pk])

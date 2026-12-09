@@ -464,14 +464,6 @@
     });
   });
 
-  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
-    form.addEventListener("submit", function (event) {
-      if (!window.confirm(form.getAttribute("data-confirm"))) {
-        event.preventDefault();
-      }
-    });
-  });
-
   const renameModal = document.querySelector("[data-rename-modal]");
   if (renameModal) {
     const openButton = document.querySelector("[data-rename-open]");
@@ -1049,7 +1041,18 @@ window.PreservarrReleaseSearchView = function (root, config) {
     : null;
   const bulkBar = root.querySelector("[data-queue-bulk-bar]");
   const bulkCountLabel = root.querySelector("[data-queue-selected-count]");
+  const retryAllModal = document.querySelector(
+    "[data-queue-retry-all-modal]"
+  );
   const selected = new Set();
+
+  function closeRetryAllModal() {
+    if (retryAllModal) retryAllModal.hidden = true;
+  }
+
+  function openRetryAllModal() {
+    if (retryAllModal) retryAllModal.hidden = false;
+  }
 
   function syncSelectionUI() {
     if (bulkBar) bulkBar.hidden = selected.size === 0;
@@ -1123,6 +1126,14 @@ window.PreservarrReleaseSearchView = function (root, config) {
     );
   }
 
+  if (retryAllModal) {
+    retryAllModal.querySelectorAll("[data-queue-retry-all-close]").forEach(
+      function (button) {
+        button.addEventListener("click", closeRetryAllModal);
+      }
+    );
+  }
+
   const selectAll = root.querySelector("[data-queue-select-all]");
   if (selectAll) {
     selectAll.addEventListener("change", function () {
@@ -1139,6 +1150,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (event.key !== "Escape") return;
     if (deleteModal && !deleteModal.hidden) closeDeleteModal();
     if (bulkModal && !bulkModal.hidden) closeBulkModal();
+    if (retryAllModal && !retryAllModal.hidden) closeRetryAllModal();
   });
 
   document.addEventListener("click", function (event) {
@@ -1151,6 +1163,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (event.target.closest("[data-queue-bulk-delete-open]")) {
       event.preventDefault();
       openBulkModal();
+      return;
+    }
+    if (event.target.closest("[data-queue-retry-all-open]")) {
+      event.preventDefault();
+      openRetryAllModal();
     }
   });
 
@@ -1654,5 +1671,33 @@ window.PreservarrReleaseSearchView = function (root, config) {
   });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") menus.forEach(close);
+  });
+})();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-file-delete-modal]");
+  if (!modal) return;
+  const form = modal.querySelector("[data-file-delete-form]");
+  const name = modal.querySelector("[data-file-delete-name]");
+
+  function close() {
+    modal.hidden = true;
+  }
+
+  document.querySelectorAll("[data-file-delete-open]").forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      if (form) form.action = link.getAttribute("data-delete-url") || "";
+      if (name) name.textContent = link.getAttribute("data-file-name") || "";
+      modal.hidden = false;
+    });
+  });
+  modal.querySelectorAll("[data-file-delete-close]").forEach(function (button) {
+    button.addEventListener("click", close);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
   });
 })();

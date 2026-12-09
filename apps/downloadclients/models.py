@@ -97,6 +97,10 @@ class DownloadItem(models.Model):
     size_bytes = models.BigIntegerField(default=0)
     content_path = models.CharField(max_length=1024, blank=True)
     error = models.CharField(max_length=255, blank=True)
+    prepared = models.BooleanField(
+        default=True,
+        help_text="Torrent file has been selected in qBittorrent.",
+    )
     imported_at = models.DateTimeField(null=True, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

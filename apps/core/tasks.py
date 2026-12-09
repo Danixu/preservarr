@@ -695,6 +695,12 @@ def _run_torrent_download(job_id: int) -> None:
         if game is None or item is None or client is None:
             raise RuntimeError("The torrent job references missing data.")
 
+        # The sync loop may have marked the item failed before this
+        # preparation job had a chance to select the file. Reset it now.
+        item.status = DownloadItem.Status.QUEUED
+        item.error = ""
+        item.save(update_fields=["status", "error", "updated_at"])
+
         release = Release(**data["release"])
         reuse = bool(data.get("reuse"))
         job.status = BackgroundJob.Status.RUNNING
@@ -725,6 +731,8 @@ def _run_torrent_download(job_id: int) -> None:
             item.save(update_fields=["status", "error", "updated_at"])
             raise
 
+        item.prepared = True
+        item.save(update_fields=["prepared", "updated_at"])
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
             f"Added another file to the existing torrent for {game.title}."
@@ -912,6 +920,7 @@ def start_torrent_download(game, release, client, user, *, reuse=False):
         target_file=release.filename[:1024],
         external_id=(torrent_hash or release.url)[:255],
         status=DownloadItem.Status.QUEUED,
+        prepared=False,
         size_bytes=release.size or 0,
     )
     job = BackgroundJob.objects.create(

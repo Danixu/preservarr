@@ -348,6 +348,26 @@ class DownloadSyncTests(TestCase):
         self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
 
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_unprepared_item_is_not_imported_or_purged(self, torrents):
+        self.item.prepared = False
+        self.item.save(update_fields=["prepared"])
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+
+        result = sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(result["updated"], 0)
+        self.assertEqual(self.item.status, DownloadItem.Status.QUEUED)
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_previously_imported_item_is_marked_completed(self, torrents):
         from django.utils import timezone
 

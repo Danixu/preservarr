@@ -81,6 +81,10 @@ def sync_client(client: DownloadClient) -> dict:
     updated = imported = failed = 0
     now = timezone.now()
     for item in items:
+        if not item.prepared:
+            # The preparation job still has to add/reuse the torrent and
+            # select the target file. Do not import or purge it yet.
+            continue
         torrent = by_hash.get((item.external_id or "").lower())
         if torrent is None and item.title:
             target = normalize_title(item.title)

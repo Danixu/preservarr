@@ -2399,11 +2399,6 @@ a.list-row:hover {
   text-align: right;
 }
 
-.file-table td.actions {
-  padding-top: 12px;
-  vertical-align: top;
-}
-
 .file-table td.actions form {
   display: inline-flex;
   margin: 0;

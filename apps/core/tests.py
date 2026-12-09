@@ -108,6 +108,14 @@ class LanguageTests(AuthenticatedTestCase):
             "Eliminar elemento de la cola",
         )
         self.assertEqual(
+            translate_text("Monitored — click to stop monitoring", "es"),
+            "Monitorizado — haz clic para dejar de monitorizar",
+        )
+        self.assertEqual(
+            translate_text("Unmonitored — click to monitor", "es"),
+            "Sin monitorizar — haz clic para monitorizar",
+        )
+        self.assertEqual(
             translate_html(
                 '<button data-tooltip="Delete" title="Delete"></button>',
                 "es",

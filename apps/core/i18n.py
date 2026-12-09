@@ -32,6 +32,8 @@ JS_KEYS = (
     "Owned",
     "Monitored",
     "Unmonitored",
+    "Monitored — click to stop monitoring",
+    "Unmonitored — click to monitor",
     "Missing",
     "Ignored",
     "Pending",

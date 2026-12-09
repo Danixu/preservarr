@@ -1638,3 +1638,9 @@ msgstr "¿Volver a encolar {{ count }} descargas fallidas?"
 
 msgid "They will be queued again and retried automatically."
 msgstr "Se volverán a encolar y se reintentarán automáticamente."
+
+msgid "Monitored — click to stop monitoring"
+msgstr "Monitorizado — haz clic para dejar de monitorizar"
+
+msgid "Unmonitored — click to monitor"
+msgstr "Sin monitorizar — haz clic para monitorizar"

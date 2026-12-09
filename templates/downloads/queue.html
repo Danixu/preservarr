@@ -6,7 +6,7 @@
   {% if failed_count %}
   <form method="post" action="{% url 'downloads:queue_retry_all' %}" data-confirm="Retry all {{ failed_count }} failed downloads?">
     {% csrf_token %}
-    <button class="btn btn-ghost" type="submit">Retry failed ({{ failed_count }})</button>
+    <button class="btn btn-ghost" type="submit">Retry failed <span>({{ failed_count }})</span></button>
   </form>
   {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">

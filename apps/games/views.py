@@ -1,4 +1,5 @@
 import string
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
@@ -38,6 +39,7 @@ from apps.history.models import HistoryEvent
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
+from apps.library.models import GameFile
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
 
@@ -352,6 +354,60 @@ class GameDetailView(PageMixin, DetailView):
             }
         )
         return context
+
+
+class GameFileDeleteFromDiskView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk, file_pk):
+        from apps.core.models import AppSetting
+
+        game = get_object_or_404(Game, pk=pk)
+        game_file = get_object_or_404(GameFile, pk=file_pk, game=game)
+        root = Path(game_file.root.path).resolve()
+        path = game_file.full_path.resolve()
+        if not path.is_relative_to(root):
+            messages.error(
+                request, "The file is outside its library root."
+            )
+            return redirect(game.get_absolute_url())
+
+        siblings = GameFile.objects.filter(
+            root=game_file.root,
+            relative_path=game_file.relative_path,
+        )
+        records = siblings.count()
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            messages.warning(
+                request,
+                f"{game_file.file_name} was already missing from disk.",
+            )
+        except OSError as exc:
+            messages.error(
+                request,
+                f"Could not delete {game_file.file_name}: {exc}",
+            )
+            return redirect(game.get_absolute_url())
+        else:
+            suffix = (
+                f" and removed {records} file records"
+                if records > 1
+                else ""
+            )
+            messages.success(
+                request,
+                f"Deleted {game_file.file_name} from disk{suffix}.",
+            )
+
+        siblings.delete()
+        if not game.files.exists():
+            fields = {"status": Game.Status.MISSING}
+            if AppSetting.get_solo().unmonitor_deleted:
+                fields["monitored"] = False
+            Game.objects.filter(pk=game.pk).update(**fields)
+        return redirect(game.get_absolute_url())
 
 
 class GameReleaseSearchView(PageMixin, View):

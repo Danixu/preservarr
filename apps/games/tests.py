@@ -791,6 +791,41 @@ class GameViewTests(TestCase):
             response, reverse("games:releases", args=[self.game.pk])
         )
 
+    def test_game_file_can_be_deleted_from_disk(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root_path = Path(temporary.name)
+        rom_path = root_path / "Super Mario World.sfc"
+        rom_path.write_bytes(b"rom")
+        root = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        game_file = GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path=rom_path.name,
+            file_name=rom_path.name,
+            size_bytes=3,
+            validation=GameFile.Validation.VALID,
+        )
+        self.game.status = Game.Status.OWNED
+        self.game.save(update_fields=["status"])
+
+        response = self.client.post(
+            reverse(
+                "games:file_delete",
+                args=[self.game.pk, game_file.pk],
+            )
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        self.assertFalse(rom_path.exists())
+        self.assertFalse(
+            GameFile.objects.filter(pk=game_file.pk).exists()
+        )
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.MISSING)
+
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))
         self.assertRedirects(response, reverse("games:list"))

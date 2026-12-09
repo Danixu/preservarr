@@ -50,6 +50,11 @@ urlpatterns = [
     ),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
     path(
+        "<int:pk>/files/<int:file_pk>/delete/",
+        views.GameFileDeleteFromDiskView.as_view(),
+        name="file_delete",
+    ),
+    path(
         "<int:pk>/auto-search/",
         views.GameAutoSearchView.as_view(),
         name="auto_search",

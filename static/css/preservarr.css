@@ -2369,7 +2369,13 @@ a.list-row:hover {
   padding: 6px 20px 14px;
 }
 
+.file-table-wrap {
+  overflow-x: hidden;
+}
+
 .file-table {
+  width: 100%;
+  max-width: 100%;
   table-layout: fixed;
 }
 
@@ -3681,5 +3687,11 @@ a.list-row:hover {
 
   .modal-footer {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .file-table-wrap {
+    overflow-x: auto;
   }
 }

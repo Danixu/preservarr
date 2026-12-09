@@ -2379,11 +2379,11 @@ a.list-row:hover {
   table-layout: fixed;
 }
 
-.file-table th:nth-child(1) { width: 30%; }
-.file-table th:nth-child(2) { width: 27%; }
-.file-table th:nth-child(3) { width: 10%; }
-.file-table th:nth-child(4) { width: 11%; }
-.file-table th:nth-child(5) { width: 15%; }
+.file-table th:nth-child(1) { width: 34%; }
+.file-table th:nth-child(2) { width: auto; }
+.file-table th:nth-child(3) { width: 82px; }
+.file-table th:nth-child(4) { width: 150px; }
+.file-table th:nth-child(5) { width: 96px; }
 
 .file-table th,
 .file-table td {
@@ -2393,7 +2393,7 @@ a.list-row:hover {
 
 .file-table .actions-col,
 .file-table td.actions {
-  width: 7%;
+  width: 56px;
   padding-left: 4px;
   padding-right: 16px;
   text-align: right;
@@ -3693,5 +3693,9 @@ a.list-row:hover {
 @media (max-width: 760px) {
   .file-table-wrap {
     overflow-x: auto;
+  }
+
+  .file-table {
+    min-width: 680px;
   }
 }

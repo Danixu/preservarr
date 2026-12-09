@@ -38,6 +38,7 @@ class QualityProfileCreateView(PreservarrCreateView):
     page_title = "Add quality profile"
     page_subtitle = "Define how releases are scored"
     cancel_url_name = "quality:list"
+    success_url = reverse_lazy("quality:list")
 
 
 class QualityProfileUpdateView(PreservarrUpdateView):
@@ -46,6 +47,7 @@ class QualityProfileUpdateView(PreservarrUpdateView):
     nav = "quality"
     page_title = "Edit quality profile"
     cancel_url_name = "quality:list"
+    success_url = reverse_lazy("quality:list")
 
 
 class QualityProfileDeleteView(PreservarrDeleteView):

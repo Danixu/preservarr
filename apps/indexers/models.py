@@ -1,4 +1,5 @@
 from django.db import models
+from django.urls import reverse
 
 
 class Indexer(models.Model):
@@ -45,3 +46,6 @@ class Indexer(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def get_absolute_url(self):
+        return reverse("indexers:list")

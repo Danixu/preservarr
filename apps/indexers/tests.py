@@ -3,7 +3,9 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 
 from apps.core.models import BackgroundJob
 from apps.core.tasks import _run_game_download, start_game_download
@@ -195,3 +197,56 @@ class DirectDownloadTests(TestCase):
         download.assert_called_once()
         ensure_root.assert_called_once_with(self.platform)
         scan.assert_called_once()
+
+
+class IndexerViewsTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="tester", password="secret"
+        )
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_create_indexer_redirects_to_the_list(self):
+        response = self.client.post(
+            reverse("indexers:add"),
+            {
+                "name": "Myrient",
+                "protocol": Indexer.Protocol.DIRECT,
+                "implementation": Indexer.Implementation.MYRIENT,
+                "base_url": "https://myrient.example/",
+                "api_key": "",
+                "categories": "[]",
+                "enabled": "on",
+                "priority": "1",
+            },
+        )
+
+        self.assertRedirects(response, reverse("indexers:list"))
+        self.assertTrue(Indexer.objects.filter(name="Myrient").exists())
+
+    def test_update_indexer_redirects_to_the_list(self):
+        indexer = Indexer.objects.create(
+            name="Myrient",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.MYRIENT,
+            base_url="https://old.example/",
+        )
+
+        response = self.client.post(
+            reverse("indexers:edit", args=[indexer.pk]),
+            {
+                "name": "Myrient",
+                "protocol": Indexer.Protocol.DIRECT,
+                "implementation": Indexer.Implementation.MYRIENT,
+                "base_url": "https://new.example/",
+                "api_key": "",
+                "categories": "[]",
+                "enabled": "on",
+                "priority": "1",
+            },
+        )
+
+        self.assertRedirects(response, reverse("indexers:list"))
+        indexer.refresh_from_db()
+        self.assertEqual(indexer.base_url, "https://new.example/")

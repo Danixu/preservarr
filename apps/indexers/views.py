@@ -37,6 +37,7 @@ class IndexerCreateView(PreservarrCreateView):
     page_title = "Add indexer"
     page_subtitle = "Register a ROM source"
     cancel_url_name = "indexers:list"
+    success_url = reverse_lazy("indexers:list")
 
 
 class IndexerUpdateView(PreservarrUpdateView):
@@ -45,6 +46,7 @@ class IndexerUpdateView(PreservarrUpdateView):
     nav = "indexers"
     page_title = "Edit indexer"
     cancel_url_name = "indexers:list"
+    success_url = reverse_lazy("indexers:list")
 
 
 class IndexerDeleteView(PreservarrDeleteView):

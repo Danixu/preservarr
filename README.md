@@ -189,6 +189,27 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 
 Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
 
+### Idioma
+
+El idioma de origen de la interfaz es **inglés**. Las traducciones viven en
+catálogos JSON con las cadenas inglesas como claves:
+
+```text
+apps/core/locales/es.json
+```
+
+La prioridad de idioma es:
+
+1. preferencia del usuario guardada en su perfil;
+2. idioma seleccionado en la cabecera durante la sesión;
+3. idioma predeterminado del servidor en **Settings**;
+4. `PRESERVARR_LANGUAGE` como último respaldo.
+
+Cada usuario puede cambiarlo desde el selector de la cabecera o desde
+**Profile**. Para añadir otro idioma, añade su código a `LANGUAGES` en
+`preservarr/settings.py`, crea `apps/core/locales/<código>.json` y usa el inglés
+como `msgid`/clave. No hace falta duplicar las plantillas.
+
 ### SQLite y concurrencia
 
 Preservarr usa SQLite por defecto y aplica automáticamente una configuración

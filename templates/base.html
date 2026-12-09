@@ -1,5 +1,5 @@
 {% load static preservarr %}<!doctype html>
-<html lang="{{ app_settings.language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
+<html lang="{{ current_language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -80,11 +80,20 @@
             API {% include "includes/icon.html" with name="external" %}
           </a>
           {% if user.is_authenticated %}
+          <form class="language-switch" method="post" action="{% url 'core:set_language' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <select name="language" aria-label="Language" onchange="this.form.submit()">
+              {% for code, label in language_choices %}
+              <option value="{{ code }}" {% if code == current_language %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </form>
           {% include "includes/notifications.html" %}
           <form class="user-chip" method="post" action="{% url 'core:logout' %}">
             {% csrf_token %}
             <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
-            <span class="user-name">{{ user.get_full_name|default:user.username }}</span>
+            <a class="user-name" href="{% url 'core:profile' %}">{{ user.get_full_name|default:user.username }}</a>
             <button class="btn btn-ghost btn-sm" type="submit">Sign out</button>
           </form>
           {% endif %}
@@ -114,6 +123,7 @@
     </main>
   </div>
 
+  <script>window.PreservarrI18n = {{ js_translations|safe }};</script>
   <script src="{% static 'js/preservarr.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>

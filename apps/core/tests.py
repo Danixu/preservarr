@@ -5,7 +5,8 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import AppSetting
+from apps.core.i18n import translate_text
+from apps.core.models import AppSetting, UserProfile
 
 
 class AuthenticatedTestCase(TestCase):
@@ -43,6 +44,53 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "ok")
         self.assertTrue(response.json()["database"])
+
+
+class LanguageTests(AuthenticatedTestCase):
+    def setUp(self):
+        super().setUp()
+        settings_obj = AppSetting.get_solo()
+        settings_obj.language = "es"
+        settings_obj.save(update_fields=["language"])
+
+    def test_server_default_language_translates_html(self):
+        response = self.client.get(reverse("core:home"))
+
+        self.assertContains(response, "Juegos")
+        self.assertContains(response, "Ajustes")
+        self.assertEqual(
+            translate_text("Page 2 of 10", "es"), "Página 2 de 10"
+        )
+
+    def test_header_language_switch_overrides_server_default(self):
+        response = self.client.post(
+            reverse("core:set_language"),
+            {"language": "en", "next": reverse("core:home")},
+        )
+
+        self.assertRedirects(response, reverse("core:home"))
+        self.assertEqual(
+            self.client.session["preservarr_language"], "en"
+        )
+        self.assertEqual(
+            UserProfile.objects.get(user=self.user).language, "en"
+        )
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Games")
+
+    def test_profile_can_clear_personal_language(self):
+        UserProfile.objects.create(user=self.user, language="en")
+
+        response = self.client.post(
+            reverse("core:profile"), {"language": ""}
+        )
+
+        self.assertRedirects(response, reverse("core:profile"))
+        self.assertEqual(
+            UserProfile.objects.get(user=self.user).language, ""
+        )
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Juegos")
 
 
 class SettingsTests(AuthenticatedTestCase):

@@ -1,6 +1,13 @@
 (function () {
   "use strict";
 
+  window.PreservarrT = function (key) {
+    const messages = window.PreservarrI18n || {};
+    return Object.prototype.hasOwnProperty.call(messages, key)
+      ? messages[key]
+      : key;
+  };
+
   const activeSources = new Set();
 
   window.PreservarrEvents = {
@@ -209,7 +216,9 @@
           if (bar) bar.style.width = value + "%";
           if (status) {
             status.textContent =
-              job.status === "queued" ? "Queued" : "Working…";
+              job.status === "queued"
+                ? window.PreservarrT("Queued")
+                : window.PreservarrT("Working…");
           }
           if (count) {
             count.textContent = job.total
@@ -629,11 +638,11 @@
   }
 
   const LABELS = {
-    pending: "Pending",
-    checking: "Checking…",
-    done: "Done",
-    empty: "No releases",
-    error: "Error",
+    pending: window.PreservarrT("Pending"),
+    checking: window.PreservarrT("Checking…"),
+    done: window.PreservarrT("Done"),
+    empty: window.PreservarrT("No releases"),
+    error: window.PreservarrT("Error"),
   };
   const BADGES = {
     pending: "badge-muted",
@@ -703,7 +712,7 @@
     if (alreadyQueued) {
       const badge = document.createElement("span");
       badge.className = "badge badge-warning";
-      badge.textContent = "Already in queue";
+      badge.textContent = window.PreservarrT("Already in queue");
       actionsCell.appendChild(badge);
       tr.appendChild(releaseCell);
       tr.appendChild(indexerCell);
@@ -734,7 +743,9 @@
     button.type = "submit";
     button.className = "btn btn-primary btn-sm";
     button.textContent =
-      release.protocol === "torrent" ? "Send to qBittorrent" : "Download";
+      release.protocol === "torrent"
+        ? window.PreservarrT("Send to qBittorrent")
+        : window.PreservarrT("Download");
     form.appendChild(button);
     actionsCell.appendChild(form);
 
@@ -754,13 +765,14 @@
     }
     if (current) {
       if (data.current) {
-        current.textContent = "Checking " + data.current + "…";
+        current.textContent =
+          window.PreservarrT("Checking") + " " + data.current + "…";
       } else if (data.status === "success") {
-        current.textContent = data.message || "Search finished.";
+        current.textContent = data.message || window.PreservarrT("Search finished.");
       } else if (data.status === "error") {
-        current.textContent = data.message || "Search failed.";
+        current.textContent = data.message || window.PreservarrT("Search failed.");
       } else {
-        current.textContent = "Waiting for the worker…";
+        current.textContent = window.PreservarrT("Waiting for the worker…");
       }
     }
 
@@ -843,7 +855,11 @@
           window.setTimeout(poll, 1000);
         }
       } catch (error) {
-        if (current) current.textContent = "Connection lost; retrying…";
+        if (current) {
+          current.textContent = window.PreservarrT(
+            "Connection lost; retrying…"
+          );
+        }
         window.setTimeout(poll, 2500);
       }
     }
@@ -910,7 +926,9 @@
     const badge = document.createElement("span");
     badge.className =
       "badge " + (STATUS_BADGES[item.status] || "badge-muted");
-    badge.textContent = item.status_label || item.status;
+    badge.textContent = window.PreservarrT(
+      item.status_label || item.status
+    );
     statusCell.appendChild(badge);
 
     const progressCell = document.createElement("td");

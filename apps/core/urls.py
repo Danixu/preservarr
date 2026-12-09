@@ -19,6 +19,12 @@ urlpatterns = [
         name="logout",
     ),
     path("settings/", views.SettingsView.as_view(), name="settings"),
+    path("profile/", views.ProfileView.as_view(), name="profile"),
+    path(
+        "language/",
+        views.SetLanguageView.as_view(),
+        name="set_language",
+    ),
     path(
         "notifications/",
         views.NotificationsListView.as_view(),

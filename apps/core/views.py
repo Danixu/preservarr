@@ -14,8 +14,9 @@ from django.views import View
 from django.views.generic import ListView, TemplateView, UpdateView
 
 from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
+from apps.core.middleware import LANGUAGE_SESSION_KEY
 from apps.core.mixins import PageMixin
-from apps.core.models import ApiKey, AppSetting, Notification
+from apps.core.models import ApiKey, AppSetting, Notification, UserProfile
 from apps.core.sse import snapshot_stream, sse_response
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
@@ -213,6 +214,76 @@ class SettingsView(PageMixin, UpdateView):
             }
         )
         return context
+
+
+def _safe_next(request, fallback: str) -> str:
+    target = request.POST.get("next")
+    if not target or not url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return fallback
+    return target
+
+
+class SetLanguageView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        language = request.POST.get("language", "").strip()
+        if language not in {"en", "es"}:
+            messages.error(request, "Unsupported language.")
+            return redirect(_safe_next(request, reverse("core:home")))
+        request.session[LANGUAGE_SESSION_KEY] = language
+        profile, _created = UserProfile.objects.get_or_create(
+            user=request.user
+        )
+        profile.language = language
+        profile.save(update_fields=["language"])
+        messages.success(request, "Language updated.")
+        return redirect(_safe_next(request, reverse("core:home")))
+
+
+class ProfileView(PageMixin, View):
+    template_name = "core/profile.html"
+    nav = "profile"
+    page_title = "Your profile"
+    page_subtitle = "Personal preferences for this account"
+
+    def get(self, request):
+        from django.shortcuts import render
+
+        profile, _created = UserProfile.objects.get_or_create(
+            user=request.user
+        )
+        return render(
+            request,
+            self.template_name,
+            {
+                "profile": profile,
+                "language_choices": [("", "Server default"), ("en", "English"), ("es", "Español")],
+                "page_title": self.page_title,
+                "page_subtitle": self.page_subtitle,
+            },
+        )
+
+    def post(self, request):
+        profile, _created = UserProfile.objects.get_or_create(
+            user=request.user
+        )
+        language = request.POST.get("language", "").strip()
+        if language not in {"", "en", "es"}:
+            messages.error(request, "Unsupported language.")
+            return redirect("core:profile")
+        profile.language = language
+        profile.save(update_fields=["language"])
+        if language:
+            request.session[LANGUAGE_SESSION_KEY] = language
+        else:
+            request.session.pop(LANGUAGE_SESSION_KEY, None)
+        messages.success(request, "Language updated.")
+        return redirect("core:profile")
 
 
 class HealthView(TemplateView):

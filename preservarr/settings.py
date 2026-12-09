@@ -114,6 +114,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.LanguagePreferenceMiddleware",
+    "apps.core.middleware.TranslationMiddleware",
     "apps.core.middleware.PreservarrLoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -183,6 +185,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- I18N ---------------------------------------------------------------
 LANGUAGE_CODE = os.environ.get("PRESERVARR_LANGUAGE", "en-us")
+LANGUAGES = [
+    ("en", "English"),
+    ("es", "Español"),
+]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = os.environ.get("PRESERVARR_TIME_ZONE", "UTC")
 USE_I18N = True
 USE_TZ = True

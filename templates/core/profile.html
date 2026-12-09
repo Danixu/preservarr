@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'core:home' %}">Back to dashboard</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-body">
+    <p class="muted">
+      This language only affects your account. The server default is configured
+      in Settings and is used for users who have no personal preference.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="profile-language">Language</label>
+          <select class="select" id="profile-language" name="language">
+            {% for code, label in language_choices %}
+            <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <p class="help">English is the source language; other catalogs are optional translations.</p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Save changes</button>
+        <a class="btn btn-ghost" href="{% url 'core:home' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

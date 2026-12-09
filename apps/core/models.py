@@ -267,6 +267,33 @@ class BackgroundJob(models.Model):
         )
 
 
+class UserProfile(models.Model):
+    """Per-user preferences that override the server defaults."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="preservarr_profile",
+    )
+    language = models.CharField(
+        max_length=10,
+        blank=True,
+        default="",
+        choices=[
+            ("", "Server default"),
+            ("en", "English"),
+            ("es", "Español"),
+        ],
+    )
+
+    class Meta:
+        verbose_name = "user profile"
+        verbose_name_plural = "user profiles"
+
+    def __str__(self) -> str:
+        return f"Profile for {self.user}"
+
+
 class Notification(models.Model):
     """In-app notification shown in the topbar bell."""
 

@@ -978,6 +978,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
         current.textContent = data.message || window.PreservarrT("Search finished.");
       } else if (data.status === "error") {
         current.textContent = data.message || window.PreservarrT("Search failed.");
+      } else if (data.status === "running") {
+        current.textContent =
+          data.message || window.PreservarrT("Searching indexers…");
       } else {
         current.textContent = window.PreservarrT("Waiting for the worker…");
       }

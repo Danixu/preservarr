@@ -110,3 +110,6 @@ msgstr[1] "Página %(page)s de %(total)s · %(count)s elementos"
 msgid "Cancel"
 msgstr "Cancelar"
 
+msgid "Searching indexers…"
+msgstr "Buscando en indexadores…"
+

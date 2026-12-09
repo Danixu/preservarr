@@ -1142,6 +1142,105 @@ tr:hover .row-actions {
   opacity: 0.5;
 }
 
+.pagination-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.page-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.page-jump label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.page-jump input[type="number"] {
+  width: 68px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+
+.page-jump input[type="number"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.page-jump .page-total,
+.page-jump button {
+  font-size: 11px;
+}
+
+.page-jump button {
+  height: 30px;
+  padding: 0 11px;
+}
+
+.alphabet-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+}
+
+.alphabet-title {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.alphabet-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.alphabet-letter:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.alphabet-letter.active {
+  border-color: rgba(139, 108, 255, 0.45);
+  background: var(--accent-soft);
+  color: #b4a2ff;
+}
+
+.alphabet-letter.disabled {
+  color: var(--muted-2);
+  opacity: 0.38;
+  cursor: default;
+}
+
 /* ---------- Toasts ---------- */
 
 .toast-stack {

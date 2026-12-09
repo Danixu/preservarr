@@ -1,5 +1,8 @@
+import string
+
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import Substr
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -123,34 +126,12 @@ class PlatformGamesView(PageMixin, ListView):
             )
         return response
 
-    def get_queryset(self):
-        queryset = (
-            self.base_queryset()
-            .select_related("platform")
-            .annotate(
-                file_count=Count("files", distinct=True),
-                valid_file_count=Count(
-                    "files",
-                    filter=Q(files__validation="valid"),
-                    distinct=True,
-                ),
-                invalid_file_count=Count(
-                    "files",
-                    filter=Q(files__validation="invalid"),
-                    distinct=True,
-                ),
-                unverified_file_count=Count(
-                    "files",
-                    filter=Q(files__validation="unverified"),
-                    distinct=True,
-                ),
-                unsupported_file_count=Count(
-                    "files",
-                    filter=Q(files__validation="unsupported"),
-                    distinct=True,
-                ),
-            )
-        )
+    def filtered_queryset(self):
+        """Base queryset with the active status and search filters applied."""
+        if hasattr(self, "_filtered_games"):
+            return self._filtered_games
+
+        queryset = self.base_queryset()
         active_filter = self.get_active_filter()
 
         if active_filter == "owned":
@@ -167,7 +148,73 @@ class PlatformGamesView(PageMixin, ListView):
                 | Q(developer__icontains=query)
                 | Q(publisher__icontains=query)
             )
-        return queryset.order_by("sort_title", "title")
+        self._filtered_games = queryset.order_by("sort_title", "title")
+        return self._filtered_games
+
+    def get_queryset(self):
+        return self.filtered_queryset().select_related("platform").annotate(
+            file_count=Count("files", distinct=True),
+            valid_file_count=Count(
+                "files",
+                filter=Q(files__validation="valid"),
+                distinct=True,
+            ),
+            invalid_file_count=Count(
+                "files",
+                filter=Q(files__validation="invalid"),
+                distinct=True,
+            ),
+            unverified_file_count=Count(
+                "files",
+                filter=Q(files__validation="unverified"),
+                distinct=True,
+            ),
+            unsupported_file_count=Count(
+                "files",
+                filter=Q(files__validation="unsupported"),
+                distinct=True,
+            ),
+        )
+
+    def build_alphabet(self, queryset, per_page: int) -> list[dict]:
+        """First page for each starting letter, based on the sort order."""
+        rows = (
+            queryset.annotate(initial=Substr("sort_title", 1, 1))
+            .values("initial")
+            .annotate(total=Count("id"))
+            .order_by("initial")
+        )
+
+        offsets: dict[str, int] = {}
+        first_non_letter: int | None = None
+        cursor = 0
+        for row in rows:
+            initial = (row["initial"] or "").lower()
+            if "a" <= initial <= "z":
+                offsets.setdefault(initial, cursor)
+            elif first_non_letter is None:
+                first_non_letter = cursor
+            cursor += row["total"]
+
+        entries = [
+            {
+                "label": "#",
+                "page": (
+                    first_non_letter // per_page + 1
+                    if first_non_letter is not None
+                    else None
+                ),
+            }
+        ]
+        for letter in string.ascii_uppercase:
+            offset = offsets.get(letter.lower())
+            entries.append(
+                {
+                    "label": letter,
+                    "page": offset // per_page + 1 if offset is not None else None,
+                }
+            )
+        return entries
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -180,6 +227,21 @@ class PlatformGamesView(PageMixin, ListView):
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
+
+        page_params = self.request.GET.copy()
+        page_params.pop("page", None)
+        pagination_query = page_params.urlencode()
+        alphabet = self.build_alphabet(
+            self.filtered_queryset(), self.paginate_by or 1
+        )
+        page_obj = context.get("page_obj")
+        active_letter = ""
+        if page_obj is not None and page_obj.object_list:
+            initial = (page_obj.object_list[0].sort_title or "")[:1].lower()
+            active_letter = initial if "a" <= initial <= "z" else "#"
+        for entry in alphabet:
+            entry["active"] = entry["label"].lower() == active_letter
+
         context.update(
             {
                 "platform": self.platform,
@@ -187,6 +249,9 @@ class PlatformGamesView(PageMixin, ListView):
                 "active_filter": self.get_active_filter(),
                 "view_mode": self.get_view_mode(),
                 "query_string": params.urlencode(),
+                "pagination_query": pagination_query,
+                "page_link_prefix": f"?{pagination_query}&" if pagination_query else "?",
+                "alphabet": alphabet,
                 "search_query": self.request.GET.get("q", ""),
                 "cover_job": active_cover_job(self.platform),
                 "metadata_job": active_job(

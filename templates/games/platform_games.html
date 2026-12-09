@@ -82,6 +82,18 @@
 </section>
 
 {% if object_list %}
+{% if is_paginated %}
+<nav class="alphabet-nav panel" aria-label="Jump to a starting letter">
+  <span class="alphabet-title">Jump to</span>
+  {% for item in alphabet %}
+    {% if item.page %}
+      <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ page_link_prefix }}page={{ item.page }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% else %}
+      <span class="alphabet-letter disabled">{{ item.label }}</span>
+    {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
 {% if view_mode == 'table' %}
 <div class="table-wrap panel">
   <table class="data-table">
@@ -152,16 +164,27 @@
 {% endif %}
 
 {% if is_paginated %}
-<nav class="pagination panel">
-  <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
+<nav class="pagination panel" aria-label="Pagination">
+  <div class="pagination-summary">
+    <span>Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games</span>
+    <form class="page-jump" method="get">
+      {% for key, value in request.GET.items %}
+        {% if key != "page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% endfor %}
+      <label for="page-jump-input">Jump to</label>
+      <input id="page-jump-input" type="number" name="page" min="1" max="{{ paginator.num_pages }}" value="{{ page_obj.number }}" inputmode="numeric">
+      <span class="page-total">of {{ paginator.num_pages }}</span>
+      <button class="btn btn-ghost" type="submit">Go</button>
+    </form>
+  </div>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Previous</a>
+      <a href="{{ page_link_prefix }}page={{ page_obj.previous_page_number }}">Previous</a>
     {% else %}
       <span class="disabled">Previous</span>
     {% endif %}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}">Next</a>
+      <a href="{{ page_link_prefix }}page={{ page_obj.next_page_number }}">Next</a>
     {% else %}
       <span class="disabled">Next</span>
     {% endif %}

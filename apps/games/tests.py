@@ -136,6 +136,41 @@ class GameViewTests(TestCase):
         self.assertEqual(game.verification_status, "invalid")
         self.assertContains(response, ">Invalid<")
 
+    def test_platform_catalogue_has_page_jump_and_alphabet(self):
+        for index in range(61):
+            Game.objects.create(
+                title=f"Alpha Game {index:02d}",
+                platform=self.platform,
+                status=Game.Status.MISSING,
+            )
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"view": "table"},
+        )
+
+        self.assertEqual(response.context["paginator"].num_pages, 2)
+        self.assertContains(response, 'id="page-jump-input"')
+        self.assertContains(response, 'max="2"')
+        self.assertContains(response, "alphabet-nav")
+
+        alphabet = {
+            entry["label"]: entry for entry in response.context["alphabet"]
+        }
+        self.assertEqual(alphabet["A"]["page"], 1)
+        self.assertEqual(alphabet["S"]["page"], 2)
+        self.assertIsNone(alphabet["Z"]["page"])
+
+    def test_page_jump_preserves_active_filters(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"status": "owned", "q": "mario", "view": "table"},
+        )
+
+        self.assertContains(response, 'name="status" value="owned"')
+        self.assertContains(response, 'name="q" value="mario"')
+        self.assertContains(response, 'name="view" value="table"')
+
     def test_monitored_missing_games_are_shown_as_monitored(self):
         self.game.status = Game.Status.MISSING
         self.game.monitored = True

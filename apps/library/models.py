@@ -62,6 +62,12 @@ class LibraryScan(models.Model):
 class GameFile(models.Model):
     """A ROM file discovered inside a root folder."""
 
+    class Validation(models.TextChoices):
+        VALID = "valid", "Valid"
+        INVALID = "invalid", "Invalid"
+        UNVERIFIED = "unverified", "Unverified"
+        UNSUPPORTED = "unsupported", "Can't verify"
+
     root = models.ForeignKey(
         RootFolder, on_delete=models.CASCADE, related_name="files"
     )
@@ -81,6 +87,18 @@ class GameFile(models.Model):
     sha1 = models.CharField(max_length=40, blank=True)
     region = models.CharField(max_length=20, blank=True)
     revision = models.CharField(max_length=50, blank=True)
+    archive_member = models.CharField(
+        max_length=1024,
+        blank=True,
+        help_text="ROM name inside the ZIP/7z container, when applicable.",
+    )
+    validation = models.CharField(
+        max_length=20,
+        choices=Validation.choices,
+        default=Validation.UNVERIFIED,
+    )
+    validation_note = models.CharField(max_length=255, blank=True)
+    validated_at = models.DateTimeField(null=True, blank=True)
     is_primary = models.BooleanField(default=False)
     imported_at = models.DateTimeField(auto_now_add=True)
 

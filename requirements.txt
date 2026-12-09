@@ -5,3 +5,5 @@ python-dotenv>=1.0,<2.0
 whitenoise>=6.7,<7.0
 gunicorn>=23.0,<24.0
 Pillow>=11.0,<13.0
+py7zr>=0.22,<1.0
+lz4>=4.3,<5.0

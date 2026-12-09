@@ -198,3 +198,59 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(
             platform.one_game_one_rom_regions, ["usa", "europe", "spain"]
         )
+
+
+class PlatformFormatTests(TestCase):
+    def make_platform(self, name, extensions):
+        return Platform.objects.create(name=name, extensions=extensions)
+
+    def test_cartridge_platforms_accept_archives_but_not_disc_images(self):
+        platform = self.make_platform(
+            "Format NES", ".nes,.unf,.fds"
+        )
+
+        supported = platform.extension_list
+
+        self.assertIn(".zip", supported)
+        self.assertIn(".7z", supported)
+        self.assertNotIn(".chd", supported)
+        self.assertNotIn(".zso", supported)
+        self.assertNotIn(".iso", supported)
+
+    def test_iso_platforms_accept_chd_and_zso(self):
+        platform = self.make_platform("Format PS2", ".iso,.bin")
+
+        supported = platform.extension_list
+
+        self.assertIn(".zip", supported)
+        self.assertIn(".7z", supported)
+        self.assertIn(".chd", supported)
+        self.assertIn(".zso", supported)
+
+    def test_cue_based_platforms_accept_chd_without_zso(self):
+        platform = self.make_platform(
+            "Format Dreamcast", ".gdi,.cdi,.cue"
+        )
+
+        supported = platform.extension_list
+
+        self.assertIn(".chd", supported)
+        self.assertNotIn(".zso", supported)
+
+    def test_platforms_without_extensions_keep_accepting_everything(self):
+        platform = self.make_platform("Format Any", "")
+
+        self.assertEqual(platform.extension_list, [])
+
+    def test_explicit_compressed_extensions_are_not_duplicated(self):
+        platform = self.make_platform("Format Arcade", ".zip,.7z,.chd")
+
+        self.assertEqual(
+            platform.extension_list, [".zip", ".7z", ".chd"]
+        )
+
+    def test_extensions_are_normalised(self):
+        platform = self.make_platform("Format Upper", "NES, .ZIP")
+
+        self.assertEqual(platform.native_extension_list, [".nes", ".zip"])
+        self.assertEqual(platform.extension_list, [".nes", ".zip", ".7z"])

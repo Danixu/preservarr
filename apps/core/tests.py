@@ -254,3 +254,21 @@ class BackgroundJobPollTests(AuthenticatedTestCase):
         self.assertEqual(payload["jobs"][0]["percent"], 25)
         self.assertEqual(payload["jobs"][0]["current"], 5)
         self.assertEqual(payload["jobs"][0]["total"], 20)
+
+
+class SQLiteConcurrencySettingsTests(TestCase):
+    def test_sqlite_wait_timeout_is_configured(self):
+        from django.conf import settings
+        from django.db import connection
+
+        options = settings.DATABASES["default"]["OPTIONS"]
+        self.assertEqual(options["transaction_mode"], "IMMEDIATE")
+        self.assertIn("journal_mode=WAL", options["init_command"])
+        self.assertEqual(connection.transaction_mode, "IMMEDIATE")
+
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA busy_timeout")
+            self.assertEqual(
+                cursor.fetchone()[0],
+                settings.PRESERVARR_SQLITE_TIMEOUT * 1000,
+            )

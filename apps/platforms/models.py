@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils.text import slugify
 
 from apps.core.utils import unique_slugify
+from apps.platforms.formats import normalize_extensions, supported_extensions
 
 
 class Platform(models.Model):
@@ -18,7 +19,11 @@ class Platform(models.Model):
     extensions = models.CharField(
         max_length=255,
         blank=True,
-        help_text="Comma separated ROM extensions, e.g. .sfc,.smc",
+        help_text=(
+            "Comma separated ROM extensions, e.g. .sfc,.smc. "
+            "ZIP and 7z are accepted automatically; CHD and ZSO are added "
+            "for disc-based platforms."
+        ),
     )
     folder_name = models.CharField(
         max_length=120,
@@ -78,5 +83,11 @@ class Platform(models.Model):
         return reverse("platforms:detail", args=[self.pk])
 
     @property
+    def native_extension_list(self) -> list[str]:
+        """Extensions explicitly configured for this platform."""
+        return normalize_extensions(self.extensions)
+
+    @property
     def extension_list(self) -> list[str]:
-        return [item.strip() for item in self.extensions.split(",") if item.strip()]
+        """Every extension the scanner accepts, including compressed formats."""
+        return supported_extensions(self.extensions)

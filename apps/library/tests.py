@@ -1,4 +1,6 @@
+import shutil
 import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -219,3 +221,421 @@ class ScanJobTests(TestCase):
                 user=self.user, title__contains="Library scan finished"
             ).exists()
         )
+
+
+@override_settings(PRESERVARR_FETCH_COVERS=False)
+class CompressedFormatScanTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_dir = Path(self.tmp.name)
+
+    def scan_platform(self, platform, game_title, file_name):
+        from apps.library.services import scan_root
+
+        game = Game.objects.create(title=game_title, platform=platform)
+        root = RootFolder.objects.create(path=str(self.root_dir), platform=platform)
+        (self.root_dir / file_name).write_bytes(b"rom-data" * 20)
+        scan = scan_root(root)
+        return scan, game
+
+    def test_zip_roms_are_indexed_for_cartridge_platforms(self):
+        platform = Platform.objects.create(
+            name="Archive NES", extensions=".nes,.unf,.fds"
+        )
+
+        scan, game = self.scan_platform(
+            platform, "Super Mario Bros. (USA)", "Super Mario Bros. (USA).zip"
+        )
+
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(GameFile.objects.get().game, game)
+
+    def test_chd_is_ignored_for_cartridge_platforms(self):
+        platform = Platform.objects.create(
+            name="Archive SNES", extensions=".sfc,.smc"
+        )
+
+        scan, _game = self.scan_platform(
+            platform, "Super Mario World (USA)", "Super Mario World (USA).chd"
+        )
+
+        self.assertEqual(scan.files_found, 0)
+        self.assertFalse(GameFile.objects.exists())
+
+    def test_chd_is_indexed_for_disc_platforms(self):
+        platform = Platform.objects.create(
+            name="Archive PlayStation", extensions=".cue,.bin,.iso"
+        )
+
+        scan, game = self.scan_platform(
+            platform,
+            "Final Fantasy VII (USA) (Disc 1)",
+            "Final Fantasy VII (USA) (Disc 1).chd",
+        )
+
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(GameFile.objects.get().game, game)
+
+    def test_zso_is_indexed_for_iso_platforms(self):
+        platform = Platform.objects.create(
+            name="Archive PSP", extensions=".iso,.cso,.chd"
+        )
+
+        scan, game = self.scan_platform(
+            platform,
+            "Wipeout Pure (USA)",
+            "Wipeout Pure (USA).zso",
+        )
+
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(GameFile.objects.get().game, game)
+
+
+@override_settings(PRESERVARR_FETCH_COVERS=False)
+class DatVerificationScanTests(TestCase):
+    def setUp(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_dir = Path(self.tmp.name)
+        self.platform = Platform.objects.create(
+            name="Verification NES", extensions=".nes,.zip,.7z,.chd"
+        )
+        self.game = Game.objects.create(
+            title="Super Mario Bros. (USA)", platform=self.platform
+        )
+        self.dat = DatFile.objects.create(
+            platform=self.platform, name="Nintendo NES"
+        )
+        self.rom_data = b"verified-rom-content" * 100
+        self.expected_crc = f"{zlib.crc32(self.rom_data) & 0xFFFFFFFF:08X}"
+        DatGame.objects.create(
+            dat=self.dat,
+            name=self.game.title,
+            rom_name=f"{self.game.title}.nes",
+            size=len(self.rom_data),
+            crc=self.expected_crc,
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_dir), platform=self.platform
+        )
+
+    def scan(self):
+        from apps.library.services import scan_root
+
+        return scan_root(self.root)
+
+    def test_plain_file_crc_is_verified_against_the_dat(self):
+        (self.root_dir / "Whatever.nes").write_bytes(self.rom_data)
+
+        scan = self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+        self.assertEqual(game_file.game, self.game)
+        self.assertIn("CRC matches", game_file.validation_note)
+        self.assertIn("1 valid", scan.message)
+
+    def test_plain_file_with_wrong_crc_is_invalid(self):
+        (self.root_dir / "Whatever.nes").write_bytes(b"different-rom" * 100)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.INVALID)
+        self.assertIn("does not match", game_file.validation_note)
+
+    def test_zip_member_crc_is_verified_instead_of_container_crc(self):
+        import zipfile
+
+        archive_path = self.root_dir / "Mystery.zip"
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(f"{self.game.title}.nes", self.rom_data)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+        self.assertEqual(game_file.archive_member, f"{self.game.title}.nes")
+        self.assertEqual(game_file.game, self.game)
+
+    def test_zip_nes_header_is_removed_before_matching_the_dat(self):
+        import zipfile
+
+        archive_path = self.root_dir / "Mystery.zip"
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(
+                f"{self.game.title}.nes",
+                b"\x4e\x45\x53\x1a" + (b"\x00" * 12) + self.rom_data,
+            )
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+        self.assertIn("cartridge header", game_file.validation_note)
+
+    def test_zip_with_wrong_member_crc_is_invalid(self):
+        import zipfile
+
+        archive_path = self.root_dir / "Mystery.zip"
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(f"{self.game.title}.nes", b"wrong" * 200)
+
+        self.scan()
+
+        self.assertEqual(
+            GameFile.objects.get().validation, GameFile.Validation.INVALID
+        )
+
+    def test_7z_member_crc_is_verified(self):
+        import py7zr
+
+        archive_path = self.root_dir / "Mystery.7z"
+        with py7zr.SevenZipFile(archive_path, "w") as archive:
+            archive.writestr(self.rom_data, f"{self.game.title}.nes")
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+        self.assertEqual(game_file.archive_member, f"{self.game.title}.nes")
+
+    def test_chd_is_marked_unsupported_instead_of_comparing_container_crc(self):
+        (self.root_dir / "Game.chd").write_bytes(b"chd-container" * 10)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(
+            game_file.validation, GameFile.Validation.UNSUPPORTED
+        )
+        self.assertEqual(game_file.crc32, "")
+        self.assertIn("chdman", game_file.validation_note)
+
+    def test_platform_without_dat_is_unverified_but_still_hashes_the_rom(self):
+        from apps.dats.models import DatFile
+
+        DatFile.objects.filter(platform=self.platform).delete()
+        (self.root_dir / "Whatever.nes").write_bytes(self.rom_data)
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(
+            game_file.validation, GameFile.Validation.UNVERIFIED
+        )
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+        self.assertIn("No DAT hashes", game_file.validation_note)
+
+    def test_no_hash_scan_keeps_previous_validation(self):
+        (self.root_dir / "Whatever.nes").write_bytes(self.rom_data)
+        self.scan()
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+        from apps.library.services import scan_root
+
+        scan_root(self.root, compute_hashes=False)
+
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+
+def _write_cso(path: Path, data: bytes, magic: bytes, block_size: int = 2048):
+    """Write a minimal CSO/ZSO image for the streaming reader tests."""
+    import struct
+    import zlib
+
+    import lz4.block
+
+    blocks = []
+    for offset in range(0, len(data), block_size):
+        raw = data[offset : offset + block_size]
+        if magic == b"ZISO":
+            compressed = lz4.block.compress(raw, store_size=False)
+        else:
+            compressed = zlib.compress(raw)[2:-4]
+        if len(compressed) >= len(raw):
+            blocks.append((True, raw))
+        else:
+            blocks.append((False, compressed))
+
+    header_size = 24
+    index_size = (len(blocks) + 1) * 4
+    position = header_size + index_size
+    offsets = [position]
+    body = []
+    for plain, payload in blocks:
+        body.append(payload)
+        position += len(payload)
+        offsets.append(position)
+
+    header = struct.pack(
+        "<4sIQIBB2x", magic, header_size, len(data), block_size, 1, 0
+    )
+    index = struct.pack(f"<{len(offsets)}I", *offsets)
+    path.write_bytes(header + index + b"".join(body))
+
+
+@override_settings(PRESERVARR_FETCH_COVERS=False)
+class DiscImageVerificationScanTests(TestCase):
+    def setUp(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_dir = Path(self.tmp.name)
+        self.platform = Platform.objects.create(
+            name="Verification Disc", extensions=".iso,.cso,.zso,.chd"
+        )
+        self.game = Game.objects.create(
+            title="Disc Game", platform=self.platform
+        )
+        self.dat = DatFile.objects.create(
+            platform=self.platform, name="Disc DAT"
+        )
+        self.payload = (b"disc-payload" * 1024) + b"\x00" * 2048
+        self.expected_crc = (
+            f"{zlib.crc32(self.payload) & 0xFFFFFFFF:08X}"
+        )
+        DatGame.objects.create(
+            dat=self.dat,
+            name=self.game.title,
+            rom_name=f"{self.game.title}.iso",
+            size=len(self.payload),
+            crc=self.expected_crc,
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_dir), platform=self.platform
+        )
+
+    def scan(self):
+        return scan_root(self.root)
+
+    def test_iso_crc_is_verified(self):
+        (self.root_dir / "Disc Game.iso").write_bytes(self.payload)
+
+        scan = self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+
+    def test_cso_member_crc_is_verified(self):
+        _write_cso(self.root_dir / "Disc Game.cso", self.payload, b"CISO")
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+
+    def test_zso_member_crc_is_verified(self):
+        _write_cso(self.root_dir / "Disc Game.zso", self.payload, b"ZISO")
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+
+    @unittest.skipUnless(shutil.which("chdman"), "chdman is not installed")
+    def test_chd_dvd_crc_is_verified(self):
+        import subprocess
+
+        source = self.root_dir / "source.iso"
+        source.write_bytes(self.payload)
+        subprocess.run(
+            [
+                "chdman",
+                "createdvd",
+                "-i",
+                str(source),
+                "-o",
+                str(self.root_dir / "Disc Game.chd"),
+                "-f",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        source.unlink()
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.crc32, self.expected_crc.lower())
+
+    @unittest.skipUnless(shutil.which("chdman"), "chdman is not installed")
+    def test_chd_cd_track_crc_is_verified(self):
+        import subprocess
+        import zlib
+
+        from apps.dats.models import DatGame
+
+        frame = 2352
+        track1 = bytes([1]) * frame * 10
+        pregap = bytes([9]) * frame * 150
+        track2 = bytes([2]) * frame * 5
+        image = track1 + pregap + track2
+        source_bin = self.root_dir / "source.bin"
+        source_bin.write_bytes(image)
+        (self.root_dir / "source.cue").write_text(
+            'FILE "source.bin" BINARY\n'
+            "  TRACK 01 MODE2/2352\n"
+            "    INDEX 01 00:00:00\n"
+            "  TRACK 02 MODE2/2352\n"
+            "    INDEX 00 00:00:10\n"
+            "    INDEX 01 00:02:10\n"
+        )
+        subprocess.run(
+            [
+                "chdman",
+                "createcd",
+                "-i",
+                str(self.root_dir / "source.cue"),
+                "-o",
+                str(self.root_dir / "Disc Game.chd"),
+                "-f",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        source_bin.unlink()
+        (self.root_dir / "source.cue").unlink()
+
+        DatGame.objects.filter(dat=self.dat).delete()
+        DatGame.objects.create(
+            dat=self.dat,
+            name=self.game.title,
+            rom_name="Disc Game (Track 1).bin",
+            size=len(track1),
+            crc=f"{zlib.crc32(track1) & 0xFFFFFFFF:08X}",
+        )
+        DatGame.objects.create(
+            dat=self.dat,
+            name=self.game.title,
+            rom_name="Disc Game (Track 2).bin",
+            size=len(pregap + track2),
+            crc=f"{zlib.crc32(pregap + track2) & 0xFFFFFFFF:08X}",
+        )
+
+        self.scan()
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertIn("Track", game_file.validation_note)
+        self.assertEqual(game_file.game, self.game)

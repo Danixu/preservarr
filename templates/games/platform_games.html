@@ -2,6 +2,9 @@
 {% load preservarr %}
 
 {% block page_actions %}
+  <button class="btn btn-ghost" type="button" data-rename-open title="Preview how the ROM files on disk will be renamed from their game titles">
+    {% include "includes/icon.html" with name="files" %}Preview renaming
+  </button>
   {% if scan_job %}
     <span class="pill" title="This runs in the background; you will be notified when it finishes.">
       {% if scan_job.status == "queued" %}Scan queued…{% else %}Scanning library…{% endif %}
@@ -183,4 +186,45 @@
     </div>
 </section>
 {% endif %}
+
+<div class="modal" id="rename-preview-modal" data-rename-modal data-preview-url="{% url 'games:platform_rename_preview' platform.pk %}" hidden>
+  <div class="modal-backdrop" data-rename-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rename-preview-title">
+    <header class="modal-header">
+      <div>
+        <h2 id="rename-preview-title">Preview renaming</h2>
+        <p class="modal-subtitle">{{ platform.name }} · files are renamed from their catalogue game title and keep their folder and extension.</p>
+      </div>
+      <button class="modal-close" type="button" data-rename-close aria-label="Close">&times;</button>
+    </header>
+    <div class="modal-body">
+      <div class="rename-loading" data-rename-loading>Building the rename preview…</div>
+      <div class="rename-error is-hidden" data-rename-error></div>
+      <div class="rename-summary is-hidden" data-rename-summary></div>
+      <div class="table-wrap is-hidden" data-rename-results>
+        <table class="data-table rename-table">
+          <thead>
+            <tr>
+              <th>Current file</th>
+              <th>New file</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody data-rename-rows></tbody>
+        </table>
+      </div>
+      <div class="empty-state rename-empty is-hidden" data-rename-empty>
+        <h3>Nothing to rename</h3>
+        <p>No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first.</p>
+      </div>
+    </div>
+    <footer class="modal-footer">
+      <form method="post" action="{% url 'games:platform_rename' platform.pk %}" data-rename-form>
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit" data-rename-apply disabled>Do it</button>
+      </form>
+      <button class="btn btn-ghost" type="button" data-rename-close>Cancel</button>
+    </footer>
+  </div>
+</div>
 {% endblock %}

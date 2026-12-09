@@ -8,7 +8,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+
+# chdman (MAME tools) is used to verify CHD disc images block by block.
+# build-essential is only needed while compiling pyppmd/py7zr for CPython and
+# is removed in the same layer.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends mame-tools build-essential \
+    && pip install --no-cache-dir -r requirements.txt \
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 

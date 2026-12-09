@@ -415,6 +415,145 @@ class CoverServiceTests(TestCase):
             self.assertEqual(image.format, "WEBP")
 
 
+class PlatformRenameTests(TestCase):
+    def setUp(self):
+        from apps.library.models import RootFolder
+
+        self.user = get_user_model().objects.create_user(
+            username="rename-tester", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.create(name="Rename Platform")
+        self.root_dir = Path(tempfile.mkdtemp(prefix="preservarr-rename-"))
+        self.addCleanup(shutil.rmtree, self.root_dir, ignore_errors=True)
+        self.root = RootFolder.objects.create(
+            path=str(self.root_dir), platform=self.platform
+        )
+        self.game = Game.objects.create(
+            title="Super Mario World (USA)",
+            platform=self.platform,
+            status=Game.Status.OWNED,
+        )
+
+    def create_file(self, relative_path, content="rom"):
+        from apps.library.models import GameFile
+
+        path = self.root_dir / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        return GameFile.objects.create(
+            root=self.root,
+            game=self.game,
+            relative_path=relative_path,
+            file_name=path.name,
+            extension=path.suffix,
+        )
+
+    def test_platform_page_exposes_preview_button(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(response, "Preview renaming")
+        self.assertContains(
+            response,
+            reverse("games:platform_rename_preview", args=[self.platform.pk]),
+        )
+
+    def test_preview_lists_current_and_target_names(self):
+        self.create_file("Mario World.sfc")
+
+        response = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["counts"]["rename"], 1)
+        item = data["items"][0]
+        self.assertEqual(item["current"], "Mario World.sfc")
+        self.assertEqual(item["target"], "Super Mario World (USA).sfc")
+        self.assertEqual(item["status"], "rename")
+
+    def test_apply_renames_files_and_updates_the_index(self):
+        game_file = self.create_file("Mario World.sfc")
+
+        response = self.client.post(
+            reverse("games:platform_rename", args=[self.platform.pk])
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertFalse((self.root_dir / "Mario World.sfc").exists())
+        self.assertTrue(
+            (self.root_dir / "Super Mario World (USA).sfc").is_file()
+        )
+        game_file.refresh_from_db()
+        self.assertEqual(
+            game_file.relative_path, "Super Mario World (USA).sfc"
+        )
+        self.assertEqual(game_file.file_name, "Super Mario World (USA).sfc")
+
+    def test_preview_keeps_the_original_folder(self):
+        self.create_file("usa/Mario World.sfc")
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(
+            data["items"][0]["target"], "usa/Super Mario World (USA).sfc"
+        )
+
+    def test_already_correct_files_are_unchanged(self):
+        self.create_file("Super Mario World (USA).sfc")
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(data["counts"]["rename"], 0)
+        self.assertEqual(data["counts"]["unchanged"], 1)
+        self.assertEqual(data["items"][0]["status"], "unchanged")
+
+    def test_existing_target_is_a_conflict_and_is_not_overwritten(self):
+        game_file = self.create_file("Mario World.sfc")
+        (self.root_dir / "Super Mario World (USA).sfc").write_text("other")
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(data["counts"]["conflict"], 1)
+        self.assertEqual(data["items"][0]["status"], "conflict")
+
+        self.client.post(reverse("games:platform_rename", args=[self.platform.pk]))
+        self.assertTrue((self.root_dir / "Mario World.sfc").exists())
+        self.assertEqual(
+            (self.root_dir / "Super Mario World (USA).sfc").read_text(), "other"
+        )
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.relative_path, "Mario World.sfc")
+
+    def test_missing_source_file_is_reported(self):
+        from apps.library.models import GameFile
+
+        GameFile.objects.create(
+            root=self.root,
+            game=self.game,
+            relative_path="Gone.sfc",
+            file_name="Gone.sfc",
+            extension=".sfc",
+        )
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(data["counts"]["missing"], 1)
+        self.assertEqual(data["items"][0]["status"], "missing")
+
+
 class GameCoverViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

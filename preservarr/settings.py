@@ -53,6 +53,12 @@ SCREENSCRAPER_SOFTNAME = os.environ.get(
 )
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 
+# SQLite is fine for a self-hosted instance, but concurrent writers (web
+# requests plus background jobs) need a longer busy timeout.  WAL lets readers
+# keep working while a writer holds the lock, and IMMEDIATE transactions avoid
+# the lock-upgrade deadlock that produces most "database is locked" errors.
+PRESERVARR_SQLITE_TIMEOUT = int(os.environ.get("PRESERVARR_SQLITE_TIMEOUT", "30"))
+
 # Bootstrap administrator created after migrations on an empty database.
 PRESERVARR_ADMIN_USERNAME = os.environ.get("PRESERVARR_ADMIN_USERNAME", "admin")
 PRESERVARR_ADMIN_PASSWORD = os.environ.get("PRESERVARR_ADMIN_PASSWORD", "preservarr")
@@ -141,6 +147,20 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.environ.get("PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"),
+        "OPTIONS": {
+            # Seconds a connection waits for a lock before raising
+            # "database is locked".
+            "timeout": PRESERVARR_SQLITE_TIMEOUT,
+            # Serialise writers at BEGIN so they wait instead of deadlocking
+            # while upgrading a deferred read transaction.
+            "transaction_mode": "IMMEDIATE",
+            "init_command": (
+                "PRAGMA journal_mode=WAL;"
+                "PRAGMA synchronous=NORMAL;"
+                f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
+                "PRAGMA temp_store=MEMORY"
+            ),
+        },
     }
 }
 

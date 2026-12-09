@@ -18,7 +18,8 @@ class GameFileListView(SearchListView):
         {"label": "Game", "field": "game.title"},
         {"label": "Platform", "field": "game.platform.name"},
         {"label": "Size", "field": "size_bytes", "kind": "bytes"},
-        {"label": "CRC32", "field": "crc32", "kind": "mono"},
+        {"label": "Validation", "field": "validation", "kind": "badge"},
+        {"label": "ROM CRC32", "field": "crc32", "kind": "mono"},
         {"label": "Primary", "field": "is_primary", "kind": "bool"},
     ]
 

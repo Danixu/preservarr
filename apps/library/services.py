@@ -1,8 +1,8 @@
 """Library scanning helpers.
 
-The scanner is intentionally conservative: it indexes files, computes a
-CRC32 checksum and tries to match each file to a tracked game by title.
-Metadata providers and full hashing can be plugged in later.
+The scanner is intentionally conservative: it indexes files, verifies the ROM
+payload CRC32 against the platform DAT and tries to match each file to a tracked
+game by title.  Archives are inspected without extracting them to disk.
 """
 
 import re
@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, LibraryScan, RootFolder
+from apps.library.verification import DatVerifier
 
 TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
@@ -135,6 +136,12 @@ def scan_root(
     files_imported = 0
     files_removed = 0
     matched_games: dict[int, Game] = {}
+    validation_counts = {
+        "valid": 0,
+        "invalid": 0,
+        "unverified": 0,
+        "unsupported": 0,
+    }
 
     try:
         if not path.is_dir():
@@ -157,18 +164,42 @@ def scan_root(
             progress.set_total(len(file_paths))
 
         game_index = _game_index(root.platform)
+        verifier = DatVerifier(root.platform) if compute_hashes else None
         seen_ids = []
         for file_path in file_paths:
             relative = file_path.relative_to(path)
-            checksum = crc32_checksum(file_path) if compute_hashes else ""
+            verification = None
+            if verifier is not None:
+                verification = verifier.verify(
+                    file_path, file_path.suffix
+                )
+                validation_counts[verification.validation] += 1
+
             game = game_index.get(normalize_title(file_path.stem))
+            if (
+                game is None
+                and verification is not None
+                and verification.dat_entry_name
+            ):
+                game = game_index.get(
+                    normalize_title(verification.dat_entry_name)
+                )
 
             defaults = {
                 "file_name": file_path.name,
                 "extension": file_path.suffix.lower(),
                 "size_bytes": file_path.stat().st_size,
-                "crc32": checksum,
             }
+            if verification is not None:
+                defaults.update(
+                    {
+                        "crc32": verification.crc32,
+                        "archive_member": verification.archive_member,
+                        "validation": verification.validation,
+                        "validation_note": verification.note,
+                        "validated_at": timezone.now(),
+                    }
+                )
             if game:
                 defaults["game"] = game
 
@@ -220,10 +251,24 @@ def scan_root(
             free_space=usage.free,
             total_space=usage.total,
         )
+        validation_message = ""
+        if verifier is not None:
+            parts = [
+                f"{validation_counts['valid']} valid",
+                f"{validation_counts['invalid']} invalid",
+            ]
+            if validation_counts["unsupported"]:
+                parts.append(
+                    f"{validation_counts['unsupported']} can't verify"
+                )
+            if validation_counts["unverified"]:
+                parts.append(f"{validation_counts['unverified']} unverified")
+            validation_message = ", " + ", ".join(parts)
         scan.status = LibraryScan.Status.COMPLETED
         scan.message = (
             f"Indexed {files_found} files "
-            f"({files_imported} new, {files_removed} removed)."
+            f"({files_imported} new, {files_removed} removed"
+            f"{validation_message})."
         )
     except Exception as exc:
         scan.status = LibraryScan.Status.FAILED

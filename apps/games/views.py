@@ -25,6 +25,7 @@ from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
+from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
 
 MISSING_STATUSES = (Game.Status.MISSING,)
@@ -349,6 +350,50 @@ class PlatformMetadataUpdateView(View):
             messages.info(
                 request,
                 f"A metadata update is already running for {platform.name}.",
+            )
+        return redirect("games:platform", pk=platform.pk)
+
+
+class PlatformRenamePreviewView(View):
+    """Return the rename plan for a platform so the UI can show a preview."""
+
+    http_method_names = ("get",)
+
+    def get(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        plan = build_rename_plan(platform)
+        return JsonResponse(
+            {
+                "platform": platform.name,
+                "counts": plan["counts"],
+                "items": plan["items"],
+            }
+        )
+
+
+class PlatformRenameApplyView(View):
+    """Rename every ROM file of a platform following the preview plan."""
+
+    http_method_names = ("post",)
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        result = apply_rename_plan(platform)
+
+        if result["renamed"]:
+            messages.success(
+                request,
+                f"Renamed {result['renamed']} file"
+                f"{'' if result['renamed'] == 1 else 's'} on {platform.name}.",
+            )
+        else:
+            messages.info(request, "No files needed renaming.")
+
+        if result["failed"]:
+            messages.warning(
+                request,
+                f"{result['failed']} file"
+                f"{'' if result['failed'] == 1 else 's'} could not be renamed.",
             )
         return redirect("games:platform", pk=platform.pk)
 

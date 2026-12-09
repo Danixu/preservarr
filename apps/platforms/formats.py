@@ -1,0 +1,70 @@
+"""ROM format helpers.
+
+Platforms list their native extensions in the RomM catalogue.  Compressed
+containers are useful across systems, while disc-image formats only make sense
+for platforms that already work with optical media.  This module derives the
+extra extensions the scanner should accept without storing them in the
+``Platform.extensions`` field, so users can still edit the native list.
+"""
+
+from __future__ import annotations
+
+ARCHIVE_EXTENSIONS = (".zip", ".7z")
+
+# Extensions that mean the platform uses optical disc images.  Cartridge
+# formats such as .bin are intentionally excluded: many consoles use .bin for
+# raw ROM dumps and they do not support CHD.
+DISC_EXTENSIONS = {
+    ".iso",
+    ".cue",
+    ".gdi",
+    ".cdi",
+    ".chd",
+    ".cso",
+    ".pbp",
+    ".nrg",
+    ".mdf",
+    ".mds",
+}
+
+# .zso is a compressed ISO image and only makes sense where ISO is supported.
+ISO_EXTENSIONS = {".iso"}
+
+
+def normalize_extensions(values) -> list[str]:
+    """Return a clean, lowercase, extension-only list."""
+    if isinstance(values, str):
+        values = values.split(",")
+    cleaned: list[str] = []
+    for value in values or []:
+        extension = str(value).strip().lower()
+        if not extension:
+            continue
+        if not extension.startswith("."):
+            extension = f".{extension}"
+        if extension not in cleaned:
+            cleaned.append(extension)
+    return cleaned
+
+
+def compressed_extensions(extensions) -> list[str]:
+    """Extra compressed formats accepted for the given native extensions."""
+    native = set(normalize_extensions(extensions))
+    if not native:
+        return []
+
+    additions = list(ARCHIVE_EXTENSIONS)
+    if native & DISC_EXTENSIONS:
+        additions.append(".chd")
+    if native & ISO_EXTENSIONS:
+        additions.append(".zso")
+
+    return [extension for extension in additions if extension not in native]
+
+
+def supported_extensions(extensions) -> list[str]:
+    """Native extensions plus the compressed formats they can contain."""
+    native = normalize_extensions(extensions)
+    if not native:
+        return []
+    return native + compressed_extensions(native)

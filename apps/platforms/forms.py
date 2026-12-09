@@ -33,6 +33,10 @@ class PlatformForm(StyledModelForm):
         }
         help_texts = {
             "folder_name": "Defaults to the folder RomM uses for this platform.",
+            "extensions": (
+                "Comma separated ROM extensions. ZIP and 7z are accepted "
+                "automatically; CHD and ZSO are added for disc-based platforms."
+            ),
             "use_global_one_game_one_rom": (
                 "Uncheck to configure a different region order for this platform."
             ),

@@ -122,6 +122,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | vacío | Orígenes de confianza para CSRF |
 | `PRESERVARR_DATA_DIR` | `./data` | Base de datos y biblioteca |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Ruta alternativa de SQLite |
+| `PRESERVARR_SQLITE_TIMEOUT` | `30` | Segundos de espera antes de dar `database is locked` |
 | `PRESERVARR_PORT` | `8787` | Puerto de referencia |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
@@ -142,6 +143,22 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `SCREENSCRAPER_SOFTNAME` | `preservarr` | Nombre de software registrado en ScreenScraper |
 
 Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
+
+### SQLite y concurrencia
+
+Preservarr usa SQLite por defecto y aplica automáticamente una configuración
+pensada para que las peticiones web y los trabajos en segundo plano no choquen:
+
+- **WAL**: permite leer mientras otro proceso escribe.
+- **`busy_timeout`**: una escritura espera hasta `PRESERVARR_SQLITE_TIMEOUT`
+  segundos (30 por defecto) antes de devolver `database is locked`.
+- **Transacciones `IMMEDIATE`**: las escrituras reservan el bloqueo al empezar,
+  evitando los interbloqueos por actualización de transacciones de lectura.
+
+Si aun así aparece el error en un servidor con mucha actividad, sube
+`PRESERVARR_SQLITE_TIMEOUT` (por ejemplo a `60`). Los trabajos de fondo ya se
+ejecutan de uno en uno gracias al bloqueo de la cola, así que este margen cubre
+la competencia normal entre esos trabajos y las peticiones web.
 
 ## Autenticación
 
@@ -216,6 +233,19 @@ a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
 tachado si no. Pulsarlo activa o desactiva la monitorización al instante, sin
 recargar la página.
 
+### Renombrado de archivos
+
+El listado de una plataforma incluye el botón **Preview renaming**. Abre un
+modal con la lista de ROMs enlazados a juegos y muestra el nombre actual, el
+nombre propuesto (a partir del título del juego en el catálogo, conservando la
+carpeta y la extensión) y el estado de cada archivo. Los archivos que ya tienen
+el nombre correcto se marcan como *Already correct*; los que chocarían con otro
+archivo o cuyo original ya no existe se marcan como conflicto o ausente y no se
+tocan.
+
+El botón **Do it** aplica los renombrados listos para cambiar, actualiza las
+rutas indexadas en la biblioteca y deja un evento en el historial.
+
 ## Plataformas prefijadas
 
 Preservarr no permite crear plataformas personalizadas. El catálogo se carga
@@ -275,8 +305,30 @@ actualizan sin perder los registros de archivos ni el historial de escaneos.
 El escáner:
 
 - Recorre la carpeta respetando las extensiones configuradas en la plataforma.
+  Además se aceptan automáticamente formatos comprimidos:
+  - **ZIP** y **7z** en cualquier plataforma con extensiones definidas.
+  - **CHD** en plataformas que usan imágenes de disco (ISO, CUE, GDI, CDI…).
+  - **ZSO** en plataformas que soportan ISO (por ejemplo PSP o PS2).
+
+  Una NES, por ejemplo, acepta `.zip` y `.7z` pero no `.chd` ni `.zso`, porque
+  no trabaja con imágenes ISO.
 - Registra cada archivo como `GameFile` con tamaño y CRC32.
+- Verifica el **CRC real del ROM** contra el DAT de la plataforma:
+  - En ficheros normales (incluidos ISO) calcula el CRC del propio ROM.
+  - En ZIP y 7z usa el CRC del miembro descomprimido, no el del contenedor.
+  - En **CSO y ZSO** descomprime bloque a bloque en memoria y calcula el CRC
+    del ISO resultante, descartando cada bloque ya procesado.
+  - En **CHD** extrae bloques acotados con `chdman`, los procesa en memoria y
+    los libera. En CHD de CD compara cada pista (incluido el pregap de
+    Redump) con las entradas del DAT; en CHD de DVD compara el ISO completo.
+  - Marca cada archivo como **Valid**, **Invalid**, **Unverified** o **Can't verify**.
+  - Los ficheros de descriptor (`.cue`, `.gdi`, `.m3u`) se marcan como
+    **Unverified**: sus pistas se verifican por separado.
+
+  La verificación de CHD requiere `chdman` (paquete `mame-tools` en Debian y
+  derivados). La imagen Docker ya lo incluye.
 - Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
+  Si el título no coincide pero el CRC sí, usa la entrada del DAT para enlazar el juego.
 - Marca el juego como `Owned` cuando encuentra una coincidencia.
 - Elimina los `GameFile` cuyo archivo ya no está en disco. Si el juego se queda
   sin archivos vuelve a `Missing` y, con **Unmonitor deleted** activo, se

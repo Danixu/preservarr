@@ -368,4 +368,170 @@
       }
     });
   });
+
+  const renameModal = document.querySelector("[data-rename-modal]");
+  if (renameModal) {
+    const openButton = document.querySelector("[data-rename-open]");
+    const closeButtons = renameModal.querySelectorAll("[data-rename-close]");
+    const loading = renameModal.querySelector("[data-rename-loading]");
+    const errorBox = renameModal.querySelector("[data-rename-error]");
+    const summary = renameModal.querySelector("[data-rename-summary]");
+    const results = renameModal.querySelector("[data-rename-results]");
+    const empty = renameModal.querySelector("[data-rename-empty]");
+    const rows = renameModal.querySelector("[data-rename-rows]");
+    const applyButton = renameModal.querySelector("[data-rename-apply]");
+    const previewUrl = renameModal.getAttribute("data-preview-url");
+    let lastFocus = null;
+
+    const STATUS_BADGES = {
+      rename: "info",
+      unchanged: "muted",
+      conflict: "danger",
+      missing: "warning",
+    };
+
+    function setOpen(open) {
+      renameModal.hidden = !open;
+      if (open) {
+        lastFocus = document.activeElement;
+        const close = renameModal.querySelector(".modal-close");
+        if (close) close.focus();
+        loadPreview();
+      } else if (lastFocus && typeof lastFocus.focus === "function") {
+        lastFocus.focus();
+      }
+    }
+
+    function resetState() {
+      if (loading) loading.classList.remove("is-hidden");
+      if (errorBox) {
+        errorBox.classList.add("is-hidden");
+        errorBox.textContent = "";
+      }
+      if (summary) summary.classList.add("is-hidden");
+      if (results) results.classList.add("is-hidden");
+      if (empty) empty.classList.add("is-hidden");
+      if (rows) rows.replaceChildren();
+      if (applyButton) applyButton.disabled = true;
+    }
+
+    function showError(message) {
+      if (loading) loading.classList.add("is-hidden");
+      if (errorBox) {
+        errorBox.textContent = message;
+        errorBox.classList.remove("is-hidden");
+      }
+    }
+
+    function buildRow(item) {
+      const row = document.createElement("tr");
+
+      const current = document.createElement("td");
+      const currentPath = document.createElement("div");
+      currentPath.className = "rename-path";
+      currentPath.textContent = item.current || item.current_name || "";
+      current.appendChild(currentPath);
+
+      const target = document.createElement("td");
+      const targetPath = document.createElement("div");
+      targetPath.className = "rename-path is-target";
+      targetPath.textContent = item.target || item.target_name || "";
+      target.appendChild(targetPath);
+
+      const status = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className =
+        "badge badge-" + (STATUS_BADGES[item.status] || "muted");
+      badge.textContent = item.status_label || item.status;
+      status.appendChild(badge);
+      if (item.reason) {
+        const reason = document.createElement("div");
+        reason.className = "rename-reason";
+        reason.textContent = item.reason;
+        status.appendChild(reason);
+      }
+
+      row.appendChild(current);
+      row.appendChild(target);
+      row.appendChild(status);
+      return row;
+    }
+
+    function renderPreview(data) {
+      if (loading) loading.classList.add("is-hidden");
+      const items = data.items || [];
+      const counts = data.counts || {};
+      const renameCount = Number(counts.rename || 0);
+
+      if (applyButton) applyButton.disabled = renameCount === 0;
+
+      if (!items.length) {
+        if (empty) empty.classList.remove("is-hidden");
+        return;
+      }
+
+      if (rows) {
+        items.forEach(function (item) {
+          rows.appendChild(buildRow(item));
+        });
+      }
+      if (results) results.classList.remove("is-hidden");
+
+      if (summary) {
+        const parts = [];
+        parts.push(
+          renameCount
+            ? renameCount + " file" + (renameCount === 1 ? "" : "s") +
+              " will be renamed"
+            : "No files need renaming"
+        );
+        if (counts.unchanged) {
+          parts.push(counts.unchanged + " already correct");
+        }
+        if (counts.conflict) {
+          parts.push(counts.conflict + " conflict" + (counts.conflict === 1 ? "" : "s"));
+        }
+        if (counts.missing) {
+          parts.push(counts.missing + " missing");
+        }
+        summary.textContent = parts.join(" · ") + ".";
+        summary.classList.remove("is-hidden");
+      }
+    }
+
+    async function loadPreview() {
+      resetState();
+      if (!previewUrl) {
+        showError("The rename preview is not available.");
+        return;
+      }
+      try {
+        const response = await fetch(previewUrl, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) throw new Error("Request failed");
+        renderPreview(await response.json());
+      } catch (error) {
+        showError("Could not build the rename preview. Try again.");
+      }
+    }
+
+    if (openButton) {
+      openButton.addEventListener("click", function () {
+        setOpen(true);
+      });
+    }
+
+    closeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !renameModal.hidden) {
+        setOpen(false);
+      }
+    });
+  }
 })();

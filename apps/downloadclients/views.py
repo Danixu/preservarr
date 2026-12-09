@@ -1,4 +1,6 @@
+from django.contrib import messages
 from django.db.models import Count
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 
 from apps.core.mixins import (
@@ -9,13 +11,14 @@ from apps.core.mixins import (
 )
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.qbittorrent import QBittorrentError, test_connection
 
 
 class DownloadClientListView(SearchListView):
     model = DownloadClient
     nav = "downloads"
     page_title = "Download clients"
-    page_subtitle = "Torrent and Usenet clients used by Preservarr"
+    page_subtitle = "qBittorrent used by Preservarr"
     search_fields = ["name", "host", "implementation"]
     add_url_name = "downloads:client_add"
     add_label = "Add client"
@@ -40,21 +43,44 @@ class DownloadClientListView(SearchListView):
         )
 
 
-class DownloadClientCreateView(PreservarrCreateView):
+class DownloadClientTestMixin:
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if "_test_connection" in self.request.POST:
+            try:
+                version = test_connection(self.object)
+            except QBittorrentError as exc:
+                messages.error(
+                    self.request, f"Could not connect to qBittorrent: {exc}"
+                )
+            else:
+                messages.success(
+                    self.request,
+                    f"Connected to qBittorrent {version}.",
+                )
+            return redirect("downloads:client_edit", pk=self.object.pk)
+        return response
+
+
+class DownloadClientCreateView(DownloadClientTestMixin, PreservarrCreateView):
     model = DownloadClient
     form_class = DownloadClientForm
     nav = "downloads"
     page_title = "Add download client"
-    page_subtitle = "Connect a torrent or Usenet client"
+    page_subtitle = "Connect qBittorrent"
+    template_name = "downloadclients/form.html"
     cancel_url_name = "downloads:clients"
+    success_url = reverse_lazy("downloads:clients")
 
 
-class DownloadClientUpdateView(PreservarrUpdateView):
+class DownloadClientUpdateView(DownloadClientTestMixin, PreservarrUpdateView):
     model = DownloadClient
     form_class = DownloadClientForm
     nav = "downloads"
     page_title = "Edit download client"
+    template_name = "downloadclients/form.html"
     cancel_url_name = "downloads:clients"
+    success_url = reverse_lazy("downloads:clients")
 
 
 class DownloadClientDeleteView(PreservarrDeleteView):

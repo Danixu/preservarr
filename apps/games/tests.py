@@ -11,6 +11,8 @@ from PIL import Image
 
 from apps.games import covers
 from apps.games.models import Game
+from apps.indexers.models import Indexer
+from apps.indexers.services import Release
 from apps.library.models import GameFile, RootFolder
 from apps.platforms.models import Platform
 
@@ -275,6 +277,52 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
         self.assertContains(response, "Super Nintendo")
+
+    @patch("apps.games.views.search_releases")
+    def test_game_release_search_lists_direct_downloads(self, search):
+        release = Release(
+            indexer_id=7,
+            indexer_name="Internet Archive",
+            title="Super Mario World (USA).sfc",
+            url="https://archive.org/download/item/game.sfc",
+            filename="Super Mario World (USA).sfc",
+            size=524288,
+        )
+        search.return_value = ([release], ["Myrient: unavailable"])
+
+        response = self.client.get(
+            reverse("games:releases", args=[self.game.pk])
+        )
+
+        self.assertContains(response, "Super Mario World (USA).sfc")
+        self.assertContains(response, "Internet Archive")
+        self.assertContains(response, "Myrient: unavailable")
+        search.assert_called_once_with(self.game)
+
+    @patch("apps.games.views.start_game_download")
+    def test_release_download_queues_a_job(self, start_download):
+        indexer = Indexer.objects.create(
+            name="Internet Archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        url = "https://archive.org/download/item/Super%20Mario%20World.sfc"
+        start_download.return_value = (None, True)
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {"indexer_id": indexer.pk, "url": url, "size": "524288"},
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start_download.assert_called_once()
+        game, release, user = start_download.call_args.args
+        self.assertEqual(game, self.game)
+        self.assertEqual(release.url, url)
+        self.assertEqual(release.filename, "Super Mario World.sfc")
+        self.assertEqual(release.size, 524288)
+        self.assertEqual(user, self.user)
 
     def test_delete_game(self):
         response = self.client.post(reverse("games:delete", args=[self.game.pk]))

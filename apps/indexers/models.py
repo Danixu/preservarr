@@ -10,6 +10,8 @@ class Indexer(models.Model):
         DIRECT = "direct", "Direct download"
 
     class Implementation(models.TextChoices):
+        MYRIENT = "myrient", "Myrient"
+        ARCHIVE_ORG = "archive_org", "Internet Archive"
         TORZNAB = "torznab", "Torznab"
         NEWZNAB = "newznab", "Newznab"
         RSS = "rss", "RSS feed"

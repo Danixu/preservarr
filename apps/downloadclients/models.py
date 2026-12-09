@@ -1,21 +1,16 @@
 from django.core.validators import MaxValueValidator
 from django.db import models
+from django.urls import reverse
 
 
 class DownloadClient(models.Model):
-    """A torrent or Usenet client used to fetch ROM releases."""
+    """A qBittorrent instance used to fetch torrent releases."""
 
     class Protocol(models.TextChoices):
         TORRENT = "torrent", "Torrent"
-        USENET = "usenet", "Usenet"
 
     class Implementation(models.TextChoices):
         QBITTORRENT = "qbittorrent", "qBittorrent"
-        TRANSMISSION = "transmission", "Transmission"
-        DELUGE = "deluge", "Deluge"
-        NZBGET = "nzbget", "NZBGet"
-        SABNZBD = "sabnzbd", "SABnzbd"
-        OTHER = "other", "Other"
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(
@@ -51,6 +46,9 @@ class DownloadClient(models.Model):
     def base_url(self) -> str:
         scheme = "https" if self.use_ssl else "http"
         return f"{scheme}://{self.host}:{self.port}"
+
+    def get_absolute_url(self):
+        return reverse("downloads:clients")
 
 
 class DownloadItem(models.Model):

@@ -9,8 +9,6 @@ class DownloadClientForm(StyledModelForm):
         model = DownloadClient
         fields = [
             "name",
-            "protocol",
-            "implementation",
             "host",
             "port",
             "use_ssl",

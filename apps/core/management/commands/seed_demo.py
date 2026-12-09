@@ -219,27 +219,14 @@ class Command(BaseCommand):
                 "priority": 1,
             },
         )
-        DownloadClient.objects.update_or_create(
-            name="SABnzbd",
-            defaults={
-                "protocol": "usenet",
-                "implementation": "sabnzbd",
-                "host": "localhost",
-                "port": 8080,
-                "category": "preservarr",
-                "enabled": False,
-                "priority": 2,
-            },
-        )
-
         Indexer.objects.update_or_create(
             name="Myrient",
             defaults={
                 "protocol": "direct",
-                "implementation": "html",
+                "implementation": "myrient",
                 "base_url": "https://myrient.erista.me/",
-                "enabled": True,
-                "priority": 1,
+                "enabled": False,
+                "priority": 2,
                 "categories": [],
             },
         )
@@ -247,10 +234,10 @@ class Command(BaseCommand):
             name="Internet Archive",
             defaults={
                 "protocol": "direct",
-                "implementation": "html",
+                "implementation": "archive_org",
                 "base_url": "https://archive.org/",
-                "enabled": False,
-                "priority": 2,
+                "enabled": True,
+                "priority": 1,
                 "categories": [],
             },
         )

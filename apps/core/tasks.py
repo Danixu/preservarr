@@ -278,6 +278,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.COVERS: "Cover update",
         BackgroundJob.Kind.METADATA: "Metadata update",
         BackgroundJob.Kind.SCAN: "Library scan",
+        BackgroundJob.Kind.DOWNLOAD: "Game download",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -373,6 +374,8 @@ def _run_job(job_id: int) -> None:
         _run_metadata_update(job_id)
     elif kind == BackgroundJob.Kind.SCAN:
         _run_library_scan(job_id)
+    elif kind == BackgroundJob.Kind.DOWNLOAD:
+        _run_game_download(job_id)
     else:
         _run_cover_update(job_id)
 
@@ -656,6 +659,131 @@ def _run_library_scan(job_id: int) -> None:
             logger.exception("Could not record failed job %s", job_id)
     finally:
         close_old_connections()
+
+
+def _run_game_download(job_id: int) -> None:
+    """Download one direct release and rescan the platform folder."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        from apps.games.models import Game
+        from apps.indexers.downloads import download_release
+        from apps.indexers.services import Release
+        from apps.library.services import ensure_platform_root, scan_root
+
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        data = job.data or {}
+        game = (
+            Game.objects.select_related("platform")
+            .filter(pk=data.get("game_id"))
+            .first()
+        )
+        if game is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "The game no longer exists."
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        release = Release(**data["release"])
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = f"Downloading {release.title}…"
+        job.save(update_fields=["status", "started_at", "message"])
+
+        tracker.start()
+        if release.size:
+            tracker.set_total(release.size)
+        path = download_release(game, release, progress=tracker)
+        tracker.stop()
+
+        root = ensure_platform_root(game.platform)
+        scan_root(root, compute_hashes=True, fetch_covers=False)
+
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = (
+            f"Downloaded {path.name} and refreshed the "
+            f"{game.platform.name} library."
+        )
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "message", "finished_at"])
+        notify(
+            job.user,
+            f"Download finished: {game.title}",
+            job.message,
+            level=Notification.Level.SUCCESS,
+            url=game.get_absolute_url(),
+        )
+    except Exception as exc:
+        logger.exception("Download job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            game = None
+            if job.data.get("game_id"):
+                from apps.games.models import Game
+
+                game = Game.objects.filter(pk=job.data["game_id"]).first()
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Download failed: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            if game is not None and not game.files.exists():
+                game.status = Game.Status.MISSING
+                game.save(update_fields=["status"])
+            notify(
+                job.user,
+                "Game download failed",
+                job.message,
+                level=Notification.Level.ERROR,
+                url=game.get_absolute_url() if game else "",
+            )
+        except Exception:
+            logger.exception("Could not record failed download %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
+    """Queue a direct download for a single game."""
+    _expire_stale_jobs(game.platform, BackgroundJob.Kind.DOWNLOAD)
+    active = (
+        BackgroundJob.objects.filter(
+            kind=BackgroundJob.Kind.DOWNLOAD,
+            platform=game.platform,
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ],
+            created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+            data__game_id=game.pk,
+        )
+        .order_by("created_at")
+        .first()
+    )
+    if active is not None:
+        return active, False
+
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.DOWNLOAD,
+        platform=game.platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to download {game.title}…",
+        data={"game_id": game.pk, "release": release.as_dict()},
+    )
+    from apps.games.models import Game
+
+    Game.objects.filter(pk=game.pk).update(status=Game.Status.DOWNLOADING)
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
 
 
 def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:

@@ -1,4 +1,5 @@
 import string
+from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
@@ -21,6 +22,7 @@ from apps.core.tasks import (
     active_cover_job,
     active_job,
     start_cover_update,
+    start_game_download,
     start_library_scan,
     start_metadata_update,
 )
@@ -28,6 +30,8 @@ from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
+from apps.indexers.models import Indexer
+from apps.indexers.services import Release, search_releases
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
 
@@ -332,6 +336,86 @@ class GameDetailView(PageMixin, DetailView):
             }
         )
         return context
+
+
+class GameReleaseSearchView(PageMixin, View):
+    """Show direct-download releases found for one game."""
+
+    def get(self, request, pk):
+        from django.shortcuts import render
+
+        game = get_object_or_404(
+            Game.objects.select_related("platform"), pk=pk
+        )
+        releases, errors = search_releases(game)
+        return render(
+            request,
+            "games/releases.html",
+            {
+                "nav": "games",
+                "game": game,
+                "releases": releases,
+                "errors": errors,
+                "page_title": f"Releases for {game.title}",
+                "page_subtitle": f"{game.platform.name} · direct download",
+            },
+        )
+
+
+class GameReleaseDownloadView(View):
+    """Queue a direct download for a release chosen by the user."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        game = get_object_or_404(
+            Game.objects.select_related("platform"), pk=pk
+        )
+        url = request.POST.get("url", "").strip()
+        indexer = get_object_or_404(
+            Indexer, pk=request.POST.get("indexer_id"), enabled=True
+        )
+        parsed = urlsplit(url)
+        base = urlsplit(indexer.base_url)
+        host = (parsed.hostname or "").lower()
+        base_host = (base.hostname or "").lower()
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not host
+            or not base_host
+            or not (host == base_host or host.endswith(f".{base_host}"))
+        ):
+            messages.error(request, "That download URL is not valid.")
+            return redirect("games:releases", pk=game.pk)
+
+        filename = unquote(parsed.path.rsplit("/", 1)[-1])
+        if not filename:
+            messages.error(request, "That release has no filename.")
+            return redirect("games:releases", pk=game.pk)
+        size = request.POST.get("size") or ""
+        release = Release(
+            indexer_id=indexer.pk,
+            indexer_name=indexer.name,
+            title=filename,
+            url=url,
+            filename=filename,
+            size=int(size) if size.isdigit() else None,
+            protocol=indexer.protocol,
+        )
+
+        job, started = start_game_download(game, release, request.user)
+        if started:
+            messages.success(
+                request,
+                f"Download queued for {game.title}. You will be notified "
+                "when it finishes.",
+            )
+        else:
+            messages.info(
+                request,
+                f"A download for {game.title} is already running.",
+            )
+        return redirect(game.get_absolute_url())
 
 
 class GameCoverUpdateView(View):

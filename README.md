@@ -2,7 +2,7 @@
 
 **Preservarr** es un gestor de ROMs y biblioteca de juegos con la misma filosofía que la familia *arr* (Sonarr, Radarr, Lidarr): una aplicación web autoalojada que centraliza el catálogo, las fuentes, las descargas y el estado de tu colección.
 
-> Este repositorio contiene el **esqueleto funcional** de la aplicación: modelos, CRUD web, API REST, escáner de biblioteca, datos de demostración, tests y despliegue con Docker. Las integraciones reales con indexers y clientes de descarga quedan planteadas como siguientes pasos.
+> Incluye catálogo desde DAT, escáner y verificación de biblioteca, descargas directas desde Internet Archive, integración con qBittorrent, API REST y despliegue con Docker.
 
 ---
 
@@ -23,7 +23,8 @@
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
 - **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
 - **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
-- **Indexers** (torrent, Usenet, descarga directa) y **clientes de descarga** (qBittorrent, Transmission, SABnzbd…) con cola de descargas.
+- **Descargas directas** desde Internet Archive y Myrient/mirrors, gestionadas por la propia aplicación: se guardan en la carpeta de la plataforma y se indexan automáticamente.
+- **qBittorrent** como cliente de descarga, con prueba de conexión desde su configuración.
 - **Historial** de actividad y dashboard con estadísticas.
 - **Autenticación obligatoria** en toda la interfaz web (login/logout).
 - **API REST versionada** (`/api/v1/`) protegida con API keys.
@@ -123,6 +124,8 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_DATA_DIR` | `./data` | Base de datos y biblioteca |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Ruta alternativa de SQLite |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Segundos de espera antes de dar `database is locked` |
+| `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout de búsquedas y conexión con indexers/qBittorrent |
+| `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Timeout máximo de una descarga directa |
 | `PRESERVARR_PORT` | `8787` | Puerto de referencia |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
@@ -232,6 +235,25 @@ En el catálogo de una plataforma, la **vista de tabla** muestra un icono de ojo
 a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
 tachado si no. Pulsarlo activa o desactiva la monitorización al instante, sin
 recargar la página.
+
+### Descargas directas e indexers
+
+En la ficha de un juego, **Find download** consulta los indexadores activos y
+muestra los releases encontrados. Al pulsar **Download**, Preservarr descarga
+el archivo en segundo plano, lo guarda en la carpeta de la plataforma, vuelve a
+escanearla y avisa por notificación al terminar.
+
+- **Internet Archive** es el proveedor directo principal: busca por título y
+  variantes regionales del DAT, y solo acepta archivos cuyo nombre normalizado
+  coincide exactamente para evitar romhacks o secuelas.
+- **Myrient** se soporta mediante la ruta `No-Intro`/`Redump` y el nombre del
+  DAT. El servicio original cerró el 31 de marzo de 2026; si la URL devuelve su
+  página de cierre, puedes apuntar el indexador a un mirror compatible.
+- Torznab, Newznab, RSS y HTML todavía no están implementados.
+
+En **Download clients** solo está disponible **qBittorrent**. Configura host,
+puerto, SSL, usuario, contraseña y categoría, y usa **Test connection** para
+comprobar el acceso a su Web API.
 
 ### Renombrado de archivos
 
@@ -539,15 +561,15 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, API, escaneo de biblioteca, notificaciones, tareas de carátulas en segundo plano y normalización de títulos.
+Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, búsqueda y descarga directa, qBittorrent, API, escaneo y verificación de biblioteca, notificaciones, tareas en segundo plano y normalización de títulos.
 
 ## Roadmap
 
 Ideas naturales para continuar el proyecto:
 
 1. **Más proveedores de metadatos**: IGDB, TheGamesDB y MobyGames además de ScreenScraper.
-2. **Indexers reales**: implementar clientes Torznab/Newznab y búsqueda en Myrient, Internet Archive, etc.
-3. **Clientes de descarga**: API real de qBittorrent/Transmission/SABnzbd y sincronización de cola.
+2. **Indexers Torznab/Newznab/RSS**: usar qBittorrent para releases de torrent.
+3. **Sincronización con qBittorrent**: reflejar el estado y progreso de la cola en Download queue.
 4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.
 5. **Cola persistente de tareas**: Celery + Redis para escaneos, búsquedas y trabajos que sobrevivan a un reinicio del servidor.
 6. **Webhooks** y notificaciones externas (Discord, Telegram, etc.).

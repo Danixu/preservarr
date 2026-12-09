@@ -1,0 +1,10 @@
+{% extends "crud/form.html" %}
+
+{% block form_extra %}
+<div class="connection-test">
+  <button class="btn btn-ghost" type="submit" name="_test_connection" value="1">
+    Test connection
+  </button>
+  <span class="muted">Saves the settings and asks qBittorrent for its version.</span>
+</div>
+{% endblock %}

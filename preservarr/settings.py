@@ -52,6 +52,10 @@ SCREENSCRAPER_SOFTNAME = os.environ.get(
     "SCREENSCRAPER_SOFTNAME", "preservarr"
 )
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
+PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "20"))
+PRESERVARR_DOWNLOAD_TIMEOUT = int(
+    os.environ.get("PRESERVARR_DOWNLOAD_TIMEOUT", "1800")
+)
 
 # SQLite is fine for a self-hosted instance, but concurrent writers (web
 # requests plus background jobs) need a longer busy timeout.  WAL lets readers

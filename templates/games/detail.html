@@ -3,6 +3,7 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
+  <a class="btn btn-primary" href="{% url 'games:releases' object.pk %}">Find download</a>
   <form method="post" action="{% url 'games:cover' object.pk %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" name="force" value="0">

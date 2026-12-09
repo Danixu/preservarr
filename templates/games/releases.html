@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{{ game.get_absolute_url }}">Back to game</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-body">
+    <div class="section-title">
+      <h2>{{ game.title }}</h2>
+      <span class="muted">{{ game.platform.name }}</span>
+    </div>
+    <p class="muted">
+      Preservarr searched the enabled direct-download indexers. Pick a release
+      to download it into the platform library folder.
+    </p>
+  </div>
+</section>
+
+{% if errors %}
+<section class="panel">
+  <div class="panel-body">
+    <div class="label muted">Indexer messages</div>
+    {% for error in errors %}
+      <p class="muted">{{ error }}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  {% if releases %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Release</th>
+          <th>Indexer</th>
+          <th>Size</th>
+          <th>Type</th>
+          <th class="actions-col"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for release in releases %}
+        <tr>
+          <td>
+            <div class="cell-main">{{ release.title }}</div>
+            <div class="cell-sub">{{ release.filename }}</div>
+          </td>
+          <td>{{ release.indexer_name }}</td>
+          <td class="nowrap">{{ release.size|human_bytes }}</td>
+          <td><span class="badge badge-success">Direct</span></td>
+          <td class="actions">
+            <form method="post" action="{% url 'games:release_download' game.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="indexer_id" value="{{ release.indexer_id }}">
+              <input type="hidden" name="url" value="{{ release.url }}">
+              <input type="hidden" name="size" value="{{ release.size|default_if_none:'' }}">
+              <button class="btn btn-primary btn-sm" type="submit">Download</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">{% include "includes/icon.html" with name="indexers" %}</div>
+    <h3>No releases found</h3>
+    <p>Enable Myrient or Internet Archive in Indexers, or try again later.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

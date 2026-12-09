@@ -34,6 +34,16 @@ urlpatterns = [
         name="platform_rename_preview",
     ),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
+    path(
+        "<int:pk>/releases/",
+        views.GameReleaseSearchView.as_view(),
+        name="releases",
+    ),
+    path(
+        "<int:pk>/releases/download/",
+        views.GameReleaseDownloadView.as_view(),
+        name="release_download",
+    ),
     path("<int:pk>/edit/", views.GameUpdateView.as_view(), name="edit"),
     path(
         "<int:pk>/monitor/",

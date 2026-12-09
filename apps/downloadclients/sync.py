@@ -69,7 +69,9 @@ def sync_client(client: DownloadClient) -> dict:
         return {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
 
     try:
-        torrents = QBittorrentClient(client).torrents(category=client.category)
+        # Match against every torrent, not only the configured category: a
+        # changed category must not make existing queue items look orphaned.
+        torrents = QBittorrentClient(client).torrents()
     except QBittorrentError as exc:
         return {"error": str(exc), "tracked": len(items)}
 
@@ -93,13 +95,11 @@ def sync_client(client: DownloadClient) -> dict:
                     ).lower()[:255]
                     break
         if torrent is None:
-            if item.imported_at is not None:
-                continue
+            # A queue item without its torrent in the client is stale. Remove
+            # it after a short grace period so a just-added torrent has time to
+            # appear in the API.
             if now - item.added_at > timedelta(minutes=2):
-                item.status = DownloadItem.Status.FAILED
-                item.error = "Torrent is not present in qBittorrent."
-                item.save(update_fields=["status", "error", "updated_at"])
-                failed += 1
+                item.delete()
             continue
 
         before = (

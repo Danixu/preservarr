@@ -1,3 +1,5 @@
+import re
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
@@ -16,7 +18,11 @@ from apps.core.mixins import (
 from apps.core.sse import snapshot_stream, sse_response
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
-from apps.downloadclients.qbittorrent import QBittorrentError, test_connection
+from apps.downloadclients.qbittorrent import (
+    QBittorrentClient,
+    QBittorrentError,
+    test_connection,
+)
 from apps.downloadclients.sync import sync_all
 
 
@@ -210,3 +216,19 @@ class DownloadItemDeleteView(PreservarrDeleteView):
     page_title = "Remove queue item"
     success_url = reverse_lazy("downloads:queue")
     success_message = "Queue item removed."
+
+    def form_valid(self, form):
+        item = self.object
+        torrent_hash = (item.external_id or "").lower()
+        if item.client_id and re.fullmatch(r"[a-f0-9]{40}", torrent_hash):
+            try:
+                QBittorrentClient(item.client).delete_torrent(
+                    torrent_hash, delete_files=True
+                )
+            except QBittorrentError as exc:
+                messages.warning(
+                    self.request,
+                    "Removed from the queue, but qBittorrent could not "
+                    f"delete the torrent: {exc}",
+                )
+        return super().form_valid(form)

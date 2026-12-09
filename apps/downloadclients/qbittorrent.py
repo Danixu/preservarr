@@ -119,6 +119,18 @@ class QBittorrentClient:
             raise QBittorrentError("Invalid response from qBittorrent.") from exc
         return data if isinstance(data, list) else []
 
+    def delete_torrent(
+        self, torrent_hash: str, delete_files: bool = True
+    ) -> None:
+        self.login()
+        self._request(
+            "/api/v2/torrents/delete",
+            data={
+                "hashes": torrent_hash,
+                "deleteFiles": "true" if delete_files else "false",
+            },
+        )
+
     def torrent_files(self, torrent_hash: str) -> list[dict]:
         self.login()
         query = urlencode({"hash": torrent_hash})

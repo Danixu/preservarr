@@ -123,6 +123,18 @@ class QBittorrentTests(TestCase):
         stop.assert_called_once_with("abcdef")
         start.assert_called_once_with("abcdef")
 
+    def test_delete_torrent_asks_qbittorrent_to_remove_files(self):
+        client = QBittorrentClient(self.client)
+        with patch.object(client, "_request") as request, patch.object(
+            client, "login"
+        ):
+            client.delete_torrent("abcdef", delete_files=True)
+
+        request.assert_called_once_with(
+            "/api/v2/torrents/delete",
+            data={"hashes": "abcdef", "deleteFiles": "true"},
+        )
+
     def test_client_has_a_safe_absolute_url(self):
         self.assertEqual(self.client.get_absolute_url(), "/downloads/")
 
@@ -153,6 +165,35 @@ class QBittorrentTests(TestCase):
             reverse("downloads:client_edit", args=[self.client.pk]),
         )
         connection.assert_called_once()
+
+
+class QueueDeleteTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="tester", password="secret"
+        )
+        self.browser = Client()
+        self.browser.force_login(self.user)
+        self.client_obj = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        self.item = DownloadItem.objects.create(
+            client=self.client_obj,
+            title="Game.zip",
+            external_id="a" * 40,
+        )
+
+    @patch("apps.downloadclients.views.QBittorrentClient.delete_torrent")
+    def test_deleting_queue_item_deletes_the_torrent(self, delete_torrent):
+        response = self.browser.post(
+            reverse("downloads:queue_delete", args=[self.item.pk])
+        )
+
+        self.assertRedirects(response, reverse("downloads:queue"))
+        self.assertFalse(
+            DownloadItem.objects.filter(pk=self.item.pk).exists()
+        )
+        delete_torrent.assert_called_once_with("a" * 40, delete_files=True)
 
 
 class DownloadSyncTests(TestCase):
@@ -223,6 +264,29 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(updated["items"][0]["status"], "downloading")
         self.assertEqual(updated["items"][0]["progress"], 42)
         self.assertGreaterEqual(updated["version"], initial["version"])
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_missing_torrent_is_removed_after_grace_period(self, torrents):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        DownloadItem.objects.filter(pk=self.item.pk).update(
+            added_at=timezone.now() - timedelta(minutes=5)
+        )
+        torrents.return_value = []
+
+        sync_client(self.client)
+
+        self.assertFalse(DownloadItem.objects.filter(pk=self.item.pk).exists())
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_recent_missing_torrent_waits_for_qbittorrent(self, torrents):
+        torrents.return_value = []
+
+        sync_client(self.client)
+
+        self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
 
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_previously_imported_item_is_marked_completed(self, torrents):

@@ -14,7 +14,6 @@ from apps.api.serializers import (
     IndexerSerializer,
     LibraryScanSerializer,
     PlatformSerializer,
-    QualityProfileSerializer,
     RootFolderSerializer,
 )
 from apps.core.models import ApiKey, AppSetting
@@ -24,7 +23,6 @@ from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
-from apps.quality.models import QualityProfile
 
 
 class SearchViewSet(viewsets.ModelViewSet):
@@ -75,12 +73,6 @@ class LibraryScanViewSet(
     serializer_class = LibraryScanSerializer
     filter_backends = [filters.OrderingFilter]
     ordering_fields = "__all__"
-
-
-class QualityProfileViewSet(SearchViewSet):
-    queryset = QualityProfile.objects.all()
-    serializer_class = QualityProfileSerializer
-    search_fields = ["name", "description"]
 
 
 class IndexerViewSet(SearchViewSet):
@@ -146,7 +138,6 @@ def api_root(request, version=None, **kwargs):
                 "rootfolders": f"{base}rootfolders/",
                 "files": f"{base}files/",
                 "scans": f"{base}scans/",
-                "qualityprofiles": f"{base}qualityprofiles/",
                 "indexers": f"{base}indexers/",
                 "downloadclients": f"{base}downloadclients/",
                 "downloadqueue": f"{base}downloadqueue/",
@@ -176,7 +167,6 @@ def system_status(request, version=None, **kwargs):
             ).count(),
             "indexers": Indexer.objects.filter(enabled=True).count(),
             "download_clients": DownloadClient.objects.filter(enabled=True).count(),
-            "quality_profiles": QualityProfile.objects.count(),
             "games_by_status": {
                 row["status"]: row["total"]
                 for row in Game.objects.values("status").annotate(total=Count("id"))

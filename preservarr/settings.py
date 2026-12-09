@@ -101,7 +101,6 @@ INSTALLED_APPS = [
     "apps.games",
     "apps.dats",
     "apps.library",
-    "apps.quality",
     "apps.indexers",
     "apps.downloadclients",
     "apps.history",

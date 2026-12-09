@@ -13,7 +13,6 @@ from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.library.services import sync_platform_roots
 from apps.platforms.models import Platform
-from apps.quality.models import QualityProfile
 
 DEMO_PLATFORMS = [
     "nes",
@@ -149,31 +148,6 @@ class Command(BaseCommand):
             platform.slug: platform
             for platform in Platform.objects.filter(slug__in=DEMO_PLATFORMS)
         }
-
-        QualityProfile.objects.update_or_create(
-            name="No-Intro Standard",
-            defaults={
-                "description": "Clean, verified ROM sets with USA releases preferred.",
-                "preferred_regions": ["usa", "world"],
-                "preferred_formats": ["no-intro"],
-                "preferred_revisions": ["rev1", "rev2"],
-                "is_default": True,
-                "upgrade_allowed": True,
-                "cutoff": "no-intro",
-            },
-        )
-        QualityProfile.objects.update_or_create(
-            name="Redump Preservation",
-            defaults={
-                "description": "Redump-verified disc images, keeping CD audio and full dumps.",
-                "preferred_regions": ["usa", "europe"],
-                "preferred_formats": ["redump"],
-                "preferred_revisions": [],
-                "is_default": False,
-                "upgrade_allowed": False,
-                "cutoff": "redump",
-            },
-        )
 
         sync_platform_roots()
         for platform in platforms.values():

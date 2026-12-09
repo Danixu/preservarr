@@ -7,7 +7,6 @@ from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
-from apps.quality.models import QualityProfile
 
 
 class PlatformSerializer(serializers.ModelSerializer):
@@ -74,13 +73,6 @@ class LibraryScanSerializer(serializers.ModelSerializer):
         model = LibraryScan
         fields = "__all__"
         read_only_fields = ["started_at", "finished_at"]
-
-
-class QualityProfileSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = QualityProfile
-        fields = "__all__"
-        read_only_fields = ["created_at"]
 
 
 class IndexerSerializer(serializers.ModelSerializer):

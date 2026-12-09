@@ -22,7 +22,6 @@
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
 - **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
-- **Perfiles de calidad** con regiones, formatos de dump y revisiones preferidas.
 - **Descargas directas** desde Internet Archive, gestionadas por la propia aplicación: se guardan en la carpeta de la plataforma y se indexan automáticamente.
 - **MiNERVA** para torrents y **Prowlarr** para importar y reutilizar tus indexers/scrapers existentes.
 - **qBittorrent** como cliente de descarga, con prueba de conexión desde su configuración.
@@ -56,7 +55,6 @@ preservarr/
 │   ├── indexers/         # Fuentes de ROMs
 │   ├── library/          # Destinos, archivos y escáner
 │   ├── platforms/        # Consolas y sistemas
-│   └── quality/          # Perfiles de calidad
 ├── preservarr/           # Configuración del proyecto Django
 ├── templates/            # Plantillas (base, dashboard, CRUD, detalles)
 ├── static/               # CSS, JS y favicon
@@ -134,6 +132,15 @@ en `./data`. El servidor de desarrollo escucha en <http://localhost:8788> por
 defecto para no chocar con una instancia de producción en el 8787; puedes
 cambiarlo con `PRESERVARR_DEV_PORT`. Si cambias `requirements.txt` o el
 `Dockerfile`, vuelve a ejecutar el comando con `--build`.
+
+El compose de desarrollo incluye también **qBittorrent**:
+
+- Web UI: <http://localhost:8080> (cambiable con `QBITTORRENT_WEBUI_PORT`).
+- En Preservarr, configura el cliente con host `qbittorrent` y puerto `8080`.
+- La contraseña temporal de `admin` aparece en los logs:
+  `docker compose -f docker-compose.yml -f docker-compose.dev.yml logs qbittorrent`.
+- Sus descargas van a `/downloads`, montado sobre `./data/library`, que es la
+  misma carpeta que escanea Preservarr.
 
 ## Configuración
 
@@ -580,7 +587,7 @@ curl -H "X-Api-Key: TU_CLAVE" http://localhost:8787/api/v1/games/?search=mario
 
 Recursos disponibles en `/api/v1/`:
 
-`platforms`, `games`, `rootfolders`, `files`, `scans`, `qualityprofiles`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
+`platforms`, `games`, `rootfolders`, `files`, `scans`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
 
 La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=missing`, `?monitored=true`) y ordenación (`?ordering=title`). Las peticiones requieren una API key válida o una sesión de staff.
 

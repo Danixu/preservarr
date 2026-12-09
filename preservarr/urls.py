@@ -12,7 +12,6 @@ urlpatterns = [
     path("library/", include("apps.library.urls")),
     path("indexers/", include("apps.indexers.urls")),
     path("downloads/", include("apps.downloadclients.urls")),
-    path("quality/", include("apps.quality.urls")),
     path("history/", include("apps.history.urls")),
     path("api/<version>/", include("apps.api.urls")),
     path("admin/", admin.site.urls),

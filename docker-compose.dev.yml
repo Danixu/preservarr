@@ -2,6 +2,8 @@ services:
   preservarr:
     restart: "no"
     command: python manage.py runserver 0.0.0.0:8787
+    depends_on:
+      - qbittorrent
     ports: !override
       - "${PRESERVARR_DEV_PORT:-8788}:8787"
     environment:
@@ -13,3 +15,21 @@ services:
       # are read from disk on every request.
       - .:/app
       - ./data:/data
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: preservarr-qbittorrent-dev
+    restart: unless-stopped
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+      WEBUI_PORT: "8080"
+    ports:
+      - "${QBITTORRENT_WEBUI_PORT:-8080}:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ./data/qbittorrent:/config
+      # Downloads land in the same place as the Preservarr library.
+      - ./data/library:/downloads

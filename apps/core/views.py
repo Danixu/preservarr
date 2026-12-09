@@ -22,7 +22,6 @@ from apps.history.models import HistoryEvent
 from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
-from apps.quality.models import QualityProfile
 
 
 class DashboardView(PageMixin, TemplateView):
@@ -98,7 +97,6 @@ class DashboardView(PageMixin, TemplateView):
                 "queue_count": DownloadItem.objects.exclude(
                     status=DownloadItem.Status.COMPLETED
                 ).count(),
-                "profile_count": QualityProfile.objects.count(),
             }
         )
         return context

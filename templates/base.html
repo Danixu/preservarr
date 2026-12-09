@@ -47,9 +47,6 @@
         <a class="nav-link {% exact_nav_class 'queue' %}" href="{% url 'downloads:queue' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>Queue
         </a>
-        <a class="nav-link {% nav_class 'quality' %}" href="{% url 'quality:list' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="quality" %}</span>Quality profiles
-        </a>
 
         <p class="nav-section">System</p>
         <a class="nav-link {% nav_class 'history' %}" href="{% url 'history:list' %}">

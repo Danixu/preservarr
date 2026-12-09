@@ -13,6 +13,7 @@ import logging
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -1678,49 +1679,72 @@ def _run_indexer_search(job_id: int) -> None:
             ]
         )
 
-        for entry in indexer_entries:
-            if _job_cancelled(job_id):
-                return
-            name = entry.get("name") or "Indexer"
-            key = str(entry["id"])
-            data = job.data
-            data["current"] = name
-            data["statuses"][key] = "checking"
-            job.data = data
-            job.save(update_fields=["data"])
+        indexer_map = {
+            indexer.pk: indexer
+            for indexer in Indexer.objects.filter(
+                pk__in=[entry["id"] for entry in indexer_entries],
+                enabled=True,
+            )
+        }
 
+        def search_entry(entry):
+            close_old_connections()
             try:
-                indexer = Indexer.objects.filter(
-                    pk=entry["id"], enabled=True
-                ).first()
+                indexer = indexer_map.get(entry["id"])
                 if indexer is None:
                     raise RuntimeError("Indexer is no longer enabled.")
-                found = search_indexer(indexer, game)
-                if found:
-                    release_objects.extend(found)
-                    releases.extend(release.as_dict() for release in found)
-                    statuses[key] = "done"
-                else:
-                    statuses[key] = "empty"
+                return entry, search_indexer(indexer, game), None
             except Exception as exc:  # noqa: BLE001 - keep other indexers
-                errors.append(f"{name}: {exc}")
-                statuses[key] = "error"
+                return entry, [], exc
+            finally:
+                close_old_connections()
 
-            data = job.data
-            data["releases"] = releases
-            data["errors"] = errors
-            data["statuses"] = statuses
-            data["current"] = ""
-            job.data = data
-            job.progress_current = min(
-                job.progress_total, job.progress_current + 1
-            )
-            job.save(
-                update_fields=[
-                    "data",
-                    "progress_current",
-                ]
-            )
+        workers = max(
+            1,
+            min(
+                len(indexer_entries),
+                int(getattr(settings, "PRESERVARR_SEARCH_WORKERS", 4)),
+            ),
+        )
+        if indexer_entries:
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                futures = {
+                    executor.submit(search_entry, entry): entry
+                    for entry in indexer_entries
+                }
+                for future in as_completed(futures):
+                    if _job_cancelled(job_id):
+                        executor.shutdown(wait=False, cancel_futures=True)
+                        return
+                    entry, found, error = future.result()
+                    name = entry.get("name") or "Indexer"
+                    key = str(entry["id"])
+                    if error is not None:
+                        errors.append(f"{name}: {error}")
+                        statuses[key] = "error"
+                    elif found:
+                        release_objects.extend(found)
+                        releases.extend(
+                            release.as_dict() for release in found
+                        )
+                        statuses[key] = "done"
+                    else:
+                        statuses[key] = "empty"
+
+                    data["releases"] = releases
+                    data["errors"] = errors
+                    data["statuses"] = statuses
+                    data["current"] = ""
+                    job.data = data
+                    job.progress_current = min(
+                        job.progress_total, job.progress_current + 1
+                    )
+                    job.save(
+                        update_fields=[
+                            "data",
+                            "progress_current",
+                        ]
+                    )
 
         if _job_cancelled(job_id):
             return
@@ -1913,74 +1937,118 @@ def _run_platform_auto_search(job_id: int) -> None:
             ]
         )
 
-        for game in games:
-            if _job_cancelled(job_id):
-                return
-            job.data["current"] = game.title
-            job.message = _("Searching %(game)s…") % {"game": game.title}
-            job.save(update_fields=["data", "message"])
+        busy_ids = set(
+            DownloadItem.objects.filter(game__platform=platform)
+            .exclude(status=DownloadItem.Status.FAILED)
+            .values_list("game_id", flat=True)
+        )
+        owned_ids = set(
+            Game.objects.filter(platform=platform, files__isnull=False)
+            .values_list("pk", flat=True)
+        )
+        counts["queued"] += sum(
+            1 for game in games if game.pk in busy_ids or game.pk in owned_ids
+        )
+        search_games = [
+            game
+            for game in games
+            if game.pk not in busy_ids and game.pk not in owned_ids
+        ]
 
-            if game.files.exists() or DownloadItem.objects.filter(
-                game=game
-            ).exclude(status=DownloadItem.Status.FAILED).exists():
-                counts["queued"] += 1
-            else:
-                releases = []
+        def search_game(candidate):
+            close_old_connections()
+            found = []
+            try:
                 for indexer in indexers:
                     try:
-                        releases.extend(search_indexer(indexer, game))
-                    except Exception:  # noqa: BLE001, S112 - try next indexer
+                        found.extend(search_indexer(indexer, candidate))
+                    except Exception:  # noqa: BLE001 - try next indexer
                         continue
-                best = choose_best_release(game, releases)
-                if best is None:
-                    counts["no_release"] += 1
-                else:
+            finally:
+                close_old_connections()
+            return found
+
+        workers = max(
+            1,
+            min(
+                len(search_games),
+                int(getattr(settings, "PRESERVARR_SEARCH_WORKERS", 4)),
+            ),
+        )
+        if search_games:
+            with ThreadPoolExecutor(max_workers=workers) as executor:
+                futures = {
+                    executor.submit(search_game, game): game
+                    for game in search_games
+                }
+                for future in as_completed(futures):
+                    if _job_cancelled(job_id):
+                        executor.shutdown(wait=False, cancel_futures=True)
+                        return
+                    game = futures[future]
                     try:
-                        queued, status = queue_release_download(
-                            game,
-                            best,
-                            job.user,
-                            defer_torrents=True,
-                            defer_directs=True,
-                        )
+                        releases = future.result()
                     except Exception:  # noqa: BLE001 - count and continue
                         counts["error"] += 1
+                        releases = []
+                    job.data["current"] = game.title
+                    job.message = _("Searching %(game)s…") % {
+                        "game": game.title
+                    }
+                    job.save(update_fields=["data", "message"])
+
+                    best = choose_best_release(game, releases)
+                    if best is None:
+                        counts["no_release"] += 1
                     else:
-                        if status == "direct":
-                            counts["grabbed"] += 1
-                            Game.objects.filter(pk=game.pk).update(
-                                status=Game.Status.DOWNLOADING
+                        try:
+                            queued, status = queue_release_download(
+                                game,
+                                best,
+                                job.user,
+                                defer_torrents=True,
+                                defer_directs=True,
                             )
-                            batch_entries.append(
-                                {
-                                    "mode": "direct",
-                                    "game_id": game.pk,
-                                    "release": best.as_dict(),
-                                }
-                            )
-                        elif status in {"torrent_reuse", "torrent_new"}:
-                            counts["grabbed"] += 1
-                            if queued is not None:
+                        except Exception:  # noqa: BLE001 - count and continue
+                            counts["error"] += 1
+                        else:
+                            if status == "direct":
+                                counts["grabbed"] += 1
+                                Game.objects.filter(pk=game.pk).update(
+                                    status=Game.Status.DOWNLOADING
+                                )
                                 batch_entries.append(
                                     {
-                                        "mode": "torrent",
-                                        "item_id": queued.pk,
+                                        "mode": "direct",
+                                        "game_id": game.pk,
                                         "release": best.as_dict(),
-                                        "reuse": status == "torrent_reuse",
                                     }
                                 )
-                        elif status in {
-                            "queued",
-                            "already",
-                            "direct_running",
-                        }:
-                            counts["queued"] += 1
-                        else:
-                            counts["error"] += 1
+                            elif status in {"torrent_reuse", "torrent_new"}:
+                                counts["grabbed"] += 1
+                                if queued is not None:
+                                    batch_entries.append(
+                                        {
+                                            "mode": "torrent",
+                                            "item_id": queued.pk,
+                                            "release": best.as_dict(),
+                                            "reuse": status == "torrent_reuse",
+                                        }
+                                    )
+                            elif status in {
+                                "queued",
+                                "already",
+                                "direct_running",
+                            }:
+                                counts["queued"] += 1
+                            else:
+                                counts["error"] += 1
 
-            job.data["counts"] = counts
-            job.progress_current += 1
-            job.save(update_fields=["data", "progress_current"])
+                    job.data["counts"] = counts
+                    job.progress_current += 1
+                    job.save(
+                        update_fields=["data", "progress_current"]
+                    )
 
         if batch_entries:
             # One shared job for every release from this platform search.

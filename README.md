@@ -183,6 +183,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Horas entre escaneos automáticos de una carpeta |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Días de historial de escaneos visibles en la interfaz |
 | `PRESERVARR_WORKERS` | `2` | Número de tareas de fondo que pueden ejecutarse en paralelo |
+| `PRESERVARR_SEARCH_WORKERS` | `4` | Búsquedas de juegos simultáneas dentro de una búsqueda de plataforma |
 | `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Frecuencia del latido de los workers y base para recuperar tareas huérfanas |
 | `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |

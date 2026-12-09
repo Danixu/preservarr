@@ -1,5 +1,6 @@
 services:
   preservarr:
+    container_name: preservarr-dev
     restart: "no"
     command: python manage.py runserver 0.0.0.0:8787
     depends_on:

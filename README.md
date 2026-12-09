@@ -128,11 +128,16 @@ Ese compose de desarrollo:
 - desactiva los bucles diarios de DAT y escaneo.
 
 Los cambios en Python, plantillas, CSS y JS se ven al guardar. Los datos siguen
-en `./data`. El servidor de desarrollo escucha en <http://localhost:8788> por
-defecto para no chocar con una instancia de producción en el 8787; puedes
-cambiar el puerto publicado en el host con `PRESERVARR_DEV_PORT` (el puerto
-interno del contenedor sigue siendo 8787). Si cambias `requirements.txt` o el
-`Dockerfile`, vuelve a ejecutar el comando con `--build`.
+en `./data`. El servidor de desarrollo escucha en **<http://localhost:8788>**
+por defecto para no chocar con una instancia de producción o un `runserver`
+antiguo en el 8787. Puedes cambiar el puerto publicado en el host con
+`PRESERVARR_DEV_PORT` (el puerto interno del contenedor sigue siendo 8787). Si
+cambias `requirements.txt` o el `Dockerfile`, vuelve a ejecutar el comando con
+`--build`.
+
+Si ves errores raros de tablas o código que ya no existe, comprueba que estás
+abriendo el 8788 y no un proceso antiguo en el 8787:
+`ss -ltnp | grep -E '8787|8788'`.
 
 El compose de desarrollo incluye también **qBittorrent**:
 

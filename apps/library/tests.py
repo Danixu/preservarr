@@ -680,12 +680,44 @@ class ImportFormatTests(TestCase):
         )
 
     def _import(self, source: Path):
+        from types import SimpleNamespace
+
         from apps.library.importing import import_source
+
+        fake_verifier = SimpleNamespace(
+            verify=lambda *args: SimpleNamespace(
+                validation=GameFile.Validation.UNVERIFIED,
+                note="",
+                crc32="",
+                dat_entry_name="",
+            )
+        )
+        with patch(
+            "apps.library.importing.ensure_platform_root"
+        ), patch("apps.library.importing.scan_root"), patch(
+            "apps.library.importing.DatVerifier",
+            return_value=fake_verifier,
+        ):
+            return import_source(source, self.game)
+
+    def test_invalid_crc_payload_is_not_written(self):
+        import zipfile
+
+        from apps.library.importing import import_source
+
+        source = self.base / "download.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("Super Mario World (USA).sfc", b"bad-rom")
 
         with patch(
             "apps.library.importing.ensure_platform_root"
         ), patch("apps.library.importing.scan_root"):
-            return import_source(source, self.game)
+            result = import_source(source, self.game)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [])
+        self.assertTrue(result.errors)
+        self.assertFalse(target.exists())
 
     def test_zip_import_uses_dat_name_and_platform_folder(self):
         import zipfile

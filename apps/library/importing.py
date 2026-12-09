@@ -20,12 +20,14 @@ from apps.library.packing import (
     pack_zip,
     pack_zso,
 )
+from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
     normalize_title,
     platform_library_path,
     scan_root,
 )
+from apps.library.verification import DatVerifier
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
@@ -255,6 +257,7 @@ def import_source(
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
     by_name, by_crc = _dat_lookup(platform)
+    verifier = DatVerifier(platform)
     level = platform.compression_level
 
     workspace = Path(
@@ -265,6 +268,13 @@ def import_source(
             if not payload.exists():
                 continue
             try:
+                verification = verifier.verify(payload, payload.suffix)
+                if verification.validation == GameFile.Validation.INVALID:
+                    result.errors.append(
+                        f"{payload.name}: "
+                        f"{verification.note or 'CRC does not match the DAT.'}"
+                    )
+                    continue
                 entry = _match_entry(payload, by_name, by_crc)
                 if restrict_to_game and not _payload_belongs_to_game(
                     payload, entry, game

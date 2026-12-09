@@ -1358,9 +1358,18 @@ tr:hover .row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 14px 0 0;
+  margin: 14px 0 18px;
   padding: 0;
   list-style: none;
+}
+
+.indexer-progress:not(:empty) {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.indexer-progress + .table-wrap {
+  margin-top: 18px;
 }
 
 .indexer-progress li {

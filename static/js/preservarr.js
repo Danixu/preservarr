@@ -49,6 +49,7 @@
     const panel = notifications.querySelector("[data-notifications-panel]");
     const badge = notifications.querySelector("[data-notifications-count]");
     const pollUrl = notifications.getAttribute("data-poll-url");
+    const eventsUrl = notifications.getAttribute("data-events-url");
     let latestId = Number(notifications.getAttribute("data-latest-id") || 0);
 
     function setOpen(open) {
@@ -174,38 +175,53 @@
       });
     }
 
-    const IDLE_POLL_MS = 15000;
-    const ACTIVE_POLL_MS = 3000;
-
-    async function pollNotifications() {
-      let active = false;
-      if (pollUrl && !document.hidden) {
-        try {
-          const response = await fetch(pollUrl, {
-            headers: { "X-Requested-With": "XMLHttpRequest" },
-          });
-          if (response.ok) {
-            const data = await response.json();
-            const jobs = data.jobs || [];
-            active = jobs.length > 0;
-            updateBadge(Number(data.count || 0));
-            updateActiveJobs(jobs);
-            if (data.latest && Number(data.latest.id) > latestId) {
-              latestId = Number(data.latest.id);
-              showNotificationToast(data.latest);
-            }
-          }
-        } catch (error) {
-          /* Keep polling silently; the server may be restarting. */
-        }
+    function applyNotifications(data) {
+      const jobs = data.jobs || [];
+      updateBadge(Number(data.count || 0));
+      updateActiveJobs(jobs);
+      if (data.latest && Number(data.latest.id) > latestId) {
+        latestId = Number(data.latest.id);
+        showNotificationToast(data.latest);
       }
-      window.setTimeout(
-        pollNotifications,
-        active ? ACTIVE_POLL_MS : IDLE_POLL_MS
-      );
     }
 
-    window.setTimeout(pollNotifications, 1000);
+    if (eventsUrl && window.EventSource) {
+      const source = new EventSource(eventsUrl);
+      source.addEventListener("snapshot", function (event) {
+        try {
+          applyNotifications(JSON.parse(event.data));
+        } catch (error) {
+          /* Keep the last good state and let EventSource reconnect. */
+        }
+      });
+    } else if (pollUrl) {
+      const IDLE_POLL_MS = 15000;
+      const ACTIVE_POLL_MS = 3000;
+
+      async function pollNotifications() {
+        let active = false;
+        if (!document.hidden) {
+          try {
+            const response = await fetch(pollUrl, {
+              headers: { "X-Requested-With": "XMLHttpRequest" },
+            });
+            if (response.ok) {
+              const data = await response.json();
+              active = (data.jobs || []).length > 0;
+              applyNotifications(data);
+            }
+          } catch (error) {
+            /* Keep polling silently; the server may be restarting. */
+          }
+        }
+        window.setTimeout(
+          pollNotifications,
+          active ? ACTIVE_POLL_MS : IDLE_POLL_MS
+        );
+      }
+
+      window.setTimeout(pollNotifications, 1000);
+    }
   }
 
 
@@ -543,6 +559,7 @@
   if (!root) return;
 
   const statusUrl = root.getAttribute("data-status-url");
+  const eventsUrl = root.getAttribute("data-events-url");
   const downloadUrl = root.getAttribute("data-download-url");
   const csrfInput = root.querySelector('input[name="csrfmiddlewaretoken"]');
   const csrfToken = csrfInput ? csrfInput.value : "";
@@ -710,24 +727,39 @@
     }
   }
 
-  async function poll() {
-    try {
-      const response = await fetch(statusUrl, {
-        headers: { "X-Requested-With": "XMLHttpRequest" },
-      });
-      if (!response.ok) throw new Error("Request failed");
-      const data = await response.json();
-      render(data);
-      if (data.status === "queued" || data.status === "running") {
-        window.setTimeout(poll, 1000);
+  if (eventsUrl && window.EventSource) {
+    const source = new EventSource(eventsUrl);
+    source.addEventListener("snapshot", function (event) {
+      try {
+        const data = JSON.parse(event.data);
+        render(data);
+        if (data.status === "success" || data.status === "error") {
+          source.close();
+        }
+      } catch (error) {
+        /* Keep the last good state. */
       }
-    } catch (error) {
-      if (current) current.textContent = "Connection lost; retrying…";
-      window.setTimeout(poll, 2500);
+    });
+  } else {
+    async function poll() {
+      try {
+        const response = await fetch(statusUrl, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) throw new Error("Request failed");
+        const data = await response.json();
+        render(data);
+        if (data.status === "queued" || data.status === "running") {
+          window.setTimeout(poll, 1000);
+        }
+      } catch (error) {
+        if (current) current.textContent = "Connection lost; retrying…";
+        window.setTimeout(poll, 2500);
+      }
     }
-  }
 
-  poll();
+    poll();
+  }
 })();
 
 (function () {

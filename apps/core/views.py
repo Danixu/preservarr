@@ -1,8 +1,9 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
-from django.db import connection
+from django.db import close_old_connections, connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -15,6 +16,7 @@ from django.views.generic import ListView, TemplateView, UpdateView
 from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
 from apps.core.mixins import PageMixin
 from apps.core.models import ApiKey, AppSetting, Notification
+from apps.core.sse import snapshot_stream, sse_response
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
 from apps.games.regions import REGION_CHOICES, normalize_region_priority
@@ -291,40 +293,50 @@ class NotificationMarkAllReadView(View):
         return redirect(next_url)
 
 
+def notifications_snapshot(request) -> dict:
+    from apps.core.tasks import active_jobs
+
+    close_old_connections()
+    unread = request.user.notifications.filter(read_at__isnull=True)
+    latest = unread.first()
+    jobs = [
+        {
+            "id": job.pk,
+            "label": job.label,
+            "status": job.status,
+            "current": job.progress_current,
+            "total": job.progress_total,
+            "percent": job.percent,
+        }
+        for job in active_jobs()
+    ]
+    return {
+        "count": unread.count(),
+        "latest": (
+            {
+                "id": latest.pk,
+                "title": latest.title,
+                "message": latest.message,
+                "level": latest.level,
+            }
+            if latest
+            else None
+        ),
+        "jobs": jobs,
+    }
+
+
 class NotificationPollView(View):
-    """Small JSON endpoint used by the topbar to show new notifications."""
+    """Fallback JSON endpoint for clients without EventSource."""
 
     http_method_names = ["get"]
 
     def get(self, request):
-        from apps.core.tasks import active_jobs
+        return JsonResponse(notifications_snapshot(request))
 
-        unread = request.user.notifications.filter(read_at__isnull=True)
-        latest = unread.first()
-        jobs = [
-            {
-                "id": job.pk,
-                "label": job.label,
-                "status": job.status,
-                "current": job.progress_current,
-                "total": job.progress_total,
-                "percent": job.percent,
-            }
-            for job in active_jobs()
-        ]
-        return JsonResponse(
-            {
-                "count": unread.count(),
-                "latest": (
-                    {
-                        "id": latest.pk,
-                        "title": latest.title,
-                        "message": latest.message,
-                        "level": latest.level,
-                    }
-                    if latest
-                    else None
-                ),
-                "jobs": jobs,
-            }
-        )
+
+@login_required
+def notification_events(request):
+    return sse_response(
+        snapshot_stream(lambda: notifications_snapshot(request), interval=1.0)
+    )

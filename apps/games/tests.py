@@ -350,6 +350,25 @@ class GameViewTests(TestCase):
         self.assertEqual(len(payload["releases"]), 1)
         self.assertEqual(payload["statuses"]["2"], "checking")
 
+        streamed = self.client.get(
+            reverse(
+                "games:release_search_events",
+                args=[self.game.pk, job.pk],
+            )
+        )
+        self.assertEqual(
+            streamed["Content-Type"], "text/event-stream"
+        )
+        iterator = iter(streamed.streaming_content)
+        try:
+            first = next(iterator)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close:
+                close()
+        self.assertIn(b"event: snapshot", first)
+        self.assertIn(b"MiNERVA", first)
+
     @patch("apps.games.views.start_game_download")
     def test_release_download_queues_a_job(self, start_download):
         indexer = Indexer.objects.create(

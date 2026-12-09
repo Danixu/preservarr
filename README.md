@@ -319,10 +319,16 @@ forzarlo con **Refresh queue** o con:
 make sync-downloads
 ```
 
-La página de la cola usa **SSE** (`/downloads/queue/events/`): recibe snapshots
-en cuanto cambia algún item, sin recargar ni hacer polling desde el navegador.
-El servidor de producción usa Gunicorn con workers `gthread` para mantener
-varias conexiones SSE abiertas sin bloquear las peticiones normales.
+Las páginas dinámicas usan **SSE**, no polling del navegador:
+
+- cola de descargas: `/downloads/queue/events/`;
+- notificaciones y progreso de trabajos: `/notifications/events/`;
+- búsqueda de indexers: `/games/<id>/releases/<job>/events/`.
+
+Solo se envían eventos cuando cambia el snapshot. El servidor de producción usa
+Gunicorn con workers `gthread` para mantener varias conexiones SSE abiertas sin
+bloquear las peticiones normales. Los endpoints JSON antiguos se conservan como
+fallback para navegadores sin `EventSource`.
 
 ### Renombrado de archivos
 

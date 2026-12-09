@@ -221,6 +221,20 @@ class NotificationTests(AuthenticatedTestCase):
         self.assertEqual(payload["latest"]["id"], notification.pk)
         self.assertEqual(payload["latest"]["title"], "Done")
 
+    def test_notification_events_stream_snapshots(self):
+        response = self.client.get(reverse("core:notifications_events"))
+
+        self.assertEqual(response["Content-Type"], "text/event-stream")
+        iterator = iter(response.streaming_content)
+        try:
+            first = next(iterator)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close:
+                close()
+        self.assertIn(b"event: snapshot", first)
+        self.assertIn(b"count", first)
+
     def test_notifications_are_private_to_the_user(self):
         from apps.core.models import Notification
 

@@ -3,6 +3,8 @@ import string
 from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import close_old_connections
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Substr
 from django.http import JsonResponse
@@ -19,6 +21,7 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import BackgroundJob
+from apps.core.sse import snapshot_stream, sse_response
 from apps.core.tasks import (
     active_cover_job,
     active_job,
@@ -368,32 +371,52 @@ class GameReleaseSearchView(PageMixin, View):
         )
 
 
+def release_search_payload(job: BackgroundJob) -> dict:
+    close_old_connections()
+    data = job.data or {}
+    return {
+        "status": job.status,
+        "message": job.message,
+        "current": data.get("current", ""),
+        "statuses": data.get("statuses", {}),
+        "releases": data.get("releases", []),
+        "errors": data.get("errors", []),
+        "progress_current": job.progress_current,
+        "progress_total": job.progress_total,
+    }
+
+
+def _release_search_job(request, pk, job_id):
+    game = get_object_or_404(Game, pk=pk)
+    job = get_object_or_404(
+        BackgroundJob,
+        pk=job_id,
+        kind=BackgroundJob.Kind.SEARCH,
+        user=request.user,
+        platform=game.platform,
+    )
+    return job
+
+
 class GameReleaseSearchStatusView(View):
-    """JSON progress for an asynchronous indexer search."""
+    """Fallback JSON progress for clients without EventSource."""
 
     http_method_names = ["get"]
 
     def get(self, request, pk, job_id):
-        game = get_object_or_404(Game, pk=pk)
-        job = get_object_or_404(
-            BackgroundJob,
-            pk=job_id,
-            kind=BackgroundJob.Kind.SEARCH,
-            user=request.user,
-            platform=game.platform,
-        )
-        return JsonResponse(
-            {
-                "status": job.status,
-                "message": job.message,
-                "current": (job.data or {}).get("current", ""),
-                "statuses": (job.data or {}).get("statuses", {}),
-                "releases": (job.data or {}).get("releases", []),
-                "errors": (job.data or {}).get("errors", []),
-                "progress_current": job.progress_current,
-                "progress_total": job.progress_total,
-            }
-        )
+        job = _release_search_job(request, pk, job_id)
+        return JsonResponse(release_search_payload(job))
+
+
+@login_required
+def release_search_events(request, pk, job_id):
+    job = _release_search_job(request, pk, job_id)
+
+    def snapshot():
+        job.refresh_from_db()
+        return release_search_payload(job)
+
+    return sse_response(snapshot_stream(snapshot, interval=1.0))
 
 
 class GameReleaseDownloadView(View):

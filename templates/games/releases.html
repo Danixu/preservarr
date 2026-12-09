@@ -9,6 +9,7 @@
 <div
   data-release-search
   data-status-url="{% url 'games:release_search_status' game.pk search_job.pk %}"
+  data-events-url="{% url 'games:release_search_events' game.pk search_job.pk %}"
   data-download-url="{% url 'games:release_download' game.pk %}"
   data-job-status="{{ search_job.status }}"
 >

@@ -40,6 +40,11 @@ urlpatterns = [
         name="notifications_poll",
     ),
     path(
+        "notifications/events/",
+        views.notification_events,
+        name="notifications_events",
+    ),
+    path(
         "health/",
         login_not_required(views.HealthView.as_view()),
         name="health",

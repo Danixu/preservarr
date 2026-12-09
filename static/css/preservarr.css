@@ -2437,6 +2437,10 @@ a.list-row:hover {
   font-size: 12.5px;
 }
 
+.related-panel {
+  margin-top: 18px;
+}
+
 .related-list {
   display: grid;
   gap: 2px;

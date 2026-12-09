@@ -102,7 +102,11 @@ def _fetch_json(url: str, headers: dict[str, str] | None = None):
             request, timeout=settings.PRESERVARR_INDEXER_TIMEOUT
         ) as response:
             return json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, OSError, ValueError) as exc:
+    except HTTPError as exc:
+        raise IndexerError(
+            f"HTTP {exc.code} on {url}"
+        ) from exc
+    except (URLError, OSError, ValueError) as exc:
         raise IndexerError(str(exc)) from exc
 
 
@@ -255,11 +259,30 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
 def search_minerva(indexer: Indexer, game) -> list[Release]:
     base = (indexer.base_url or "https://minerva-archive.org").rstrip("/")
     titles = _game_titles(game)
-    query = titles[0]
-    params = [("query", query), ("offset", "0")]
-    data = _fetch_json(
-        f"{base}/v1/api/rom/search?{urlencode(params)}"
-    )
+    queries: list[str] = []
+    for candidate in (titles[0], game.title, normalize_title(game.title)):
+        if candidate and candidate not in queries:
+            queries.append(candidate)
+
+    data = None
+    last_error: IndexerError | None = None
+    for query in queries:
+        params = [("query", query), ("offset", "0")]
+        try:
+            data = _fetch_json(
+                f"{base}/v1/api/rom/search?{urlencode(params)}"
+            )
+        except IndexerError as exc:
+            last_error = exc
+            # Some titles make the API return 404; retry with a simpler one.
+            if "HTTP 404" in str(exc):
+                continue
+            raise
+        if isinstance(data, list) and data:
+            break
+
+    if last_error is not None and data is None:
+        raise last_error
     if not isinstance(data, list):
         raise IndexerError("MiNERVA returned an unexpected response.")
 

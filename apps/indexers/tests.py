@@ -15,6 +15,7 @@ from apps.indexers.downloads import download_release
 from apps.indexers.models import Indexer
 from apps.indexers.prowlarr import import_indexers
 from apps.indexers.services import (
+    IndexerError,
     Release,
     search_archive_org,
     search_minerva,
@@ -104,6 +105,30 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(releases[0].protocol, Indexer.Protocol.TORRENT)
         self.assertEqual(releases[0].filename, "Super Mario World (USA).zip")
         self.assertTrue(releases[0].url.startswith("magnet:"))
+
+    def test_minerva_retries_after_a_404(self):
+        minerva = Indexer.objects.create(
+            name="MiNERVA retry",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        payload = [
+            {
+                "full_path": (
+                    "./No-Intro/Nintendo - Super Nintendo Entertainment "
+                    "System/Super Mario World (USA).zip"
+                ),
+                "magnet": "magnet:?xt=urn:btih:abc123",
+            }
+        ]
+        with patch(
+            "apps.indexers.services._fetch_json",
+            side_effect=[IndexerError("HTTP 404 on test"), payload],
+        ):
+            releases = search_minerva(minerva, self.game)
+
+        self.assertEqual(len(releases), 1)
 
     def test_prowlarr_search_returns_torrent_releases(self):
         prowlarr = Indexer.objects.create(

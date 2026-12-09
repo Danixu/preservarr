@@ -91,6 +91,14 @@ class LanguageTests(AuthenticatedTestCase):
             "Nintendo Entertainment System",
         )
         self.assertEqual(translate_text("A fun game.", "es"), "A fun game.")
+        self.assertEqual(
+            translate_text("CRC matches the DAT.", "es"),
+            "La CRC coincide con el DAT.",
+        )
+        self.assertEqual(
+            translate_text("CRC matches the DAT (game.zip).", "es"),
+            "La CRC coincide con el DAT (game.zip).",
+        )
         self.assertEqual(translate_text("0", "es"), "0")
 
     def test_header_language_switch_overrides_server_default(self):

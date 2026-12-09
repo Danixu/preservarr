@@ -2382,7 +2382,7 @@ a.list-row:hover {
 .file-table th:nth-child(1) { width: 34%; }
 .file-table th:nth-child(2) { width: auto; }
 .file-table th:nth-child(3) { width: 82px; }
-.file-table th:nth-child(4) { width: 150px; }
+.file-table th:nth-child(4) { width: 180px; }
 .file-table th:nth-child(5) { width: 96px; }
 
 .file-table th,
@@ -2414,6 +2414,14 @@ a.list-row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.file-table td:nth-child(4) .cell-sub {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .path-truncate {

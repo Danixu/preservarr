@@ -172,6 +172,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Sincronizar la cola de qBittorrent en Docker |
 | `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Segundos entre consultas a qBittorrent |
 | `PRESERVARR_LIBRARY_PATH` | vacío | Sobrescribe la carpeta de biblioteca (útil en Docker) |
+| `PRESERVARR_IMPORT_PATH` | `/data/import` | Carpeta por defecto del importador global (`DATA_DIR/import`) |
 | `PRESERVARR_PORT` | `8787` | Puerto de referencia |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
 | `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |

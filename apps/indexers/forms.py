@@ -1,6 +1,8 @@
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from django import forms
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import StyledModelForm
@@ -35,6 +37,22 @@ class ProwlarrImportForm(forms.Form):
 
 
 class FolderImportForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        default_path = Path(
+            getattr(
+                settings,
+                "PRESERVARR_IMPORT_PATH",
+                Path(settings.DATA_DIR) / "import",
+            )
+        )
+        try:
+            default_path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        if not self.is_bound:
+            self.fields["path"].initial = str(default_path)
+
     path = forms.CharField(
         label=_("Folder path"),
         max_length=1024,
@@ -54,8 +72,6 @@ class FolderImportForm(forms.Form):
         value = self.cleaned_data["path"].strip()
         if not value:
             raise forms.ValidationError(_("Enter a folder path."))
-        from pathlib import Path
-
         path = Path(value)
         if not path.is_dir():
             raise forms.ValidationError(_("That folder does not exist."))

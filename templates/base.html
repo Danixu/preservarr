@@ -103,6 +103,7 @@
       <div class="content">
         <div class="page-head">
           <div>
+            {% block page_breadcrumb %}{% endblock %}
             <h1>{{ page_title|default:"Preservarr" }}</h1>
             {% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}
           </div>

@@ -366,6 +366,8 @@ class GameViewTests(TestCase):
         self.assertContains(response, "Super Nintendo")
         self.assertEqual(response.content.count(b'class="action-menu"'), 2)
         self.assertNotContains(response, 'class="action-group"')
+        self.assertContains(response, 'class="back-link"')
+        self.assertNotContains(response, "Back to Super Nintendo</a>")
         self.assertContains(response, 'aria-label="Search actions"')
         self.assertContains(response, 'aria-label="Cover actions"')
         self.assertContains(response, "data-action-menu-toggle")

@@ -465,6 +465,26 @@ a.icon-btn {
   margin-bottom: 22px;
 }
 
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link svg {
+  width: 13px;
+  height: 13px;
+}
+
+.back-link:hover {
+  color: var(--accent);
+}
+
 .page-head h1 {
   font-size: 26px;
   line-height: 1.2;

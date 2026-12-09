@@ -1,8 +1,14 @@
 {% extends "base.html" %}
 {% load preservarr %}
 
+{% block page_breadcrumb %}
+  <a class="back-link" href="{% url 'games:platform' object.platform.pk %}" title="Back to {{ object.platform.name }}">
+    {% include "includes/icon.html" with name="arrow-left" %}
+    <span>{{ object.platform.name }}</span>
+  </a>
+{% endblock %}
+
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
   <div class="action-menu" data-action-menu aria-label="Search actions">
     <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="This game already has files in the library"{% endif %}>
       Search <span class="action-menu-caret" aria-hidden="true">▾</span>

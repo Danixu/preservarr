@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -47,6 +48,74 @@ def _request(url: str, *, method: str = "GET") -> Request:
             "User-Agent": USER_AGENT,
             "Accept": "application/json, text/plain, */*",
         },
+    )
+
+
+def _fetch_text(url: str) -> str:
+    request = _request(url)
+    request.add_header(
+        "Accept",
+        "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+    )
+    try:
+        with urlopen(
+            request, timeout=settings.PRESERVARR_INDEXER_TIMEOUT
+        ) as response:
+            return response.read().decode("utf-8", "replace")
+    except HTTPError as exc:
+        raise IndexerError(f"HTTP {exc.code} on {url}") from exc
+    except (URLError, OSError) as exc:
+        raise IndexerError(str(exc)) from exc
+
+
+def _xml_root(content: str):
+    try:
+        return ET.fromstring(content)
+    except ET.ParseError as exc:
+        raise IndexerError(f"Invalid XML feed: {exc}") from exc
+
+
+def _torznab_attrs(item) -> dict[str, str]:
+    attrs = {}
+    for element in item.iter():
+        if element.tag == "attr" or element.tag.endswith("}attr"):
+            name = (element.attrib.get("name") or "").lower()
+            if name:
+                attrs[name] = element.attrib.get("value", "")
+    return attrs
+
+
+def _release_from_feed_item(item, indexer, protocol: str) -> Release | None:
+    title = (item.findtext("title") or "").strip()
+    if not title:
+        return None
+    enclosure = item.find("enclosure")
+    attrs = _torznab_attrs(item)
+    url = attrs.get("magneturl") or ""
+    infohash = attrs.get("infohash") or ""
+    if not url and infohash:
+        url = f"magnet:?xt=urn:btih:{infohash}"
+    if not url and enclosure is not None:
+        url = enclosure.attrib.get("url", "")
+    if not url:
+        return None
+    size = _int(attrs.get("size"))
+    if size is None and enclosure is not None:
+        size = _int(enclosure.attrib.get("length"))
+    filename = Path(urlsplit(url).path).name or title
+    return Release(
+        indexer_id=indexer.pk,
+        indexer_name=indexer.name,
+        title=title,
+        url=url,
+        filename=filename,
+        size=size,
+        protocol=protocol,
+        info_url=(
+            item.findtext("comments")
+            or item.findtext("link")
+            or ""
+        ),
     )
 
 
@@ -391,6 +460,64 @@ def search_prowlarr(indexer: Indexer, game) -> list[Release]:
     return releases[:25]
 
 
+def search_torznab(indexer: Indexer, game) -> list[Release]:
+    base = (indexer.base_url or "").rstrip("/")
+    if not base:
+        raise IndexerError("The Torznab URL is empty.")
+    endpoint = (
+        base
+        if base.endswith(("/api", "/torznab"))
+        else f"{base}/api"
+    )
+    params = [
+        ("t", "search"),
+        ("q", game.title),
+        ("limit", "100"),
+    ]
+    if indexer.api_key:
+        params.append(("apikey", indexer.api_key))
+    categories = [
+        str(value) for value in (indexer.categories or []) if value is not None
+    ]
+    if categories:
+        params.append(("cat", ",".join(categories)))
+    root = _xml_root(_fetch_text(f"{endpoint}?{urlencode(params)}"))
+    protocol = (
+        Indexer.Protocol.TORRENT
+        if indexer.protocol == Indexer.Protocol.TORRENT
+        else Indexer.Protocol.USENET
+    )
+    releases = []
+    for item in root.iter("item"):
+        release = _release_from_feed_item(item, indexer, protocol)
+        if release is not None:
+            releases.append(release)
+    return releases[:50]
+
+
+def search_rss(indexer: Indexer, game) -> list[Release]:
+    if not indexer.base_url:
+        raise IndexerError("The RSS URL is empty.")
+    root = _xml_root(_fetch_text(indexer.base_url))
+    titles = _game_titles(game)
+    targets = {normalize_title(title) for title in titles}
+    protocol = (
+        Indexer.Protocol.TORRENT
+        if indexer.protocol == Indexer.Protocol.TORRENT
+        else Indexer.Protocol.DIRECT
+    )
+    releases = []
+    for item in root.iter("item"):
+        release = _release_from_feed_item(item, indexer, protocol)
+        if release is None:
+            continue
+        normalized = normalize_title(release.title)
+        if not any(target and target in normalized for target in targets):
+            continue
+        releases.append(release)
+    return releases[:50]
+
+
 def search_indexer(indexer: Indexer, game) -> list[Release]:
     """Search one indexer using the provider selected for it."""
     implementation = indexer.implementation
@@ -406,6 +533,10 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
         releases = search_minerva(indexer, game)
     elif implementation == Indexer.Implementation.PROWLARR:
         releases = search_prowlarr(indexer, game)
+    elif implementation == Indexer.Implementation.TORZNAB:
+        releases = search_torznab(indexer, game)
+    elif implementation == Indexer.Implementation.RSS:
+        releases = search_rss(indexer, game)
     else:
         raise IndexerError("Unsupported indexer implementation.")
 
@@ -436,4 +567,6 @@ __all__ = [
     "search_minerva",
     "search_prowlarr",
     "search_releases",
+    "search_rss",
+    "search_torznab",
 ]

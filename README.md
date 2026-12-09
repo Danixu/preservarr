@@ -322,8 +322,11 @@ avisa por notificación al terminar.
   delegan a Prowlarr (`/api/v1/search`) y los resultados torrent se envían a
   qBittorrent. Así puedes reutilizar los módulos/scrapers que ya tengas en
   Prowlarr sin reimplementarlos.
-- Torznab, Newznab, RSS y HTML directos todavía no están implementados; para
-  esos casos se usa Prowlarr como puente.
+- **Torznab y RSS** se consultan directamente: Torznab usa su endpoint
+  `/api`, y RSS lee el feed configurado. Los magnet/enlaces torrent se envían
+  a qBittorrent.
+- Newznab y los scrapers HTML genéricos se retiraron porque no tenían soporte
+  real; para esos casos se usa Prowlarr como puente.
 
 En **Download clients** solo está disponible **qBittorrent**. Configura host,
 puerto, SSL, usuario, contraseña, categoría y las rutas de descarga:
@@ -687,14 +690,13 @@ Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de pla
 Ideas naturales para continuar el proyecto:
 
 1. **Más proveedores de metadatos**: IGDB, TheGamesDB y MobyGames además de ScreenScraper.
-2. **Indexers Torznab/Newznab/RSS**: usar qBittorrent para releases de torrent.
-3. **Sincronización con qBittorrent**: reflejar el estado y progreso de la cola en Download queue.
-4. **Importación automática**: hardlinks/renombrado, verificación de hashes, detección de sets No-Intro/Redump.
-5. **Cola persistente de tareas**: Celery + Redis para escaneos, búsquedas y trabajos que sobrevivan a un reinicio del servidor.
-6. **Webhooks** y notificaciones externas (Discord, Telegram, etc.).
-7. **Roles y permisos** (administrador, invitado) y API keys por usuario.
-8. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
-9. **Sincronización con RomM**: importar plataformas, juegos y archivos desde una instancia RomM existente.
+2. **Newznab y scrapers HTML**: integración genérica o mediante Prowlarr.
+3. **Importación automática**: hardlinks y detección avanzada de sets.
+4. **Cola persistente de tareas**: Celery + Redis para escaneos, búsquedas y trabajos que sobrevivan a un reinicio del servidor.
+5. **Webhooks** y notificaciones externas (Discord, Telegram, etc.).
+6. **Roles y permisos** (administrador, invitado) y API keys por usuario.
+7. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
+8. **Sincronización con RomM**: importar plataformas, juegos y archivos desde una instancia RomM existente.
 
 ## Aviso
 

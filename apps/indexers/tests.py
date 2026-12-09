@@ -27,6 +27,8 @@ from apps.indexers.services import (
     search_minerva,
     search_prowlarr,
     search_releases,
+    search_rss,
+    search_torznab,
 )
 from apps.platforms.models import Platform
 
@@ -143,6 +145,67 @@ class IndexerSearchTests(TestCase):
             releases = search_indexer(archive, self.game)
 
         self.assertEqual(releases, [valid])
+
+    def test_torznab_search_parses_torrent_releases(self):
+        indexer = Indexer.objects.create(
+            name="Torznab",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.TORZNAB,
+            base_url="https://tracker.example",
+            api_key="secret",
+            categories=[1000],
+        )
+        feed = """<?xml version="1.0"?>
+        <rss xmlns:torznab="http://torznab.com/schemas/2015/feed">
+          <channel>
+            <item>
+              <title>Super Mario World (USA)</title>
+              <comments>https://tracker.example/details/1</comments>
+              <enclosure url="https://tracker.example/download/1.torrent"
+                         length="1234" type="application/x-bittorrent"/>
+              <torznab:attr name="magneturl"
+                            value="magnet:?xt=urn:btih:abcdef"/>
+            </item>
+          </channel>
+        </rss>"""
+        with patch(
+            "apps.indexers.services._fetch_text", return_value=feed
+        ) as fetch:
+            releases = search_torznab(indexer, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(releases[0].url, "magnet:?xt=urn:btih:abcdef")
+        self.assertEqual(releases[0].size, 1234)
+        self.assertIn("t=search", fetch.call_args.args[0])
+        self.assertIn("cat=1000", fetch.call_args.args[0])
+
+    def test_rss_search_filters_items_by_game_title(self):
+        indexer = Indexer.objects.create(
+            name="RSS",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.RSS,
+            base_url="https://tracker.example/rss",
+        )
+        feed = """<?xml version="1.0"?>
+        <rss xmlns:torznab="http://torznab.com/schemas/2015/feed">
+          <channel>
+            <item>
+              <title>Super Mario World (USA)</title>
+              <torznab:attr name="magneturl"
+                            value="magnet:?xt=urn:btih:abcdef"/>
+            </item>
+            <item>
+              <title>Zelda no Densetsu</title>
+              <torznab:attr name="magneturl"
+                            value="magnet:?xt=urn:btih:fedcba"/>
+            </item>
+          </channel>
+        </rss>"""
+        with patch("apps.indexers.services._fetch_text", return_value=feed):
+            releases = search_rss(indexer, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(releases[0].title, "Super Mario World (USA)")
 
     def test_minerva_returns_matching_torrents(self):
         minerva = Indexer.objects.create(

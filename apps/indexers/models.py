@@ -15,9 +15,7 @@ class Indexer(models.Model):
         MINERVA = "minerva", "MiNERVA (torrents)"
         PROWLARR = "prowlarr", "Prowlarr indexer"
         TORZNAB = "torznab", "Torznab"
-        NEWZNAB = "newznab", "Newznab"
         RSS = "rss", "RSS feed"
-        HTML = "html", "HTML scraper"
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(

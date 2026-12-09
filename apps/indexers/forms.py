@@ -37,16 +37,16 @@ class IndexerForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["implementation"].help_text = (
-            "Internet Archive downloads directly. MiNERVA returns torrents "
-            "for qBittorrent. Prowlarr indexers are imported from the "
-            "Prowlarr button on the indexer list."
+            "Internet Archive downloads directly. MiNERVA, Torznab and RSS "
+            "return torrents or feeds. Prowlarr indexers are imported from "
+            "the Prowlarr button on the indexer list."
         )
         self.fields["base_url"].help_text = (
             "Provider root URL. Use https://archive.org/ for Internet Archive, "
             "https://minerva-archive.org/ for MiNERVA, or your Prowlarr URL."
         )
         self.fields["categories"].help_text = (
-            "Only used by Torznab/Newznab indexers."
+            "Optional Torznab/RSS category IDs."
         )
 
     def clean(self):

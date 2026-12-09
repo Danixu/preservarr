@@ -154,7 +154,6 @@ def import_folder(
             )
         if not matches:
             result["unmatched"] += 1
-            emit(path, "unmatched", message="No DAT match")
             continue
 
         grouped: dict[tuple[int, str], list] = {}

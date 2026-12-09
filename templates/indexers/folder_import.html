@@ -2,25 +2,27 @@
 {% load i18n %}
 
 {% block content %}
-<div class="stack">
+<div class="stack importer-page">
   <section class="panel form-panel">
     <form method="post" novalidate>
       {% csrf_token %}
-      <div class="form-grid">
-        {% include "crud/_field.html" with field=form.path %}
-      </div>
-      <div class="form-actions">
+      <div class="import-folder-row">
+        <div class="field {% if form.path.errors %}has-error{% endif %}">
+          <label for="{{ form.path.id_for_label }}">{{ form.path.label }}<span class="req">*</span></label>
+          {{ form.path }}
+          {% if form.path.help_text %}<p class="help">{{ form.path.help_text }}</p>{% endif %}
+          {% for error in form.path.errors %}<p class="error">{{ error }}</p>{% endfor %}
+        </div>
         <button
           class="btn btn-primary"
           type="submit"
           data-import-submit
           {% if import_job and import_job.is_active %}disabled{% endif %}
         >{% trans "Import folder" %}</button>
-        <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Cancel" %}</a>
-        {% if import_job and import_job.is_active %}
-        <span class="muted">{% trans "An import is already running." %}</span>
-        {% endif %}
       </div>
+      {% if import_job and import_job.is_active %}
+      <p class="muted">{% trans "An import is already running." %}</p>
+      {% endif %}
     </form>
   </section>
 

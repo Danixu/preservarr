@@ -157,7 +157,14 @@ def _import_job_payload(job: BackgroundJob) -> dict:
         "current": job.progress_current,
         "total": job.progress_total,
         "percent": job.percent,
-        "items": data.get("items", []),
+        "items": [
+            item
+            for item in data.get("items", [])
+            if not (
+                item.get("status") == "unmatched"
+                and item.get("message") == "No DAT match"
+            )
+        ],
         "finished": job.status
         in {
             BackgroundJob.Status.SUCCESS,

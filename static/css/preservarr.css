@@ -1177,6 +1177,26 @@ tr:hover .row-actions {
   max-width: 880px;
 }
 
+.importer-page .form-panel {
+  max-width: none;
+}
+
+.import-folder-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.import-folder-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-folder-row .btn {
+  flex: none;
+  margin-top: 24px;
+}
+
 .form-panel {
   padding: 22px;
 }
@@ -3768,5 +3788,14 @@ a.list-row:hover {
 
   .file-table {
     min-width: 680px;
+  }
+
+  .import-folder-row {
+    flex-direction: column;
+  }
+
+  .import-folder-row .btn {
+    width: 100%;
+    margin-top: 0;
   }
 }

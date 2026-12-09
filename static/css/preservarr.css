@@ -487,24 +487,72 @@ a.icon-btn {
   margin: 0;
 }
 
-.action-group {
+.action-menu {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px;
-  border: 1px solid var(--border-soft);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
 }
 
-.action-group form {
-  display: flex;
+.action-menu form {
   margin: 0;
-  gap: 6px;
 }
 
-.action-group:empty {
-  display: none;
+.action-menu-toggle {
+  gap: 8px;
+}
+
+.action-menu-caret {
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.action-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 80;
+  width: 260px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.action-menu-panel form {
+  display: block;
+}
+
+.action-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-menu-item:hover,
+.action-menu-item:focus-visible {
+  background: var(--panel-2);
+}
+
+.action-menu-item span {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.action-menu-item small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.35;
 }
 
 /* ---------- Buttons ---------- */

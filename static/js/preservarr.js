@@ -1444,3 +1444,44 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (event.key === "Escape" && !modal.hidden) close();
   });
 })();
+
+(function () {
+  "use strict";
+
+  const menus = Array.from(document.querySelectorAll("[data-action-menu]"));
+  if (!menus.length) return;
+
+  function close(menu) {
+    const panel = menu.querySelector("[data-action-menu-panel]");
+    const toggle = menu.querySelector("[data-action-menu-toggle]");
+    if (panel) panel.hidden = true;
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+  }
+
+  menus.forEach(function (menu) {
+    const toggle = menu.querySelector("[data-action-menu-toggle]");
+    const panel = menu.querySelector("[data-action-menu-panel]");
+    if (!toggle || !panel) return;
+    toggle.addEventListener("click", function (event) {
+      event.stopPropagation();
+      const willOpen = panel.hidden;
+      menus.forEach(close);
+      panel.hidden = !willOpen;
+      toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+    menu.querySelectorAll(".action-menu-item").forEach(function (item) {
+      item.addEventListener("click", function () {
+        close(menu);
+      });
+    });
+  });
+
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest("[data-action-menu]")) {
+      menus.forEach(close);
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") menus.forEach(close);
+  });
+})();

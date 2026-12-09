@@ -3,42 +3,53 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
-  <div class="action-group" role="group" aria-label="Search actions">
-    {% if files %}
-    <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Automatic search</span>
-    <span class="btn btn-ghost is-disabled" aria-disabled="true" title="This game already has files in the library">Interactive search</span>
-    {% else %}
-    <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
-      {% csrf_token %}
-      <button class="btn btn-primary" type="submit" title="Search indexers and automatically download the best match">
-        Automatic search
+  <div class="action-menu" data-action-menu aria-label="Search actions">
+    <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="This game already has files in the library"{% endif %}>
+      Search <span class="action-menu-caret" aria-hidden="true">▾</span>
+    </button>
+    {% if not files %}
+    <div class="action-menu-panel" data-action-menu-panel hidden>
+      <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
+        {% csrf_token %}
+        <button class="action-menu-item" type="submit">
+          <span>Automatic search</span>
+          <small>Search indexers and download the best match</small>
+        </button>
+      </form>
+      <button
+        class="action-menu-item"
+        type="button"
+        data-release-open
+        data-start-url="{% url 'games:release_search_start' object.pk %}"
+        data-game-id="{{ object.pk }}"
+        data-game-title="{{ object.title }}"
+      >
+        <span>Interactive search</span>
+        <small>Choose a release manually</small>
       </button>
-    </form>
-    <button
-      class="btn btn-ghost"
-      type="button"
-      data-release-open
-      data-start-url="{% url 'games:release_search_start' object.pk %}"
-      data-game-id="{{ object.pk }}"
-      data-game-title="{{ object.title }}"
-    >Interactive search</button>
+    </div>
     {% endif %}
   </div>
-  <div class="action-group" role="group" aria-label="Cover actions">
-    <form method="post" action="{% url 'games:cover' object.pk %}">
-      {% csrf_token %}
-      <button class="btn btn-ghost" type="submit" name="force" value="0">
-        {% include "includes/icon.html" with name="scans" %}Update cover
-      </button>
-      <button class="btn btn-ghost" type="submit" name="force" value="1" title="Ignore the current URL and search again">
-        Force cover
-      </button>
-    </form>
+  <div class="action-menu" data-action-menu aria-label="Cover actions">
+    <button class="btn btn-ghost action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false">
+      {% include "includes/icon.html" with name="scans" %}Cover <span class="action-menu-caret" aria-hidden="true">▾</span>
+    </button>
+    <div class="action-menu-panel" data-action-menu-panel hidden>
+      <form method="post" action="{% url 'games:cover' object.pk %}">
+        {% csrf_token %}
+        <button class="action-menu-item" type="submit" name="force" value="0">
+          <span>Update cover</span>
+          <small>Fill in a missing or broken cover</small>
+        </button>
+        <button class="action-menu-item" type="submit" name="force" value="1">
+          <span>Force cover</span>
+          <small>Ignore the current cover and search again</small>
+        </button>
+      </form>
+    </div>
   </div>
-  <div class="action-group" role="group" aria-label="Game actions">
-    <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
-    <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
-  </div>
+  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
+  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
 {% endblock %}
 
 {% block content %}

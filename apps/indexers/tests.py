@@ -81,6 +81,34 @@ class IndexerSearchTests(TestCase):
             "https://archive.org/download/smw-item/", releases[0].url
         )
 
+    def test_archive_org_accepts_archive_names_with_rom_extension(self):
+        archive = Indexer.objects.create(
+            name="Double extension archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+
+        def fake_json(url):
+            if "advancedsearch" in url:
+                return {"response": {"docs": [{"identifier": "smw-item"}]}}
+            return {
+                "files": [
+                    {
+                        "name": "Super Mario World (USA).sfc.zip",
+                        "size": "524288",
+                    }
+                ]
+            }
+
+        with patch("apps.indexers.services._fetch_json", side_effect=fake_json):
+            releases = search_archive_org(archive, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(
+            releases[0].filename, "Super Mario World (USA).sfc.zip"
+        )
+
     def test_search_filters_implausible_sizes(self):
         archive = Indexer.objects.create(
             name="Size archive",

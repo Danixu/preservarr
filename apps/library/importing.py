@@ -80,9 +80,10 @@ def _match_entry(payload: Path, by_name, by_crc):
 
 def _allowed_payload(platform, path: Path) -> bool:
     extension = path.suffix.lower()
-    return extension in {e.lower() for e in platform.extension_list} or (
-        extension in DISC_SOURCE
-    )
+    allowed = {e.lower() for e in platform.extension_list}
+    if not allowed:
+        allowed = {".zip", ".7z"}
+    return extension in allowed or extension in DISC_SOURCE
 
 
 def _extract_zip(source: Path, workspace: Path, platform):
@@ -162,13 +163,24 @@ def _iter_payloads(source: Path, workspace: Path, platform):
 
     extension = source.suffix.lower()
     if extension == ".zip":
-        yield from _extract_zip(source, workspace, platform)
+        nested = _extract_zip(source, workspace, platform)
     elif extension == ".7z":
-        yield from _extract_7z(source, workspace, platform)
+        nested = _extract_7z(source, workspace, platform)
     elif extension in DISC_SOURCE:
         yield from _decompress_disc(source, workspace, platform)
+        return
     elif _allowed_payload(platform, source):
         yield source
+        return
+    else:
+        return
+
+    for payload in nested:
+        if payload.suffix.lower() in ARCHIVES:
+            # A torrent may contain a ZIP/7z inside another archive.
+            yield from _iter_payloads(payload, workspace, platform)
+        else:
+            yield payload
 
 
 def _destination(platform, payload: Path, entry):

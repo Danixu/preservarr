@@ -168,8 +168,21 @@ def _game_titles(game) -> list[str]:
     return titles
 
 
-def _match_score(filename: str, titles: list[str]) -> int:
-    stem = normalize_title(Path(filename).stem)
+def _stem_without_archive(name: str) -> str:
+    stem = Path(name).stem
+    while Path(stem).suffix.lower() in {".zip", ".7z"}:
+        stem = Path(stem).stem
+    return stem
+
+
+def _match_score(
+    filename: str, titles: list[str], rom_extensions: set[str]
+) -> int:
+    stem = _stem_without_archive(filename)
+    suffix = Path(stem).suffix.lower()
+    if suffix in rom_extensions:
+        stem = Path(stem).stem
+    stem = normalize_title(stem)
     if not stem:
         return 0
     targets = {normalize_title(title) for title in titles}
@@ -218,7 +231,7 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
                 extension = Path(name).suffix.lower()
                 if extension not in allowed:
                     continue
-                score = _match_score(name, titles)
+                score = _match_score(name, titles, allowed)
                 if not score:
                     continue
                 url = (
@@ -295,7 +308,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         extension = Path(filename).suffix.lower()
         if extension not in allowed:
             continue
-        if not _match_score(filename, titles):
+        if not _match_score(filename, titles, allowed):
             continue
         key = (filename, magnet)
         if key in seen:

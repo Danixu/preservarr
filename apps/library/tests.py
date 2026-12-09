@@ -726,6 +726,26 @@ class ImportFormatTests(TestCase):
                 archive.getnames(), ["Super Mario World (USA).sfc"]
             )
 
+    def test_nested_archive_is_extracted_before_packing(self):
+        import io
+        import zipfile
+
+        inner = io.BytesIO()
+        with zipfile.ZipFile(inner, "w") as archive:
+            archive.writestr("rom.sfc", b"rom-data")
+        source = self.base / "download.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("inner.zip", inner.getvalue())
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [target])
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.read("Super Mario World (USA).sfc"), b"rom-data"
+            )
+
     def test_nested_torrent_directory_is_flattened(self):
         source = self.base / "torrent" / "some" / "deep" / "folder"
         source.mkdir(parents=True)

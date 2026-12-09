@@ -13,7 +13,9 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import zlib
+from array import array
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -101,7 +103,8 @@ class CsoReader:
         self.path = path
         self.total_size = 0
         self.block_size = 0
-        self.offsets: tuple[int, ...] = ()
+        self.index_shift = 0
+        self.offsets: array = array("I")
         self.magic = b""
 
     def __enter__(self) -> Self:
@@ -113,10 +116,12 @@ class CsoReader:
             header_size, total_size, block_size = struct.unpack(
                 "<IQI", header[4:20]
             )
+            index_shift = header[21]
             if (
                 header_size < 24
                 or block_size <= 0
                 or block_size > 16 * 1024 * 1024
+                or index_shift > 31
             ):
                 raise DiscImageError("Invalid CSO/ZSO header.")
             block_count = (total_size + block_size - 1) // block_size
@@ -124,9 +129,16 @@ class CsoReader:
             table = handle.read((block_count + 1) * 4)
             if len(table) < (block_count + 1) * 4:
                 raise DiscImageError("Truncated CSO/ZSO index.")
-            self.offsets = struct.unpack(f"<{block_count + 1}I", table)
+            # Keep the index compact: a 4 GB image has ~2M entries and a
+            # Python tuple of ints costs far more memory than the raw table.
+            offsets = array("I")
+            offsets.frombytes(table)
+            if sys.byteorder != "little":
+                offsets.byteswap()
+            self.offsets = offsets
             self.total_size = total_size
             self.block_size = block_size
+            self.index_shift = index_shift
         return self
 
     def __exit__(self, *exc_info) -> None:
@@ -140,12 +152,20 @@ class CsoReader:
         if self.magic == ZSO_MAGIC:
             if lz4 is None:
                 raise DiscImageError("ZSO support requires the lz4 package.")
-            try:
-                return lz4.block.decompress(
-                    raw, uncompressed_size=expected
-                )
-            except Exception as exc:
-                raise DiscImageError(f"Corrupt ZSO block: {exc}") from exc
+            # With an index shift, the gap to the next block may contain up
+            # to alignment-1 padding bytes. LZ4 is strict about trailing
+            # input, so try trimming that padding before giving up.
+            max_padding = (1 << self.index_shift) - 1
+            last_error = None
+            for trim in range(min(max_padding, max(0, len(raw) - 1)) + 1):
+                candidate = raw[: len(raw) - trim] if trim else raw
+                try:
+                    return lz4.block.decompress(
+                        candidate, uncompressed_size=expected
+                    )
+                except Exception as exc:  # noqa: BLE001 - try next trim
+                    last_error = exc
+            raise DiscImageError(f"Corrupt ZSO block: {last_error}") from last_error
         try:
             inflater = zlib.decompressobj(-15)
             data = inflater.decompress(raw)
@@ -159,8 +179,8 @@ class CsoReader:
             for index in range(self.block_count):
                 entry = self.offsets[index]
                 following = self.offsets[index + 1]
-                start = entry & 0x7FFFFFFF
-                end = following & 0x7FFFFFFF
+                start = (entry & 0x7FFFFFFF) << self.index_shift
+                end = (following & 0x7FFFFFFF) << self.index_shift
                 expected = min(
                     self.block_size,
                     self.total_size - index * self.block_size,
@@ -168,7 +188,8 @@ class CsoReader:
                 handle.seek(start)
                 raw = handle.read(max(0, end - start))
                 if entry & 0x80000000:
-                    data = raw
+                    # Plain blocks may be followed by alignment padding.
+                    data = raw[:expected]
                 else:
                     data = self._decompress(raw, expected)
                 if len(data) != expected:

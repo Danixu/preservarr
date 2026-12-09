@@ -824,3 +824,79 @@ class ImportFormatTests(TestCase):
         self.assertEqual(result.written, [target])
         with CsoReader(target) as reader:
             self.assertEqual(b"".join(reader.chunks()), payload)
+
+    def test_cso_roundtrip_keeps_uncompressed_blocks(self):
+        import os as _os
+
+        from apps.library.discimages import CsoReader
+        from apps.library.packing import pack_cso
+
+        source = self.base / "random.iso"
+        payload = _os.urandom(4096)
+        source.write_bytes(payload)
+        target = self.base / "random.cso"
+
+        pack_cso(source, target, 1)
+
+        with CsoReader(target) as reader:
+            self.assertEqual(b"".join(reader.chunks()), payload)
+
+    def test_zso_roundtrip_keeps_uncompressed_blocks(self):
+        import os as _os
+
+        from apps.library.discimages import CsoReader
+        from apps.library.packing import pack_zso
+
+        source = self.base / "random.iso"
+        payload = _os.urandom(4096)
+        source.write_bytes(payload)
+        target = self.base / "random.zso"
+
+        pack_zso(source, target, 1)
+
+        with CsoReader(target) as reader:
+            self.assertEqual(b"".join(reader.chunks()), payload)
+
+    def test_cso_roundtrip_with_index_shift(self):
+        from apps.library.discimages import CsoReader
+        from apps.library.packing import pack_cso
+
+        source = self.base / "shifted.iso"
+        payload = b"abc" * 4096
+        source.write_bytes(payload)
+        target = self.base / "shifted.cso"
+
+        with patch(
+            "apps.library.packing._cso_index_shift", return_value=1
+        ):
+            pack_cso(source, target, 1)
+
+        with CsoReader(target) as reader:
+            self.assertEqual(reader.index_shift, 1)
+            self.assertEqual(b"".join(reader.chunks()), payload)
+
+    def test_zso_roundtrip_with_index_shift(self):
+        from apps.library.discimages import CsoReader
+        from apps.library.packing import pack_zso
+
+        source = self.base / "shifted.iso"
+        payload = (b"some compressible data " * 200 + bytes(range(256))) * 8
+        source.write_bytes(payload)
+        target = self.base / "shifted.zso"
+
+        with patch(
+            "apps.library.packing._cso_index_shift", return_value=1
+        ):
+            pack_zso(source, target, 1)
+
+        with CsoReader(target) as reader:
+            self.assertEqual(reader.index_shift, 1)
+            self.assertEqual(b"".join(reader.chunks()), payload)
+
+    def test_cso_index_shift_grows_for_large_images(self):
+        from apps.library.packing import _cso_index_shift
+
+        self.assertEqual(_cso_index_shift(1 << 30, 512 * 1024), 0)
+        self.assertEqual(_cso_index_shift((1 << 31) - 1, 1024 * 1024), 1)
+        self.assertEqual(_cso_index_shift(1 << 32, 2 * 1024 * 1024), 2)
+        self.assertEqual(_cso_index_shift(1 << 40, 512 * 1024 * 1024), 10)

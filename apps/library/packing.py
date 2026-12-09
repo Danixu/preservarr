@@ -21,7 +21,7 @@ except ImportError:  # pragma: no cover - declared in requirements
     py7zr = None
 
 CSO_BLOCK_SIZE = 2048
-CSO_MAX_OFFSET = 0x7FFFFFFF
+CSO_INDEX_MASK = 0x7FFFFFFF
 CHD_TMP_SUFFIX = ".chd-tmp"
 
 
@@ -82,57 +82,101 @@ def pack_zso(source: Path, destination: Path, level: int) -> Path:
     )
 
 
+def _align_up(value: int, alignment: int) -> int:
+    return (value + alignment - 1) & ~(alignment - 1)
+
+
+def _cso_index_shift(total_size: int, block_count: int) -> int:
+    """Smallest index shift that keeps every offset in 31 bits."""
+    header_size = 24
+    index_size = (block_count + 1) * 4
+    shift = max(0, (header_size + index_size + total_size).bit_length() - 31)
+    while True:
+        alignment = 1 << shift
+        start = _align_up(header_size + index_size, alignment)
+        worst_case = (
+            start + total_size + (block_count + 1) * (alignment - 1)
+        )
+        if (worst_case >> shift) <= CSO_INDEX_MASK:
+            return shift
+        shift += 1
+
+
 def _pack_iso_blocks(
     source: Path, destination: Path, magic: bytes, codec: str, level: int
 ) -> Path:
     total_size = source.stat().st_size
-    if total_size > CSO_MAX_OFFSET:
-        raise PackingError("CSO/ZSO cannot store images larger than 2 GB.")
-
-    entries: list[tuple[bool, bytes]] = []
-    with source.open("rb") as handle:
-        while True:
-            raw = handle.read(CSO_BLOCK_SIZE)
-            if not raw:
-                break
-            if codec == "zlib":
-                compressor = zlib.compressobj(
-                    max(0, min(9, level)), zlib.DEFLATED, -15
-                )
-                compressed = compressor.compress(raw) + compressor.flush()
-            else:
-                compressed = lz4.block.compress(raw, store_size=False)
-            if len(compressed) >= len(raw):
-                entries.append((True, raw))
-            else:
-                entries.append((False, compressed))
-
+    block_count = (total_size + CSO_BLOCK_SIZE - 1) // CSO_BLOCK_SIZE
     header_size = 24
-    index_size = (len(entries) + 1) * 4
-    offset = header_size + index_size
-    offsets = [offset]
-    body: list[bytes] = []
-    for plain, payload in entries:
-        body.append(payload)
-        offset += len(payload)
-        if offset > CSO_MAX_OFFSET:
-            raise PackingError("CSO/ZSO index exceeds the 31-bit offset limit.")
-        offsets.append(offset | (0x80000000 if plain else 0))
+    index_size = (block_count + 1) * 4
+    shift = _cso_index_shift(total_size, block_count)
+    alignment = 1 << shift
+    data_start = _align_up(header_size + index_size, alignment)
 
-    header = struct.pack(
-        "<4sIQIBB2x", magic, header_size, total_size, CSO_BLOCK_SIZE, 1, 0
-    )
-    index = struct.pack(f"<{len(offsets)}I", *offsets)
     temp = _temporary(destination)
     try:
-        with temp.open("wb") as handle:
-            handle.write(header)
-            handle.write(index)
-            for payload in body:
-                handle.write(payload)
+        with source.open("rb") as reader, temp.open("wb") as writer:
+            writer.write(
+                struct.pack(
+                    "<4sIQIBB2x",
+                    magic,
+                    header_size,
+                    total_size,
+                    CSO_BLOCK_SIZE,
+                    1,
+                    shift,
+                )
+            )
+            writer.write(b"\x00" * index_size)
+            writer.write(b"\x00" * (data_start - header_size - index_size))
+
+            offsets: list[int] = []
+            position = data_start
+            while True:
+                raw = reader.read(CSO_BLOCK_SIZE)
+                if not raw:
+                    break
+                if codec == "zlib":
+                    compressor = zlib.compressobj(
+                        max(0, min(9, level)), zlib.DEFLATED, -15
+                    )
+                    compressed = compressor.compress(raw) + compressor.flush()
+                else:
+                    compressed = lz4.block.compress(raw, store_size=False)
+                plain = len(compressed) >= len(raw)
+                payload = raw if plain else compressed
+
+                padding = (-position) % alignment
+                if padding:
+                    writer.write(b"\x00" * padding)
+                    position += padding
+                entry = position >> shift
+                if entry > CSO_INDEX_MASK:
+                    raise PackingError(
+                        "CSO/ZSO index exceeds the 31-bit offset limit."
+                    )
+                # The high bit belongs to the block starting at this offset.
+                offsets.append(entry | (0x80000000 if plain else 0))
+                writer.write(payload)
+                position += len(payload)
+
+            if len(offsets) != block_count:
+                raise PackingError("CSO/ZSO block count changed while packing.")
+            # The terminating offset is also scaled down by the shift, so
+            # pad the end until it is an exact multiple of the alignment.
+            padding = (-position) % alignment
+            if padding:
+                writer.write(b"\x00" * padding)
+                position += padding
+            offsets.append(position >> shift)
+            writer.seek(header_size)
+            writer.write(struct.pack(f"<{len(offsets)}I", *offsets))
     except OSError as exc:
         temp.unlink(missing_ok=True)
         raise PackingError(str(exc)) from exc
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise
     return _finish(temp, destination)
 
 

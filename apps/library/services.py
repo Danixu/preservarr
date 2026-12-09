@@ -127,6 +127,7 @@ def scan_root(
     compute_hashes: bool = True,
     fetch_covers: bool = True,
     progress=None,
+    known_verifications: dict[Path, object] | None = None,
 ) -> LibraryScan:
     """Walk ``root.path`` and keep the indexed ROM files in sync with disk."""
     from apps.core.models import AppSetting
@@ -171,10 +172,13 @@ def scan_root(
         for file_path in file_paths:
             relative = file_path.relative_to(path)
             verification = None
-            if verifier is not None:
+            if known_verifications is not None:
+                verification = known_verifications.get(file_path.resolve())
+            if verification is None and verifier is not None:
                 verification = verifier.verify(
                     file_path, file_path.suffix
                 )
+            if verification is not None:
                 validation_counts[verification.validation] += 1
 
             game = game_index.get(normalize_title(file_path.stem))

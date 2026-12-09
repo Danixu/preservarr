@@ -56,7 +56,7 @@
     </div>
   </div>
   <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>{% trans "Edit" %}</a>
-  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">{% trans "Delete game" %}</a>
+  <button class="btn btn-danger" type="button" data-game-delete-open>{% trans "Delete game" %}</button>
 {% endblock %}
 
 {% block content %}
@@ -164,6 +164,30 @@
   <div class="panel-body"><p class="muted">{% trans "No other games tracked for this platform." %}</p></div>
   {% endif %}
 </section>
+
+<div class="modal" data-game-delete-modal hidden>
+  <div class="modal-backdrop" data-game-delete-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="game-delete-title">
+    <form method="post" action="{% url 'games:delete' object.pk %}">
+      {% csrf_token %}
+      <header class="modal-header">
+        <div>
+          <h2 id="game-delete-title">{% trans "Delete game?" %}</h2>
+          <p class="modal-subtitle">{% trans "Remove this game from the catalogue?" %}</p>
+          <p class="modal-subtitle"><strong>{{ object.title }}</strong></p>
+        </div>
+        <button class="modal-close" type="button" data-game-delete-close aria-label="{% trans 'Close' %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% trans "This removes the game from Preservarr. ROM files on disk are not deleted." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Delete game" %}</button>
+        <button class="btn btn-ghost" type="button" data-game-delete-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
 
 <div class="modal" data-file-delete-modal hidden>
   <div class="modal-backdrop" data-file-delete-close></div>

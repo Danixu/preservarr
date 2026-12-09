@@ -111,6 +111,8 @@ class GameViewTests(TestCase):
 
         self.assertContains(response, "data-game-edit-modal")
         self.assertContains(response, "data-game-edit-open")
+        self.assertContains(response, "data-game-delete-modal")
+        self.assertContains(response, "data-game-delete-open")
         self.assertEqual(response.content.count(b"data-game-edit-open"), 1)
         self.assertNotContains(response, "Edit metadata")
 

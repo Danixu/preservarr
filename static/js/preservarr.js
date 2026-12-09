@@ -2042,6 +2042,29 @@ window.PreservarrReleaseSearchView = function (root, config) {
 (function () {
   "use strict";
 
+  const modal = document.querySelector("[data-game-delete-modal]");
+  if (!modal) return;
+
+  function close() {
+    modal.hidden = true;
+  }
+
+  document.querySelectorAll("[data-game-delete-open]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      modal.hidden = false;
+    });
+  });
+  modal.querySelectorAll("[data-game-delete-close]").forEach(function (button) {
+    button.addEventListener("click", close);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();
+
+(function () {
+  "use strict";
+
   const modal = document.querySelector("[data-file-delete-modal]");
   if (!modal) return;
   const form = modal.querySelector("[data-file-delete-form]");

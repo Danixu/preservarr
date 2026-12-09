@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 22:45+0000\n"
+"POT-Creation-Date: 2026-12-09 22:58+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -619,7 +619,7 @@ msgstr "Esperando para escanear %(platform)s…"
 #: apps/core/tests.py:91 templates/crud/confirm_delete.html:13
 #: templates/crud/list.html:50 templates/crud/list.html:52
 #: templates/downloads/queue.html:90 templates/downloads/queue.html:134
-#: templates/downloads/queue.html:160 templates/games/detail.html:185
+#: templates/downloads/queue.html:160 templates/games/detail.html:209
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -1015,19 +1015,19 @@ msgstr "Escaneado"
 msgid "Settings changed"
 msgstr "Ajustes cambiados"
 
-#: apps/indexers/forms.py:39
+#: apps/indexers/forms.py:57
 msgid "Folder path"
 msgstr "Ruta de la carpeta"
 
-#: apps/indexers/forms.py:48
+#: apps/indexers/forms.py:66
 msgid "Folder visible to Preservarr containing ROMs, archives or disc images from any managed platform."
 msgstr "Carpeta visible para Preservarr con ROMs, archivos o imágenes de disco de cualquier plataforma gestionada."
 
-#: apps/indexers/forms.py:56
+#: apps/indexers/forms.py:74
 msgid "Enter a folder path."
 msgstr "Introduce una ruta de carpeta."
 
-#: apps/indexers/forms.py:61
+#: apps/indexers/forms.py:77
 msgid "That folder does not exist."
 msgstr "Esa carpeta no existe."
 
@@ -1064,7 +1064,7 @@ msgstr "Feed RSS"
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
 
-#: apps/indexers/views.py:124 templates/indexers/folder_import.html:21
+#: apps/indexers/views.py:124 templates/indexers/folder_import.html:24
 msgid "An import is already running."
 msgstr "Ya hay una importación en curso."
 
@@ -1221,7 +1221,7 @@ msgstr "Este idioma solo afecta a tu cuenta. El idioma predeterminado del servid
 msgid "English is the source language; other catalogs are optional translations."
 msgstr "El inglés es el idioma de origen; los demás catálogos son traducciones opcionales."
 
-#: templates/core/profile.html:26 templates/games/detail.html:210
+#: templates/core/profile.html:26 templates/games/detail.html:234
 #: templates/settings.html:116
 msgid "Save changes"
 msgstr "Guardar cambios"
@@ -1229,10 +1229,9 @@ msgstr "Guardar cambios"
 #: templates/core/profile.html:27 templates/crud/confirm_delete.html:14
 #: templates/crud/form.html:14 templates/downloads/queue.html:135
 #: templates/downloads/queue.html:161 templates/downloads/queue.html:185
-#: templates/games/detail.html:186 templates/games/detail.html:211
-#: templates/games/platform_games.html:292
+#: templates/games/detail.html:186 templates/games/detail.html:210
+#: templates/games/detail.html:235 templates/games/platform_games.html:292
 #: templates/includes/active_jobs.html:20
-#: templates/indexers/folder_import.html:19
 #: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
 msgid "Cancel"
 msgstr "Cancelar"
@@ -1516,7 +1515,7 @@ msgstr "Cliente"
 
 #: templates/downloads/queue.html:50 templates/games/platform_games.html:115
 #: templates/games/platform_games.html:276
-#: templates/indexers/folder_import.html:52 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:54 templates/platforms/detail.html:38
 #: templates/platforms/detail.html:94
 msgid "Status"
 msgstr "Estado"
@@ -1552,7 +1551,8 @@ msgstr "¿Eliminar este elemento de la cola?"
 
 #: templates/downloads/queue.html:128 templates/downloads/queue.html:154
 #: templates/downloads/queue.html:178 templates/games/detail.html:179
-#: templates/games/detail.html:202 templates/games/platform_games.html:264
+#: templates/games/detail.html:203 templates/games/detail.html:226
+#: templates/games/platform_games.html:264
 #: templates/includes/release_search_modal.html:10
 msgid "Close"
 msgstr "Cerrar"
@@ -1629,7 +1629,7 @@ msgstr "Forzar carátula"
 msgid "Ignore the current cover and search again"
 msgstr "Ignora la carátula actual y busca de nuevo"
 
-#: templates/games/detail.html:59
+#: templates/games/detail.html:59 templates/games/detail.html:185
 msgid "Delete game"
 msgstr "Eliminar juego"
 
@@ -1649,7 +1649,7 @@ msgstr[1] "%(counter)s archivos"
 msgid "Overview"
 msgstr "Resumen"
 
-#: templates/games/detail.html:92 templates/indexers/folder_import.html:51
+#: templates/games/detail.html:92 templates/indexers/folder_import.html:53
 msgid "Platform"
 msgstr "Plataforma"
 
@@ -1690,7 +1690,7 @@ msgstr "Archivos ROM"
 msgid "All files"
 msgstr "Todos los archivos"
 
-#: templates/games/detail.html:114 templates/indexers/folder_import.html:49
+#: templates/games/detail.html:114 templates/indexers/folder_import.html:51
 msgid "File"
 msgstr "Archivo"
 
@@ -1733,23 +1733,35 @@ msgid "No other games tracked for this platform."
 msgstr "No se ha hecho seguimiento de ningún otro juego para esta plataforma."
 
 #: templates/games/detail.html:175
+msgid "Delete game?"
+msgstr "¿Eliminar juego?"
+
+#: templates/games/detail.html:176
+msgid "Remove this game from the catalogue?"
+msgstr "¿Eliminar este juego del catálogo?"
+
+#: templates/games/detail.html:182
+msgid "This removes the game from Preservarr. ROM files on disk are not deleted."
+msgstr "Esto elimina el juego de Preservarr. Los archivos ROM del disco no se borran."
+
+#: templates/games/detail.html:199
 msgid "Delete file from disk?"
 msgstr "¿Eliminar archivo del disco?"
 
-#: templates/games/detail.html:176
+#: templates/games/detail.html:200
 msgid "Remove this file from disk?"
 msgstr "¿Eliminar este archivo del disco?"
 
-#: templates/games/detail.html:182
+#: templates/games/detail.html:206
 msgid "This permanently deletes the ROM file from the library folder."
 msgstr "Esto elimina permanentemente el archivo ROM de la carpeta de la biblioteca."
 
-#: templates/games/detail.html:199
+#: templates/games/detail.html:223
 #, python-format
 msgid "Edit %(title)s"
 msgstr "Editar %(title)s"
 
-#: templates/games/detail.html:200
+#: templates/games/detail.html:224
 msgid "Update the game details. The platform cannot be changed."
 msgstr "Actualiza los datos del juego. La plataforma no se puede cambiar."
 
@@ -1831,7 +1843,7 @@ msgid "Jump to"
 msgstr "Ir a"
 
 #: templates/games/platform_games.html:112
-#: templates/indexers/folder_import.html:50 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:52 templates/platforms/detail.html:38
 msgid "Game"
 msgstr "Juego"
 
@@ -2095,15 +2107,15 @@ msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera 
 msgid "Search enabled indexers and choose a release."
 msgstr "Busca en los indexadores activos y elige una descarga."
 
-#: templates/indexers/folder_import.html:18
+#: templates/indexers/folder_import.html:21
 msgid "Import folder"
 msgstr "Importar carpeta"
 
-#: templates/indexers/folder_import.html:35
+#: templates/indexers/folder_import.html:37
 msgid "Import progress"
 msgstr "Progreso de importación"
 
-#: templates/indexers/folder_import.html:53
+#: templates/indexers/folder_import.html:55
 msgid "Message"
 msgstr "Mensaje"
 

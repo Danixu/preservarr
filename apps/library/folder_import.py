@@ -6,7 +6,6 @@ from pathlib import Path
 
 from django.db import close_old_connections
 
-from apps.dats.game_sync import map_region
 from apps.dats.models import DatGame
 from apps.games.models import Game
 from apps.library.importing import import_source
@@ -169,20 +168,16 @@ def import_folder(
                 normalize_title(entry.name)
             )
             if game is None:
-                # The ROM is in the platform DAT but its Game row is missing
-                # (for example because it was filtered out of the catalogue).
-                # Create it from the DAT entry so the file can be imported.
-                game, _created = Game.objects.get_or_create(
+                # The CRC matched a DAT, but this game did not survive the
+                # catalogue filters (for example 1G1R). Do not add it back.
+                result["unmatched"] += 1
+                emit(
+                    path,
+                    "unmatched",
                     platform=platform,
-                    title=entry.name,
-                    defaults={
-                        "region": map_region(entry.region),
-                        "variant_group": entry.variant_group,
-                    },
+                    message="The DAT game is not in the catalogue",
                 )
-                game_index.setdefault(platform_id, {})[
-                    normalize_title(game.title)
-                ] = game
+                continue
             if game.pk in imported_games:
                 continue
             try:

@@ -787,6 +787,8 @@ class GameViewTests(TestCase):
             'disabled title="This game already has files in the library"',
         )
         self.assertContains(response, "already has files in the library")
+        self.assertNotContains(response, "<th>Primary</th>")
+        self.assertContains(response, "Delete file")
         self.assertNotContains(
             response, reverse("games:releases", args=[self.game.pk])
         )

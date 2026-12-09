@@ -110,7 +110,7 @@
       {% if files %}
       <div class="table-wrap">
         <table class="data-table file-table">
-          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>Validation</th><th>ROM CRC32</th><th>Primary</th><th class="actions-col"><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>Validation</th><th>ROM CRC32</th><th class="actions-col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {% for file in files %}
             <tr>
@@ -126,7 +126,6 @@
                 {% if file.validation_note %}<div class="cell-sub">{{ file.validation_note }}</div>{% endif %}
               </td>
               <td><code>{{ file.crc32|default:"—" }}</code></td>
-              <td>{% if file.is_primary %}<span class="bool yes">✓</span>{% else %}<span class="bool no">—</span>{% endif %}</td>
               <td class="actions">
                 <form method="post" action="{% url 'games:file_delete' object.pk file.pk %}" data-confirm="Delete this file from disk?">
                   {% csrf_token %}

@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.db.models import Count
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.views import View
 
 from apps.core.mixins import (
     PreservarrCreateView,
@@ -12,6 +13,7 @@ from apps.core.mixins import (
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import QBittorrentError, test_connection
+from apps.downloadclients.sync import sync_all
 
 
 class DownloadClientListView(SearchListView):
@@ -94,6 +96,7 @@ class DownloadClientDeleteView(PreservarrDeleteView):
 class DownloadQueueListView(SearchListView):
     model = DownloadItem
     nav = "downloads"
+    template_name = "downloads/queue.html"
     page_title = "Queue"
     page_subtitle = "Active and recent downloads"
     search_fields = ["title", "game__title", "client__name"]
@@ -108,8 +111,29 @@ class DownloadQueueListView(SearchListView):
         {"label": "Status", "field": "status", "kind": "badge"},
         {"label": "Progress", "field": "progress", "kind": "progress"},
         {"label": "Size", "field": "size_bytes", "kind": "bytes"},
-        {"label": "Added", "field": "added_at", "kind": "datetime"},
+        {"label": "Imported", "field": "imported_at", "kind": "datetime"},
+        {"label": "Error", "field": "error"},
     ]
+
+
+class DownloadQueueSyncView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        result = sync_all()
+        if result.get("errors"):
+            messages.warning(
+                request,
+                "Queue refreshed with errors: "
+                + "; ".join(result["errors"]),
+            )
+        else:
+            messages.success(
+                request,
+                f"Queue refreshed: {result['updated']} updated, "
+                f"{result['imported']} imported, {result['failed']} failed.",
+            )
+        return redirect("downloads:queue")
 
 
 class DownloadItemCreateView(PreservarrCreateView):

@@ -56,6 +56,7 @@ PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "2
 PRESERVARR_DOWNLOAD_TIMEOUT = int(
     os.environ.get("PRESERVARR_DOWNLOAD_TIMEOUT", "1800")
 )
+PRESERVARR_LIBRARY_PATH = os.environ.get("PRESERVARR_LIBRARY_PATH", "")
 
 # SQLite is fine for a self-hosted instance, but concurrent writers (web
 # requests plus background jobs) need a longer busy timeout.  WAL lets readers

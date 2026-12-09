@@ -1,0 +1,194 @@
+"""Poll qBittorrent and import completed torrents into the library."""
+
+from __future__ import annotations
+
+import re
+import shutil
+from datetime import timedelta
+from pathlib import Path
+
+from django.utils import timezone
+
+from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.qbittorrent import QBittorrentClient, QBittorrentError
+
+COMPLETED_STATES = {
+    "uploading",
+    "stalledUP",
+    "pausedUP",
+    "queuedUP",
+    "checkingUP",
+    "forcedUP",
+}
+ERROR_STATES = {"error", "missingFiles"}
+INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
+
+
+def _map_path(client, value: str) -> Path:
+    remote = (client.remote_path or "").rstrip("/")
+    local = (client.local_path or "").rstrip("/")
+    if remote and local and (value == remote or value.startswith(f"{remote}/")):
+        value = f"{local}{value[len(remote):]}"
+    return Path(value)
+
+
+def _path_for(item: DownloadItem, torrent: dict) -> Path:
+    value = torrent.get("content_path") or ""
+    if not value:
+        save_path = torrent.get("save_path") or ""
+        name = torrent.get("name") or ""
+        value = str(Path(save_path) / name) if save_path and name else ""
+    return _map_path(item.client, value) if value else Path()
+
+
+def _unique_path(path: Path) -> Path:
+    if not path.exists():
+        return path
+    counter = 2
+    while True:
+        candidate = path.with_name(f"{path.stem} ({counter}){path.suffix}")
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
+def _safe_name(value: str) -> str:
+    name = INVALID_NAME.sub("_", Path(value).name).strip()
+    return name or "download"
+
+
+def _copy_to_library(item: DownloadItem, source: Path) -> Path:
+    from apps.library.services import (
+        ensure_platform_root,
+        platform_library_path,
+        scan_root,
+    )
+
+    platform = item.game.platform
+    destination = platform_library_path(platform)
+    destination.mkdir(parents=True, exist_ok=True)
+
+    if source.is_file():
+        target = _unique_path(destination / _safe_name(source.name))
+        shutil.copy2(source, target)
+    elif source.is_dir():
+        target = _unique_path(destination / _safe_name(source.name))
+        shutil.copytree(source, target)
+    else:
+        raise FileNotFoundError(f"Downloaded path does not exist: {source}")
+
+    root = ensure_platform_root(platform)
+    scan_root(root, compute_hashes=True, fetch_covers=False)
+    return target
+
+
+def import_completed(item: DownloadItem, torrent: dict) -> Path:
+    if item.game_id is None or item.game.platform_id is None:
+        raise ValueError("The queue item has no game or platform.")
+    source = _path_for(item, torrent)
+    if not source.exists():
+        raise FileNotFoundError(
+            f"Path {source} is not visible to Preservarr. Set the remote/local "
+            "path mapping on the download client."
+        )
+    return _copy_to_library(item, source)
+
+
+def sync_client(client: DownloadClient) -> dict:
+    """Update queued items for one qBittorrent client."""
+    items = list(
+        DownloadItem.objects.select_related(
+            "client", "game", "game__platform"
+        ).filter(client=client)
+    )
+    if not items:
+        return {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
+
+    try:
+        torrents = QBittorrentClient(client).torrents(category=client.category)
+    except QBittorrentError as exc:
+        return {"error": str(exc), "tracked": len(items)}
+
+    by_hash = {
+        str(torrent.get("hash") or "").lower(): torrent for torrent in torrents
+    }
+    updated = imported = failed = 0
+    now = timezone.now()
+    for item in items:
+        torrent = by_hash.get((item.external_id or "").lower())
+        if torrent is None:
+            if item.imported_at is not None:
+                continue
+            if now - item.added_at > timedelta(minutes=2):
+                item.status = DownloadItem.Status.FAILED
+                item.error = "Torrent is not present in qBittorrent."
+                item.save(update_fields=["status", "error", "updated_at"])
+                failed += 1
+            continue
+
+        item.content_path = str(_path_for(item, torrent))[:1024]
+        item.size_bytes = int(torrent.get("size") or item.size_bytes or 0)
+        state = torrent.get("state") or ""
+        item.progress = min(
+            100, max(0, round(float(torrent.get("progress") or 0) * 100))
+        )
+        if state in ERROR_STATES:
+            item.status = DownloadItem.Status.FAILED
+            item.error = f"qBittorrent state: {state}"
+        elif state in COMPLETED_STATES:
+            item.progress = 100
+            item.status = DownloadItem.Status.COMPLETED
+            if item.imported_at is None:
+                try:
+                    import_completed(item, torrent)
+                except Exception as exc:  # noqa: BLE001 - record import failure
+                    item.status = DownloadItem.Status.FAILED
+                    item.error = str(exc)[:255]
+                    failed += 1
+                else:
+                    item.imported_at = now
+                    item.error = ""
+                    imported += 1
+        else:
+            item.status = DownloadItem.Status.DOWNLOADING
+            item.error = ""
+        item.save(
+            update_fields=[
+                "status",
+                "progress",
+                "size_bytes",
+                "content_path",
+                "error",
+                "imported_at",
+                "updated_at",
+            ]
+        )
+        updated += 1
+    return {
+        "tracked": len(items),
+        "updated": updated,
+        "imported": imported,
+        "failed": failed,
+    }
+
+
+def sync_all() -> dict:
+    """Poll every enabled qBittorrent client."""
+    totals = {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
+    errors = []
+    clients = DownloadClient.objects.filter(
+        enabled=True,
+        implementation=DownloadClient.Implementation.QBITTORRENT,
+    ).order_by("priority", "name")
+    for client in clients:
+        result = sync_client(client)
+        if result.get("error"):
+            errors.append(f"{client.name}: {result['error']}")
+            continue
+        for key in totals:
+            totals[key] += result.get(key, 0)
+    totals["errors"] = errors
+    return totals
+
+
+__all__ = ["import_completed", "sync_all", "sync_client"]

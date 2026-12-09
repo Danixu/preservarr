@@ -1,0 +1,9 @@
+{% extends "crud/list.html" %}
+
+{% block page_actions %}
+  {{ block.super }}
+  <form method="post" action="{% url 'downloads:queue_sync' %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit">Refresh queue</button>
+  </form>
+{% endblock %}

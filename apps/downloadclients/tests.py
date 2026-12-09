@@ -1,14 +1,19 @@
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from apps.downloadclients.models import DownloadClient
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
     QBittorrentClient,
     QBittorrentError,
 )
+from apps.downloadclients.sync import sync_client
+from apps.games.models import Game
+from apps.platforms.models import Platform
 
 
 class FakeResponse:
@@ -121,3 +126,90 @@ class QBittorrentTests(TestCase):
             reverse("downloads:client_edit", args=[self.client.pk]),
         )
         connection.assert_called_once()
+
+
+class DownloadSyncTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.downloads = Path(self.tmp.name) / "downloads"
+        self.library = Path(self.tmp.name) / "library"
+        self.downloads.mkdir()
+        self.library.mkdir()
+        self.platform = Platform.objects.create(
+            name="Sync SNES", extensions=".sfc,.zip"
+        )
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+        self.client = DownloadClient.objects.create(
+            name="qBittorrent",
+            host="localhost",
+            port=8080,
+            remote_path="/downloads",
+            local_path=str(self.downloads),
+        )
+        self.item = DownloadItem.objects.create(
+            client=self.client,
+            game=self.game,
+            title="Super Mario World (USA).zip",
+            external_id="abc123",
+            status=DownloadItem.Status.QUEUED,
+        )
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_sync_updates_progress_and_states(self, torrents):
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "downloading",
+                "progress": 0.42,
+                "size": 1234,
+                "content_path": "/downloads/Super Mario World (USA).zip",
+            }
+        ]
+
+        result = sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(self.item.status, DownloadItem.Status.DOWNLOADING)
+        self.assertEqual(self.item.progress, 42)
+        self.assertEqual(self.item.size_bytes, 1234)
+        self.assertEqual(
+            self.item.content_path,
+            str(self.downloads / "Super Mario World (USA).zip"),
+        )
+
+    @patch("apps.library.services.scan_root")
+    @patch("apps.library.services.ensure_platform_root")
+    @patch("apps.library.services.platform_library_path")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_completed_torrent_is_copied_to_the_library(
+        self, torrents, library_path, ensure_root, scan
+    ):
+        source = self.downloads / "Super Mario World (USA).zip"
+        source.write_bytes(b"rom")
+        library_path.return_value = self.library
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "uploading",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/Super Mario World (USA).zip",
+            }
+        ]
+
+        result = sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+        self.assertIsNotNone(self.item.imported_at)
+        self.assertEqual(
+            (self.library / "Super Mario World (USA).zip").read_bytes(),
+            b"rom",
+        )
+        ensure_root.assert_called_once_with(self.platform)
+        scan.assert_called_once()

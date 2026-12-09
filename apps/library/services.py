@@ -22,10 +22,12 @@ TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 
 def library_base_path() -> Path:
-    """Destination folder configured in Settings."""
+    """Destination folder configured in Settings or the environment."""
     from apps.core.models import AppSetting
 
-    value = AppSetting.get_solo().library_path
+    value = settings.PRESERVARR_LIBRARY_PATH
+    if not value:
+        value = AppSetting.get_solo().library_path
     if not value:
         value = str(Path(settings.DATA_DIR) / "library")
     return Path(value).expanduser()

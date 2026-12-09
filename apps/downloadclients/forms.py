@@ -15,6 +15,8 @@ class DownloadClientForm(StyledModelForm):
             "username",
             "password",
             "category",
+            "remote_path",
+            "local_path",
             "enabled",
             "priority",
         ]

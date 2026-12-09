@@ -27,6 +27,16 @@ class DownloadClient(models.Model):
     username = models.CharField(max_length=150, blank=True)
     password = models.CharField(max_length=255, blank=True)
     category = models.CharField(max_length=100, blank=True)
+    remote_path = models.CharField(
+        max_length=1024,
+        blank=True,
+        help_text="Path inside qBittorrent, e.g. /downloads.",
+    )
+    local_path = models.CharField(
+        max_length=1024,
+        blank=True,
+        help_text="Path visible to Preservarr, e.g. /data/downloads.",
+    )
     enabled = models.BooleanField(default=True)
     priority = models.PositiveSmallIntegerField(
         default=1, help_text="Lower values are used first."
@@ -79,6 +89,9 @@ class DownloadItem(models.Model):
         default=0, validators=[MaxValueValidator(100)]
     )
     size_bytes = models.BigIntegerField(default=0)
+    content_path = models.CharField(max_length=1024, blank=True)
+    error = models.CharField(max_length=255, blank=True)
+    imported_at = models.DateTimeField(null=True, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -11,6 +11,7 @@ services:
       DJANGO_DEBUG: "true"
       PRESERVARR_DAT_SYNC: "false"
       PRESERVARR_LIBRARY_SCAN: "false"
+      PRESERVARR_LIBRARY_PATH: /data/library
     volumes:
       # Live code: Django's autoreloader picks up Python changes and templates
       # are read from disk on every request.

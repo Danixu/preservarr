@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from functools import cache, lru_cache
+from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
@@ -67,10 +67,22 @@ def available_languages() -> list[tuple[str, str]]:
     return list(getattr(settings, "LANGUAGES", [("en", "English")]))
 
 
-@cache
-def catalog(language: str) -> dict[str, str]:
-    language = normalize_language(language)
-    path = LOCALE_DIR / f"{language}.json"
+def _catalog_path(language: str) -> Path:
+    return LOCALE_DIR / f"{normalize_language(language)}.json"
+
+
+def _catalog_version(language: str) -> int:
+    if not getattr(settings, "DEBUG", False):
+        return 0
+    try:
+        return _catalog_path(language).stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+@lru_cache(maxsize=16)
+def _catalog_for(language: str, version: int) -> dict[str, str]:
+    path = _catalog_path(language)
     if not path.exists():
         return {}
     try:
@@ -79,10 +91,15 @@ def catalog(language: str) -> dict[str, str]:
         return {}
 
 
-@cache
-def patterns(language: str):
+def catalog(language: str) -> dict[str, str]:
+    language = normalize_language(language)
+    return _catalog_for(language, _catalog_version(language))
+
+
+@lru_cache(maxsize=16)
+def _patterns_for(language: str, version: int):
     result = []
-    for source, translated in catalog(language).items():
+    for source, translated in _catalog_for(language, version).items():
         if "{%" in source or "{{" not in source:
             continue
         literal = PLACEHOLDER_RE.sub("", source)
@@ -109,17 +126,22 @@ def patterns(language: str):
     return result
 
 
+def patterns(language: str):
+    language = normalize_language(language)
+    return _patterns_for(language, _catalog_version(language))
+
+
 @lru_cache(maxsize=8192)
-def _translate_cached(text: str, language: str) -> str:
+def _translate_cached(text: str, language: str, version: int) -> str:
     if language == "en" or not text or not text.strip():
         return text
     stripped = text.strip()
-    messages = catalog(language)
+    messages = _catalog_for(language, version)
     exact = messages.get(stripped)
     if exact is not None:
         return text.replace(stripped, exact)
 
-    for regex, tokens, translated in patterns(language):
+    for regex, tokens, translated in _patterns_for(language, version):
         match = regex.match(stripped)
         if not match:
             continue
@@ -135,7 +157,7 @@ def translate_text(text: str, language: str | None = None) -> str:
     language = normalize_language(language)
     if not language:
         language = "en"
-    return _translate_cached(text, language)
+    return _translate_cached(text, language, _catalog_version(language))
 
 
 def translate_html(html: str, language: str | None = None) -> str:

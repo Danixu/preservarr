@@ -355,6 +355,11 @@ faltan.
   delegan a Prowlarr (`/api/v1/search`) y los resultados torrent se envían a
   qBittorrent. Así puedes reutilizar los módulos/scrapers que ya tengas en
   Prowlarr sin reimplementarlos.
+- **Importer**: desde la lista de indexers, **Importer** recorre una carpeta
+  mixta y calcula el CRC de cada ROM, archivo comprimido o imagen de disco.
+  Busca ese CRC en los DAT de todas las plataformas gestionadas y lo importa en
+  la carpeta de la plataforma correspondiente, sin tener que separar los
+  ficheros por consola.
 - **Torznab y RSS** se consultan directamente: Torznab usa su endpoint
   `/api`, y RSS lee el feed configurado. Los magnet/enlaces torrent se envían
   a qBittorrent.

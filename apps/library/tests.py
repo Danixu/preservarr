@@ -969,6 +969,68 @@ class ScanHistoryTests(TestCase):
         self.assertNotContains(response, "Old scan")
 
 
+class FolderImportTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+        import zlib
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.incoming = self.base / "incoming"
+        self.incoming.mkdir()
+        self.override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        from apps.dats.models import DatFile, DatGame
+
+        self.platforms = []
+        self.games = []
+        specs = [
+            ("Folder NES", ".nes", "nes", "NES Game (USA)", b"nes-rom"),
+            ("Folder SNES", ".sfc", "snes", "SNES Game (USA)", b"snes-rom"),
+        ]
+        for name, extension, folder, title, payload in specs:
+            platform = Platform.objects.create(
+                name=name,
+                extensions=extension,
+                folder_name=folder,
+                import_format="zip",
+                compression_level=1,
+            )
+            dat = DatFile.objects.create(platform=platform, name=name)
+            DatGame.objects.create(
+                dat=dat,
+                name=title,
+                rom_name=f"{title}{extension}",
+                crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+            )
+            game = Game.objects.create(title=title, platform=platform)
+            (self.incoming / f"{title}{extension}").write_bytes(payload)
+            self.platforms.append(platform)
+            self.games.append(game)
+
+        (self.incoming / "Unknown Game.nes").write_bytes(b"unknown-rom")
+
+    def test_mixed_folder_imports_each_platform_by_crc(self):
+        from apps.library.folder_import import import_folder
+
+        result = import_folder(self.incoming)
+
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["checked"], 3)
+        self.assertEqual(result["imported"], 2)
+        self.assertEqual(result["unmatched"], 1)
+        self.assertEqual(result["failed"], 0)
+        for game in self.games:
+            self.assertTrue(game.files.exists(), game.title)
+            self.assertEqual(game.files.first().validation, "valid")
+
+
 class FileListViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

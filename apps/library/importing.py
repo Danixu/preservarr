@@ -249,7 +249,11 @@ def _payload_belongs_to_game(payload: Path, entry, game) -> bool:
 
 
 def import_source(
-    source: Path, game, *, restrict_to_game: bool = True
+    source: Path,
+    game,
+    *,
+    restrict_to_game: bool = True,
+    scan: bool = True,
 ) -> ImportResult:
     """Import one downloaded file or directory into the library."""
     result = ImportResult()
@@ -288,7 +292,7 @@ def import_source(
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 
-    if result.written:
+    if result.written and scan:
         root = ensure_platform_root(platform)
         scan_root(root, compute_hashes=True, fetch_covers=False)
     return result

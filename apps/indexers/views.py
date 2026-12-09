@@ -11,7 +11,12 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.indexers.forms import IndexerForm, ProwlarrImportForm
+from apps.core.tasks import start_folder_import
+from apps.indexers.forms import (
+    FolderImportForm,
+    IndexerForm,
+    ProwlarrImportForm,
+)
 from apps.indexers.models import Indexer
 from apps.indexers.prowlarr import ProwlarrError, import_indexers
 
@@ -71,6 +76,31 @@ class ProwlarrImportView(PageMixin, View):
                     },
                 )
                 return redirect("indexers:list")
+        return render(request, self.template_name, {"form": form})
+
+
+class FolderImportView(PageMixin, View):
+    template_name = "indexers/folder_import.html"
+    nav = "indexers"
+    page_title = "Importer"
+    page_subtitle = "Import a mixed folder into its matching platforms"
+
+    def get(self, request):
+        return render(
+            request, self.template_name, {"form": FolderImportForm()}
+        )
+
+    def post(self, request):
+        form = FolderImportForm(request.POST)
+        if form.is_valid():
+            start_folder_import(form.cleaned_data["path"], request.user)
+            messages.success(
+                request,
+                _(
+                    "Import queued. You will be notified when it finishes."
+                ),
+            )
+            return redirect("indexers:list")
         return render(request, self.template_name, {"form": form})
 
 

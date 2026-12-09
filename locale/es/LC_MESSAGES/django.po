@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 21:51+0000\n"
+"POT-Creation-Date: 2026-12-09 22:40+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -21,24 +21,24 @@ msgstr "Claro"
 msgid "Debug"
 msgstr "Depuración"
 
-#: apps/core/models.py:26 apps/core/models.py:325
+#: apps/core/models.py:26 apps/core/models.py:327
 msgid "Info"
 msgstr "Información"
 
-#: apps/core/models.py:27 apps/core/models.py:327
+#: apps/core/models.py:27 apps/core/models.py:329
 msgid "Warning"
 msgstr "Advertencia"
 
-#: apps/core/models.py:28 apps/core/models.py:233 apps/core/models.py:328
+#: apps/core/models.py:28 apps/core/models.py:234 apps/core/models.py:330
 #: templates/downloads/queue.html:54
 msgid "Error"
 msgstr "Error"
 
-#: apps/core/models.py:48 apps/core/models.py:82 apps/core/models.py:308
+#: apps/core/models.py:48 apps/core/models.py:82 apps/core/models.py:310
 msgid "English"
 msgstr "Inglés"
 
-#: apps/core/models.py:48 apps/core/models.py:309
+#: apps/core/models.py:48 apps/core/models.py:311
 msgid "Español"
 msgstr "Español"
 
@@ -142,427 +142,471 @@ msgstr "Búsqueda en indexadores"
 msgid "Automatic search"
 msgstr "Búsqueda automática"
 
-#: apps/core/models.py:229 apps/downloadclients/models.py:87
+#: apps/core/models.py:227
+msgid "Folder import"
+msgstr "Importación de carpeta"
+
+#: apps/core/models.py:230 apps/downloadclients/models.py:87
 #: apps/library/models.py:36
 msgid "Queued"
 msgstr "En cola"
 
-#: apps/core/models.py:230 apps/library/models.py:37
+#: apps/core/models.py:231 apps/library/models.py:37
 msgid "Running"
 msgstr "En ejecución"
 
-#: apps/core/models.py:231 apps/core/models.py:326
+#: apps/core/models.py:232 apps/core/models.py:328
 msgid "Success"
 msgstr "Éxito"
 
-#: apps/core/models.py:232
+#: apps/core/models.py:233
 msgid "Cancelled"
 msgstr "Cancelado"
 
-#: apps/core/tasks.py:117
+#: apps/core/tasks.py:119
 #, python-format
 msgid "%(count)s cover added or repaired"
 msgid_plural "%(count)s covers added or repaired"
 msgstr[0] "%(count)s carátula añadida o reparada"
 msgstr[1] "%(count)s carátulas añadidas o reparadas"
 
-#: apps/core/tasks.py:126
+#: apps/core/tasks.py:128
 #, python-format
 msgid "%(count)s broken cover removed"
 msgid_plural "%(count)s broken covers removed"
 msgstr[0] "%(count)s carátula rota eliminada"
 msgstr[1] "%(count)s carátulas rotas eliminadas"
 
-#: apps/core/tasks.py:135
+#: apps/core/tasks.py:137
 #, python-format
 msgid "%(count)s cover could not be downloaded"
 msgid_plural "%(count)s covers could not be downloaded"
 msgstr[0] "%(count)s carátula no se pudo descargar"
 msgstr[1] "%(count)s carátulas no se pudieron descargar"
 
-#: apps/core/tasks.py:142
+#: apps/core/tasks.py:144
 msgid "No missing or broken covers were found."
 msgstr "No se encontraron carátulas ausentes ni rotas."
 
-#: apps/core/tasks.py:157 apps/core/tasks.py:605 apps/core/tasks.py:739
-#: apps/core/tasks.py:1834
+#: apps/core/tasks.py:159 apps/core/tasks.py:655 apps/core/tasks.py:789
+#: apps/core/tasks.py:2028
 msgid "The platform no longer exists."
 msgstr "La plataforma ya no existe."
 
-#: apps/core/tasks.py:165
+#: apps/core/tasks.py:167
 #, python-format
 msgid "Updating covers for %(platform)s…"
 msgstr "Actualizando carátulas de %(platform)s…"
 
-#: apps/core/tasks.py:183
+#: apps/core/tasks.py:185
 #, python-format
 msgid "No cover source is available for %(platform)s."
 msgstr "No hay una fuente de carátulas disponible para %(platform)s."
 
-#: apps/core/tasks.py:189
+#: apps/core/tasks.py:191
 msgid "Cover downloads are disabled in Settings."
 msgstr "Las descargas de carátulas están desactivadas en Ajustes."
 
-#: apps/core/tasks.py:194
+#: apps/core/tasks.py:196
 #, python-format
 msgid "Could not download covers for %(platform)s: %(error)s"
 msgstr "No se pudieron descargar carátulas para %(platform)s: %(error)s"
 
-#: apps/core/tasks.py:218
+#: apps/core/tasks.py:220
 #, python-format
 msgid "Cover update finished: %(platform)s"
 msgstr "Actualización de carátulas finalizada: %(platform)s"
 
-#: apps/core/tasks.py:232 apps/core/tasks.py:679 apps/core/tasks.py:794
+#: apps/core/tasks.py:234 apps/core/tasks.py:729 apps/core/tasks.py:844
 #, python-format
 msgid "Unexpected error: %(error)s"
 msgstr "Error inesperado: %(error)s"
 
-#: apps/core/tasks.py:237
+#: apps/core/tasks.py:239
 msgid "Cover update failed"
 msgstr "Error al actualizar carátulas"
 
-#: apps/core/tasks.py:388
+#: apps/core/tasks.py:391
 msgid "The job was interrupted or timed out."
 msgstr "El trabajo se interrumpió o agotó el tiempo."
 
-#: apps/core/tasks.py:393
+#: apps/core/tasks.py:396
 #, python-format
 msgid "%(label)s stopped: %(platform)s"
 msgstr "%(label)s detenido: %(platform)s"
 
-#: apps/core/tasks.py:565
+#: apps/core/tasks.py:615
 #, python-format
 msgid "Waiting to update covers for %(platform)s…"
 msgstr "Esperando para actualizar carátulas de %(platform)s…"
 
-#: apps/core/tasks.py:579
+#: apps/core/tasks.py:629
 #, python-format
 msgid "%(count)s game updated"
 msgid_plural "%(count)s games updated"
 msgstr[0] "%(count)s juego actualizado"
 msgstr[1] "%(count)s juegos actualizados"
 
-#: apps/core/tasks.py:587
+#: apps/core/tasks.py:637
 #, python-format
 msgid "%(count)s could not be updated"
 msgstr "%(count)s no se pudieron actualizar"
 
-#: apps/core/tasks.py:590
+#: apps/core/tasks.py:640
 msgid "Metadata is already up to date."
 msgstr "Los metadatos ya están actualizados."
 
-#: apps/core/tasks.py:613
+#: apps/core/tasks.py:663
 #, python-format
 msgid "Updating metadata for %(platform)s…"
 msgstr "Actualizando metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:628
+#: apps/core/tasks.py:678
 msgid "The selected metadata provider is not configured. Check Settings."
 msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
 
-#: apps/core/tasks.py:635
+#: apps/core/tasks.py:685
 #, python-format
 msgid "The metadata provider has no system matching %(platform)s."
 msgstr "El proveedor de metadatos no tiene un sistema que coincida con %(platform)s."
 
-#: apps/core/tasks.py:641
+#: apps/core/tasks.py:691
 #, python-format
 msgid "Could not update metadata for %(platform)s: %(error)s"
 msgstr "No se pudieron actualizar los metadatos de %(platform)s: %(error)s"
 
-#: apps/core/tasks.py:665
+#: apps/core/tasks.py:715
 #, python-format
 msgid "Metadata update finished: %(platform)s"
 msgstr "Actualización de metadatos finalizada: %(platform)s"
 
-#: apps/core/tasks.py:684
+#: apps/core/tasks.py:734
 msgid "Metadata update failed"
 msgstr "Error al actualizar metadatos"
 
-#: apps/core/tasks.py:706
+#: apps/core/tasks.py:756
 #, python-format
 msgid "Waiting to update metadata for %(platform)s…"
 msgstr "Esperando para actualizar metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:717
+#: apps/core/tasks.py:767
 #, python-format
 msgid "%(count)s files indexed"
 msgstr "%(count)s archivos indexados"
 
-#: apps/core/tasks.py:718
+#: apps/core/tasks.py:768
 #, python-format
 msgid "%(count)s new"
 msgstr "%(count)s nuevos"
 
-#: apps/core/tasks.py:719
+#: apps/core/tasks.py:769
 #, python-format
 msgid "%(count)s removed"
 msgstr "%(count)s eliminados"
 
-#: apps/core/tasks.py:723
+#: apps/core/tasks.py:773
 #, python-format
 msgid "%(count)s root(s) failed"
 msgstr "%(count)s raíz(ces) fallidas"
 
-#: apps/core/tasks.py:747
+#: apps/core/tasks.py:797
 #, python-format
 msgid "Scanning library for %(platform)s…"
 msgstr "Escaneando la biblioteca de %(platform)s…"
 
-#: apps/core/tasks.py:761
+#: apps/core/tasks.py:811
 #, python-format
 msgid "Could not scan %(platform)s. Check that its folder exists."
 msgstr "No se pudo escanear %(platform)s. Comprueba que su carpeta exista."
 
-#: apps/core/tasks.py:780
+#: apps/core/tasks.py:830
 #, python-format
 msgid "Library scan finished: %(platform)s"
 msgstr "Escaneo de biblioteca finalizado: %(platform)s"
 
-#: apps/core/tasks.py:799
+#: apps/core/tasks.py:849
 msgid "Library scan failed"
 msgstr "Error en el escaneo de biblioteca"
 
-#: apps/core/tasks.py:958
+#: apps/core/tasks.py:871 apps/core/tasks.py:896
+msgid "The import folder does not exist."
+msgstr "La carpeta de importación no existe."
+
+#: apps/core/tasks.py:878
+#, python-format
+msgid "Importing files from %(path)s…"
+msgstr "Importando archivos desde %(path)s…"
+
+#: apps/core/tasks.py:899
+msgid "No managed platforms are configured."
+msgstr "No hay plataformas gestionadas configuradas."
+
+#: apps/core/tasks.py:902
+msgid "No platform DAT hashes are available."
+msgstr "No hay hashes DAT de plataformas disponibles."
+
+#: apps/core/tasks.py:906
+#, python-format
+msgid "Imported %(imported)s files, skipped %(skipped)s, unmatched %(unmatched)s, failed %(failed)s."
+msgstr "Importados %(imported)s archivos, %(skipped)s omitidos, %(unmatched)s sin coincidencia, %(failed)s fallidos."
+
+#: apps/core/tasks.py:930
+msgid "Folder import finished"
+msgstr "Importación de carpeta finalizada"
+
+#: apps/core/tasks.py:948
+#, python-format
+msgid "Folder import failed: %(error)s"
+msgstr "Error en la importación de carpeta: %(error)s"
+
+#: apps/core/tasks.py:955
+msgid "Folder import failed"
+msgstr "Error en la importación de carpeta"
+
+#: apps/core/tasks.py:970
+#, python-format
+msgid "Waiting to import files from %(path)s…"
+msgstr "Esperando para importar archivos desde %(path)s…"
+
+#: apps/core/tasks.py:1129
 #, python-format
 msgid "Adding another file from the existing torrent for %(game)s…"
 msgstr "Añadiendo otro archivo del torrent existente para %(game)s…"
 
-#: apps/core/tasks.py:961
+#: apps/core/tasks.py:1132
 #, python-format
 msgid "Preparing torrent for %(game)s…"
 msgstr "Preparando el torrent de %(game)s…"
 
-#: apps/core/tasks.py:968
+#: apps/core/tasks.py:1139
 #, python-format
 msgid "Added another file to the existing torrent for %(game)s."
 msgstr "Añadido otro archivo al torrent existente para %(game)s."
 
-#: apps/core/tasks.py:972
+#: apps/core/tasks.py:1143
 #, python-format
 msgid "Torrent added for %(game)s; only the selected file will download."
 msgstr "Torrent añadido para %(game)s; solo se descargará el archivo seleccionado."
 
-#: apps/core/tasks.py:981
+#: apps/core/tasks.py:1152
 #, python-format
 msgid "Torrent queued: %(game)s"
 msgstr "Torrent en cola: %(game)s"
 
-#: apps/core/tasks.py:991
+#: apps/core/tasks.py:1162
 #, python-format
 msgid "Torrent preparation failed: %(error)s"
 msgstr "Error al preparar el torrent: %(error)s"
 
-#: apps/core/tasks.py:998
+#: apps/core/tasks.py:1169
 msgid "Torrent preparation failed"
 msgstr "Error al preparar el torrent"
 
-#: apps/core/tasks.py:1054
+#: apps/core/tasks.py:1225
 #, python-format
 msgid "Processing %(count)s download…"
 msgid_plural "Processing %(count)s downloads…"
 msgstr[0] "Procesando %(count)s descarga…"
 msgstr[1] "Procesando %(count)s descargas…"
 
-#: apps/core/tasks.py:1110 apps/core/tests.py:130
+#: apps/core/tasks.py:1281 apps/core/tests.py:130
 #, python-format
 msgid "Processing downloads… %(index)s/%(total)s"
 msgstr "Procesando descargas… %(index)s/%(total)s"
 
-#: apps/core/tasks.py:1122
+#: apps/core/tasks.py:1293
 msgid "Downloads finished"
 msgstr "Descargas finalizadas"
 
-#: apps/core/tasks.py:1124
+#: apps/core/tasks.py:1295
 msgid "Downloads queued"
 msgstr "Descargas en cola"
 
-#: apps/core/tasks.py:1126
+#: apps/core/tasks.py:1297
 msgid "Downloads started"
 msgstr "Descargas iniciadas"
 
-#: apps/core/tasks.py:1130 apps/core/tasks.py:1303
+#: apps/core/tasks.py:1301 apps/core/tasks.py:1474
 #, python-format
 msgid "%(count)s downloaded"
 msgstr "%(count)s descargadas"
 
-#: apps/core/tasks.py:1135 apps/core/tasks.py:1308
+#: apps/core/tasks.py:1306 apps/core/tasks.py:1479
 #, python-format
 msgid "%(count)s torrent queued"
 msgid_plural "%(count)s torrents queued"
 msgstr[0] "%(count)s torrent en cola"
 msgstr[1] "%(count)s torrents en cola"
 
-#: apps/core/tasks.py:1142 apps/core/tasks.py:1319
+#: apps/core/tasks.py:1313 apps/core/tasks.py:1490
 #, python-format
 msgid "%(count)s failed"
 msgstr "%(count)s fallidas"
 
-#: apps/core/tasks.py:1145
+#: apps/core/tasks.py:1316
 #, python-format
 msgid "%(action)s: %(platform)s"
 msgstr "%(action)s: %(platform)s"
 
-#: apps/core/tasks.py:1149 apps/core/tasks.py:1320
+#: apps/core/tasks.py:1320 apps/core/tasks.py:1491
 #, python-format
 msgid "%(details)s."
 msgstr "%(details)s."
 
-#: apps/core/tasks.py:1150 apps/core/tasks.py:1321
+#: apps/core/tasks.py:1321 apps/core/tasks.py:1492
 msgid "Nothing to process"
 msgstr "No hay nada que procesar"
 
-#: apps/core/tasks.py:1272
+#: apps/core/tasks.py:1443
 #, python-format
 msgid "Waiting for torrent metadata… %(done)s/%(total)s"
 msgstr "Esperando metadatos del torrent… %(done)s/%(total)s"
 
-#: apps/core/tasks.py:1316
+#: apps/core/tasks.py:1487
 #, python-format
 msgid "%(count)s waiting for metadata"
 msgstr "%(count)s esperando metadatos"
 
-#: apps/core/tasks.py:1341
+#: apps/core/tasks.py:1512
 #, python-format
 msgid "Download batch failed: %(error)s"
 msgstr "Error en el lote de descargas: %(error)s"
 
-#: apps/core/tasks.py:1348
+#: apps/core/tasks.py:1519
 msgid "Download batch failed"
 msgstr "Error en el lote de descargas"
 
-#: apps/core/tasks.py:1388 apps/core/tasks.py:1596
+#: apps/core/tasks.py:1559 apps/core/tasks.py:1767
 msgid "The game no longer exists."
 msgstr "El juego ya no existe."
 
-#: apps/core/tasks.py:1397
+#: apps/core/tasks.py:1568
 #, python-format
 msgid "Downloading %(title)s…"
 msgstr "Descargando %(title)s…"
 
-#: apps/core/tasks.py:1413
+#: apps/core/tasks.py:1584
 #, python-format
 msgid "Downloaded and imported %(files)s into %(platform)s."
 msgstr "Descargado e importado %(files)s en %(platform)s."
 
-#: apps/core/tasks.py:1419
+#: apps/core/tasks.py:1590
 #, python-format
 msgid "Download finished: %(game)s"
 msgstr "Descarga finalizada: %(game)s"
 
-#: apps/core/tasks.py:1438
+#: apps/core/tasks.py:1609
 #, python-format
 msgid "Download failed: %(error)s"
 msgstr "Descarga fallida: %(error)s"
 
-#: apps/core/tasks.py:1446
+#: apps/core/tasks.py:1617
 msgid "Game download failed"
 msgstr "Error en la descarga del juego"
 
-#: apps/core/tasks.py:1482
+#: apps/core/tasks.py:1653
 #, python-format
 msgid "Waiting to download %(game)s…"
 msgstr "Esperando para descargar %(game)s…"
 
-#: apps/core/tasks.py:1528
+#: apps/core/tasks.py:1699
 #, python-format
 msgid "Waiting to reuse torrent for %(game)s…"
 msgstr "Esperando para reutilizar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1530
+#: apps/core/tasks.py:1701
 #, python-format
 msgid "Waiting to prepare torrent for %(game)s…"
 msgstr "Esperando para preparar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1556
+#: apps/core/tasks.py:1727
 #, python-format
 msgid "Waiting to process %(count)s download…"
 msgid_plural "Waiting to process %(count)s downloads…"
 msgstr[0] "Esperando para procesar %(count)s descarga…"
 msgstr[1] "Esperando para procesar %(count)s descargas…"
 
-#: apps/core/tasks.py:1618
+#: apps/core/tasks.py:1789
 #, python-format
 msgid "Searching indexers for %(game)s…"
 msgstr "Buscando en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:1718
+#: apps/core/tasks.py:1912
 #, python-format
 msgid "Automatic search queued the best match for %(game)s: %(release)s"
 msgstr "La búsqueda automática encoló la mejor coincidencia para %(game)s: %(release)s"
 
-#: apps/core/tasks.py:1723
+#: apps/core/tasks.py:1917
 #, python-format
 msgid "No suitable release was found for %(game)s."
 msgstr "No se encontró una release adecuada para %(game)s."
 
-#: apps/core/tasks.py:1727
+#: apps/core/tasks.py:1921
 #, python-format
 msgid "Found %(count)s release for %(game)s."
 msgid_plural "Found %(count)s releases for %(game)s."
 msgstr[0] "Encontrada %(count)s release para %(game)s."
 msgstr[1] "Encontradas %(count)s releases para %(game)s."
 
-#: apps/core/tasks.py:1735
+#: apps/core/tasks.py:1929
 #, python-format
 msgid "Indexer search finished: %(game)s"
 msgstr "Búsqueda en indexadores finalizada: %(game)s"
 
-#: apps/core/tasks.py:1745
+#: apps/core/tasks.py:1939
 #, python-format
 msgid "Search failed: %(error)s"
 msgstr "Búsqueda fallida: %(error)s"
 
-#: apps/core/tasks.py:1750
+#: apps/core/tasks.py:1944
 msgid "Indexer search failed"
 msgstr "Error en la búsqueda de indexadores"
 
-#: apps/core/tasks.py:1797
+#: apps/core/tasks.py:1991
 #, python-format
 msgid "Waiting for automatic search of %(game)s…"
 msgstr "Esperando la búsqueda automática de %(game)s…"
 
-#: apps/core/tasks.py:1800
+#: apps/core/tasks.py:1994
 #, python-format
 msgid "Waiting to search indexers for %(game)s…"
 msgstr "Esperando para buscar en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:1856
+#: apps/core/tasks.py:2050
 #, python-format
 msgid "Searching %(count)s missing games…"
 msgstr "Buscando %(count)s juegos faltantes…"
 
-#: apps/core/tasks.py:1874 apps/core/tests.py:93
+#: apps/core/tasks.py:2119 apps/core/tests.py:93
 #, python-format
 msgid "Searching %(game)s…"
 msgstr "Buscando %(game)s…"
 
-#: apps/core/tasks.py:1945 apps/core/tests.py:114
+#: apps/core/tasks.py:2183 apps/core/tests.py:114
 #, python-format
 msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
 msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
 
-#: apps/core/tasks.py:1961 apps/core/tests.py:111
+#: apps/core/tasks.py:2199 apps/core/tests.py:111
 #, python-format
 msgid "Automatic search finished: %(platform)s"
 msgstr "Búsqueda automática finalizada: %(platform)s"
 
-#: apps/core/tasks.py:1977
+#: apps/core/tasks.py:2215
 #, python-format
 msgid "Automatic search failed: %(error)s"
 msgstr "Búsqueda automática fallida: %(error)s"
 
-#: apps/core/tasks.py:1984
+#: apps/core/tasks.py:2222
 msgid "Automatic search failed"
 msgstr "Error en la búsqueda automática"
 
-#: apps/core/tasks.py:2004
+#: apps/core/tasks.py:2242
 #, python-format
 msgid "Waiting to search missing games for %(platform)s…"
 msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
 
-#: apps/core/tasks.py:2025
+#: apps/core/tasks.py:2263
 #, python-format
 msgid "Waiting to scan %(platform)s…"
 msgstr "Esperando para escanear %(platform)s…"
@@ -806,140 +850,140 @@ msgstr "No se pudo eliminar %(file)s: %(error)s"
 msgid "Deleted %(file)s from disk%(suffix)s."
 msgstr "Eliminado %(file)s del disco%(suffix)s."
 
-#: apps/games/views.py:727 apps/games/views.py:790 apps/games/views.py:839
+#: apps/games/views.py:738 apps/games/views.py:801 apps/games/views.py:850
 #, python-format
 msgid "%(game)s already has files in the library."
 msgstr "%(game)s ya tiene archivos en la biblioteca."
 
-#: apps/games/views.py:792
+#: apps/games/views.py:803
 msgid "This file is already in the download queue."
 msgstr "Este archivo ya está en la cola de descargas."
 
-#: apps/games/views.py:794
+#: apps/games/views.py:805
 msgid "Configure an enabled qBittorrent client before sending torrents."
 msgstr "Configura un cliente qBittorrent habilitado antes de enviar torrents."
 
-#: apps/games/views.py:798
+#: apps/games/views.py:809
 #, python-format
 msgid "File added to the existing torrent for %(game)s."
 msgstr "Archivo añadido al torrent existente para %(game)s."
 
-#: apps/games/views.py:802
+#: apps/games/views.py:813
 #, python-format
 msgid "Torrent queued for %(game)s; qBittorrent will download only the selected file."
 msgstr "Torrent en cola para %(game)s; qBittorrent solo descargará el archivo seleccionado."
 
-#: apps/games/views.py:807
+#: apps/games/views.py:818
 #, python-format
 msgid "Download queued for %(game)s. You will be notified when it finishes."
 msgstr "Descarga encolada para %(game)s. Se te avisará al terminar."
 
-#: apps/games/views.py:812
+#: apps/games/views.py:823
 #, python-format
 msgid "A download for %(game)s is already running."
 msgstr "Ya hay una descarga en curso para %(game)s."
 
-#: apps/games/views.py:817
+#: apps/games/views.py:828
 #, python-format
 msgid "Download status: %(status)s."
 msgstr "Estado de descarga: %(status)s."
 
-#: apps/games/views.py:848
+#: apps/games/views.py:859
 #, python-format
 msgid "%(game)s already has a download in the queue."
 msgstr "%(game)s ya tiene una descarga en la cola."
 
-#: apps/games/views.py:859
+#: apps/games/views.py:870
 #, python-format
 msgid "Automatic search queued for %(game)s. The best release will be downloaded automatically."
 msgstr "Búsqueda automática encolada para %(game)s. La mejor release se descargará automáticamente."
 
-#: apps/games/views.py:867
+#: apps/games/views.py:878
 #, python-format
 msgid "An automatic search for %(game)s is already running."
 msgstr "Ya hay una búsqueda automática en curso para %(game)s."
 
-#: apps/games/views.py:883
+#: apps/games/views.py:894
 #, python-format
 msgid "Automatic search queued for the missing monitored games of %(platform)s."
 msgstr "Búsqueda automática encolada para los juegos monitorizados faltantes de %(platform)s."
 
-#: apps/games/views.py:891
+#: apps/games/views.py:902
 #, python-format
 msgid "An automatic search for %(platform)s is already running."
 msgstr "Ya hay una búsqueda automática en curso para %(platform)s."
 
-#: apps/games/views.py:911
+#: apps/games/views.py:922
 #, python-format
 msgid "Cover updated for %(game)s."
 msgstr "Carátula actualizada para %(game)s."
 
-#: apps/games/views.py:913
+#: apps/games/views.py:924
 #, python-format
 msgid "Cover added for %(game)s."
 msgstr "Carátula añadida para %(game)s."
 
-#: apps/games/views.py:918
+#: apps/games/views.py:929
 msgid "The broken cover was removed, but no replacement was found."
 msgstr "Se eliminó la carátula rota, pero no se encontró un reemplazo."
 
-#: apps/games/views.py:923
+#: apps/games/views.py:934
 #, python-format
 msgid "No alternative cover found for %(game)s."
 msgstr "No se encontró una carátula alternativa para %(game)s."
 
-#: apps/games/views.py:929
+#: apps/games/views.py:940
 #, python-format
 msgid "%(game)s already has a cover."
 msgstr "%(game)s ya tiene carátula."
 
-#: apps/games/views.py:934
+#: apps/games/views.py:945
 #, python-format
 msgid "No cover found for %(game)s."
 msgstr "No se encontró carátula para %(game)s."
 
-#: apps/games/views.py:980
+#: apps/games/views.py:991
 #, python-format
 msgid "Updating covers for every game on %(platform)s in the background. You will be notified when it finishes."
 msgstr "Actualizando carátulas de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:988
+#: apps/games/views.py:999
 #, python-format
 msgid "A cover update is already running for %(platform)s."
 msgstr "Ya hay una actualización de carátulas en curso para %(platform)s."
 
-#: apps/games/views.py:1006
+#: apps/games/views.py:1017
 #, python-format
 msgid "Scanning the library folder of %(platform)s in the background. You will be notified when it finishes."
 msgstr "Escaneando la carpeta de biblioteca de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:1014
+#: apps/games/views.py:1025
 #, python-format
 msgid "A library scan is already running for %(platform)s."
 msgstr "Ya hay un escaneo de biblioteca en curso para %(platform)s."
 
-#: apps/games/views.py:1032
+#: apps/games/views.py:1043
 #, python-format
 msgid "Updating metadata for every game on %(platform)s in the background. You will be notified when it finishes."
 msgstr "Actualizando metadatos de todos los juegos de %(platform)s en segundo plano. Se te notificará al terminar."
 
-#: apps/games/views.py:1040
+#: apps/games/views.py:1051
 #, python-format
 msgid "A metadata update is already running for %(platform)s."
 msgstr "Ya hay una actualización de metadatos en curso para %(platform)s."
 
-#: apps/games/views.py:1076
+#: apps/games/views.py:1087
 #, python-format
 msgid "Renamed %(count)s file on %(platform)s."
 msgid_plural "Renamed %(count)s files on %(platform)s."
 msgstr[0] "Renombrado %(count)s archivo en %(platform)s."
 msgstr[1] "Renombrados %(count)s archivos en %(platform)s."
 
-#: apps/games/views.py:1083
+#: apps/games/views.py:1094
 msgid "No files needed renaming."
 msgstr "No era necesario renombrar archivos."
 
-#: apps/games/views.py:1089
+#: apps/games/views.py:1100
 #, python-format
 msgid "%(count)s file could not be renamed."
 msgid_plural "%(count)s files could not be renamed."
@@ -965,6 +1009,22 @@ msgstr "Escaneado"
 #: apps/history/models.py:14
 msgid "Settings changed"
 msgstr "Ajustes cambiados"
+
+#: apps/indexers/forms.py:39
+msgid "Folder path"
+msgstr "Ruta de la carpeta"
+
+#: apps/indexers/forms.py:48
+msgid "Folder visible to Preservarr containing ROMs, archives or disc images from any managed platform."
+msgstr "Carpeta visible para Preservarr con ROMs, archivos o imágenes de disco de cualquier plataforma gestionada."
+
+#: apps/indexers/forms.py:56
+msgid "Enter a folder path."
+msgstr "Introduce una ruta de carpeta."
+
+#: apps/indexers/forms.py:61
+msgid "That folder does not exist."
+msgstr "Esa carpeta no existe."
 
 #: apps/indexers/models.py:11
 msgid "Usenet"
@@ -994,10 +1054,14 @@ msgstr "Torznab"
 msgid "RSS feed"
 msgstr "Feed RSS"
 
-#: apps/indexers/views.py:65
+#: apps/indexers/views.py:70
 #, python-format
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
+
+#: apps/indexers/views.py:100
+msgid "Import queued. You will be notified when it finishes."
+msgstr "Importación en cola. Se te avisará al terminar."
 
 #: apps/library/models.py:67
 msgid "Valid"
@@ -1155,6 +1219,7 @@ msgstr "Guardar cambios"
 #: templates/games/detail.html:186 templates/games/detail.html:211
 #: templates/games/platform_games.html:292
 #: templates/includes/active_jobs.html:20
+#: templates/indexers/folder_import.html:13
 #: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
 msgid "Cancel"
 msgstr "Cancelar"
@@ -2015,7 +2080,15 @@ msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera 
 msgid "Search enabled indexers and choose a release."
 msgstr "Busca en los indexadores activos y elige una descarga."
 
+#: templates/indexers/folder_import.html:12
+msgid "Import folder"
+msgstr "Importar carpeta"
+
 #: templates/indexers/list.html:6
+msgid "Importer"
+msgstr "Importador"
+
+#: templates/indexers/list.html:7
 msgid "Import from Prowlarr"
 msgstr "Importar desde Prowlarr"
 

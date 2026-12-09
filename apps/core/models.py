@@ -224,6 +224,7 @@ class BackgroundJob(models.Model):
         DOWNLOAD = "download", _("Game download")
         SEARCH = "indexer_search", _("Indexer search")
         AUTO_SEARCH = "auto_search", _("Automatic search")
+        IMPORT = "import", _("Folder import")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")

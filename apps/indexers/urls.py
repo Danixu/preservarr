@@ -11,6 +11,11 @@ urlpatterns = [
         views.ProwlarrImportView.as_view(),
         name="prowlarr_import",
     ),
+    path(
+        "importer/",
+        views.FolderImportView.as_view(),
+        name="folder_import",
+    ),
     path("add/", views.IndexerCreateView.as_view(), name="add"),
     path("<int:pk>/edit/", views.IndexerUpdateView.as_view(), name="edit"),
     path("<int:pk>/delete/", views.IndexerDeleteView.as_view(), name="delete"),

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="form-layout">
+  <form method="post" class="panel form-panel" novalidate>
+    {% csrf_token %}
+    <div class="form-grid">
+      {% include "crud/_field.html" with field=form.path %}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{% trans "Import folder" %}</button>
+      <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Cancel" %}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

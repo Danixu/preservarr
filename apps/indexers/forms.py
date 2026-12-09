@@ -1,6 +1,7 @@
 from urllib.parse import urlsplit
 
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import StyledModelForm
 from apps.indexers.models import Indexer
@@ -31,6 +32,34 @@ class ProwlarrImportForm(forms.Form):
                 "Enter a full URL, for example http://prowlarr:9696."
             )
         return value
+
+
+class FolderImportForm(forms.Form):
+    path = forms.CharField(
+        label=_("Folder path"),
+        max_length=1024,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input",
+                "placeholder": "/downloads/incoming",
+            }
+        ),
+        help_text=_(
+            "Folder visible to Preservarr containing ROMs, archives or disc "
+            "images from any managed platform."
+        ),
+    )
+
+    def clean_path(self):
+        value = self.cleaned_data["path"].strip()
+        if not value:
+            raise forms.ValidationError(_("Enter a folder path."))
+        from pathlib import Path
+
+        path = Path(value)
+        if not path.is_dir():
+            raise forms.ValidationError(_("That folder does not exist."))
+        return str(path)
 
 
 class IndexerForm(StyledModelForm):

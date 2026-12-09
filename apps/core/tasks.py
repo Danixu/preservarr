@@ -384,6 +384,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.DOWNLOAD: "Game download",
         BackgroundJob.Kind.SEARCH: "Indexer search",
         BackgroundJob.Kind.AUTO_SEARCH: "Automatic search",
+        BackgroundJob.Kind.IMPORT: "Folder import",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -541,6 +542,8 @@ def _run_job(job_id: int) -> None:
                 _run_indexer_search(job_id)
             elif job.kind == BackgroundJob.Kind.AUTO_SEARCH:
                 _run_platform_auto_search(job_id)
+            elif job.kind == BackgroundJob.Kind.IMPORT:
+                _run_folder_import(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -851,6 +854,127 @@ def _run_library_scan(job_id: int) -> None:
             logger.exception("Could not record failed job %s", job_id)
     finally:
         close_old_connections()
+
+
+def _run_folder_import(job_id: int) -> None:
+    """Import a mixed folder into all managed platforms by CRC."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        from apps.library.folder_import import import_folder
+
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        data = job.data or {}
+        path = Path(str(data.get("path") or ""))
+        if not path.is_dir():
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("The import folder does not exist.")
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        job.status = BackgroundJob.Status.RUNNING
+        job.started_at = job.started_at or timezone.now()
+        job.message = _("Importing files from %(path)s…") % {
+            "path": path
+        }
+        job.save(update_fields=["status", "started_at", "message"])
+
+        tracker.start()
+        result = import_folder(
+            path,
+            progress=tracker,
+            cancel_check=lambda: _job_cancelled(job_id),
+        )
+        tracker.stop()
+        if _job_cancelled(job_id):
+            return
+
+        error = result.get("error")
+        if error == "not_found":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("The import folder does not exist.")
+        elif error == "no_platforms":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("No managed platforms are configured.")
+        elif error == "no_dat":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("No platform DAT hashes are available.")
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _(
+                "Imported %(imported)s files, skipped %(skipped)s, "
+                "unmatched %(unmatched)s, failed %(failed)s."
+            ) % {
+                "imported": result["imported"],
+                "skipped": result["skipped"],
+                "unmatched": result["unmatched"],
+                "failed": result["failed"],
+            }
+        job.data = {**data, **result}
+        job.progress_current = result.get("checked", 0)
+        job.progress_total = result.get("checked", 0)
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("Folder import finished"),
+            job.message,
+            level=(
+                Notification.Level.WARNING
+                if result.get("failed") or result.get("error")
+                else Notification.Level.SUCCESS
+            ),
+            url=reverse("indexers:list"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Folder import job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Folder import failed: %(error)s") % {
+                "error": exc
+            }
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("Folder import failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed import %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_folder_import(path: str, user) -> BackgroundJob:
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.IMPORT,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to import files from %(path)s…") % {
+            "path": path
+        },
+        data={"path": path},
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job
 
 
 def _prepare_torrent_item(

@@ -58,18 +58,18 @@ class FolderImportViewTests(TestCase):
         start.return_value = job
 
         response = self.client.post(
-            reverse("indexers:folder_import"),
+            reverse("importer:index"),
             {"path": self.tmp.name},
         )
 
         self.assertRedirects(
             response,
-            f"{reverse('indexers:folder_import')}?job={job.pk}",
+            f"{reverse('importer:index')}?job={job.pk}",
             fetch_redirect_response=False,
         )
         start.assert_called_once_with(self.tmp.name, self.user)
         page = self.client.get(
-            reverse("indexers:folder_import"), {"job": job.pk}
+            reverse("importer:index"), {"job": job.pk}
         )
         self.assertContains(page, "data-import-live")
         self.assertContains(page, "data-import-submit")

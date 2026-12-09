@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 23:03+0000\n"
+"POT-Creation-Date: 2026-12-09 23:07+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -698,12 +698,12 @@ msgstr "Descargando"
 msgid "Completed"
 msgstr "Completado"
 
-#: apps/downloadclients/models.py:90
+#: apps/downloadclients/models.py:90 templates/indexers/folder_import.html:87
 msgid "Skipped"
 msgstr "Omitido"
 
 #: apps/downloadclients/models.py:91 apps/history/models.py:11
-#: apps/library/models.py:39
+#: apps/library/models.py:39 templates/indexers/folder_import.html:89
 msgid "Failed"
 msgstr "Fallido"
 
@@ -1025,6 +1025,7 @@ msgid "Grabbed"
 msgstr "Capturado"
 
 #: apps/history/models.py:10 templates/downloads/queue.html:53
+#: templates/indexers/folder_import.html:86
 msgid "Imported"
 msgstr "Importado"
 
@@ -1089,11 +1090,11 @@ msgstr "Feed RSS"
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
 
-#: apps/indexers/views.py:124 templates/indexers/folder_import.html:24
+#: apps/indexers/views.py:127 templates/indexers/folder_import.html:24
 msgid "An import is already running."
 msgstr "Ya hay una importación en curso."
 
-#: apps/indexers/views.py:137
+#: apps/indexers/views.py:140
 msgid "Import queued. You will be notified when it finishes."
 msgstr "Importación en cola. Se te avisará al terminar."
 
@@ -1306,6 +1307,7 @@ msgstr[1] "%(counter)s resultados"
 #: templates/crud/list.html:29 templates/downloads/queue.html:55
 #: templates/games/detail.html:114 templates/games/releases.html:58
 #: templates/includes/release_search_modal.html:32
+#: templates/indexers/folder_import.html:90
 msgid "Actions"
 msgstr "Acciones"
 
@@ -1542,7 +1544,8 @@ msgstr "Cliente"
 
 #: templates/downloads/queue.html:50 templates/games/platform_games.html:132
 #: templates/games/platform_games.html:320
-#: templates/indexers/folder_import.html:54 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:54
+#: templates/indexers/folder_import.html:85 templates/platforms/detail.html:38
 #: templates/platforms/detail.html:94
 msgid "Status"
 msgstr "Estado"
@@ -2179,6 +2182,26 @@ msgstr "Progreso de importación"
 msgid "Message"
 msgstr "Mensaje"
 
+#: templates/indexers/folder_import.html:77
+msgid "Import history"
+msgstr "Historial de importaciones"
+
+#: templates/indexers/folder_import.html:83
+msgid "Started"
+msgstr "Iniciado"
+
+#: templates/indexers/folder_import.html:84 templates/platforms/detail.html:69
+msgid "Folder"
+msgstr "Carpeta"
+
+#: templates/indexers/folder_import.html:88
+msgid "Unmatched"
+msgstr "Sin coincidencia"
+
+#: templates/indexers/folder_import.html:103
+msgid "View"
+msgstr "Ver"
+
 #: templates/indexers/list.html:6
 msgid "Import from Prowlarr"
 msgstr "Importar desde Prowlarr"
@@ -2331,10 +2354,6 @@ msgstr "Fabricante"
 #: templates/platforms/detail.html:67
 msgid "Generation"
 msgstr "Generación"
-
-#: templates/platforms/detail.html:69
-msgid "Folder"
-msgstr "Carpeta"
 
 #: templates/platforms/detail.html:70
 msgid "Supported extensions"

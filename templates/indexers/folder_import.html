@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n preservarr %}
 
 {% block content %}
 <div class="stack importer-page">
@@ -30,8 +30,8 @@
   <section
     class="panel"
     data-import-live
-    data-events-url="{% url 'indexers:folder_import_events' import_job.pk %}"
-    data-status-url="{% url 'indexers:folder_import_status' import_job.pk %}"
+    data-events-url="{% url 'importer:events' import_job.pk %}"
+    data-status-url="{% url 'importer:status' import_job.pk %}"
   >
     <div class="section-title">
       <h2>{% trans "Import progress" %}</h2>
@@ -63,6 +63,44 @@
             <td>{{ item.platform|default:"—" }}</td>
             <td><span class="badge badge-muted">{{ item.status }}</span></td>
             <td>{{ item.message|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if import_jobs %}
+  <section class="panel">
+    <div class="section-title">
+      <h2>{% trans "Import history" %}</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Started" %}</th>
+            <th>{% trans "Folder" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Imported" %}</th>
+            <th>{% trans "Skipped" %}</th>
+            <th>{% trans "Unmatched" %}</th>
+            <th>{% trans "Failed" %}</th>
+            <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in import_jobs %}
+          <tr{% if import_job and entry.pk == import_job.pk %} class="is-selected"{% endif %}>
+            <td class="nowrap">{{ entry.created_at|date:"M j, Y H:i" }}</td>
+            <td>{{ entry.data.path|default:"—" }}</td>
+            <td><span class="badge badge-{{ entry.status|badge_class }}">{{ entry.get_status_display }}</span></td>
+            <td>{{ entry.data.imported|default:0 }}</td>
+            <td>{{ entry.data.skipped|default:0 }}</td>
+            <td>{{ entry.data.unmatched|default:0 }}</td>
+            <td>{{ entry.data.failed|default:0 }}</td>
+            <td class="actions"><a href="?job={{ entry.pk }}">{% trans "View" %}</a></td>
           </tr>
           {% endfor %}
         </tbody>

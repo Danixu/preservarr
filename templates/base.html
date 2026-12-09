@@ -42,7 +42,7 @@
         <a class="nav-link {% nav_class 'indexers' %}" href="{% url 'indexers:list' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="indexers" %}</span>{% trans "Indexers" %}
         </a>
-        <a class="nav-link {% exact_nav_class 'importer' %}" href="{% url 'indexers:folder_import' %}">
+        <a class="nav-link {% nav_class 'importer' %}" href="{% url 'importer:index' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>{% trans "Importer" %}
         </a>
         <a class="nav-link {% exact_nav_class 'clients' %}" href="{% url 'downloads:clients' %}">

@@ -89,15 +89,17 @@ class FolderImportView(PageMixin, View):
     page_title = "Importer"
     page_subtitle = "Import a mixed folder into its matching platforms"
 
-    def _job(self, request):
-        job_id = request.GET.get("job")
-        if not str(job_id or "").isdigit():
-            return None
-        jobs = BackgroundJob.objects.filter(
-            pk=int(job_id), kind=BackgroundJob.Kind.IMPORT
-        )
+    def _jobs(self, request):
+        jobs = BackgroundJob.objects.filter(kind=BackgroundJob.Kind.IMPORT)
         if not request.user.is_staff:
             jobs = jobs.filter(user=request.user)
+        return jobs.order_by("-created_at")
+
+    def _job(self, request):
+        jobs = self._jobs(request)
+        job_id = request.GET.get("job")
+        if str(job_id or "").isdigit():
+            return jobs.filter(pk=int(job_id)).first()
         return jobs.first()
 
     def get(self, request):
@@ -108,6 +110,7 @@ class FolderImportView(PageMixin, View):
             {
                 "form": FolderImportForm(),
                 "import_job": job,
+                "import_jobs": list(self._jobs(request)[:20]),
             },
         )
 
@@ -123,7 +126,7 @@ class FolderImportView(PageMixin, View):
         if active is not None:
             messages.info(request, _("An import is already running."))
             return redirect(
-                f"{reverse('indexers:folder_import')}?job={active.pk}"
+                f"{reverse('importer:index')}?job={active.pk}"
             )
 
         form = FolderImportForm(request.POST)
@@ -138,7 +141,7 @@ class FolderImportView(PageMixin, View):
                 ),
             )
             return redirect(
-                f"{reverse('indexers:folder_import')}?job={job.pk}"
+                f"{reverse('importer:index')}?job={job.pk}"
             )
         return render(
             request,

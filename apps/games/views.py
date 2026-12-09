@@ -230,17 +230,25 @@ class PlatformGamesView(PageMixin, ListView):
 
         page_params = self.request.GET.copy()
         page_params.pop("page", None)
+        page_params.pop("letter", None)
         pagination_query = page_params.urlencode()
+
+        alphabet_params = self.request.GET.copy()
+        alphabet_params.pop("page", None)
+        alphabet_params.pop("letter", None)
+        alphabet_query = alphabet_params.urlencode()
+
         alphabet = self.build_alphabet(
             self.filtered_queryset(), self.paginate_by or 1
         )
-        page_obj = context.get("page_obj")
-        active_letter = ""
-        if page_obj is not None and page_obj.object_list:
-            initial = (page_obj.object_list[0].sort_title or "")[:1].lower()
-            active_letter = initial if "a" <= initial <= "z" else "#"
+        requested_letter = self.request.GET.get("letter", "").strip().upper()
+        selected_letter = (
+            requested_letter
+            if requested_letter in set(string.ascii_uppercase) | {"#"}
+            else ""
+        )
         for entry in alphabet:
-            entry["active"] = entry["label"].lower() == active_letter
+            entry["active"] = entry["label"] == selected_letter
 
         context.update(
             {
@@ -251,7 +259,11 @@ class PlatformGamesView(PageMixin, ListView):
                 "query_string": params.urlencode(),
                 "pagination_query": pagination_query,
                 "page_link_prefix": f"?{pagination_query}&" if pagination_query else "?",
+                "alphabet_link_prefix": (
+                    f"?{alphabet_query}&" if alphabet_query else "?"
+                ),
                 "alphabet": alphabet,
+                "selected_letter": selected_letter,
                 "search_query": self.request.GET.get("q", ""),
                 "cover_job": active_cover_job(self.platform),
                 "metadata_job": active_job(

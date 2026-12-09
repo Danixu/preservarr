@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
+from apps.core.i18n import translate_text
 from apps.core.mixins import (
     PreservarrCreateView,
     PreservarrDeleteView,
@@ -140,6 +141,7 @@ def queue_snapshot(request) -> dict:
     paginator = Paginator(queryset, 50)
     page_obj = paginator.get_page(request.GET.get("page") or 1)
     items = list(page_obj.object_list)
+    language = getattr(request, "preservarr_language", None)
     return {
         "version": max(
             (item.updated_at for item in items), default=None
@@ -158,7 +160,11 @@ def queue_snapshot(request) -> dict:
                 "progress": item.progress,
                 "size_bytes": item.size_bytes,
                 "imported_at": item.imported_at,
-                "error": item.error,
+                "error": (
+                    translate_text(item.error, language)
+                    if item.error
+                    else ""
+                ),
                 "retry_url": (
                     reverse("downloads:queue_retry", args=[item.pk])
                     if item.status == DownloadItem.Status.FAILED

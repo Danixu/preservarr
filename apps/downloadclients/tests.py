@@ -486,6 +486,22 @@ class QueueFilterTests(TestCase):
         self.assertContains(response, "data-queue-delete-open")
         self.assertNotContains(response, "data-confirm=\"Delete")
 
+    def test_live_queue_snapshot_translates_error_messages(self):
+        item = DownloadItem.objects.get(title="Failed.zip")
+        item.error = "no importable ROM files were found"
+        item.save(update_fields=["error"])
+        request = RequestFactory().get("/downloads/queue/events/")
+        request.preservarr_language = "es"
+
+        snapshot = queue_snapshot(request)
+
+        row = next(
+            row for row in snapshot["items"] if row["id"] == item.pk
+        )
+        self.assertEqual(
+            row["error"], "no se encontraron archivos ROM importables"
+        )
+
 
 class DownloadSyncTests(TestCase):
     def setUp(self):

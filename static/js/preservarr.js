@@ -1018,6 +1018,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   const eventsUrl = root.getAttribute("data-events-url");
   const csrfToken = root.getAttribute("data-csrf-token") || "";
+  const returnUrl = window.location.pathname + window.location.search;
   const rows = root.querySelector("[data-queue-rows]");
   const results = root.querySelector("[data-queue-results]");
   const empty = root.querySelector("[data-queue-empty]");
@@ -1104,6 +1105,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
       token.type = "hidden";
       token.name = "csrfmiddlewaretoken";
       token.value = csrfToken;
+      const next = document.createElement("input");
+      next.type = "hidden";
+      next.name = "next";
+      next.value = returnUrl;
       const retryButton = document.createElement("button");
       retryButton.type = "submit";
       retryButton.className = "icon-btn icon-action";
@@ -1116,12 +1121,16 @@ window.PreservarrReleaseSearchView = function (root, config) {
         'aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/>' +
         '<path d="M20 4v7h-7"/></svg>';
       retryForm.appendChild(token);
+      retryForm.appendChild(next);
       retryForm.appendChild(retryButton);
       actionWrap.appendChild(retryForm);
     }
     const link = document.createElement("a");
     link.className = "icon-btn icon-action danger";
-    link.href = item.delete_url;
+    link.href =
+      item.delete_url +
+      (item.delete_url.includes("?") ? "&" : "?") +
+      "next=" + encodeURIComponent(returnUrl);
     link.setAttribute("data-tooltip", "Delete");
     link.setAttribute("title", "Delete");
     link.setAttribute("aria-label", "Delete");

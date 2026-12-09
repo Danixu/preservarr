@@ -6,11 +6,13 @@
   {% if failed_count %}
   <form method="post" action="{% url 'downloads:queue_retry_all' %}" data-confirm="Retry all {{ failed_count }} failed downloads?">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button class="btn btn-ghost" type="submit">Retry failed <span>({{ failed_count }})</span></button>
   </form>
   {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button class="btn btn-ghost" type="submit">Refresh queue</button>
   </form>
 {% endblock %}
@@ -71,12 +73,13 @@
               {% if item.status == 'failed' %}
               <form method="post" action="{% url 'downloads:queue_retry' item.pk %}">
                 {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
                 <button class="icon-btn icon-action" type="submit" data-tooltip="Retry" title="Retry" aria-label="Retry">
                   {% include "includes/icon.html" with name="retry" %}
                 </button>
               </form>
               {% endif %}
-              <a class="icon-btn icon-action danger" href="{% url 'downloads:queue_delete' item.pk %}" data-tooltip="Delete" title="Delete" aria-label="Delete">
+              <a class="icon-btn icon-action danger" href="{% url 'downloads:queue_delete' item.pk %}?next={{ request.get_full_path|urlencode }}" data-tooltip="Delete" title="Delete" aria-label="Delete">
                 {% include "includes/icon.html" with name="trash" %}
               </a>
             </div>

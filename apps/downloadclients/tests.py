@@ -393,6 +393,43 @@ class QueueRetryTests(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.status, DownloadItem.Status.DOWNLOADING)
 
+    def test_queue_actions_return_to_the_current_filter(self):
+        failed = self._item("Failed.zip", DownloadItem.Status.FAILED)
+        target = "/downloads/queue/?status=failed&page=2"
+
+        response = self.browser.post(
+            reverse("downloads:queue_retry", args=[failed.pk]),
+            {"next": target},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, target)
+        failed.refresh_from_db()
+        self.assertEqual(failed.status, DownloadItem.Status.QUEUED)
+
+    def test_queue_delete_returns_to_the_current_filter(self):
+        item = self._item("Old.zip", DownloadItem.Status.FAILED)
+        target = "/downloads/queue/?status=failed&page=2"
+
+        response = self.browser.post(
+            reverse("downloads:queue_delete", args=[item.pk]),
+            {"next": target},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, target)
+        self.assertFalse(DownloadItem.objects.filter(pk=item.pk).exists())
+
+    def test_queue_actions_ignore_external_redirects(self):
+        failed = self._item("Failed.zip", DownloadItem.Status.FAILED)
+
+        response = self.browser.post(
+            reverse("downloads:queue_retry", args=[failed.pk]),
+            {"next": "https://example.com/phishing"},
+        )
+
+        self.assertRedirects(response, reverse("downloads:queue"))
+
 
 class QueueFilterTests(TestCase):
     def setUp(self):

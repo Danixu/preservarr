@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 
 from apps.core.mixins import (
@@ -102,6 +103,18 @@ class DownloadClientDeleteView(PreservarrDeleteView):
     page_title = "Delete download client"
     success_url = reverse_lazy("downloads:clients")
     success_message = "Download client deleted."
+
+
+def queue_redirect(request, default="downloads:queue"):
+    """Return to the queue with its current search, filter and page."""
+    target = request.POST.get("next") or request.GET.get("next")
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(target)
+    return redirect(default)
 
 
 def queue_queryset(request):
@@ -209,7 +222,7 @@ class DownloadItemRetryView(View):
         item = get_object_or_404(DownloadItem, pk=pk)
         if item.status != DownloadItem.Status.FAILED:
             messages.info(request, "Only failed downloads can be retried.")
-            return redirect("downloads:queue")
+            return queue_redirect(request)
 
         DownloadItem.objects.filter(pk=item.pk).update(
             status=DownloadItem.Status.QUEUED,
@@ -225,7 +238,7 @@ class DownloadItemRetryView(View):
                 status=Game.Status.DOWNLOADING
             )
         messages.success(request, f"Retrying {item.title}.")
-        return redirect("downloads:queue")
+        return queue_redirect(request)
 
 
 class DownloadQueueRetryAllView(View):
@@ -240,7 +253,7 @@ class DownloadQueueRetryAllView(View):
         count = failed.count()
         if not count:
             messages.info(request, "There are no failed downloads to retry.")
-            return redirect("downloads:queue")
+            return queue_redirect(request)
 
         game_ids = list(
             failed.exclude(game_id=None).values_list("game_id", flat=True)
@@ -262,7 +275,7 @@ class DownloadQueueRetryAllView(View):
             request,
             f"Retrying {count} failed download{'' if count == 1 else 's'}.",
         )
-        return redirect("downloads:queue")
+        return queue_redirect(request)
 
 
 class DownloadQueueSyncView(View):
@@ -284,7 +297,7 @@ class DownloadQueueSyncView(View):
                 f"Queue refreshed: {result['updated']} updated, "
                 f"{result['imported']} imported, {result['failed']} failed.",
             )
-        return redirect("downloads:queue")
+        return queue_redirect(request)
 
 
 class DownloadItemCreateView(PreservarrCreateView):
@@ -321,4 +334,6 @@ class DownloadItemDeleteView(PreservarrDeleteView):
         response = super().form_valid(form)
         if game_id:
             reconcile_game_statuses([game_id])
+        if self.request.POST.get("next"):
+            return queue_redirect(self.request)
         return response

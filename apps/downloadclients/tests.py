@@ -106,8 +106,8 @@ class QBittorrentTests(TestCase):
         with patch.object(client, "add_torrent") as add, patch.object(
             client, "torrent_files", return_value=files
         ), patch.object(client, "set_file_priorities") as priorities, patch.object(
-            client, "resume"
-        ) as resume:
+            client, "stop"
+        ) as stop, patch.object(client, "start") as start:
             client.add_torrent_selective(
                 "magnet:?xt=urn:btih:ABCDEF",
                 "Super Mario World (USA).zip",
@@ -117,11 +117,11 @@ class QBittorrentTests(TestCase):
         add.assert_called_once_with(
             "magnet:?xt=urn:btih:ABCDEF",
             category="preservarr",
-            paused=True,
         )
         priorities.assert_any_call("abcdef", [0], 0)
         priorities.assert_any_call("abcdef", [1], 1)
-        resume.assert_called_once_with("abcdef")
+        stop.assert_called_once_with("abcdef")
+        start.assert_called_once_with("abcdef")
 
     def test_client_has_a_safe_absolute_url(self):
         self.assertEqual(self.client.get_absolute_url(), "/downloads/")

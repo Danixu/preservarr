@@ -144,12 +144,38 @@ class QBittorrentClient:
             },
         )
 
-    def resume(self, torrent_hash: str) -> None:
+    def start(self, torrent_hash: str) -> None:
         self.login()
-        self._request(
-            "/api/v2/torrents/resume",
-            data={"hashes": torrent_hash},
-        )
+        try:
+            self._request(
+                "/api/v2/torrents/start",
+                data={"hashes": torrent_hash},
+            )
+        except QBittorrentError as exc:
+            # qBittorrent <= 4.x used /resume instead of /start.
+            try:
+                self._request(
+                    "/api/v2/torrents/resume",
+                    data={"hashes": torrent_hash},
+                )
+            except QBittorrentError:
+                raise exc
+
+    def stop(self, torrent_hash: str) -> None:
+        self.login()
+        try:
+            self._request(
+                "/api/v2/torrents/stop",
+                data={"hashes": torrent_hash},
+            )
+        except QBittorrentError as exc:
+            try:
+                self._request(
+                    "/api/v2/torrents/pause",
+                    data={"hashes": torrent_hash},
+                )
+            except QBittorrentError:
+                raise exc
 
     @staticmethod
     def _hash_from_url(url: str) -> str:
@@ -165,14 +191,16 @@ class QBittorrentClient:
         timeout: float = 120.0,
         interval: float = 2.0,
     ) -> None:
-        """Add a torrent paused and enable only the requested file."""
+        """Add a torrent, wait for metadata and enable only one file."""
         torrent_hash = self._hash_from_url(torrent_url)
         if not torrent_hash:
             # Without a hash we cannot select files: add it normally.
             self.add_torrent(torrent_url, category=category)
             return
 
-        self.add_torrent(torrent_url, category=category, paused=True)
+        # qBittorrent needs the torrent running to fetch metadata and expose
+        # the file list. We stop it again before applying file priorities.
+        self.add_torrent(torrent_url, category=category)
         target = filename.casefold()
         deadline = time.monotonic() + timeout
         files: list[dict] = []
@@ -197,6 +225,7 @@ class QBittorrentClient:
                 f"The torrent does not contain {filename}."
             )
 
+        self.stop(torrent_hash)
         all_indices = [
             int(item.get("index", -1))
             for item in files
@@ -205,7 +234,7 @@ class QBittorrentClient:
         others = [index for index in all_indices if index != selected]
         self.set_file_priorities(torrent_hash, others, 0)
         self.set_file_priorities(torrent_hash, [selected], 1)
-        self.resume(torrent_hash)
+        self.start(torrent_hash)
 
 
 def test_connection(client) -> str:

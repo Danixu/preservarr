@@ -195,12 +195,23 @@ Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desd
 
 ### Idioma
 
-El idioma de origen de la interfaz es **inglés**. Las traducciones viven en
-catálogos JSON con las cadenas inglesas como claves:
+El idioma de origen de la interfaz es **inglés**. Las traducciones usan el
+sistema estándar de Django/gettext:
 
 ```text
-apps/core/locales/es.json
+locale/es/LC_MESSAGES/django.po
+locale/es/LC_MESSAGES/django.mo
 ```
+
+Para actualizar las cadenas:
+
+```bash
+python manage.py makemessages -l es --no-wrap
+python manage.py compilemessages -l es
+```
+
+El catálogo `.mo` compilado se guarda en el repositorio para que el contenedor
+no necesite herramientas de compilación en tiempo de ejecución.
 
 La prioridad de idioma es:
 
@@ -215,8 +226,8 @@ base de datos.
 
 Cada usuario puede cambiarlo desde el selector de la cabecera o desde
 **Profile**. Para añadir otro idioma, añade su código a `LANGUAGES` en
-`preservarr/settings.py`, crea `apps/core/locales/<código>.json` y usa el inglés
-como `msgid`/clave. No hace falta duplicar las plantillas.
+`preservarr/settings.py`, crea `locale/<código>/LC_MESSAGES/django.po` con
+`makemessages` y compílalo con `compilemessages`.
 
 ### SQLite y concurrencia
 

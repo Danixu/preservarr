@@ -1,13 +1,14 @@
-"""Lightweight language catalog and HTML translation helpers.
+"""Django gettext helpers and automatic HTML translation.
 
-The source strings stay in English.  Each language has a JSON catalog in
-``apps/core/locales`` whose keys are the English source strings.  This keeps
-catalogs easy to extend without changing templates or Python code first.
+Translations live in the standard ``locale/<language>/LC_MESSAGES``
+directories as ``.po`` sources and compiled ``.mo`` catalogs.  The HTML helper
+keeps the existing convenience of translating plain template text without
+wrapping every string in ``{% trans %}``, but all lookups go through Django's
+gettext implementation.
 """
 
 from __future__ import annotations
 
-import json
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -15,7 +16,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import translation
 
-LOCALE_DIR = Path(__file__).resolve().parent / "locales"
+LOCALE_DIR = Path(settings.BASE_DIR) / "locale"
 PLACEHOLDER_RE = re.compile(r"(\{\{.*?\}\})", re.DOTALL)
 ATTRIBUTE_RE = re.compile(
     r'(placeholder|title|aria-label|data-confirm)="([^"]*)"'
@@ -67,36 +68,78 @@ def available_languages() -> list[tuple[str, str]]:
     return list(getattr(settings, "LANGUAGES", [("en", "English")]))
 
 
-def _catalog_path(language: str) -> Path:
-    return LOCALE_DIR / f"{normalize_language(language)}.json"
+def _po_path(language: str) -> Path:
+    return (
+        LOCALE_DIR
+        / normalize_language(language)
+        / "LC_MESSAGES"
+        / "django.po"
+    )
 
 
-def _catalog_version(language: str) -> int:
+def _mo_path(language: str) -> Path:
+    return _po_path(language).with_suffix(".mo")
+
+
+def _file_version(path: Path) -> int:
     if not getattr(settings, "DEBUG", False):
         return 0
     try:
-        return _catalog_path(language).stat().st_mtime_ns
+        return path.stat().st_mtime_ns
     except OSError:
         return 0
 
 
-@lru_cache(maxsize=16)
+def _po_unescape(value: str) -> str:
+    return (
+        value.replace("\\n", "\n")
+        .replace("\\r", "\r")
+        .replace("\\t", "\t")
+        .replace('\\"', '"')
+        .replace("\\\\", "\\")
+    )
+
+
+@lru_cache(maxsize=8)
 def _catalog_for(language: str, version: int) -> dict[str, str]:
-    path = _catalog_path(language)
-    if not path.exists():
-        return {}
+    path = _po_path(language)
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
         return {}
+
+    catalog: dict[str, str] = {}
+    field = None
+    msgid = ""
+    msgstr = ""
+    for line in lines:
+        line = line.strip()
+        if line.startswith("msgid "):
+            if field == "msgstr" and msgid:
+                catalog[msgid] = msgstr
+            field = "msgid"
+            msgid = _po_unescape(line[6:].strip('"'))
+            msgstr = ""
+        elif line.startswith("msgstr "):
+            field = "msgstr"
+            msgstr = _po_unescape(line[7:].strip('"'))
+        elif line.startswith('"') and field:
+            chunk = _po_unescape(line.strip('"'))
+            if field == "msgid":
+                msgid += chunk
+            else:
+                msgstr += chunk
+    if field == "msgstr" and msgid:
+        catalog[msgid] = msgstr
+    return catalog
 
 
 def catalog(language: str) -> dict[str, str]:
     language = normalize_language(language)
-    return _catalog_for(language, _catalog_version(language))
+    return _catalog_for(language, _file_version(_po_path(language)))
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=8)
 def _patterns_for(language: str, version: int):
     result = []
     for source, translated in _catalog_for(language, version).items():
@@ -128,7 +171,7 @@ def _patterns_for(language: str, version: int):
 
 def patterns(language: str):
     language = normalize_language(language)
-    return _patterns_for(language, _catalog_version(language))
+    return _patterns_for(language, _file_version(_po_path(language)))
 
 
 @lru_cache(maxsize=8192)
@@ -136,9 +179,9 @@ def _translate_cached(text: str, language: str, version: int) -> str:
     if language == "en" or not text or not text.strip():
         return text
     stripped = text.strip()
-    messages = _catalog_for(language, version)
-    exact = messages.get(stripped)
-    if exact is not None:
+    with translation.override(language):
+        exact = translation.gettext(stripped)
+    if exact != stripped:
         return text.replace(stripped, exact)
 
     for regex, tokens, translated in _patterns_for(language, version):
@@ -157,7 +200,8 @@ def translate_text(text: str, language: str | None = None) -> str:
     language = normalize_language(language)
     if not language:
         language = "en"
-    return _translate_cached(text, language, _catalog_version(language))
+    version = _file_version(_mo_path(language))
+    return _translate_cached(text, language, version)
 
 
 def translate_html(html: str, language: str | None = None) -> str:
@@ -202,12 +246,14 @@ def current_language() -> str:
 
 def js_translations(language: str | None = None) -> dict[str, str]:
     language = normalize_language(language or current_language())
-    messages = catalog(language)
-    return {
-        key: messages.get(key, key)
-        for key in JS_KEYS
-        if key in messages
-    }
+    if language == "en":
+        return {}
+    with translation.override(language):
+        return {
+            key: translation.gettext(key)
+            for key in JS_KEYS
+            if translation.gettext(key) != key
+        }
 
 
 __all__ = [

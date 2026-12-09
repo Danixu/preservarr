@@ -1,0 +1,1523 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Preservarr\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid ". Preservarr stores one language at a time; changing it queues a refresh for every managed platform. Games without a translation fall back to English or to the only text available."
+msgstr ". Preservarr almacena un idioma cada vez; al cambiarlo, se pone en cola una actualización para cada plataforma gestionada. Los juegos sin traducción vuelven al inglés o al único texto disponible."
+
+msgid "/health/"
+msgstr "Salud"
+
+msgid "1G1R region priority"
+msgstr "Prioridad de la región 1G1R"
+
+msgid "API key"
+msgstr "Clave API"
+
+msgid "API keys"
+msgstr "Claves API"
+
+msgid "API token with read access to platforms and ROMs."
+msgstr "Token de API con acceso de lectura a plataformas y ROM."
+
+msgid "Account"
+msgstr "Cuenta"
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "Active"
+msgstr "Activo"
+
+msgid "Active and recent downloads"
+msgstr "Descargas activas y recientes"
+
+msgid "Active tasks"
+msgstr "Tareas activas"
+
+msgid "Activity across the library"
+msgstr "Actividad en toda la biblioteca"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "Add client"
+msgstr "Añadir cliente"
+
+msgid "Add download client"
+msgstr "Añadir cliente de descarga"
+
+msgid "Add indexer"
+msgstr "Añadir indexador"
+
+msgid "Add item"
+msgstr "Añadir elemento"
+
+msgid "Add platform"
+msgstr "Añadir plataforma"
+
+msgid "Add queue item"
+msgstr "Añadir cola"
+
+msgid "Add region"
+msgstr "Añadir región"
+
+msgid "Add this file to the existing torrent"
+msgstr "Añadir este archivo al torrent existente"
+
+msgid "Added"
+msgstr "Agregado"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "All files"
+msgstr "Todos los archivos"
+
+msgid "All statuses"
+msgstr "Todos los estados"
+
+msgid "Already in queue"
+msgstr "Ya está en cola"
+
+msgid "Application developer credentials"
+msgstr "Credenciales del desarrollador de la aplicación"
+
+msgid "Authentication is required to access this instance."
+msgstr "Se requiere autenticación para acceder a esta instancia."
+
+msgid "Auto search"
+msgstr "Búsqueda automática"
+
+msgid "Automatic search"
+msgstr "Búsqueda automática"
+
+msgid "Automatic search (already in library)"
+msgstr "Búsqueda automática (ya está en la biblioteca)"
+
+msgid "Automatic search and download the best match"
+msgstr "Búsqueda automática y descarga de la mejor coincidencia"
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "BIOS required"
+msgstr "BIOS necesaria"
+
+msgid "Back"
+msgstr "Volver"
+
+msgid "Back to dashboard"
+msgstr "Volver al panel"
+
+msgid "Back to game"
+msgstr "Volver al juego"
+
+msgid "Back to indexers"
+msgstr "Volver a indexadores"
+
+msgid "Back to platforms"
+msgstr "Volver a plataformas"
+
+msgid "Back to {{ object.platform.name }}"
+msgstr "Volver a {{ object.platform.name }}"
+
+msgid "Background tasks and system messages"
+msgstr "Tareas en segundo plano y mensajes del sistema"
+
+msgid "Base URL of your RomM instance. Preservarr reads metadata from its API instead of calling ScreenScraper directly."
+msgstr "URL base de tu instancia de RomM. Preservarr lee los metadatos de su API en lugar de llamar directamente a ScreenScraper."
+
+msgid "Browse all"
+msgstr "Explorar todo"
+
+msgid "Browse games"
+msgstr "Explorar juegos"
+
+msgid "Browse platforms"
+msgstr "Explorar plataformas"
+
+msgid "Building the rename preview…"
+msgstr "Creando la vista previa del cambio de nombre..."
+
+msgid "CRC does not match any DAT entry."
+msgstr "La CRC no coincide con ninguna entrada del DAT."
+
+msgid "CRC matches the DAT ({{ name }})."
+msgstr "La CRC coincide con el DAT ({{ name }})."
+
+msgid "CRC matches the DAT after removing the cartridge header."
+msgstr "La CRC coincide con el DAT tras quitar la cabecera del cartucho."
+
+msgid "CRC matches the DAT."
+msgstr "La CRC coincide con el DAT."
+
+msgid "Can't verify"
+msgstr "No verificable"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Category"
+msgstr "Categoría"
+
+msgid "Checking"
+msgstr "Comprobando"
+
+msgid "Checking…"
+msgstr "Comprobando…"
+
+msgid "Choose ScreenScraper, an existing RomM instance, or the local demo provider."
+msgstr "Elige ScreenScraper, una instancia de RomM existente o el proveedor de demostración local."
+
+msgid "Choose a platform to browse its catalogue"
+msgstr "Elige una plataforma para explorar su catálogo"
+
+msgid "Choose a release manually"
+msgstr "Elige una descarga manualmente"
+
+msgid "Choose the consoles and systems you want to preserve from the RomM catalogue."
+msgstr "Elige las consolas y los sistemas que quieres conservar del catálogo de RomM."
+
+msgid "Choose what to monitor and search"
+msgstr "Elige qué monitorizar y buscar"
+
+msgid "Clear search"
+msgstr "Borrar búsqueda"
+
+msgid "Client"
+msgstr "Cliente"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Collection"
+msgstr "Colección"
+
+msgid "Comma separated ROM extensions, e.g. .sfc,.smc. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
+msgstr "Extensiones ROM separadas por comas, por ejemplo, .sfc,.smc. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden para las plataformas basadas en discos."
+
+msgid "Completed"
+msgstr "Completado"
+
+msgid "Compression format used when importing files into the library."
+msgstr "Formato de compresión utilizado al importar archivos a la biblioteca."
+
+msgid "Compression level"
+msgstr "Nivel de compresión"
+
+msgid "Compression level from 0 (fastest) to 9 (smallest)."
+msgstr "Nivel de compresión de 0 (el más rápido) a 9 (el más pequeño)."
+
+msgid "Configure"
+msgstr "Configurar"
+
+msgid "Connect a torrent or Usenet client"
+msgstr "Conecta un cliente de descarga"
+
+msgid "Connect qBittorrent"
+msgstr "Conectar qBittorrent"
+
+msgid "Connection lost; retrying…"
+msgstr "Conexión perdida; reintentando…"
+
+msgid "Console generation, e.g. 4 for 16-bit."
+msgstr "Generación de la consola, p. ej., 4 para 16 bits."
+
+msgid "Consoles and systems managed by the library"
+msgstr "Consolas y sistemas gestionados por la biblioteca"
+
+msgid "Cover"
+msgstr "Carátula"
+
+msgid "Cover actions"
+msgstr "Acciones de carátula"
+
+msgid "Create API key"
+msgstr "Crear clave API"
+
+msgid "Create Preservarr indexers from your Prowlarr instance"
+msgstr "Crea indexadores de Preservarr desde tu instancia de Prowlarr"
+
+msgid "Create key"
+msgstr "Crear clave"
+
+msgid "Create the first administrator from the server:"
+msgstr "Cree el primer administrador desde el servidor:"
+
+msgid "Current file"
+msgstr "Fichero actual"
+
+msgid "DAT catalogues"
+msgstr "Catálogos DAT"
+
+msgid "DAT file"
+msgstr "Archivo DAT"
+
+msgid "DAT game"
+msgstr "Juego DAT"
+
+msgid "DAT parent/clone group used for 1G1R selection."
+msgstr "Grupo principal/clon de DAT utilizado para la selección 1G1R."
+
+msgid "Dashboard"
+msgstr "Panel"
+
+msgid "Database"
+msgstr "Base de datos"
+
+msgid "Debug mode"
+msgstr "Modo depuración"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Delete download client"
+msgstr "Eliminar cliente de descarga"
+
+msgid "Delete file"
+msgstr "Eliminar archivo"
+
+msgid "Delete file record"
+msgstr "Eliminar registro de archivo"
+
+msgid "Delete game"
+msgstr "Eliminar juego"
+
+msgid "Delete indexer"
+msgstr "Eliminar indexador"
+
+msgid "Delete this entry?"
+msgstr "¿Suprimir esta entrada?"
+
+msgid "Delete this file from disk?"
+msgstr "¿Eliminar este archivo del disco?"
+
+msgid "Demo mode"
+msgstr "Modo de demostración"
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Destination folder"
+msgstr "Carpeta de destino"
+
+msgid "Destination folder for ROMs. Each managed platform gets a subfolder named after its RomM folder."
+msgstr "Carpeta de destino para las ROM. Cada plataforma gestionada recibe una subcarpeta con el nombre de su carpeta RomM."
+
+msgid "Destination folders"
+msgstr "Carpetas de destino"
+
+msgid "Details"
+msgstr "Detalles"
+
+msgid "Dev ID"
+msgstr "ID de Dev:"
+
+msgid "Dev Password"
+msgstr "Contraseña de desarrollador"
+
+msgid "Developer"
+msgstr "Desarrollador"
+
+msgid "Disabled"
+msgstr "Desactivado"
+
+msgid "Dismiss"
+msgstr "Descartar"
+
+msgid "Do it"
+msgstr "Hazlo"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Download"
+msgstr "Descargar"
+
+msgid "Download client"
+msgstr "Cliente de descarga"
+
+msgid "Download client deleted."
+msgstr "Cliente de descarga eliminado."
+
+msgid "Download clients"
+msgstr "Clientes de descarga"
+
+msgid "Download description, developer, publisher, genre and year for every game on this platform"
+msgstr "Descarga la descripción, el desarrollador, el editor, el género y el año de cada juego de esta plataforma"
+
+msgid "Download queue"
+msgstr "Cola de descargas"
+
+msgid "Downloading"
+msgstr "Descargando"
+
+msgid "Drag the regions to set the priority order. The first one wins."
+msgstr "Arrastre las regiones para establecer el orden de prioridad. La primera gana."
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit download client"
+msgstr "Editar cliente de descarga"
+
+msgid "Edit game"
+msgstr "Editar juego"
+
+msgid "Edit indexer"
+msgstr "Editar indexador"
+
+msgid "Edit metadata"
+msgstr "Editar metadatos"
+
+msgid "Edit platform"
+msgstr "Editar Plataforma"
+
+msgid "Enable Internet Archive, MiNERVA or Prowlarr in Indexers, or try again later."
+msgstr "Activa Internet Archive, MiNERVA o Prowlarr en Indexadores, o inténtalo más tarde."
+
+msgid "Enable a platform and set a destination folder in Settings."
+msgstr "Habilita una plataforma y establece una carpeta de destino en Ajustes."
+
+msgid "Enable a platform and update its DAT catalogue to populate the game list."
+msgstr "Habilita una plataforma y actualiza su catálogo DAT para rellenar la lista de juegos."
+
+msgid "Enabled"
+msgstr "Activado"
+
+msgid "Enforce 1G1R (hard filter)"
+msgstr "Aplicar 1G1R (filtro estricto)"
+
+msgid "English is the source language; other catalogs are optional translations."
+msgstr "El inglés es el idioma de origen; los demás catálogos son traducciones opcionales."
+
+msgid "Entry deleted."
+msgstr "Entrada eliminada."
+
+msgid "Environment variables override some settings"
+msgstr "Las variables de entorno anulan algunos ajustes"
+
+msgid "Event"
+msgstr "Actividad"
+
+msgid "Every game tracked for {{ platform.name }} is either owned or downloading."
+msgstr "Todos los juegos de {{ platform.name }} están en la biblioteca o descargándose."
+
+msgid "Every platform supported by RomM — add the ones you want to manage"
+msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
+
+msgid "Existing download"
+msgstr "Descarga existente"
+
+msgid "External URL, used for links in notifications."
+msgstr "URL externa, utilizada para los enlaces en las notificaciones."
+
+msgid "External cover waiting to be downloaded into the library."
+msgstr "Portada externa pendiente de descargarse en la biblioteca."
+
+msgid "Failed"
+msgstr "Fallido"
+
+msgid "Fields marked"
+msgstr "Los campos marcados con"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "File record deleted. The ROM on disk was left untouched."
+msgstr "Registro de archivo eliminado. La ROM del disco no se ha modificado."
+
+msgid "Files"
+msgstr "Archivos"
+
+msgid "Fill in a missing or broken cover"
+msgstr "Rellena una carátula ausente o rota"
+
+msgid "Filter"
+msgstr "Filtrar"
+
+msgid "Filter by status"
+msgstr "Filtrar por estado"
+
+msgid "Find download"
+msgstr "Buscar descarga"
+
+msgid "Finished"
+msgstr "Finalizado"
+
+msgid "Folder"
+msgstr "Carpeta"
+
+msgid "Folder name used inside root folders when importing."
+msgstr "Nombre de carpeta utilizado dentro de las carpetas raíz al importar."
+
+msgid "Force cover"
+msgstr "Forzar carátula"
+
+msgid "Found"
+msgstr "Encontrado"
+
+msgid "Full history"
+msgstr "Historial completo"
+
+msgid "Full path"
+msgstr "Ruta"
+
+msgid "Game"
+msgstr "Juego"
+
+msgid "Game deleted."
+msgstr "Juego eliminado"
+
+msgid "Game view"
+msgstr "Vista del juego"
+
+msgid "Games"
+msgstr "Juegos"
+
+msgid "Generation"
+msgstr "Generación"
+
+msgid "Genre"
+msgstr "Género"
+
+msgid "Go"
+msgstr "Ir"
+
+msgid "Go to platforms"
+msgstr "Ir a las plataformas"
+
+msgid "Health check"
+msgstr "Comprobación de estado"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "History of library scans"
+msgstr "Historial de escaneos de la biblioteca"
+
+msgid "Ignore RomM SSL certificate"
+msgstr "Ignorar certificado SSL de RomM"
+
+msgid "Ignore the current URL and search again"
+msgstr "Ignorar la URL actual y buscar de nuevo"
+
+msgid "Ignore the current cover and search again"
+msgstr "Ignora la carátula actual y busca de nuevo"
+
+msgid "Ignored"
+msgstr "Ignorado"
+
+msgid "Implementation"
+msgstr "Implementación"
+
+msgid "Import format"
+msgstr "Formato de importación"
+
+msgid "Import from Prowlarr"
+msgstr "Importar desde Prowlarr"
+
+msgid "Import indexers"
+msgstr "Importar indexadores"
+
+msgid "Imported"
+msgstr "Importado"
+
+msgid "In library"
+msgstr "En la biblioteca"
+
+msgid "In torrent:"
+msgstr "En el torrent:"
+
+msgid "Indexer"
+msgstr "Indexador"
+
+msgid "Indexer deleted."
+msgstr "Se ha eliminado el indexador."
+
+msgid "Indexer messages"
+msgstr "Mensajes de los indexadores"
+
+msgid "Indexers"
+msgstr "Indexadores"
+
+msgid "Inside: {{ file.archive_member }}"
+msgstr "Interior: {{ file.archive_member }}"
+
+msgid "Instance name, folder layout, language and look of the web interface."
+msgstr "Nombre de la instancia, estructura de carpetas, idioma y aspecto de la interfaz."
+
+msgid "Instance preferences"
+msgstr "Preferencias de la instancia"
+
+msgid "Instance preferences and system information"
+msgstr "Preferencias de la instancia e información del sistema"
+
+msgid "Interactive search"
+msgstr "Búsqueda interactiva"
+
+msgid "Interactive search (already in library)"
+msgstr "Búsqueda interactiva (ya está en la biblioteca)"
+
+msgid "Interactive search: choose a release manually"
+msgstr "Búsqueda interactiva: elegir una descarga manualmente"
+
+msgid "Interface language"
+msgstr "Idioma de la interfaz"
+
+msgid "Invalid"
+msgstr "Inválido"
+
+msgid "Item"
+msgstr "Elemento"
+
+msgid "JSON list of category IDs, e.g. [1000, 4050]."
+msgstr "Lista JSON de ID de categorías, por ejemplo, [1000, 4050]."
+
+msgid "Jump to"
+msgstr "Ir a"
+
+msgid "Jump to a starting letter"
+msgstr "Ir a una letra inicial"
+
+msgid "Keep only one release per game. The order below decides which regional variant wins."
+msgstr "Conserva solo una versión por juego. El orden que aparece a continuación determina qué variante regional prevalece."
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Language updated."
+msgstr "Idioma actualizado."
+
+msgid "Last scan"
+msgstr "Último escaneo"
+
+msgid "Library"
+msgstr "Biblioteca"
+
+msgid "Library behaviour"
+msgstr "Comportamiento de la biblioteca"
+
+msgid "Library scans, imports and configuration changes will show up here."
+msgstr "Aquí aparecerán los escaneos de la biblioteca, las importaciones y los cambios de configuración."
+
+msgid "Library status"
+msgstr "Estado de la biblioteca"
+
+msgid "Local cover file, relative to the media directory."
+msgstr "Archivo de portada local, relativo al directorio de elementos multimedia."
+
+msgid "Local path"
+msgstr "Ruta local"
+
+msgid "Lower values are searched first."
+msgstr "Primero se buscan los valores más bajos."
+
+msgid "Lower values are used first."
+msgstr "Primero se utilizan los valores más bajos."
+
+msgid "Manage platforms"
+msgstr "Gestionar plataformas"
+
+msgid "Managed"
+msgstr "Gestionado"
+
+msgid "Managed platforms"
+msgstr "Plataformas gestionadas"
+
+msgid "Managed platforms appear in Games and can be used by the library."
+msgstr "Las plataformas gestionadas aparecen en Juegos y pueden ser utilizadas por la biblioteca."
+
+msgid "Manufacturer"
+msgstr "Fabricante"
+
+msgid "Mark all read"
+msgstr "Marcar todas como leídas"
+
+msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
+msgstr "Marcar todos los juegos de esta plataforma como supervisados, incluidos los juegos añadidos posteriormente por el catálogo DAT."
+
+msgid "Media root"
+msgstr "Carpeta multimedia"
+
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "Metadata"
+msgstr "Metadatos"
+
+msgid "Metadata language"
+msgstr "Lengua de los metadatos"
+
+msgid "Metadata provider"
+msgstr "Proveedor de metadatos"
+
+msgid "Missing"
+msgstr "Faltante"
+
+msgid "Monitor all games"
+msgstr "Monitorizar todos los juegos"
+
+msgid "Monitored"
+msgstr "Monitorizado"
+
+msgid "More on {{ object.platform.name }}"
+msgstr "Más información sobre {{ object.platform.name }}"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New file"
+msgstr "Nuevo archivo"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "No API keys yet. Create one in the admin to access"
+msgstr "Aún no hay claves API. Cree una en el panel de administración para acceder"
+
+msgid "No DAT hashes are available for this platform."
+msgstr "No hay hashes DAT disponibles para esta plataforma."
+
+msgid "No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first."
+msgstr "Todavía no hay archivos ROM vinculados a juegos en {{ platform.name }}. Primero, ejecuta un análisis de la biblioteca."
+
+msgid "No ROM files linked"
+msgstr "No hay archivos ROM vinculados"
+
+msgid "No activity recorded yet."
+msgstr "Todavía no se ha registrado ninguna actividad."
+
+msgid "No activity yet"
+msgstr "Aún no hay actividad"
+
+msgid "No description has been added yet."
+msgstr "No se ha agregado ninguna descripción."
+
+msgid "No destination yet"
+msgstr "Aún no hay destino"
+
+msgid "No download clients configured yet."
+msgstr "Aún no se han configurado clientes de descarga."
+
+msgid "No events recorded for this game yet."
+msgstr "Aún no se han registrado eventos para este partido."
+
+msgid "No files indexed yet. Run a library scan."
+msgstr "Aún no hay archivos indexados. Ejecuta un análisis de la biblioteca."
+
+msgid "No games on {{ platform.name }} match “{{ search_query }}”."
+msgstr "No hay juegos en {{ platform.name }} que coincidan con «{{ search_query }}»."
+
+msgid "No games yet"
+msgstr "Aún no hay juegos"
+
+msgid "No indexers configured yet."
+msgstr "Aún no se han configurado indexadores."
+
+msgid "No library scans have run yet."
+msgstr "Aún no se ha ejecutado ningún análisis de la biblioteca."
+
+msgid "No managed platform matches “{{ search_query }}”."
+msgstr "Ninguna plataforma gestionada coincide con «{{ search_query }}»."
+
+msgid "No matches"
+msgstr "Sin coincidencias"
+
+msgid "No matching platforms"
+msgstr "No hay plataformas coincidentes"
+
+msgid "No notifications yet."
+msgstr "Todavía no hay notificaciones."
+
+msgid "No other games tracked for this platform."
+msgstr "No se ha hecho seguimiento de ningún otro juego para esta plataforma."
+
+msgid "No owned games yet"
+msgstr "Aún no hay juegos en la biblioteca"
+
+msgid "No platforms found"
+msgstr "No se encontraron plataformas"
+
+msgid "No platforms managed yet"
+msgstr "Aún no hay plataformas gestionadas"
+
+msgid "No regions selected. Add at least one to enable 1G1R."
+msgstr "No se ha seleccionado ninguna región. Añade al menos una para activar 1G1R."
+
+msgid "No releases"
+msgstr "Sin descargas"
+
+msgid "No releases found"
+msgstr "No se encontraron descargas"
+
+msgid "No scans have run yet. Configure a root folder and run"
+msgstr "Todavía no se ha ejecutado ningún escaneo. Configura una carpeta raíz y ejecuta"
+
+msgid "No users configured yet."
+msgstr "Aún no hay usuarios configurados."
+
+msgid "Not created"
+msgstr "El usuario no se ha creado"
+
+msgid "Nothing downloading"
+msgstr "No se está descargando nada"
+
+msgid "Nothing from {{ platform.name }} is in the library. Update the DAT catalogue or run a library scan."
+msgstr "No hay nada de {{ platform.name }} en la biblioteca. Actualiza el catálogo DAT o ejecuta un escaneo."
+
+msgid "Nothing here yet."
+msgstr "Nada, aún."
+
+msgid "Nothing missing"
+msgstr "No falta nada"
+
+msgid "Nothing to rename"
+msgstr "No hay nada que renombrar"
+
+msgid "Notifications"
+msgstr "Notificaciones"
+
+msgid "Only failed downloads can be retried."
+msgstr "Solo se pueden reintentar las descargas fallidas."
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Open settings"
+msgstr "Abrir ajustes"
+
+msgid "Open the release description"
+msgstr "Abrir la descripción del lanzamiento"
+
+msgid "Optional User used to audit API requests."
+msgstr "Usuario opcional utilizado para auditar las solicitudes de la API."
+
+msgid "Optional platform hint for files found in this folder."
+msgstr "Sugerencia opcional de la plataforma para los archivos encontrados en esta carpeta."
+
+msgid "Ordered regions used to keep one release per game. The first region wins."
+msgstr "Regiones ordenadas utilizadas para mantener un lanzamiento por juego. Gana la primera región."
+
+msgid "Ordered regions used when this platform overrides the global order."
+msgstr "Regiones ordenadas utilizadas cuando esta plataforma anula el orden global."
+
+msgid "Overview"
+msgstr "Resumen"
+
+msgid "Owned"
+msgstr "En biblioteca"
+
+msgid "Page"
+msgstr "Página"
+
+msgid "Page not found"
+msgstr "Página no encontrada"
+
+msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }}"
+msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }}"
+
+msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} entries"
+msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} entradas"
+
+msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games"
+msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} juegos"
+
+msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} items"
+msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} artículos"
+
+msgid "Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms"
+msgstr "Página {{ page_obj.number }} de {{ paginator.num_pages }} · {{ paginator.count }} plataformas"
+
+msgid "Pagination"
+msgstr "Paginación"
+
+msgid "Partial"
+msgstr "Parcial"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Path inside qBittorrent, e.g. /downloads."
+msgstr "Ruta dentro de qBittorrent, p. ej., /downloads."
+
+msgid "Path visible to Preservarr, e.g. /data/downloads."
+msgstr "Ruta visible para Preservarr, por ejemplo, /data/downloads."
+
+msgid "Pending"
+msgstr "Pendiente"
+
+msgid "Personal preferences for this account"
+msgstr "Preferencias personales de esta cuenta"
+
+msgid "Platform"
+msgstr "Plataforma"
+
+msgid "Platform 1G1R region priority"
+msgstr "Prioridad regional de la plataforma 1G1R"
+
+msgid "Platform catalog"
+msgstr "Catálogo de plataformas"
+
+msgid "Platforms"
+msgstr "Plataformas"
+
+msgid "Port"
+msgstr "Puerto"
+
+msgid "Posters"
+msgstr "Pósteres"
+
+msgid "Preservarr hit an unexpected error. Check the server logs for details."
+msgstr "Preservarr encontró un error inesperado. Revisa los logs del servidor."
+
+msgid "Preservarr will read the indexers configured in Prowlarr and create or update them locally. Prowlarr must be reachable from this server."
+msgstr "Preservarr leerá los indexadores configurados en Prowlarr y los creará o actualizará localmente. Debe poder accederse a Prowlarr desde este servidor."
+
+msgid "Preview how the ROM files on disk will be renamed from their game titles"
+msgstr "Previsualiza cómo se cambiará el nombre de los archivos ROM del disco a partir de los títulos de los juegos"
+
+msgid "Preview renaming"
+msgstr "Previsualizar renombrado"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Primary"
+msgstr "Principal"
+
+msgid "Priority"
+msgstr "Prioridad"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Progress"
+msgstr "Progreso"
+
+msgid "Protocol"
+msgstr "Protocolo"
+
+msgid "Prowlarr API key"
+msgstr "Clave API de Prowlarr"
+
+msgid "Prowlarr URL"
+msgstr "URL de Prowlarr"
+
+msgid "Publisher"
+msgstr "Editor"
+
+msgid "Queue"
+msgstr "Cola"
+
+msgid "Queue item removed."
+msgstr "\"Elemento de cola eliminado.\","
+
+msgid "Queued"
+msgstr "En cola"
+
+msgid "ROM files"
+msgstr "Archivos ROM"
+
+msgid "ROM files discovered in the library"
+msgstr "Archivos ROM descubiertos en la biblioteca"
+
+msgid "ROM library"
+msgstr "Biblioteca ROM"
+
+msgid "ROM name inside the ZIP/7z container, when applicable."
+msgstr "Nombre de la ROM dentro del contenedor ZIP/7z, cuando corresponda."
+
+msgid "Recent activity"
+msgstr "Actividad reciente"
+
+msgid "Recently added games"
+msgstr "Juegos añadidos recientemente"
+
+msgid "Refresh DAT catalogues for managed platforms"
+msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
+
+msgid "Refresh queue"
+msgstr "Actualizar cola"
+
+msgid "Region"
+msgstr "Región"
+
+msgid "Register a ROM source"
+msgstr "Registrar una fuente ROM"
+
+msgid "Release"
+msgstr "Lanzamiento"
+
+msgid "Release year"
+msgstr "Año de lanzamiento"
+
+msgid "Remote indexer ID when imported from Prowlarr."
+msgstr "ID del indexador remoto cuando se importa desde Prowlarr."
+
+msgid "Remote path"
+msgstr "Ruta remota"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Remove empty platform folders after a library scan."
+msgstr "Eliminar las carpetas vacías de la plataforma después de analizar una biblioteca."
+
+msgid "Remove queue item"
+msgstr "Eliminar cola"
+
+msgid "Rename ROMs on import using the configured naming scheme."
+msgstr "Cambiar el nombre de las ROM al importarlas utilizando el esquema de nomenclatura configurado."
+
+msgid "Results across every platform"
+msgstr "Resultados en todas las plataformas"
+
+msgid "Retry"
+msgstr "Reintentar"
+
+msgid "Retry failed"
+msgstr "Reintentar fallidos"
+
+msgid "Reuse existing torrent"
+msgstr "Reutilizar torrent existente"
+
+msgid "Reuse the metadata already collected by RomM. Preservarr only needs the base URL and an API key with read access to platforms and ROMs."
+msgstr "Reutiliza los metadatos que RomM ya ha recopilado. Preservarr solo necesita la URL base y una API Key con acceso de lectura a plataformas y ROMs."
+
+msgid "RomM API key"
+msgstr "API Key de RomM"
+
+msgid "RomM API key with read access. Stored as a secret and sent as a Bearer token."
+msgstr "API Key de RomM con acceso de lectura. Se guarda como secreto y se envía como token Bearer."
+
+msgid "RomM URL"
+msgstr "URL de RomM"
+
+msgid "RomM server"
+msgstr "Servidor RomM"
+
+msgid "Root"
+msgstr "Raíz"
+
+msgid "Run"
+msgstr "Corrida"
+
+msgid "SCREENSCRAPER_DEVPASSWORD"
+msgstr "SCREENSCRAPER_CONTRASEÑADEV"
+
+msgid "SCREENSCRAPER_SOFTNAME"
+msgstr "NOMBRE_SOFTWARE_SCREENSCRAPER"
+
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+msgid "Saves the settings and asks qBittorrent for its version."
+msgstr "Guarda la configuración y le pregunta a qBittorrent cuál es su versión."
+
+msgid "Saves the settings and tests the selected provider."
+msgstr "Guarda la configuración y prueba el proveedor seleccionado."
+
+msgid "Scan the platform folder: add new ROMs and remove files that disappeared"
+msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido"
+
+msgid "Scans"
+msgstr "Escaneos"
+
+msgid "ScreenScraper dev ID"
+msgstr "ID de desarrollador de ScreenScraper"
+
+msgid "ScreenScraper dev password"
+msgstr "Contraseña de desarrollador de ScreenScraper"
+
+msgid "ScreenScraper member account"
+msgstr "Cuenta de miembro de ScreenScraper"
+
+msgid "ScreenScraper password"
+msgstr "Contraseña de ScreenScraper"
+
+msgid "ScreenScraper software name"
+msgstr "Nombre del software ScreenScraper"
+
+msgid "ScreenScraper username"
+msgstr "Nombre de usuario de ScreenScraper"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search actions"
+msgstr "Acciones de búsqueda"
+
+msgid "Search all monitored missing games and queue the best release automatically"
+msgstr "Buscar todos los juegos monitorizados que faltan y encolar automáticamente la mejor descarga"
+
+msgid "Search all platforms"
+msgstr "Buscar en todas las plataformas"
+
+msgid "Search all platforms…"
+msgstr "Buscar en todas las plataformas…"
+
+msgid "Search failed."
+msgstr "La búsqueda ha fallado."
+
+msgid "Search finished"
+msgstr "Búsqueda completada"
+
+msgid "Search finished."
+msgstr "Búsqueda completada."
+
+msgid "Search for a game by title, platform, developer or publisher."
+msgstr "Busca un juego por título, plataforma, desarrollador o editor."
+
+msgid "Search games"
+msgstr "Buscar juegos"
+
+msgid "Search games on this platform"
+msgstr "Buscar juegos en esta plataforma"
+
+msgid "Search games…"
+msgstr "Buscar juegos…"
+
+msgid "Search indexers and automatically download the best match"
+msgstr "Buscar en los indexadores y descargar automáticamente la mejor coincidencia"
+
+msgid "Search indexers and download the best match"
+msgstr "Busca en los indexadores y descarga la mejor coincidencia"
+
+msgid "Search managed platforms"
+msgstr "Buscar plataformas gestionadas"
+
+msgid "Search managed platforms…"
+msgstr "Buscar plataformas gestionadas…"
+
+msgid "Search platforms"
+msgstr "Buscar plataformas"
+
+msgid "Search platforms…"
+msgstr "Buscar plataformas…"
+
+msgid "Search queue"
+msgstr "Búsqueda por Cola"
+
+msgid "Search queue…"
+msgstr "Buscar en la cola…"
+
+msgid "Search them when accepting"
+msgstr "Búscalas al aceptar"
+
+msgid "Search this platform…"
+msgstr "Buscar en esta plataforma…"
+
+msgid "Searching enabled indexers. Results appear as each indexer answers."
+msgstr "Buscando en los indexadores activos. Los resultados aparecen según responde cada uno."
+
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgid "Search…"
+msgstr "Buscar…"
+
+msgid "Send keys as an"
+msgstr "Enviar teclas como"
+
+msgid "Send to qBittorrent"
+msgstr "Enviar a qBittorrent"
+
+msgid "Server default"
+msgstr "Predeterminado del servidor"
+
+msgid "Server error · Preservarr"
+msgstr "Error del servidor · Preservarr"
+
+msgid "Set a destination folder and scan the library to match ROM files to this game."
+msgstr "Establece una carpeta de destino y escanea la biblioteca para encontrar los archivos ROM que coincidan con este juego."
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
+msgid "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty."
+msgstr "Inicie sesión con su propia cuenta de ScreenScraper para aumentar la cuota diaria de solicitudes. Puede dejar esto en blanco."
+
+msgid "Sign in · {{ app_settings.instance_name|default:\"Preservarr\" }}"
+msgstr "Iniciar sesión · {{ app_settings.instance_name|default:\"Preservarr\" }}"
+
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Skip certificate verification when connecting to RomM. Useful for a self-signed certificate on a trusted local server."
+msgstr "Omite la verificación del certificado al conectar con RomM. Útil para un certificado autofirmado en un servidor local de confianza."
+
+msgid "Skipped"
+msgstr "Omitido"
+
+msgid "Something went wrong"
+msgstr "Algo ha ido mal"
+
+msgid "Sort order"
+msgstr "Orden de clasificación"
+
+msgid "Source"
+msgstr "Fuente"
+
+msgid "Sources"
+msgstr "Fuentes"
+
+msgid "Sources searched when a game is monitored"
+msgstr "Fuentes consultadas cuando se supervisa un partido"
+
+msgid "Started"
+msgstr "Iniciado"
+
+msgid "Starting search…"
+msgstr "Iniciando búsqueda…"
+
+msgid "Static artwork shipped with the predefined RomM catalogue."
+msgstr "Diseño gráfico estático enviado con el catálogo RomM predefinido."
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Stop managing"
+msgstr "Dejar de gestionar"
+
+msgid "Store only one release per game variant group. Disable it to keep every regional variant in the database."
+msgstr "Almacenar solo una versión por grupo de variantes de juego. Desactívalo para conservar todas las variantes regionales en la base de datos."
+
+msgid "Subfolder"
+msgstr "Directorio"
+
+msgid "Supported extensions"
+msgstr "Extensiones compatibles"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "System health"
+msgstr "Estado del sistema"
+
+msgid "System information"
+msgstr "Información del sistema"
+
+msgid "Table"
+msgstr "Tabla"
+
+msgid "Test connection"
+msgstr "Probar conexión"
+
+msgid "Test metadata API"
+msgstr "Probar API de metadatos"
+
+msgid "Text metadata comes from"
+msgstr "Los metadatos del texto proceden de"
+
+msgid "The ScreenScraper API is authorised by the application, not by your member account. These"
+msgstr "La API de ScreenScraper está autorizada por la aplicación, no por tu cuenta de miembro. Estas"
+
+msgid "The archive contains no readable ROM files."
+msgstr "El archivo no contiene archivos ROM legibles."
+
+msgid "The download queue is empty."
+msgstr "La cola de descargas está vacía."
+
+msgid "The file is outside its library root."
+msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
+
+msgid "The page you were looking for does not exist or has been moved."
+msgstr "La página que buscas no existe o se ha movido."
+
+msgid "The selected metadata provider is not configured. Check Settings."
+msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
+
+msgid "There are no active downloads for {{ platform.name }}."
+msgstr "No hay descargas activas para {{ platform.name }}."
+
+msgid "There are no failed downloads to retry."
+msgstr "No hay descargas fallidas para reintentar."
+
+msgid "This action cannot be undone. Related data may be removed as well."
+msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
+
+msgid "This game already has downloads in the queue. Matching files are marked; other files can reuse the same torrent."
+msgstr "Este juego ya tiene descargas en la cola. Los archivos coincidentes están marcados; los demás pueden reutilizar el mismo torrent."
+
+msgid "This game already has files in the library"
+msgstr "Este juego ya tiene archivos en la biblioteca"
+
+msgid "This language only affects your account. The server default is configured in Settings and is used for users who have no personal preference."
+msgstr "Este idioma solo afecta a tu cuenta. El idioma predeterminado del servidor se configura en Ajustes y se usa para los usuarios sin preferencia personal."
+
+msgid "This override is used only when"
+msgstr "Esta anulación solo se utiliza cuando"
+
+msgid "This runs in the background; you will be notified when it finishes."
+msgstr "Esto se ejecuta en segundo plano; se te notificará cuando termine."
+
+msgid "Toggle navigation"
+msgstr "Alternar navegación"
+
+msgid "Track a download manually"
+msgstr "Seguir una descarga manualmente"
+
+msgid "Treat unowned games as search targets for indexers."
+msgstr "Tratar los juegos que no son propiedad del usuario como objetivos de búsqueda para los indexadores."
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Unmonitor games whose files are deleted from the library."
+msgstr "Dejar de monitorizar los juegos cuyos archivos se eliminen de la biblioteca."
+
+msgid "Unmonitored"
+msgstr "Sin monitorizar"
+
+msgid "Unsupported language."
+msgstr "Idioma no compatible."
+
+msgid "Unverified"
+msgstr "Sin verificar"
+
+msgid "Update DATs"
+msgstr "Actualizar los DAT"
+
+msgid "Update cover"
+msgstr "Actualizar carátula"
+
+msgid "Update missing and broken covers for every game on this platform"
+msgstr "Actualiza las portadas que faltan o están dañadas de todos los juegos de esta plataforma"
+
+msgid "Update the DAT catalogue for {{ platform.name }} to populate its games."
+msgstr "Actualiza el catálogo DAT de {{ platform.name }} para rellenar sus juegos."
+
+msgid "Update the game details. The platform cannot be changed."
+msgstr "Actualiza los datos del juego. La plataforma no se puede cambiar."
+
+msgid "Updated {{ object.updated_at|date:\"M j, Y H:i\" }}"
+msgstr "Actualizado el {{ object.updated_at|date:\"M j, Y H:i\" }}"
+
+msgid "Use SSL"
+msgstr "Usar SSL"
+
+msgid "Use global 1G1R regions"
+msgstr "Usar regiones globales 1G1R"
+
+msgid "Use the region priority configured in Settings."
+msgstr "Utiliza la prioridad de región configurada en Ajustes."
+
+msgid "Use unowned games as search targets and keep future catalogue additions searchable."
+msgstr "Utiliza los juegos que no tengas como objetivos de búsqueda y haz que las futuras incorporaciones al catálogo se puedan buscar."
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "Username"
+msgstr "Usuario"
+
+msgid "Valid"
+msgstr "Válido"
+
+msgid "Validation"
+msgstr "Validación"
+
+msgid "Verified"
+msgstr "Verificado"
+
+msgid "View all notifications"
+msgstr "Ver todas las notificaciones"
+
+msgid "Waiting for the worker…"
+msgstr "Esperando al trabajador…"
+
+msgid "What Preservarr does with files and games when the library changes."
+msgstr "Qué hace Preservarr con los archivos y los juegos cuando cambia la biblioteca."
+
+msgid "When"
+msgstr "Al"
+
+msgid "Working…"
+msgstr "Trabajando…"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "You are all caught up."
+msgstr "Estás al día."
+
+msgid "You are not managing any platform yet."
+msgstr "Aún no gestionas ninguna plataforma."
+
+msgid "Your game preservation library at a glance"
+msgstr "Tu biblioteca de preservación de juegos de un vistazo"
+
+msgid "Your library is empty"
+msgstr "Tu biblioteca está vacía"
+
+msgid "Your profile"
+msgstr "Tu perfil"
+
+msgid "across destination folders"
+msgstr "entre carpetas de destino"
+
+msgid "and"
+msgstr "y"
+
+msgid "application setting"
+msgstr "configuración de la aplicación"
+
+msgid "are required"
+msgstr "obligatorio"
+
+msgid "background job"
+msgstr "job de fondo"
+
+msgid "download client"
+msgstr "Descargar Cliente"
+
+msgid "download queue item"
+msgstr "elemento de la cola de descargas"
+
+msgid "downloading"
+msgstr "descargando"
+
+msgid "environment variables."
+msgstr "Variables de ambiente."
+
+msgid "files ·"
+msgstr "archivos"
+
+msgid "from Platforms to load the catalogue for {{ object.name }}."
+msgstr "desde las plataformas para cargar el catálogo de {{ object.name }}."
+
+msgid "game file"
+msgstr "archivo de juego"
+
+msgid "game{{ platform.game_count|pluralize }}"
+msgstr "partido{{ platform.game_count|pluralize }}"
+
+msgid "header. The API requires a key (or a staff session) for every request."
+msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+
+msgid "history event"
+msgstr "evento histórico"
+
+msgid "library scan"
+msgstr "escaneo de la biblioteca"
+
+msgid "managed"
+msgstr "administrado"
+
+msgid "managed systems"
+msgstr "sistemas gestionados"
+
+msgid "missing"
+msgstr "faltante"
+
+msgid "monitored"
+msgstr "monitorizado"
+
+msgid "monitored games missing from disk"
+msgstr "juegos monitorizados que faltan en el disco"
+
+msgid "new"
+msgstr "nuevos"
+
+msgid "of"
+msgstr "de"
+
+msgid "optional"
+msgstr "opcional"
+
+msgid "owned"
+msgstr "en biblioteca"
+
+msgid "qBittorrent used by Preservarr"
+msgstr "qBittorrent utilizado por Preservarr"
+
+msgid "root folder"
+msgstr "carpeta raíz"
+
+msgid "values belong to the developer account registered for Preservarr and do not appear on the normal member page. Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the"
+msgstr "Los valores pertenecen a la cuenta de desarrollador registrada para Preservarr y no aparecen en la página normal de los miembros. Los usuarios autoalojados normalmente no necesitan rellenarlos: la compilación de Preservarr puede proporcionarlos a través de la"
+
+msgid "{{ available_count }} available · {{ total_count }} supported by RomM"
+msgstr "{{ available_count }} disponible · {{ total_count }} compatible con RomM"
+
+msgid "{{ client_count }} enabled"
+msgstr "{{ client_count }} activado"
+
+msgid "{{ counts.missing }} missing · {{ counts.downloading }} downloading"
+msgstr "{{ counts.missing }} faltantes · {{ counts.downloading }} descargando"
+
+msgid "{{ counts.owned }} of {{ counts.total }} owned"
+msgstr "{{ counts.owned }} de {{ counts.total }} en biblioteca"
+
+msgid "{{ file_count }} ROM file{{ file_count|pluralize }}"
+msgstr "{{ file_count }} Archivo ROM{{ file_count|pluralize }}"
+
+msgid "{{ file_count }} file{{ file_count|pluralize }}"
+msgstr "{{ file_count }} archivo{{ file_count|pluralize }}"
+
+msgid "{{ files|length }} file{{ files|length|pluralize }}"
+msgstr "{{ files|length }} archivo{{ files|length|pluralize }}"
+
+msgid "{{ game.file_count }} file{{ game.file_count|pluralize }}"
+msgstr "{{ game.file_count }} archivo{{ game.file_count|pluralize }}"
+
+msgid "{{ game_count }} game{{ game_count|pluralize }}"
+msgstr "{{ game_count }} partido{{ game_count|pluralize }}"
+
+msgid "{{ indexer_count }} enabled"
+msgstr "{{ indexer_count }} activado"
+
+msgid "{{ monitored_count }} monitored"
+msgstr "{{ monitored_count }} monitorizado"
+
+msgid "{{ notification.created_at|date:\"Y-m-d H:i\" }} · {{ notification.created_at|timesince }} ago"
+msgstr "{{ notification.created_at|date:\"Y-m-d H:i\" }} · hace {{ notification.created_at|timesince }}"
+
+msgid "{{ notification.created_at|timesince }} ago"
+msgstr "Hace {{ notification.created_at|timesince }}"
+
+msgid "{{ object.get_import_format_display }} · level {{ object.compression_level }}"
+msgstr "{{ object.get_import_format_display }} · nivel {{ object.compression_level }}"
+
+msgid "{{ paginator.count }} item{{ paginator.count|pluralize }}"
+msgstr "{{ paginator.count }} artículo{{ paginator.count|pluralize }}"
+
+msgid "{{ paginator.count }} managed platform{{ paginator.count|pluralize }}"
+msgstr "{{ paginator.count }} Plataforma gestionada{{ paginator.count|pluralize }}"
+
+msgid "{{ paginator.count }} platform{{ paginator.count|pluralize }}"
+msgstr "{{ paginator.count }} Plataforma{{ paginator.count|pluralize }}"
+
+msgid "{{ paginator.count }} result{{ paginator.count|pluralize }}"
+msgstr "{{ paginator.count }} resultado{{ paginator.count|pluralize }}"
+
+msgid "{{ platform.name }} · files are renamed from their catalogue game title and keep their folder and extension."
+msgstr "{{ platform.name }} · Los archivos se renombran a partir del título del juego en el catálogo y conservan su carpeta y su extensión."
+
+msgid "{{ platform.owned_count }} of {{ platform.game_count }} owned"
+msgstr "{{ platform.owned_count }} de {{ platform.game_count }} en biblioteca"
+
+msgid "{{ queue_count }} item{{ queue_count|pluralize }}"
+msgstr "{{ queue_count }} artículo{{ queue_count|pluralize }}"
+
+msgid "{{ root.free_space|human_bytes }} free"
+msgstr "{{ root.free_space|human_bytes }} gratis"
+
+msgid "{{ unread_count }} unread"
+msgstr "{{ unread_count }} sin leer"

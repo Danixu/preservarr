@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: help install migrate seed superuser run test check scan sync-dats sync-downloads docker-build docker-up docker-down docker-dev docker-dev-down
+.PHONY: help install migrate seed superuser run test check scan sync-dats sync-downloads messages compilemessages docker-build docker-up docker-down docker-dev docker-dev-down
 
 help:
 	@echo "Preservarr commands"
@@ -48,6 +48,12 @@ sync-dats:
 
 sync-downloads:
 	$(PYTHON) manage.py sync_downloads
+
+messages:
+	$(PYTHON) manage.py makemessages -l es --no-wrap
+
+compilemessages:
+	$(PYTHON) manage.py compilemessages -l es
 
 docker-build:
 	docker compose build

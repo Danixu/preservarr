@@ -13,7 +13,7 @@ COPY requirements.txt ./
 # build-essential is only needed while compiling pyppmd/py7zr for CPython and
 # is removed in the same layer.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends mame-tools build-essential \
+    && apt-get install -y --no-install-recommends mame-tools build-essential gettext \
     && pip install --no-cache-dir -r requirements.txt \
     && apt-get purge -y --auto-remove build-essential \
     && rm -rf /var/lib/apt/lists/*

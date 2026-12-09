@@ -315,6 +315,26 @@ code {
   color: var(--accent);
 }
 
+a.icon-btn {
+  text-decoration: none;
+}
+
+.icon-btn.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.table-actions form {
+  margin: 0;
+}
+
 .menu-btn {
   display: none;
 }

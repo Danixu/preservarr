@@ -280,6 +280,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.SCAN: "Library scan",
         BackgroundJob.Kind.DOWNLOAD: "Game download",
         BackgroundJob.Kind.SEARCH: "Indexer search",
+        BackgroundJob.Kind.AUTO_SEARCH: "Automatic search",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -379,6 +380,8 @@ def _run_job(job_id: int) -> None:
         _run_game_download(job_id)
     elif kind == BackgroundJob.Kind.SEARCH:
         _run_indexer_search(job_id)
+    elif kind == BackgroundJob.Kind.AUTO_SEARCH:
+        _run_platform_auto_search(job_id)
     else:
         _run_cover_update(job_id)
 
@@ -962,6 +965,7 @@ def _run_indexer_search(job_id: int) -> None:
 
         indexer_entries = data.get("indexers") or []
         releases: list[dict] = []
+        release_objects = []
         errors: list[str] = []
         statuses: dict[str, str] = {
             str(entry["id"]): "pending" for entry in indexer_entries
@@ -1008,6 +1012,7 @@ def _run_indexer_search(job_id: int) -> None:
                     raise RuntimeError("Indexer is no longer enabled.")
                 found = search_indexer(indexer, game)
                 if found:
+                    release_objects.extend(found)
                     releases.extend(release.as_dict() for release in found)
                     statuses[key] = "done"
                 else:
@@ -1032,11 +1037,46 @@ def _run_indexer_search(job_id: int) -> None:
                 ]
             )
 
+        auto_selected = None
+        if data.get("auto"):
+            from apps.indexers.auto import choose_best_release, grab_release
+
+            best = choose_best_release(game, release_objects)
+            if best is not None:
+                try:
+                    _download_job, status = grab_release(
+                        game, best, job.user
+                    )
+                except Exception as exc:  # noqa: BLE001 - report and continue
+                    errors.append(f"Auto grab: {exc}")
+                    status = "error"
+                if status == "grabbed":
+                    auto_selected = best.title
+                else:
+                    errors.append(
+                        f"Auto grab: could not queue {best.title} ({status})."
+                    )
+            data = job.data
+            data["auto_selected"] = auto_selected
+            data["errors"] = errors
+            job.data = data
+            job.save(update_fields=["data"])
+
         job.status = BackgroundJob.Status.SUCCESS
-        job.message = (
-            f"Found {len(releases)} release"
-            f"{'' if len(releases) == 1 else 's'} for {game.title}."
-        )
+        if auto_selected:
+            job.message = (
+                f"Automatic search queued the best match for {game.title}: "
+                f"{auto_selected}"
+            )
+        elif data.get("auto"):
+            job.message = (
+                f"No suitable release was found for {game.title}."
+            )
+        else:
+            job.message = (
+                f"Found {len(releases)} release"
+                f"{'' if len(releases) == 1 else 's'} for {game.title}."
+            )
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
@@ -1066,7 +1106,9 @@ def _run_indexer_search(job_id: int) -> None:
         close_old_connections()
 
 
-def start_indexer_search(game, user) -> tuple[BackgroundJob, bool]:
+def start_indexer_search(
+    game, user, *, auto: bool = False
+) -> tuple[BackgroundJob, bool]:
     """Queue an indexer search for one game and return it immediately."""
     from apps.indexers.models import Indexer
 
@@ -1082,6 +1124,7 @@ def start_indexer_search(game, user) -> tuple[BackgroundJob, bool]:
             ],
             created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
             data__game_id=game.pk,
+            data__auto=auto,
         )
         .order_by("created_at")
         .first()
@@ -1099,9 +1142,14 @@ def start_indexer_search(game, user) -> tuple[BackgroundJob, bool]:
         platform=game.platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=f"Waiting to search indexers for {game.title}…",
+        message=(
+            f"Waiting for automatic search of {game.title}…"
+            if auto
+            else f"Waiting to search indexers for {game.title}…"
+        ),
         data={
             "game_id": game.pk,
+            "auto": auto,
             "indexers": indexers,
             "releases": [],
             "errors": [],
@@ -1109,6 +1157,151 @@ def start_indexer_search(game, user) -> tuple[BackgroundJob, bool]:
             "current": "",
         },
         progress_total=len(indexers),
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_platform_auto_search(job_id: int) -> None:
+    close_old_connections()
+    try:
+        from apps.downloadclients.models import DownloadItem
+        from apps.games.models import Game
+        from apps.indexers.auto import choose_best_release, grab_release
+        from apps.indexers.models import Indexer
+        from apps.indexers.services import search_indexer
+
+        job = BackgroundJob.objects.select_related("platform", "user").get(
+            pk=job_id
+        )
+        platform = job.platform
+        if platform is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = "The platform no longer exists."
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+
+        games = list(
+            Game.objects.filter(
+                platform=platform,
+                status=Game.Status.MISSING,
+                monitored=True,
+            ).order_by("sort_title", "title")
+        )
+        indexers = list(
+            Indexer.objects.filter(enabled=True).order_by("priority", "name")
+        )
+        counts = {"grabbed": 0, "no_release": 0, "queued": 0, "error": 0}
+        job.status = BackgroundJob.Status.RUNNING
+        job.started_at = job.started_at or timezone.now()
+        job.progress_current = 0
+        job.progress_total = len(games)
+        job.data = {"counts": counts, "current": ""}
+        job.message = f"Searching {len(games)} missing games…"
+        job.save(
+            update_fields=[
+                "status",
+                "started_at",
+                "progress_current",
+                "progress_total",
+                "data",
+                "message",
+            ]
+        )
+
+        for game in games:
+            job.data["current"] = game.title
+            job.message = f"Searching {game.title}…"
+            job.save(update_fields=["data", "message"])
+
+            if game.files.exists() or DownloadItem.objects.filter(
+                game=game
+            ).exclude(status=DownloadItem.Status.FAILED).exists():
+                counts["queued"] += 1
+            else:
+                releases = []
+                for indexer in indexers:
+                    try:
+                        releases.extend(search_indexer(indexer, game))
+                    except Exception:  # noqa: BLE001, S112 - try next indexer
+                        continue
+                best = choose_best_release(game, releases)
+                if best is None:
+                    counts["no_release"] += 1
+                else:
+                    try:
+                        _job, status = grab_release(game, best, job.user)
+                    except Exception:  # noqa: BLE001 - count and continue
+                        counts["error"] += 1
+                    else:
+                        if status == "grabbed":
+                            counts["grabbed"] += 1
+                        elif status == "queued":
+                            counts["queued"] += 1
+                        else:
+                            counts["error"] += 1
+
+            job.data["counts"] = counts
+            job.progress_current += 1
+            job.save(update_fields=["data", "progress_current"])
+
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = (
+            f"Automatic search finished: {counts['grabbed']} queued, "
+            f"{counts['queued']} already queued, "
+            f"{counts['no_release']} without results, "
+            f"{counts['error']} errors."
+        )
+        job.data["current"] = ""
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=["status", "message", "data", "finished_at"]
+        )
+        notify(
+            job.user,
+            f"Automatic search finished: {platform.name}",
+            job.message,
+            level=(
+                Notification.Level.WARNING
+                if counts["error"]
+                else Notification.Level.SUCCESS
+            ),
+            url=reverse("games:platform", args=[platform.pk]),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Automatic search job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = f"Automatic search failed: {exc}"
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                "Automatic search failed",
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed auto search %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_platform_auto_search(platform, user) -> tuple[BackgroundJob, bool]:
+    _expire_stale_jobs(platform, BackgroundJob.Kind.AUTO_SEARCH)
+    active = active_job(platform, BackgroundJob.Kind.AUTO_SEARCH)
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.AUTO_SEARCH,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=f"Waiting to search missing games for {platform.name}…",
+        data={"counts": {"grabbed": 0, "no_release": 0, "queued": 0, "error": 0}},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

@@ -9,6 +9,11 @@ urlpatterns = [
     path("search/", views.GameSearchView.as_view(), name="search"),
     path("platform/<int:pk>/", views.PlatformGamesView.as_view(), name="platform"),
     path(
+        "platform/<int:pk>/auto-search/",
+        views.PlatformAutoSearchView.as_view(),
+        name="platform_auto_search",
+    ),
+    path(
         "platform/<int:pk>/covers/",
         views.PlatformCoverUpdateView.as_view(),
         name="platform_covers",
@@ -34,6 +39,11 @@ urlpatterns = [
         name="platform_rename_preview",
     ),
     path("<int:pk>/", views.GameDetailView.as_view(), name="detail"),
+    path(
+        "<int:pk>/auto-search/",
+        views.GameAutoSearchView.as_view(),
+        name="auto_search",
+    ),
     path(
         "<int:pk>/releases/",
         views.GameReleaseSearchView.as_view(),

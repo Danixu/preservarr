@@ -11,11 +11,13 @@ from apps.core.models import BackgroundJob
 from apps.core.tasks import (
     _run_game_download,
     _run_indexer_search,
+    _run_platform_auto_search,
     start_game_download,
     start_torrent_download,
 )
 from apps.dats.models import DatFile, DatGame
 from apps.games.models import Game
+from apps.indexers.auto import choose_best_release, score_release
 from apps.indexers.downloads import download_release
 from apps.indexers.models import Indexer
 from apps.indexers.prowlarr import import_indexers
@@ -145,6 +147,40 @@ class IndexerSearchTests(TestCase):
             releases = search_indexer(archive, self.game)
 
         self.assertEqual(releases, [valid])
+
+    def test_auto_selection_prefers_matching_console_path(self):
+        correct = Release(
+            indexer_id=1,
+            indexer_name="MiNERVA",
+            title="Super Mario World (USA).zip",
+            url="magnet:?xt=urn:btih:aaaa",
+            filename="Super Mario World (USA).zip",
+            size=1024 * 1024,
+            source_path=(
+                "No-Intro/Nintendo - Super Nintendo Entertainment System/"
+                "Super Mario World (USA).zip"
+            ),
+        )
+        wrong = Release(
+            indexer_id=1,
+            indexer_name="MiNERVA",
+            title="Super Mario World (USA).zip",
+            url="magnet:?xt=urn:btih:bbbb",
+            filename="Super Mario World (USA).zip",
+            size=1024 * 1024,
+            source_path=(
+                "No-Intro/Nintendo - Game Boy/"
+                "Super Mario World (USA).zip"
+            ),
+        )
+
+        self.assertGreater(
+            score_release(self.game, correct),
+            score_release(self.game, wrong),
+        )
+        self.assertEqual(
+            choose_best_release(self.game, [wrong, correct]), correct
+        )
 
     def test_torznab_search_parses_torrent_releases(self):
         indexer = Indexer.objects.create(
@@ -388,6 +424,82 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(len(job.data["releases"]), 1)
         self.assertEqual(job.data["statuses"][str(indexer.pk)], "done")
         self.assertEqual(job.progress_current, 1)
+
+
+    @patch("apps.indexers.auto.grab_release", return_value=(None, "grabbed"))
+    @patch("apps.indexers.services.search_indexer")
+    def test_auto_search_job_grabs_the_best_release(self, search, grab):
+        indexer = Indexer.objects.create(
+            name="Auto game indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        search.return_value = [
+            Release(
+                indexer_id=1,
+                indexer_name="Test",
+                title="Super Mario World (USA).zip",
+                url="magnet:?xt=urn:btih:abc",
+                filename="Super Mario World (USA).zip",
+                source_path=(
+                    "No-Intro/Nintendo - Super Nintendo Entertainment "
+                    "System/Super Mario World (USA).zip"
+                ),
+            )
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            user=None,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "game_id": self.game.pk,
+                "auto": True,
+                "indexers": [{"id": indexer.pk, "name": "Test"}],
+            },
+        )
+
+        _run_indexer_search(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(
+            job.data["auto_selected"], "Super Mario World (USA).zip"
+        )
+        grab.assert_called_once()
+
+    @patch("apps.indexers.auto.grab_release", return_value=(None, "grabbed"))
+    @patch("apps.indexers.services.search_indexer")
+    def test_platform_auto_search_processes_missing_games(self, search, grab):
+        Indexer.objects.create(
+            name="Auto indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        search.return_value = [
+            Release(
+                indexer_id=1,
+                indexer_name="Test",
+                title="Super Mario World (USA).zip",
+                url="magnet:?xt=urn:btih:abc",
+                filename="Super Mario World (USA).zip",
+            )
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.AUTO_SEARCH,
+            platform=self.platform,
+            user=None,
+            status=BackgroundJob.Status.QUEUED,
+        )
+
+        _run_platform_auto_search(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.data["counts"]["grabbed"], 1)
+        grab.assert_called_once()
 
 
 @override_settings(PRESERVARR_DOWNLOAD_TIMEOUT=5)

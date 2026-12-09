@@ -15,6 +15,7 @@
 - **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
 - **1G1R como filtro duro**: solo se guarda una variante por juego según la prioridad de regiones (global o por plataforma); al cambiarla, el catálogo se recalcula automáticamente.
 - **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si usarlos como objetivos de búsqueda; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre. Los juegos monitorizados que faltan se muestran como **Monitored**.
+- **Búsqueda automática**: por juego o por plataforma, busca en los indexadores y elige la mejor release según título, región, consola/ruta y tamaño. La búsqueda interactiva sigue disponible para elegir manualmente.
 - **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
 - **Metadatos multilingües con ScreenScraper**: descripción, desarrollador, editor, género y año, en el idioma elegido en *Settings*; al cambiarlo se refresca el catálogo automáticamente.
 - **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
@@ -305,12 +306,19 @@ recargar la página.
 
 ### Descargas directas e indexers
 
-En la ficha de un juego, **Find download** abre una página que lanza la
+En la ficha de un juego, **Interactive search** abre una página que lanza la
 búsqueda en segundo plano: muestra qué indexador está comprobando y va añadiendo
 los releases en cuanto cada fuente responde, sin bloquear la petición web. Al
 pulsar **Download**, Preservarr descarga el archivo en segundo plano, lo
 importa con el formato configurado para la plataforma, vuelve a escanearla y
 avisa por notificación al terminar.
+
+**Automatic search** busca y elige la mejor release sin intervención. Puntúa
+título, región, ruta/consola del torrent y tamaño esperado según el DAT,
+penalizando protos, hacks, betas y variantes no deseadas. Está disponible en la
+ficha del juego y en el listado de la plataforma. Desde la plataforma también
+puedes lanzar **Auto search** para buscar todos los juegos monitorizados que
+faltan.
 
 - **Internet Archive** es el proveedor directo principal: busca por título y
   variantes regionales del DAT, y solo acepta archivos cuyo nombre normalizado

@@ -17,6 +17,12 @@
     </button>
   </form>
   {% endif %}
+  <form method="post" action="{% url 'games:platform_auto_search' platform.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" title="Search all monitored missing games and queue the best release automatically">
+      {% include "includes/icon.html" with name="search" %}Auto search
+    </button>
+  </form>
   {% if cover_job %}
     <span class="pill" title="This runs in the background; you will be notified when it finishes.">
       {% if cover_job.status == "queued" %}Covers queued…{% else %}Updating covers…{% endif %}
@@ -105,6 +111,7 @@
         <th>Status</th>
         <th>Verified</th>
         <th>Files</th>
+        <th class="actions-col"><span class="sr-only">Search</span></th>
       </tr>
     </thead>
     <tbody>
@@ -133,6 +140,20 @@
           {% else %}—{% endif %}
         </td>
         <td>{{ game.file_count }}</td>
+        <td class="actions">
+          <span class="table-actions">
+            {% if game.file_count %}
+            <span class="icon-btn is-disabled" title="Automatic search (already in library)">{% include "includes/icon.html" with name="downloads" %}</span>
+            <span class="icon-btn is-disabled" title="Interactive search (already in library)">{% include "includes/icon.html" with name="search" %}</span>
+            {% else %}
+            <form method="post" action="{% url 'games:auto_search' game.pk %}">
+              {% csrf_token %}
+              <button class="icon-btn" type="submit" title="Automatic search and download the best match">{% include "includes/icon.html" with name="downloads" %}</button>
+            </form>
+            <a class="icon-btn" href="{% url 'games:releases' game.pk %}" title="Interactive search: choose a release manually">{% include "includes/icon.html" with name="search" %}</a>
+            {% endif %}
+          </span>
+        </td>
       </tr>
       {% endfor %}
     </tbody>

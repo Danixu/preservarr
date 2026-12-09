@@ -30,6 +30,7 @@ from apps.core.tasks import (
     start_indexer_search,
     start_library_scan,
     start_metadata_update,
+    start_platform_auto_search,
     start_torrent_download,
 )
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -577,6 +578,62 @@ class GameReleaseDownloadView(View):
                 f"A download for {game.title} is already running.",
             )
         return redirect(game.get_absolute_url())
+
+
+class GameAutoSearchView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        game = get_object_or_404(
+            Game.objects.select_related("platform"), pk=pk
+        )
+        if game.files.exists():
+            messages.info(
+                request, f"{game.title} already has files in the library."
+            )
+            return redirect(game.get_absolute_url())
+        if DownloadItem.objects.filter(game=game).exclude(
+            status=DownloadItem.Status.FAILED
+        ).exists():
+            messages.info(
+                request, f"{game.title} already has a download in the queue."
+            )
+            return redirect(game.get_absolute_url())
+        _job, started = start_indexer_search(
+            game, request.user, auto=True
+        )
+        if started:
+            messages.success(
+                request,
+                f"Automatic search queued for {game.title}. The best release "
+                "will be downloaded automatically.",
+            )
+        else:
+            messages.info(
+                request,
+                f"An automatic search for {game.title} is already running.",
+            )
+        return redirect(game.get_absolute_url())
+
+
+class PlatformAutoSearchView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        _job, started = start_platform_auto_search(platform, request.user)
+        if started:
+            messages.success(
+                request,
+                f"Automatic search queued for the missing monitored games "
+                f"of {platform.name}.",
+            )
+        else:
+            messages.info(
+                request,
+                f"An automatic search for {platform.name} is already running.",
+            )
+        return redirect("games:platform", pk=platform.pk)
 
 
 class GameCoverUpdateView(View):

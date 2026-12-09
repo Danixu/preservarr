@@ -4,9 +4,16 @@
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
   {% if files %}
-  <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Find download</span>
+  <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Automatic search</span>
+  <span class="btn btn-ghost is-disabled" aria-disabled="true" title="This game already has files in the library">Interactive search</span>
   {% else %}
-  <a class="btn btn-primary" href="{% url 'games:releases' object.pk %}">Find download</a>
+  <form method="post" action="{% url 'games:auto_search' object.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-primary" type="submit" title="Search indexers and automatically download the best match">
+      Automatic search
+    </button>
+  </form>
+  <a class="btn btn-ghost" href="{% url 'games:releases' object.pk %}">Interactive search</a>
   {% endif %}
   <form method="post" action="{% url 'games:cover' object.pk %}">
     {% csrf_token %}

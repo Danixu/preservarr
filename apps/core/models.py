@@ -201,6 +201,7 @@ class BackgroundJob(models.Model):
         SCAN = "scan", "Library scan"
         DOWNLOAD = "download", "Game download"
         SEARCH = "indexer_search", "Indexer search"
+        AUTO_SEARCH = "auto_search", "Automatic search"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"

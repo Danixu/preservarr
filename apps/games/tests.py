@@ -543,6 +543,44 @@ class GameViewTests(TestCase):
         start.assert_called_once()
         self.assertTrue(start.call_args.kwargs["reuse"])
 
+    @patch("apps.games.views.start_indexer_search")
+    def test_auto_search_queues_game_search(self, start):
+        start.return_value = (None, True)
+
+        response = self.client.post(
+            reverse("games:auto_search", args=[self.game.pk])
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start.assert_called_once_with(self.game, self.user, auto=True)
+
+    @patch("apps.games.views.start_platform_auto_search")
+    def test_platform_auto_search_queues_platform_job(self, start):
+        start.return_value = (None, True)
+
+        response = self.client.post(
+            reverse(
+                "games:platform_auto_search", args=[self.platform.pk]
+            )
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        start.assert_called_once_with(self.platform, self.user)
+
+    def test_platform_table_shows_search_actions(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertContains(
+            response, reverse("games:auto_search", args=[self.game.pk])
+        )
+        self.assertContains(
+            response, reverse("games:releases", args=[self.game.pk])
+        )
+
     def test_find_download_is_disabled_when_game_has_files(self):
         root = RootFolder.objects.create(
             path="/tmp/preservarr-tests", platform=self.platform

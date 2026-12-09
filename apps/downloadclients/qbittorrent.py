@@ -247,6 +247,12 @@ class QBittorrentClient:
             self.add_torrent(torrent_url, category=category)
             return
 
+        # The torrent may already be in qBittorrent. Adding it again can fail
+        # with a conflict and must not reset its file priorities.
+        if self.torrent_info(torrent_hash):
+            self.select_file(torrent_hash, filename)
+            return
+
         # qBittorrent needs the torrent running to fetch metadata and expose
         # the file list. We stop it again before applying file priorities.
         self.add_torrent(torrent_url, category=category)

@@ -130,9 +130,15 @@ def grab_release(game, release: Release, user):
         )
         if client is None:
             return None, "no_client"
+        # The same torrent may already be used by another game. Reuse it
+        # instead of asking qBittorrent to add a duplicate.
         reuse = bool(
             torrent_hash
-            and existing.filter(external_id__iexact=torrent_hash).exists()
+            and DownloadItem.objects.filter(
+                external_id__iexact=torrent_hash
+            )
+            .exclude(status=DownloadItem.Status.FAILED)
+            .exists()
         )
         job, _item = start_torrent_download(
             game, release, client, user, reuse=reuse

@@ -103,7 +103,9 @@ class QBittorrentTests(TestCase):
             {"index": 1, "name": "roms/Super Mario World (USA).zip"},
         ]
         client = QBittorrentClient(self.client)
-        with patch.object(client, "add_torrent") as add, patch.object(
+        with patch.object(
+            client, "torrent_info", return_value=[]
+        ), patch.object(client, "add_torrent") as add, patch.object(
             client, "torrent_files", return_value=files
         ), patch.object(client, "set_file_priorities") as priorities, patch.object(
             client, "stop"
@@ -138,6 +140,23 @@ class QBittorrentTests(TestCase):
 
         priorities.assert_called_once_with("abcdef", [1], 1)
         start.assert_called_once_with("abcdef")
+
+    def test_add_selective_reuses_an_existing_torrent(self):
+        client = QBittorrentClient(self.client)
+        with patch.object(
+            client, "torrent_info", return_value=[{"hash": "abcdef"}]
+        ), patch.object(client, "add_torrent") as add, patch.object(
+            client, "select_file"
+        ) as select:
+            client.add_torrent_selective(
+                "magnet:?xt=urn:btih:ABCDEF",
+                "Super Mario World (USA).zip",
+            )
+
+        add.assert_not_called()
+        select.assert_called_once_with(
+            "abcdef", "Super Mario World (USA).zip"
+        )
 
     def test_delete_torrent_asks_qbittorrent_to_remove_files(self):
         client = QBittorrentClient(self.client)

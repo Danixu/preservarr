@@ -636,6 +636,42 @@ class GameViewTests(TestCase):
             reverse("games:release_search_start", args=[self.game.pk]),
         )
 
+    @patch("apps.games.views.start_torrent_download")
+    def test_same_torrent_from_another_game_is_reused(self, start):
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        other_game = Game.objects.create(
+            title="Other Game", platform=self.platform
+        )
+        DownloadItem.objects.create(
+            client=client,
+            game=other_game,
+            title="Other Game.zip",
+            target_file="Other Game.zip",
+            external_id="abcdef",
+            status=DownloadItem.Status.COMPLETED,
+        )
+        indexer = Indexer.objects.create(
+            name="Shared torrent indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": indexer.pk,
+                "url": "magnet:?xt=urn:btih:abcdef",
+                "title": "Super Mario World (USA).zip",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start.assert_called_once()
+        self.assertTrue(start.call_args.kwargs["reuse"])
+
     def test_find_download_is_disabled_when_game_has_files(self):
         root = RootFolder.objects.create(
             path="/tmp/preservarr-tests", platform=self.platform

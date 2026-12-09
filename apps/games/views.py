@@ -574,14 +574,13 @@ class GameReleaseDownloadView(View):
             torrent_hash = _torrent_hash(url)
             same_torrent = (
                 DownloadItem.objects.filter(
-                    game=game,
                     external_id__iexact=torrent_hash,
                 ).exclude(status=DownloadItem.Status.FAILED)
                 if torrent_hash
                 else DownloadItem.objects.none()
             )
             target = _target_name(release.filename)
-            for existing in same_torrent:
+            for existing in same_torrent.filter(game=game):
                 existing_target = _target_name(
                     existing.target_file or existing.title
                 )

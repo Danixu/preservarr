@@ -452,6 +452,7 @@ class GameViewTests(TestCase):
             client=client,
             game=self.game,
             title="Super Mario World (USA).zip",
+            external_id="abcdef",
             status=DownloadItem.Status.QUEUED,
         )
         indexer = Indexer.objects.create(
@@ -472,6 +473,37 @@ class GameViewTests(TestCase):
 
         self.assertRedirects(response, self.game.get_absolute_url())
         start.assert_not_called()
+
+    @patch("apps.games.views.start_torrent_download")
+    def test_different_torrent_release_is_allowed(self, start):
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        DownloadItem.objects.create(
+            client=client,
+            game=self.game,
+            title="Super Mario World (USA).zip",
+            external_id="abcdef",
+            status=DownloadItem.Status.QUEUED,
+        )
+        indexer = Indexer.objects.create(
+            name="Another torrent indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": indexer.pk,
+                "url": "magnet:?xt=urn:btih:fedcba",
+                "title": "Super Mario World (Europe).zip",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start.assert_called_once()
 
     def test_find_download_is_disabled_when_game_has_files(self):
         root = RootFolder.objects.create(

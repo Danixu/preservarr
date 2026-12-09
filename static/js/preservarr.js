@@ -621,7 +621,12 @@
   const errorList = root.querySelector("[data-release-error-list]");
   const existingBox = root.querySelector("[data-existing-download]");
   const existingText = root.querySelector("[data-existing-download-text]");
-  let hasExistingDownload = false;
+  let existingHashes = new Set();
+
+  function torrentHash(url) {
+    const match = String(url || "").match(/btih:([a-z0-9]+)/i);
+    return match ? match[1].toLowerCase() : "";
+  }
 
   const LABELS = {
     pending: "Pending",
@@ -692,7 +697,10 @@
 
     const actionsCell = document.createElement("td");
     actionsCell.className = "actions";
-    if (hasExistingDownload) {
+    const hash = torrentHash(release.url);
+    const alreadyQueued =
+      release.protocol === "torrent" && hash && existingHashes.has(hash);
+    if (alreadyQueued) {
       const badge = document.createElement("span");
       badge.className = "badge badge-warning";
       badge.textContent = "Already in queue";
@@ -758,15 +766,21 @@
 
     updateStatuses(data.statuses);
 
-    hasExistingDownload = Boolean(data.existing_download);
+    const existingDownloads = data.existing_downloads || [];
+    existingHashes = new Set(
+      existingDownloads
+        .map(function (item) { return item.hash; })
+        .filter(Boolean)
+    );
+    const hasExisting = existingDownloads.length > 0;
     if (existingBox && existingText) {
-      existingBox.hidden = !hasExistingDownload;
-      existingBox.classList.toggle("is-hidden", !hasExistingDownload);
-      existingText.textContent = hasExistingDownload
-        ? data.existing_download.title +
-          " is already " +
-          String(data.existing_download.status_label || "in the queue").toLowerCase() +
-          "."
+      existingBox.hidden = !hasExisting;
+      existingBox.classList.toggle("is-hidden", !hasExisting);
+      existingText.textContent = hasExisting
+        ? existingDownloads.length +
+          " release" +
+          (existingDownloads.length === 1 ? " is" : "s are") +
+          " already in the queue. Only those releases are marked below."
         : "";
     }
 

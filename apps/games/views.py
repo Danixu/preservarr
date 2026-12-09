@@ -1,3 +1,4 @@
+import re
 import string
 from urllib.parse import unquote, urlsplit
 
@@ -367,13 +368,9 @@ class GameReleaseSearchView(PageMixin, View):
         )
 
 
-def existing_download_for_game(game):
-    return (
-        DownloadItem.objects.filter(game=game)
-        .exclude(status=DownloadItem.Status.FAILED)
-        .order_by("-added_at")
-        .first()
-    )
+def _torrent_hash(url: str) -> str:
+    match = re.search(r"btih:([a-zA-Z0-9]+)", url or "")
+    return match.group(1).lower() if match else ""
 
 
 def _download_summary(item):
@@ -391,6 +388,15 @@ def release_search_payload(job: BackgroundJob) -> dict:
     close_old_connections()
     data = job.data or {}
     game = Game.objects.filter(pk=data.get("game_id")).first()
+    existing_items = (
+        list(
+            DownloadItem.objects.filter(game=game)
+            .exclude(status=DownloadItem.Status.FAILED)
+            .order_by("-added_at")
+        )
+        if game is not None
+        else []
+    )
     return {
         "status": job.status,
         "message": job.message,
@@ -401,10 +407,15 @@ def release_search_payload(job: BackgroundJob) -> dict:
         "progress_current": job.progress_current,
         "progress_total": job.progress_total,
         "existing_download": (
-            _download_summary(existing_download_for_game(game))
-            if game is not None
-            else None
+            _download_summary(existing_items[0]) if existing_items else None
         ),
+        "existing_downloads": [
+            {
+                **_download_summary(item),
+                "hash": (item.external_id or "").lower(),
+            }
+            for item in existing_items
+        ],
     }
 
 
@@ -455,14 +466,6 @@ class GameReleaseDownloadView(View):
                 request, f"{game.title} already has files in the library."
             )
             return redirect(game.get_absolute_url())
-        existing = existing_download_for_game(game)
-        if existing is not None:
-            messages.info(
-                request,
-                f"{game.title} is already in the download queue "
-                f"({existing.get_status_display()}).",
-            )
-            return redirect(game.get_absolute_url())
         url = request.POST.get("url", "").strip()
         indexer = get_object_or_404(
             Indexer, pk=request.POST.get("indexer_id"), enabled=True
@@ -484,6 +487,26 @@ class GameReleaseDownloadView(View):
         if is_torrent and not is_magnet and not url:
             messages.error(request, "That torrent URL is not valid.")
             return redirect("games:releases", pk=game.pk)
+
+        if is_torrent:
+            torrent_hash = _torrent_hash(url)
+            existing = None
+            if torrent_hash:
+                existing = (
+                    DownloadItem.objects.filter(
+                        game=game,
+                        external_id__iexact=torrent_hash,
+                    )
+                    .exclude(status=DownloadItem.Status.FAILED)
+                    .first()
+                )
+            if existing is not None:
+                messages.info(
+                    request,
+                    f"This release is already in the queue "
+                    f"({existing.get_status_display()}).",
+                )
+                return redirect(game.get_absolute_url())
 
         filename = unquote(parsed.path.rsplit("/", 1)[-1])
         if not filename:

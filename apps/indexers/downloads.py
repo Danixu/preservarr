@@ -1,4 +1,4 @@
-"""Download a direct release into the platform library folder."""
+"""Download a direct release into a staging folder for import."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from urllib.request import Request, urlopen
 from django.conf import settings
 
 from apps.indexers.services import Release
-from apps.library.services import platform_library_path
 
 CHUNK = 1024 * 1024
 
@@ -43,8 +42,11 @@ def _unique_path(directory: Path, filename: str) -> Path:
         counter += 1
 
 
-def download_release(game, release: Release, progress=None) -> Path:
-    destination = platform_library_path(game.platform)
+def download_release(
+    game, release: Release, progress=None, destination: Path | None = None
+) -> Path:
+    if destination is None:
+        destination = Path(settings.DATA_DIR) / "downloads" / "direct"
     destination.mkdir(parents=True, exist_ok=True)
     filename = _safe_filename(
         release.filename or urlparse(release.url).path.rsplit("/", 1)[-1]

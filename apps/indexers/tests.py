@@ -235,7 +235,7 @@ class DirectDownloadTests(TestCase):
             size=12,
         )
 
-    def test_download_streams_to_the_platform_folder(self):
+    def test_download_streams_to_the_staging_folder(self):
         class FakeResponse:
             headers: ClassVar = {"Content-Length": "12"}
 
@@ -252,12 +252,11 @@ class DirectDownloadTests(TestCase):
                 return b"rom-content!"
 
         with patch(
-            "apps.indexers.downloads.platform_library_path",
-            return_value=self.directory,
-        ), patch(
             "apps.indexers.downloads.urlopen", return_value=FakeResponse()
         ):
-            path = download_release(self.game, self.release)
+            path = download_release(
+                self.game, self.release, destination=self.directory
+            )
 
         self.assertEqual(path.read_bytes(), b"rom-content!")
         self.assertFalse(Path(str(path) + ".part").exists())
@@ -277,15 +276,18 @@ class DirectDownloadTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.DOWNLOADING)
 
-    @patch("apps.library.services.scan_root")
-    @patch("apps.library.services.ensure_platform_root")
+    @patch("apps.library.importing.import_source")
     @patch(
         "apps.indexers.downloads.download_release",
         return_value=Path("/tmp/Super Mario World (USA).sfc"),
     )
-    def test_download_job_downloads_and_rescans(
-        self, download, ensure_root, scan
-    ):
+    def test_download_job_downloads_and_imports(self, download, import_source):
+        from types import SimpleNamespace
+
+        import_source.return_value = SimpleNamespace(
+            written=[Path("/tmp/Super Mario World (USA).chd")],
+            errors=[],
+        )
         job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.DOWNLOAD,
             platform=self.platform,
@@ -301,10 +303,9 @@ class DirectDownloadTests(TestCase):
 
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
-        self.assertIn("Downloaded", job.message)
+        self.assertIn("Downloaded and imported", job.message)
         download.assert_called_once()
-        ensure_root.assert_called_once_with(self.platform)
-        scan.assert_called_once()
+        import_source.assert_called_once()
 
 
 class IndexerViewsTests(TestCase):

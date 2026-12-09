@@ -67,6 +67,7 @@
           <div class="meta-item"><div class="label">Release year</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">Folder</div><div class="value mono">{{ object.folder_name|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">Supported extensions</div><div class="value mono">{{ object.extension_list|join:", "|default:"Any" }}</div></div>
+          <div class="meta-item"><div class="label">Import format</div><div class="value">{{ object.get_import_format_display }} · level {{ object.compression_level }}</div></div>
           <div class="meta-item"><div class="label">BIOS required</div><div class="value">{{ object.bios_required|yesno:"Yes,No" }}</div></div>
         </div>
         {% if object.description %}

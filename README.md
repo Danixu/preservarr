@@ -21,6 +21,7 @@
 - **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
 - **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
 - **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
+- **Formato de importación por plataforma**: ZIP, 7z, CSO, ZSO o CHD según compatibilidad, con nivel de compresión y renombrado según el DAT.
 - **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
 - **Descargas directas** desde Internet Archive, gestionadas por la propia aplicación: se guardan en la carpeta de la plataforma y se indexan automáticamente.
 - **MiNERVA** para torrents y **Prowlarr** para importar y reutilizar tus indexers/scrapers existentes.
@@ -350,6 +351,22 @@ mantiene sincronizado en cada `migrate`.
   datos (nombre, slug) siguen viniendo del catálogo.
 - Puedes ajustar extensiones de ROM, requisito de BIOS y monitorización desde
   la edición de la plataforma.
+- Cada plataforma tiene un **formato de importación** (ZIP por defecto) y un
+  **nivel de compresión** de 0 a 9. Los formatos disponibles dependen de las
+  extensiones: ZIP/7z siempre; CHD para plataformas de disco; CSO/ZSO para
+  plataformas que aceptan ISO.
+
+### Importación y conversión
+
+Al importar una descarga, Preservarr:
+
+1. Descomprime ZIP, 7z, CSO, ZSO o CHD si hace falta.
+2. Identifica el ROM por nombre o CRC contra el DAT.
+3. Lo comprime al formato configurado para la plataforma.
+4. Lo guarda **directamente** en la carpeta de la biblioteca de la plataforma,
+   con el nombre del DAT, sin conservar subcarpetas del torrent.
+
+Los archivos ya existentes no se sobrescriben.
 - Los iconos de plataforma proceden del proyecto
   [RomM](https://github.com/rommapp/romm) y de Libretro/RetroArch. La
   atribución completa está en

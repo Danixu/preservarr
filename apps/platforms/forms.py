@@ -3,6 +3,11 @@ from django import forms
 from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
 from apps.games.regions import normalize_region_priority
+from apps.platforms.formats import (
+    DEFAULT_IMPORT_FORMAT,
+    IMPORT_FORMAT_CHOICES,
+    available_import_formats,
+)
 from apps.platforms.models import Platform
 
 
@@ -20,6 +25,8 @@ class PlatformForm(StyledModelForm):
         fields = [
             "folder_name",
             "extensions",
+            "import_format",
+            "compression_level",
             "bios_required",
             "monitored",
             "search_missing",
@@ -37,6 +44,14 @@ class PlatformForm(StyledModelForm):
                 "Comma separated ROM extensions. ZIP and 7z are accepted "
                 "automatically; CHD and ZSO are added for disc-based platforms."
             ),
+            "import_format": (
+                "Format used when importing downloads. Only formats compatible "
+                "with this platform's extensions are offered."
+            ),
+            "compression_level": (
+                "0 is fastest and 9 produces the smallest files. Disc formats "
+                "may use their own encoder defaults."
+            ),
             "use_global_one_game_one_rom": (
                 "Uncheck to configure a different region order for this platform."
             ),
@@ -44,6 +59,19 @@ class PlatformForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        extensions = (
+            self.data.get("extensions", "")
+            if self.is_bound
+            else self.instance.extensions
+        )
+        allowed = set(available_import_formats(extensions))
+        self.fields["import_format"].choices = [
+            (value, label)
+            for value, label in IMPORT_FORMAT_CHOICES
+            if value in allowed
+        ]
+        self.fields["import_format"].required = False
+        self.fields["compression_level"].required = False
         if not self.is_bound and self.instance.pk:
             regions = normalize_region_priority(
                 self.instance.one_game_one_rom_regions
@@ -53,6 +81,27 @@ class PlatformForm(StyledModelForm):
                     AppSetting.get_solo().one_game_one_rom_regions
                 )
             self.fields["regions_order"].initial = ",".join(regions)
+
+    def clean_import_format(self):
+        value = self.cleaned_data.get("import_format")
+        if not value:
+            value = self.instance.import_format or DEFAULT_IMPORT_FORMAT
+        extensions = self.cleaned_data.get("extensions", "")
+        if value not in available_import_formats(extensions):
+            raise forms.ValidationError(
+                "That format is not compatible with the configured extensions."
+            )
+        return value
+
+    def clean_compression_level(self):
+        value = self.cleaned_data.get("compression_level")
+        if value is None:
+            return self.instance.compression_level or 6
+        if not 0 <= value <= 9:
+            raise forms.ValidationError(
+                "Compression level must be between 0 and 9."
+            )
+        return value
 
     def clean_folder_name(self):
         value = (self.cleaned_data.get("folder_name") or "").strip()

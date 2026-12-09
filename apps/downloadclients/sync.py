@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-import shutil
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,7 +19,6 @@ COMPLETED_STATES = {
     "forcedUP",
 }
 ERROR_STATES = {"error", "missingFiles"}
-INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
 
 
 def _map_path(client, value: str) -> Path:
@@ -41,48 +38,7 @@ def _path_for(item: DownloadItem, torrent: dict) -> Path:
     return _map_path(item.client, value) if value else Path()
 
 
-def _unique_path(path: Path) -> Path:
-    if not path.exists():
-        return path
-    counter = 2
-    while True:
-        candidate = path.with_name(f"{path.stem} ({counter}){path.suffix}")
-        if not candidate.exists():
-            return candidate
-        counter += 1
-
-
-def _safe_name(value: str) -> str:
-    name = INVALID_NAME.sub("_", Path(value).name).strip()
-    return name or "download"
-
-
-def _copy_to_library(item: DownloadItem, source: Path) -> Path:
-    from apps.library.services import (
-        ensure_platform_root,
-        platform_library_path,
-        scan_root,
-    )
-
-    platform = item.game.platform
-    destination = platform_library_path(platform)
-    destination.mkdir(parents=True, exist_ok=True)
-
-    if source.is_file():
-        target = _unique_path(destination / _safe_name(source.name))
-        shutil.copy2(source, target)
-    elif source.is_dir():
-        target = _unique_path(destination / _safe_name(source.name))
-        shutil.copytree(source, target)
-    else:
-        raise FileNotFoundError(f"Downloaded path does not exist: {source}")
-
-    root = ensure_platform_root(platform)
-    scan_root(root, compute_hashes=True, fetch_covers=False)
-    return target
-
-
-def import_completed(item: DownloadItem, torrent: dict) -> Path:
+def import_completed(item: DownloadItem, torrent: dict):
     if item.game_id is None or item.game.platform_id is None:
         raise ValueError("The queue item has no game or platform.")
     source = _path_for(item, torrent)
@@ -91,7 +47,13 @@ def import_completed(item: DownloadItem, torrent: dict) -> Path:
             f"Path {source} is not visible to Preservarr. Set the remote/local "
             "path mapping on the download client."
         )
-    return _copy_to_library(item, source)
+    from apps.library.importing import import_source
+
+    result = import_source(source, item.game)
+    if not result.written:
+        detail = "; ".join(result.errors) or "no importable ROM files were found"
+        raise ValueError(detail)
+    return result
 
 
 def sync_client(client: DownloadClient) -> dict:

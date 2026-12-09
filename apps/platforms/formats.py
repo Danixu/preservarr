@@ -30,6 +30,37 @@ DISC_EXTENSIONS = {
 # .zso is a compressed ISO image and only makes sense where ISO is supported.
 ISO_EXTENSIONS = {".iso"}
 
+IMPORT_FORMAT_CHOICES = [
+    ("zip", "ZIP"),
+    ("7z", "7z"),
+    ("cso", "CSO"),
+    ("zso", "ZSO"),
+    ("chd", "CHD"),
+]
+DEFAULT_IMPORT_FORMAT = "zip"
+IMPORT_EXTENSIONS = {
+    "zip": ".zip",
+    "7z": ".7z",
+    "cso": ".cso",
+    "zso": ".zso",
+    "chd": ".chd",
+}
+
+
+def available_import_formats(extensions) -> list[str]:
+    """Formats that make sense for the platform's native extensions."""
+    native = set(normalize_extensions(extensions))
+    formats = ["zip", "7z"]
+    if native & (DISC_EXTENSIONS | ISO_EXTENSIONS):
+        formats.append("chd")
+    if native & ISO_EXTENSIONS:
+        formats.extend(["cso", "zso"])
+    return formats
+
+
+def import_extension(value: str) -> str:
+    return IMPORT_EXTENSIONS.get(value, ".zip")
+
 
 def normalize_extensions(values) -> list[str]:
     """Return a clean, lowercase, extension-only list."""
@@ -57,7 +88,7 @@ def compressed_extensions(extensions) -> list[str]:
     if native & DISC_EXTENSIONS:
         additions.append(".chd")
     if native & ISO_EXTENSIONS:
-        additions.append(".zso")
+        additions.extend([".cso", ".zso"])
 
     return [extension for extension in additions if extension not in native]
 

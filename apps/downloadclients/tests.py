@@ -181,16 +181,13 @@ class DownloadSyncTests(TestCase):
             str(self.downloads / "Super Mario World (USA).zip"),
         )
 
-    @patch("apps.library.services.scan_root")
-    @patch("apps.library.services.ensure_platform_root")
-    @patch("apps.library.services.platform_library_path")
+    @patch("apps.library.importing.import_source")
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
-    def test_completed_torrent_is_copied_to_the_library(
-        self, torrents, library_path, ensure_root, scan
-    ):
+    def test_completed_torrent_is_imported(self, torrents, import_source):
+        from types import SimpleNamespace
+
         source = self.downloads / "Super Mario World (USA).zip"
         source.write_bytes(b"rom")
-        library_path.return_value = self.library
         torrents.return_value = [
             {
                 "hash": "abc123",
@@ -200,6 +197,10 @@ class DownloadSyncTests(TestCase):
                 "content_path": "/downloads/Super Mario World (USA).zip",
             }
         ]
+        import_source.return_value = SimpleNamespace(
+            written=[self.library / "Super Mario World (USA).zip"],
+            errors=[],
+        )
 
         result = sync_client(self.client)
 
@@ -207,9 +208,4 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(result["imported"], 1)
         self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
         self.assertIsNotNone(self.item.imported_at)
-        self.assertEqual(
-            (self.library / "Super Mario World (USA).zip").read_bytes(),
-            b"rom",
-        )
-        ensure_root.assert_called_once_with(self.platform)
-        scan.assert_called_once()
+        import_source.assert_called_once_with(source, self.game)

@@ -3,7 +3,13 @@ from django.urls import reverse
 from django.utils.text import slugify
 
 from apps.core.utils import unique_slugify
-from apps.platforms.formats import normalize_extensions, supported_extensions
+from apps.platforms.formats import (
+    DEFAULT_IMPORT_FORMAT,
+    IMPORT_FORMAT_CHOICES,
+    import_extension,
+    normalize_extensions,
+    supported_extensions,
+)
 
 
 class Platform(models.Model):
@@ -24,6 +30,18 @@ class Platform(models.Model):
             "ZIP and 7z are accepted automatically; CHD and ZSO are added "
             "for disc-based platforms."
         ),
+    )
+    import_format = models.CharField(
+        max_length=10,
+        choices=IMPORT_FORMAT_CHOICES,
+        default=DEFAULT_IMPORT_FORMAT,
+        verbose_name="Import format",
+        help_text="Compression format used when importing files into the library.",
+    )
+    compression_level = models.PositiveSmallIntegerField(
+        default=6,
+        verbose_name="Compression level",
+        help_text="Compression level from 0 (fastest) to 9 (smallest).",
     )
     folder_name = models.CharField(
         max_length=120,
@@ -91,3 +109,7 @@ class Platform(models.Model):
     def extension_list(self) -> list[str]:
         """Every extension the scanner accepts, including compressed formats."""
         return supported_extensions(self.extensions)
+
+    @property
+    def import_suffix(self) -> str:
+        return import_extension(self.import_format)

@@ -669,7 +669,7 @@ def _run_game_download(job_id: int) -> None:
         from apps.games.models import Game
         from apps.indexers.downloads import download_release
         from apps.indexers.services import Release
-        from apps.library.services import ensure_platform_root, scan_root
+        from apps.library.importing import import_source
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -700,13 +700,18 @@ def _run_game_download(job_id: int) -> None:
         path = download_release(game, release, progress=tracker)
         tracker.stop()
 
-        root = ensure_platform_root(game.platform)
-        scan_root(root, compute_hashes=True, fetch_covers=False)
+        result = import_source(path, game)
+        if not result.written:
+            detail = "; ".join(result.errors) or "no importable ROM files found"
+            raise RuntimeError(detail)
+        if not result.errors:
+            path.unlink(missing_ok=True)
 
+        imported_names = ", ".join(p.name for p in result.written[:5])
         job.status = BackgroundJob.Status.SUCCESS
         job.message = (
-            f"Downloaded {path.name} and refreshed the "
-            f"{game.platform.name} library."
+            f"Downloaded and imported {imported_names} into "
+            f"{game.platform.name}."
         )
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])

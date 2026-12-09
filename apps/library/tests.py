@@ -639,3 +639,121 @@ class DiscImageVerificationScanTests(TestCase):
         self.assertEqual(game_file.validation, GameFile.Validation.VALID)
         self.assertIn("Track", game_file.validation_note)
         self.assertEqual(game_file.game, self.game)
+
+
+class ImportFormatTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.library = self.base / "library"
+        self.override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.library),
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        from apps.dats.models import DatFile, DatGame
+
+        self.platform = Platform.objects.create(
+            name="Import SNES",
+            extensions=".sfc",
+            folder_name="snes",
+            import_format="zip",
+            compression_level=1,
+        )
+        self.dat = DatFile.objects.create(
+            platform=self.platform,
+            name="Nintendo - Super Nintendo Entertainment System",
+        )
+        DatGame.objects.create(
+            dat=self.dat,
+            name="Super Mario World (USA)",
+            rom_name="Super Mario World (USA).sfc",
+            crc="F725AEC6",
+        )
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+
+    def _import(self, source: Path):
+        from apps.library.importing import import_source
+
+        with patch(
+            "apps.library.importing.ensure_platform_root"
+        ), patch("apps.library.importing.scan_root"):
+            return import_source(source, self.game)
+
+    def test_zip_import_uses_dat_name_and_platform_folder(self):
+        import zipfile
+
+        source = self.base / "download.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("nested/random-name.sfc", b"rom-data")
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [target])
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.namelist(), ["Super Mario World (USA).sfc"]
+            )
+            self.assertEqual(
+                archive.read("Super Mario World (USA).sfc"), b"rom-data"
+            )
+
+    def test_7z_import_uses_the_configured_format(self):
+        import py7zr
+
+        self.platform.import_format = "7z"
+        self.platform.save(update_fields=["import_format"])
+        source = self.base / "download.zip"
+        import zipfile
+
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("whatever.sfc", b"rom-data")
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).7z"
+        self.assertEqual(result.written, [target])
+        with py7zr.SevenZipFile(target) as archive:
+            self.assertEqual(
+                archive.getnames(), ["Super Mario World (USA).sfc"]
+            )
+
+    def test_nested_torrent_directory_is_flattened(self):
+        source = self.base / "torrent" / "some" / "deep" / "folder"
+        source.mkdir(parents=True)
+        (source / "random.sfc").write_bytes(b"rom-data")
+
+        result = self._import(self.base / "torrent")
+
+        self.assertEqual(
+            result.written,
+            [self.library / "snes" / "Super Mario World (USA).zip"],
+        )
+        self.assertFalse(
+            (self.library / "snes" / "torrent").exists()
+        )
+
+    def test_iso_can_be_packed_as_cso(self):
+        from apps.library.discimages import CsoReader
+
+        self.platform.extensions = ".iso"
+        self.platform.import_format = "cso"
+        self.platform.save(update_fields=["extensions", "import_format"])
+        source = self.base / "Super Mario World (USA).iso"
+        payload = b"\x00" * 4096
+        source.write_bytes(payload)
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).cso"
+        self.assertEqual(result.written, [target])
+        with CsoReader(target) as reader:
+            self.assertEqual(b"".join(reader.chunks()), payload)

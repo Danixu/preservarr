@@ -204,6 +204,27 @@ class PlatformFormatTests(TestCase):
     def make_platform(self, name, extensions):
         return Platform.objects.create(name=name, extensions=extensions)
 
+    def test_default_import_format_is_zip(self):
+        platform = self.make_platform("Format Default", ".nes")
+
+        self.assertEqual(platform.import_format, "zip")
+        self.assertEqual(platform.compression_level, 6)
+
+    def test_import_formats_depend_on_platform_extensions(self):
+        from apps.platforms.formats import available_import_formats
+
+        self.assertEqual(
+            available_import_formats(".nes"), ["zip", "7z"]
+        )
+        self.assertEqual(
+            available_import_formats(".cue,.bin"),
+            ["zip", "7z", "chd"],
+        )
+        self.assertEqual(
+            available_import_formats(".iso"),
+            ["zip", "7z", "chd", "cso", "zso"],
+        )
+
     def test_cartridge_platforms_accept_archives_but_not_disc_images(self):
         platform = self.make_platform(
             "Format NES", ".nes,.unf,.fds"
@@ -225,6 +246,7 @@ class PlatformFormatTests(TestCase):
         self.assertIn(".zip", supported)
         self.assertIn(".7z", supported)
         self.assertIn(".chd", supported)
+        self.assertIn(".cso", supported)
         self.assertIn(".zso", supported)
 
     def test_cue_based_platforms_accept_chd_without_zso(self):

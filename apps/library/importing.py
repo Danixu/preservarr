@@ -1,0 +1,256 @@
+"""Import downloaded files into the library using the platform format."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import tempfile
+import zipfile
+from pathlib import Path
+
+from django.conf import settings
+
+from apps.dats.models import DatGame
+from apps.library.discimages import CsoReader, DiscImageError
+from apps.library.packing import (
+    PackingError,
+    pack_7z,
+    pack_chd,
+    pack_cso,
+    pack_zip,
+    pack_zso,
+)
+from apps.library.services import (
+    ensure_platform_root,
+    normalize_title,
+    platform_library_path,
+    scan_root,
+)
+
+ARCHIVES = {".zip", ".7z"}
+DISC_SOURCE = {".cso", ".zso", ".chd"}
+INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
+
+
+class ImportResult:
+    def __init__(self):
+        self.written: list[Path] = []
+        self.skipped: list[Path] = []
+        self.errors: list[str] = []
+
+    def as_dict(self) -> dict:
+        return {
+            "written": [str(path) for path in self.written],
+            "skipped": [str(path) for path in self.skipped],
+            "errors": self.errors,
+        }
+
+
+def _safe_name(value: str) -> str:
+    return INVALID_NAME.sub("_", Path(value).name).strip() or "rom"
+
+
+def _dat_lookup(platform):
+    dat_file = getattr(platform, "dat_file", None)
+    by_name = {}
+    by_crc = {}
+    if dat_file is None:
+        return by_name, by_crc
+    for entry in DatGame.objects.filter(dat=dat_file).iterator():
+        stem = Path(entry.rom_name or entry.name).stem
+        by_name.setdefault(normalize_title(stem), entry)
+        if entry.crc:
+            by_crc.setdefault(entry.crc.upper(), entry)
+    return by_name, by_crc
+
+
+def _match_entry(payload: Path, by_name, by_crc):
+    entry = by_name.get(normalize_title(payload.stem))
+    if entry is not None:
+        return entry
+    # Fall back to a CRC match for releases whose filename changed.
+    import zlib
+
+    checksum = 0
+    with payload.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            checksum = zlib.crc32(chunk, checksum)
+    return by_crc.get(f"{checksum & 0xFFFFFFFF:08X}")
+
+
+def _allowed_payload(platform, path: Path) -> bool:
+    extension = path.suffix.lower()
+    return extension in {e.lower() for e in platform.extension_list} or (
+        extension in DISC_SOURCE
+    )
+
+
+def _extract_zip(source: Path, workspace: Path, platform):
+    with zipfile.ZipFile(source) as archive:
+        for info in archive.infolist():
+            if info.is_dir() or not info.file_size:
+                continue
+            name = Path(info.filename).name
+            candidate = Path(name)
+            if not _allowed_payload(platform, candidate):
+                continue
+            target = workspace / f"{len(list(workspace.iterdir()))}_{_safe_name(name)}"
+            with archive.open(info) as reader, target.open("wb") as handle:
+                shutil.copyfileobj(reader, handle)
+            yield target
+
+
+def _extract_7z(source: Path, workspace: Path, platform):
+    try:
+        import py7zr
+    except ImportError as exc:  # pragma: no cover
+        raise PackingError("py7zr is not installed.") from exc
+    with py7zr.SevenZipFile(source) as archive:
+        archive.extractall(path=workspace)
+    for path in sorted(workspace.rglob("*")):
+        if path.is_file() and _allowed_payload(platform, path):
+            yield path
+
+
+def _decompress_disc(source: Path, workspace: Path, platform):
+    extension = source.suffix.lower()
+    if extension in {".cso", ".zso"}:
+        target = workspace / f"{_safe_name(source.stem)}.iso"
+        with target.open("wb") as handle, CsoReader(source) as reader:
+            for block in reader.chunks():
+                handle.write(block)
+        yield target
+        return
+    if extension == ".chd":
+        if platform.import_format == "chd":
+            yield source
+            return
+        if not shutil.which("chdman"):
+            raise PackingError("chdman is not installed to unpack CHD.")
+        target = workspace / f"{_safe_name(source.stem)}.iso"
+        import subprocess
+
+        result = subprocess.run(
+            [
+                "chdman",
+                "extractdvd",
+                "-i",
+                str(source),
+                "-o",
+                str(target),
+                "-f",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0 or not target.exists():
+            message = (result.stderr or result.stdout).strip()
+            raise PackingError(f"Could not extract CHD: {message}")
+        yield target
+
+
+def _iter_payloads(source: Path, workspace: Path, platform):
+    if source.is_dir():
+        for path in sorted(source.rglob("*")):
+            if not path.is_file():
+                continue
+            if path.name.startswith(".") or path.suffix.lower() == ".parts":
+                continue
+            yield from _iter_payloads(path, workspace, platform)
+        return
+
+    extension = source.suffix.lower()
+    if extension == ".zip":
+        yield from _extract_zip(source, workspace, platform)
+    elif extension == ".7z":
+        yield from _extract_7z(source, workspace, platform)
+    elif extension in DISC_SOURCE:
+        yield from _decompress_disc(source, workspace, platform)
+    elif _allowed_payload(platform, source):
+        yield source
+
+
+def _destination(platform, payload: Path, entry):
+    if entry is not None:
+        stem = Path(entry.rom_name or entry.name).stem
+        member = Path(entry.rom_name or entry.name).name
+    else:
+        stem = payload.stem
+        member = payload.name
+    stem = _safe_name(stem)
+    member = _safe_name(member)
+    return stem, member
+
+
+def _write_payload(
+    payload: Path,
+    platform,
+    destination_dir: Path,
+    entry,
+    level: int,
+    result: ImportResult,
+) -> None:
+    stem, member = _destination(platform, payload, entry)
+    target = destination_dir / f"{stem}{platform.import_suffix}"
+    if target.exists():
+        result.skipped.append(target)
+        return
+
+    fmt = platform.import_format
+    if fmt == "zip":
+        result.written.append(pack_zip(payload, target, member, level))
+    elif fmt == "7z":
+        result.written.append(pack_7z(payload, target, member, level))
+    elif fmt in {"cso", "zso"}:
+        if payload.suffix.lower() != ".iso":
+            raise PackingError(
+                f"{fmt.upper()} import requires an ISO source."
+            )
+        packer = pack_cso if fmt == "cso" else pack_zso
+        result.written.append(packer(payload, target, level))
+    elif fmt == "chd":
+        if payload.suffix.lower() == ".chd":
+            shutil.copy2(payload, target)
+            result.written.append(target)
+        elif payload.suffix.lower() in {".iso", ".cue"}:
+            result.written.append(pack_chd(payload, target))
+        else:
+            raise PackingError("CHD import requires ISO or CUE sources.")
+    else:
+        raise PackingError(f"Unsupported import format: {fmt}")
+
+
+def import_source(source: Path, game) -> ImportResult:
+    """Import one downloaded file or directory into the library."""
+    result = ImportResult()
+    platform = game.platform
+    destination_dir = platform_library_path(platform)
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    by_name, by_crc = _dat_lookup(platform)
+    level = platform.compression_level
+
+    workspace = Path(
+        tempfile.mkdtemp(prefix="preservarr-import-", dir=settings.DATA_DIR)
+    )
+    try:
+        for payload in _iter_payloads(source, workspace, platform):
+            if not payload.exists():
+                continue
+            try:
+                entry = _match_entry(payload, by_name, by_crc)
+                _write_payload(
+                    payload, platform, destination_dir, entry, level, result
+                )
+            except (PackingError, DiscImageError, OSError, ValueError) as exc:
+                result.errors.append(f"{payload.name}: {exc}")
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+    if result.written:
+        root = ensure_platform_root(platform)
+        scan_root(root, compute_hashes=True, fetch_covers=False)
+    return result
+
+
+__all__ = ["ImportResult", "import_source"]

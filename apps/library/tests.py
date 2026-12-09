@@ -964,5 +964,6 @@ class FileListViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "<th>Primary</th>")
         self.assertContains(response, "icon-action danger")
-        self.assertContains(response, 'title="Delete"')
+        self.assertContains(response, 'data-tooltip="Delete"')
+        self.assertNotContains(response, 'title="Delete"')
         self.assertNotContains(response, ">Delete</a>")

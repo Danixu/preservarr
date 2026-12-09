@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.i18n import translate_text
+from apps.core.i18n import translate_html, translate_text
 from apps.core.models import AppSetting, UserProfile
 
 
@@ -106,6 +106,13 @@ class LanguageTests(AuthenticatedTestCase):
         self.assertEqual(
             translate_text("Delete queue item", "es"),
             "Eliminar elemento de la cola",
+        )
+        self.assertEqual(
+            translate_html(
+                '<button data-tooltip="Delete" title="Delete"></button>',
+                "es",
+            ),
+            '<button data-tooltip="Eliminar" title="Eliminar"></button>',
         )
         self.assertEqual(translate_text("0", "es"), "0")
 

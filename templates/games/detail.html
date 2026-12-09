@@ -129,7 +129,7 @@
               <td class="actions">
                 <form method="post" action="{% url 'games:file_delete' object.pk file.pk %}" data-confirm="Delete this file from disk?">
                   {% csrf_token %}
-                  <button class="icon-btn icon-action danger" type="submit" data-tooltip="Delete file" title="Delete file" aria-label="Delete file">
+                  <button class="icon-btn icon-action danger" type="submit" data-tooltip="Delete file" aria-label="Delete file">
                     {% include "includes/icon.html" with name="trash" %}
                   </button>
                 </form>

@@ -1157,9 +1157,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
       const retryButton = document.createElement("button");
       retryButton.type = "submit";
       retryButton.className = "icon-btn icon-action";
-      retryButton.setAttribute("data-tooltip", "Retry");
-      retryButton.setAttribute("title", "Retry");
-      retryButton.setAttribute("aria-label", "Retry");
+      retryButton.setAttribute("data-tooltip", window.PreservarrT("Retry"));
+      retryButton.setAttribute("aria-label", window.PreservarrT("Retry"));
       retryButton.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +
@@ -1176,9 +1175,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
     link.setAttribute("data-queue-delete-open", "");
     link.setAttribute("data-delete-url", item.delete_url);
     link.setAttribute("data-item-title", item.title);
-    link.setAttribute("data-tooltip", "Delete");
-    link.setAttribute("title", "Delete");
-    link.setAttribute("aria-label", "Delete");
+    link.setAttribute("data-tooltip", window.PreservarrT("Delete"));
+    link.setAttribute("aria-label", window.PreservarrT("Delete"));
     link.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ' +

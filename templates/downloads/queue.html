@@ -74,12 +74,12 @@
               <form method="post" action="{% url 'downloads:queue_retry' item.pk %}">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button class="icon-btn icon-action" type="submit" data-tooltip="Retry" title="Retry" aria-label="Retry">
+                <button class="icon-btn icon-action" type="submit" data-tooltip="Retry" aria-label="Retry">
                   {% include "includes/icon.html" with name="retry" %}
                 </button>
               </form>
               {% endif %}
-              <button class="icon-btn icon-action danger" type="button" data-queue-delete-open data-delete-url="{% url 'downloads:queue_delete' item.pk %}" data-item-title="{{ item.title }}" data-tooltip="Delete" title="Delete" aria-label="Delete">
+              <button class="icon-btn icon-action danger" type="button" data-queue-delete-open data-delete-url="{% url 'downloads:queue_delete' item.pk %}" data-item-title="{{ item.title }}" data-tooltip="Delete" aria-label="Delete">
                 {% include "includes/icon.html" with name="trash" %}
               </button>
             </div>

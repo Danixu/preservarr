@@ -19,7 +19,7 @@ from django.utils import translation
 LOCALE_DIR = Path(settings.BASE_DIR) / "locale"
 PLACEHOLDER_RE = re.compile(r"(\{\{.*?\}\})", re.DOTALL)
 ATTRIBUTE_RE = re.compile(
-    r'(placeholder|title|aria-label|data-confirm)="([^"]*)"'
+    r'(placeholder|title|aria-label|data-tooltip|data-confirm)="([^"]*)"'
 )
 RAW_TAGS = {"script", "style", "pre", "code"}
 
@@ -40,6 +40,8 @@ JS_KEYS = (
     "No releases",
     "Error",
     "Download",
+    "Delete",
+    "Retry",
     "Send to qBittorrent",
     "Already in queue",
     "Working…",

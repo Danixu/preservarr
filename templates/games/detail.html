@@ -3,36 +3,42 @@
 
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'games:platform' object.platform.pk %}">Back to {{ object.platform.name }}</a>
-  {% if files %}
-  <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Automatic search</span>
-  <span class="btn btn-ghost is-disabled" aria-disabled="true" title="This game already has files in the library">Interactive search</span>
-  {% else %}
-  <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
-    {% csrf_token %}
-    <button class="btn btn-primary" type="submit" title="Search indexers and automatically download the best match">
-      Automatic search
-    </button>
-  </form>
-  <button
-    class="btn btn-ghost"
-    type="button"
-    data-release-open
-    data-start-url="{% url 'games:release_search_start' object.pk %}"
-    data-game-id="{{ object.pk }}"
-    data-game-title="{{ object.title }}"
-  >Interactive search</button>
-  {% endif %}
-  <form method="post" action="{% url 'games:cover' object.pk %}">
-    {% csrf_token %}
-    <button class="btn btn-ghost" type="submit" name="force" value="0">
-      {% include "includes/icon.html" with name="scans" %}Update cover
-    </button>
-    <button class="btn btn-ghost" type="submit" name="force" value="1" title="Ignore the current URL and search again">
-      Force cover
-    </button>
-  </form>
-  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
-  <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
+  <div class="action-group" role="group" aria-label="Search actions">
+    {% if files %}
+    <span class="btn btn-primary is-disabled" aria-disabled="true" title="This game already has files in the library">Automatic search</span>
+    <span class="btn btn-ghost is-disabled" aria-disabled="true" title="This game already has files in the library">Interactive search</span>
+    {% else %}
+    <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
+      {% csrf_token %}
+      <button class="btn btn-primary" type="submit" title="Search indexers and automatically download the best match">
+        Automatic search
+      </button>
+    </form>
+    <button
+      class="btn btn-ghost"
+      type="button"
+      data-release-open
+      data-start-url="{% url 'games:release_search_start' object.pk %}"
+      data-game-id="{{ object.pk }}"
+      data-game-title="{{ object.title }}"
+    >Interactive search</button>
+    {% endif %}
+  </div>
+  <div class="action-group" role="group" aria-label="Cover actions">
+    <form method="post" action="{% url 'games:cover' object.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-ghost" type="submit" name="force" value="0">
+        {% include "includes/icon.html" with name="scans" %}Update cover
+      </button>
+      <button class="btn btn-ghost" type="submit" name="force" value="1" title="Ignore the current URL and search again">
+        Force cover
+      </button>
+    </form>
+  </div>
+  <div class="action-group" role="group" aria-label="Game actions">
+    <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>Edit</a>
+    <a class="btn btn-danger" href="{% url 'games:delete' object.pk %}">Delete</a>
+  </div>
 {% endblock %}
 
 {% block content %}

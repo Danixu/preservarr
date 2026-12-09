@@ -364,6 +364,9 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
         self.assertContains(response, "Super Nintendo")
+        self.assertEqual(response.content.count(b'class="action-group"'), 3)
+        self.assertContains(response, 'aria-label="Search actions"')
+        self.assertContains(response, 'aria-label="Cover actions"')
 
     @patch("apps.games.views.start_indexer_search")
     def test_game_release_search_starts_an_async_job(self, start_search):

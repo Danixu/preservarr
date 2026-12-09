@@ -487,6 +487,26 @@ a.icon-btn {
   margin: 0;
 }
 
+.action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+}
+
+.action-group form {
+  display: flex;
+  margin: 0;
+  gap: 6px;
+}
+
+.action-group:empty {
+  display: none;
+}
+
 /* ---------- Buttons ---------- */
 
 .btn {

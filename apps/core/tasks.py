@@ -298,6 +298,7 @@ class ActiveJobGroup:
     progress_total: int
     percent: int
     detail: str = ""
+    job_ids: tuple[int, ...] = ()
 
 
 def group_active_jobs(jobs) -> list[ActiveJobGroup]:
@@ -347,6 +348,7 @@ def group_active_jobs(jobs) -> list[ActiveJobGroup]:
                 progress_total=total,
                 percent=percent,
                 detail=(running[-1] if running else first).message,
+                job_ids=tuple(job.pk for job in group),
             )
         )
     return summaries
@@ -463,6 +465,12 @@ def _claim_next_job() -> int | None:
         )
         if updated:
             return job.pk
+
+
+def _job_cancelled(job_id: int) -> bool:
+    return BackgroundJob.objects.filter(
+        pk=job_id, status=BackgroundJob.Status.CANCELLED
+    ).exists()
 
 
 def _user_language(user) -> str:
@@ -1053,6 +1061,8 @@ def _run_download_batch(job_id: int) -> None:
         pending_ids: set[int] = set()
         errors: list[str] = []
         for index, entry in enumerate(entries, start=1):
+            if _job_cancelled(job_id):
+                return
             mode = entry.get("mode") or (
                 "torrent" if entry.get("item_id") else "direct"
             )
@@ -1170,6 +1180,8 @@ def _run_download_batch(job_id: int) -> None:
                 )
             )
             while pending_ids and time.monotonic() < deadline:
+                if _job_cancelled(job_id):
+                    return
                 item_map = {
                     item.pk: item
                     for item in DownloadItem.objects.select_related("client")
@@ -1621,6 +1633,8 @@ def _run_indexer_search(job_id: int) -> None:
         )
 
         for entry in indexer_entries:
+            if _job_cancelled(job_id):
+                return
             name = entry.get("name") or "Indexer"
             key = str(entry["id"])
             data = job.data
@@ -1661,6 +1675,9 @@ def _run_indexer_search(job_id: int) -> None:
                     "progress_current",
                 ]
             )
+
+        if _job_cancelled(job_id):
+            return
 
         auto_selected = None
         if data.get("auto"):
@@ -1851,6 +1868,8 @@ def _run_platform_auto_search(job_id: int) -> None:
         )
 
         for game in games:
+            if _job_cancelled(job_id):
+                return
             job.data["current"] = game.title
             job.message = _("Searching %(game)s…") % {"game": game.title}
             job.save(update_fields=["data", "message"])

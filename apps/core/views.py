@@ -1,4 +1,5 @@
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -18,7 +19,13 @@ from django.views.generic import ListView, TemplateView, UpdateView
 from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
 from apps.core.middleware import LANGUAGE_SESSION_KEY
 from apps.core.mixins import PageMixin
-from apps.core.models import ApiKey, AppSetting, Notification, UserProfile
+from apps.core.models import (
+    ApiKey,
+    AppSetting,
+    BackgroundJob,
+    Notification,
+    UserProfile,
+)
 from apps.core.sse import snapshot_stream, sse_response
 from apps.downloadclients.models import DownloadItem
 from apps.games.models import Game
@@ -395,6 +402,61 @@ class NotificationMarkAllReadView(View):
         return redirect(next_url)
 
 
+class JobCancelView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        ids = [
+            int(value)
+            for value in request.POST.getlist("ids")
+            if str(value).isdigit()
+        ]
+        jobs = BackgroundJob.objects.filter(
+            pk__in=ids,
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ],
+        )
+        if not request.user.is_staff:
+            jobs = jobs.filter(user=request.user)
+        count = jobs.count()
+        for job in jobs:
+            data = dict(job.data or {})
+            data["cancelled"] = True
+            job.data = data
+            job.status = BackgroundJob.Status.CANCELLED
+            job.message = _("Cancelled.")
+            job.finished_at = timezone.now()
+            job.save(
+                update_fields=[
+                    "data",
+                    "status",
+                    "message",
+                    "finished_at",
+                ]
+            )
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"ok": True, "cancelled": count})
+        messages.success(
+            request,
+            ngettext(
+                "Cancelled %(count)s task.",
+                "Cancelled %(count)s tasks.",
+                count,
+            )
+            % {"count": count},
+        )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("core:notifications")
+
+
 def notifications_snapshot(request) -> dict:
     from apps.core.tasks import active_job_groups
 
@@ -410,6 +472,8 @@ def notifications_snapshot(request) -> dict:
             "total": job.progress_total,
             "percent": job.percent,
             "detail": job.detail,
+            "cancel_ids": list(job.job_ids),
+            "cancel_url": reverse("core:job_cancel"),
         }
         for job in active_job_groups()
     ]

@@ -107,3 +107,6 @@ msgid "Page %(page)s of %(total)s · %(count)s item"
 msgid_plural "Page %(page)s of %(total)s · %(count)s items"
 msgstr[0] "Página %(page)s de %(total)s · %(count)s elemento"
 msgstr[1] "Página %(page)s de %(total)s · %(count)s elementos"
+msgid "Cancel"
+msgstr "Cancelar"
+

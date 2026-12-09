@@ -1,6 +1,6 @@
 {% load i18n %}
 {% load preservarr %}
-<div class="notifications" data-notifications data-poll-url="{% url 'core:notifications_poll' %}" data-events-url="{% url 'core:notifications_events' %}" data-latest-id="{{ latest_notification_id }}">
+<div class="notifications" data-notifications data-poll-url="{% url 'core:notifications_poll' %}" data-events-url="{% url 'core:notifications_events' %}" data-latest-id="{{ latest_notification_id }}" data-csrf-token="{{ csrf_token }}">
   <button class="icon-btn notification-btn" type="button" data-notifications-toggle aria-label="{% trans "Notifications" %}" aria-expanded="false">
     {% include "includes/icon.html" with name="bell" %}
     <span class="notification-badge{% if not notifications_unread_count %} is-hidden{% endif %}" data-notifications-count>{{ notifications_unread_count }}</span>

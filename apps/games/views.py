@@ -553,6 +553,7 @@ class GameReleaseSearchStartView(View):
                 "download_url": reverse(
                     "games:release_download", args=[game.pk]
                 ),
+                "cancel_url": reverse("core:job_cancel"),
             }
         )
 

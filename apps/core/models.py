@@ -229,6 +229,7 @@ class BackgroundJob(models.Model):
         QUEUED = "queued", _("Queued")
         RUNNING = "running", _("Running")
         SUCCESS = "success", _("Success")
+        CANCELLED = "cancelled", _("Cancelled")
         ERROR = "error", _("Error")
 
     kind = models.CharField(max_length=30, choices=Kind.choices)

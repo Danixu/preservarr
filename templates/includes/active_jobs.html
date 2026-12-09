@@ -13,6 +13,14 @@
       <span data-job-status>{% if job.status == 'queued' %}Queued{% else %}Working…{% endif %}</span>
       <span data-job-count>{% if job.progress_total %}{{ job.progress_current }} / {{ job.progress_total }}{% endif %}</span>
     </div>
+    <form method="post" action="{% url 'core:job_cancel' %}" class="job-cancel-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% for job_id in job.job_ids %}<input type="hidden" name="ids" value="{{ job_id }}">{% endfor %}
+      <button class="icon-btn icon-action" type="submit" data-tooltip="{% trans 'Cancel' %}" aria-label="{% trans 'Cancel' %}">
+        {% include "includes/icon.html" with name="cancel" %}
+      </button>
+    </form>
   </div>
   {% endfor %}
 </div>

@@ -24,6 +24,11 @@ urlpatterns = [
         login_not_required(auth_views.LogoutView.as_view()),
         name="logout",
     ),
+    path(
+        "jobs/cancel/",
+        views.JobCancelView.as_view(),
+        name="job_cancel",
+    ),
     path("settings/", views.SettingsView.as_view(), name="settings"),
     path("profile/", views.ProfileView.as_view(), name="profile"),
     path(

@@ -3382,6 +3382,12 @@ a.list-row:hover {
   font-size: 10.5px;
 }
 
+.job-cancel-form {
+  display: flex;
+  justify-content: flex-end;
+  margin: 2px 0 0;
+}
+
 .notification-page .active-jobs {
   padding: 14px 18px;
 }

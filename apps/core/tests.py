@@ -456,6 +456,29 @@ class TorrentBatchTests(TestCase):
         self.assertEqual(groups[0].percent, 38)
 
 
+class JobCancelTests(TestCase):
+    def test_cancel_marks_running_job_as_cancelled(self):
+        user = get_user_model().objects.create_user(
+            username="cancel-user", password="secret"
+        )
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            user=user,
+            status=BackgroundJob.Status.RUNNING,
+        )
+        browser = self.client
+        browser.force_login(user)
+
+        response = browser.post(
+            reverse("core:job_cancel"), {"ids": [job.pk]}
+        )
+
+        self.assertRedirects(response, reverse("core:notifications"))
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.CANCELLED)
+        self.assertTrue(job.data.get("cancelled"))
+
+
 class NotificationTests(AuthenticatedTestCase):
     def test_unread_notifications_are_rendered_in_topbar(self):
         from apps.core.models import Notification

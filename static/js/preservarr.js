@@ -181,6 +181,7 @@
     const badge = notifications.querySelector("[data-notifications-count]");
     const pollUrl = notifications.getAttribute("data-poll-url");
     const eventsUrl = notifications.getAttribute("data-events-url");
+    const csrfToken = notifications.getAttribute("data-csrf-token") || "";
     let latestId = Number(notifications.getAttribute("data-latest-id") || 0);
 
     function setOpen(open) {
@@ -265,10 +266,44 @@
       meta.appendChild(status);
       meta.appendChild(count);
 
+      const cancelForm = document.createElement("form");
+      cancelForm.method = "post";
+      cancelForm.action = job.cancel_url || "";
+      cancelForm.className = "job-cancel-form";
+      const token = document.createElement("input");
+      token.type = "hidden";
+      token.name = "csrfmiddlewaretoken";
+      token.value = csrfToken;
+      cancelForm.appendChild(token);
+      const next = document.createElement("input");
+      next.type = "hidden";
+      next.name = "next";
+      next.value = window.location.pathname + window.location.search;
+      cancelForm.appendChild(next);
+      (job.cancel_ids || []).forEach(function (id) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "ids";
+        input.value = String(id);
+        cancelForm.appendChild(input);
+      });
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "submit";
+      cancelButton.className = "icon-btn icon-action";
+      cancelButton.setAttribute("data-tooltip", window.PreservarrT("Cancel"));
+      cancelButton.setAttribute("aria-label", window.PreservarrT("Cancel"));
+      cancelButton.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true"><circle cx="12" cy="12" r="9"/>' +
+        '<path d="m9 9 6 6M15 9l-6 6"/></svg>';
+      cancelForm.appendChild(cancelButton);
+
       row.appendChild(head);
       row.appendChild(bar);
       row.appendChild(detail);
       row.appendChild(meta);
+      row.appendChild(cancelForm);
       return row;
     }
 
@@ -729,6 +764,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
     config.eventsUrl || root.getAttribute("data-events-url");
   const downloadUrl =
     config.downloadUrl || root.getAttribute("data-download-url");
+  const cancelUrl =
+    config.cancelUrl || root.getAttribute("data-cancel-url");
+  const jobId = config.jobId || root.getAttribute("data-job-id") || "";
   const gameId =
     config.gameId || root.getAttribute("data-game-id") || "";
   const csrfInput = root.querySelector('input[name="csrfmiddlewaretoken"]');
@@ -1032,6 +1070,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   let activeSource = null;
   let stopped = false;
+  let finished = false;
 
   if (eventsUrl && window.EventSource && window.PreservarrEvents) {
     activeSource = window.PreservarrEvents.create(eventsUrl);
@@ -1039,7 +1078,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
       try {
         const data = JSON.parse(event.data);
         render(data);
-        if (data.status === "success" || data.status === "error") {
+        if (
+          data.status === "success" ||
+          data.status === "error" ||
+          data.status === "cancelled"
+        ) {
+          finished = true;
           window.PreservarrEvents.close(activeSource);
           activeSource = null;
         }
@@ -1057,6 +1101,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
         if (!response.ok) throw new Error("Request failed");
         const data = await response.json();
         render(data);
+        if (
+          data.status === "success" ||
+          data.status === "error" ||
+          data.status === "cancelled"
+        ) {
+          finished = true;
+        }
         if (data.status === "queued" || data.status === "running") {
           window.setTimeout(poll, 1000);
         }
@@ -1079,6 +1130,18 @@ window.PreservarrReleaseSearchView = function (root, config) {
       if (activeSource) {
         window.PreservarrEvents.close(activeSource);
         activeSource = null;
+      }
+      if (!finished && cancelUrl && jobId) {
+        fetch(cancelUrl, {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": csrfToken,
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: new URLSearchParams({ ids: String(jobId) }),
+        }).catch(function () {
+          /* The task will expire on its own if cancellation is lost. */
+        });
       }
     },
   };
@@ -1539,6 +1602,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
         statusUrl: data.status_url,
         eventsUrl: data.events_url,
         downloadUrl: data.download_url,
+        cancelUrl: data.cancel_url,
+        jobId: data.job_id,
         gameId: button.getAttribute("data-game-id") || "",
       });
     } catch (error) {

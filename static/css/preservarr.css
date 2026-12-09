@@ -2380,7 +2380,7 @@ a.list-row:hover {
 }
 
 .file-table th:nth-child(1) { width: 30%; }
-.file-table th:nth-child(2) { width: 28%; }
+.file-table th:nth-child(2) { width: 27%; }
 .file-table th:nth-child(3) { width: 10%; }
 .file-table th:nth-child(4) { width: 11%; }
 .file-table th:nth-child(5) { width: 15%; }
@@ -2393,10 +2393,15 @@ a.list-row:hover {
 
 .file-table .actions-col,
 .file-table td.actions {
-  width: 6%;
-  padding-left: 2px;
-  padding-right: 6px;
+  width: 7%;
+  padding-left: 4px;
+  padding-right: 16px;
   text-align: right;
+}
+
+.file-table td.actions {
+  padding-top: 12px;
+  vertical-align: top;
 }
 
 .file-table td.actions form {

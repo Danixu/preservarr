@@ -87,7 +87,7 @@
   <span class="alphabet-title">Jump to</span>
   {% for item in alphabet %}
     {% if item.page %}
-      <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ alphabet_link_prefix }}page={{ item.page }}&amp;letter={{ item.label|urlencode }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.label }}</a>
+      <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ page_link_prefix }}page={{ item.page }}" title="Games starting with {{ item.label }}">{{ item.label }}</a>
     {% else %}
       <span class="alphabet-letter disabled">{{ item.label }}</span>
     {% endif %}

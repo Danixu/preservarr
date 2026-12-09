@@ -160,19 +160,20 @@ class GameViewTests(TestCase):
         self.assertEqual(alphabet["A"]["page"], 1)
         self.assertEqual(alphabet["S"]["page"], 2)
         self.assertIsNone(alphabet["Z"]["page"])
-        self.assertFalse(any(entry["active"] for entry in alphabet.values()))
+        self.assertTrue(alphabet["A"]["active"])
+        self.assertFalse(alphabet["S"]["active"])
 
-        selected = self.client.get(
+        second_page = self.client.get(
             reverse("games:platform", args=[self.platform.pk]),
-            {"view": "table", "page": 2, "letter": "S"},
+            {"view": "table", "page": 2},
         )
-        selected_alphabet = {
+        second_alphabet = {
             entry["label"]: entry
-            for entry in selected.context["alphabet"]
+            for entry in second_page.context["alphabet"]
         }
-        self.assertTrue(selected_alphabet["S"]["active"])
-        self.assertFalse(selected_alphabet["A"]["active"])
-        self.assertContains(selected, 'aria-current="true"')
+        self.assertTrue(second_alphabet["A"]["active"])
+        self.assertTrue(second_alphabet["S"]["active"])
+        self.assertFalse(second_alphabet["B"]["active"])
 
     def test_page_jump_preserves_active_filters(self):
         response = self.client.get(

@@ -8,7 +8,7 @@
 
   window.PreservarrFormat = function (message, values) {
     if (typeof window.interpolate === "function") {
-      return window.interpolate(message, values);
+      return window.interpolate(message, values, true);
     }
     return message;
   };

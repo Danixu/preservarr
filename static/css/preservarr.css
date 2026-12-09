@@ -1106,6 +1106,16 @@ tr:hover .row-actions {
   flex: 1;
 }
 
+.release-link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.release-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .search-progress {
   margin-top: 16px;
 }

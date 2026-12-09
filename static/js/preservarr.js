@@ -684,8 +684,19 @@
     const tr = document.createElement("tr");
 
     const releaseCell = document.createElement("td");
-    const title = document.createElement("div");
+    const title = document.createElement(
+      release.info_url ? "a" : "div"
+    );
     title.className = "cell-main";
+    if (release.info_url) {
+      title.classList.add("release-link");
+      title.href = release.info_url;
+      title.target = "_blank";
+      title.rel = "noopener";
+      title.title = window.PreservarrT(
+        "Open the release description"
+      );
+    }
     title.textContent = release.title;
     const filename = document.createElement("div");
     filename.className = "cell-sub";

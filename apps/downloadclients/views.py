@@ -23,7 +23,7 @@ from apps.downloadclients.qbittorrent import (
     QBittorrentError,
     test_connection,
 )
-from apps.downloadclients.sync import sync_all
+from apps.downloadclients.sync import reconcile_game_statuses, sync_all
 
 
 class DownloadClientListView(SearchListView):
@@ -219,6 +219,7 @@ class DownloadItemDeleteView(PreservarrDeleteView):
 
     def form_valid(self, form):
         item = self.object
+        game_id = item.game_id
         torrent_hash = (item.external_id or "").lower()
         if item.client_id and re.fullmatch(r"[a-f0-9]{40}", torrent_hash):
             try:
@@ -231,4 +232,7 @@ class DownloadItemDeleteView(PreservarrDeleteView):
                     "Removed from the queue, but qBittorrent could not "
                     f"delete the torrent: {exc}",
                 )
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if game_id:
+            reconcile_game_statuses([game_id])
+        return response

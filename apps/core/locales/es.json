@@ -246,6 +246,7 @@
   "OK": "OK",
   "Open": "Abrir",
   "Open settings": "Abrir ajustes",
+  "Open the release description": "Abrir la descripción del lanzamiento",
   "Optional User used to audit API requests.": "Usuario opcional utilizado para auditar las solicitudes de la API.",
   "Optional platform hint for files found in this folder.": "Sugerencia opcional de la plataforma para los archivos encontrados en esta carpeta.",
   "Ordered regions used to keep one release per game. The first region wins.": "Regiones ordenadas utilizadas para mantener un lanzamiento por juego. Gana la primera región.",

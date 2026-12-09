@@ -32,6 +32,7 @@ class Release:
     filename: str
     size: int | None = None
     protocol: str = Indexer.Protocol.DIRECT
+    info_url: str = ""
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -251,6 +252,10 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
                             url=url,
                             filename=Path(name).name,
                             size=_int(item.get("size")),
+                            info_url=(
+                                f"{base}/details/"
+                                f"{quote(identifier, safe='')}"
+                            ),
                         ),
                     )
                 )
@@ -322,6 +327,11 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
                 url=magnet,
                 filename=filename,
                 protocol=Indexer.Protocol.TORRENT,
+                info_url=(
+                    f"{base}/rom?id={item.get('id')}"
+                    if item.get("id") is not None
+                    else ""
+                ),
             )
         )
         if len(releases) >= 20:
@@ -366,6 +376,14 @@ def search_prowlarr(indexer: Indexer, game) -> list[Release]:
                 filename=title,
                 size=_int(result.get("size")),
                 protocol=Indexer.Protocol.TORRENT,
+                info_url=(
+                    result.get("infoUrl")
+                    or (
+                        result.get("guid")
+                        if str(result.get("guid") or "").startswith("http")
+                        else ""
+                    )
+                ),
             )
         )
     return releases[:25]

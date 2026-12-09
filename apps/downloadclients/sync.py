@@ -177,6 +177,53 @@ def sync_client(client: DownloadClient) -> dict:
     }
 
 
+def reconcile_game_statuses(game_ids=None) -> int:
+    """Reset Downloading games that no longer have real active downloads."""
+    from apps.core.models import BackgroundJob
+    from apps.games.models import Game
+
+    games = Game.objects.filter(status=Game.Status.DOWNLOADING)
+    if game_ids is not None:
+        games = games.filter(pk__in=list(game_ids))
+    candidates = list(games)
+    if not candidates:
+        return 0
+
+    active_items = set(
+        DownloadItem.objects.filter(
+            status__in=[
+                DownloadItem.Status.QUEUED,
+                DownloadItem.Status.DOWNLOADING,
+            ]
+        ).values_list("game_id", flat=True)
+    )
+    active_jobs = set()
+    for data in BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.DOWNLOAD,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+    ).values_list("data", flat=True):
+        game_id = (data or {}).get("game_id")
+        if game_id:
+            active_jobs.add(game_id)
+
+    changed = 0
+    for game in candidates:
+        if game.files.exists():
+            Game.objects.filter(pk=game.pk).update(
+                status=Game.Status.OWNED
+            )
+            changed += 1
+        elif game.pk not in active_items and game.pk not in active_jobs:
+            Game.objects.filter(pk=game.pk).update(
+                status=Game.Status.MISSING
+            )
+            changed += 1
+    return changed
+
+
 def sync_all() -> dict:
     """Poll every enabled qBittorrent client."""
     totals = {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
@@ -192,6 +239,7 @@ def sync_all() -> dict:
             continue
         for key in totals:
             totals[key] += result.get(key, 0)
+    reconcile_game_statuses()
     totals["errors"] = errors
     return totals
 

@@ -81,6 +81,9 @@ class IndexerSearchTests(TestCase):
         self.assertIn(
             "https://archive.org/download/smw-item/", releases[0].url
         )
+        self.assertEqual(
+            releases[0].info_url, "https://archive.org/details/smw-item"
+        )
 
     def test_archive_org_accepts_archive_names_with_rom_extension(self):
         archive = Indexer.objects.create(
@@ -172,6 +175,9 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(releases[0].protocol, Indexer.Protocol.TORRENT)
         self.assertEqual(releases[0].filename, "Super Mario World (USA).zip")
         self.assertTrue(releases[0].url.startswith("magnet:"))
+        self.assertEqual(
+            releases[0].info_url, "https://minerva-archive.org/rom?id=1"
+        )
 
     def test_minerva_retries_after_a_404(self):
         minerva = Indexer.objects.create(

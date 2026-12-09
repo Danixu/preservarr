@@ -265,6 +265,30 @@ class DownloadSyncTests(TestCase):
             str(self.downloads / "Super Mario World (USA).zip"),
         )
 
+    def test_reconcile_clears_stuck_downloading_game(self):
+        from apps.downloadclients.sync import reconcile_game_statuses
+
+        self.item.delete()
+        self.game.status = Game.Status.DOWNLOADING
+        self.game.save(update_fields=["status"])
+
+        changed = reconcile_game_statuses([self.game.pk])
+
+        self.game.refresh_from_db()
+        self.assertEqual(changed, 1)
+        self.assertEqual(self.game.status, Game.Status.MISSING)
+
+    def test_reconcile_keeps_game_with_active_download(self):
+        from apps.downloadclients.sync import reconcile_game_statuses
+
+        self.game.status = Game.Status.DOWNLOADING
+        self.game.save(update_fields=["status"])
+
+        reconcile_game_statuses([self.game.pk])
+
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.DOWNLOADING)
+
     def test_queue_snapshot_reflects_state_changes(self):
         request = RequestFactory().get("/downloads/queue/events/")
 

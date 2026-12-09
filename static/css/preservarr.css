@@ -3394,7 +3394,23 @@ a.list-row:hover {
 
 .notification-panel .active-jobs {
   max-height: 250px;
+  overflow-x: hidden;
   overflow-y: auto;
+}
+
+.active-jobs .job-progress {
+  min-width: 0;
+}
+
+.job-progress-head span,
+.job-progress-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-progress-meta {
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 /* ---------- Game monitoring ---------- */

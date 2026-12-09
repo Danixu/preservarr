@@ -2373,16 +2373,36 @@ a.list-row:hover {
   table-layout: fixed;
 }
 
-.file-table th:nth-child(1) { width: 32%; }
-.file-table th:nth-child(2) { width: 30%; }
-.file-table th:nth-child(3) { width: 12%; }
-.file-table th:nth-child(4) { width: 12%; }
-.file-table th:nth-child(5) { width: 14%; }
+.file-table th:nth-child(1) { width: 30%; }
+.file-table th:nth-child(2) { width: 27%; }
+.file-table th:nth-child(3) { width: 11%; }
+.file-table th:nth-child(4) { width: 11%; }
+.file-table th:nth-child(5) { width: 15%; }
 
 .file-table th,
 .file-table td {
   padding-left: 14px;
   padding-right: 14px;
+}
+
+.file-table .actions-col,
+.file-table td.actions {
+  width: 52px;
+  padding-left: 6px;
+  padding-right: 10px;
+}
+
+.table-action-head {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--muted-2);
+}
+
+.table-action-head svg {
+  width: 15px;
+  height: 15px;
 }
 
 .file-table td:first-child {

@@ -110,7 +110,7 @@
       {% if files %}
       <div class="table-wrap">
         <table class="data-table file-table">
-          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>Validation</th><th>ROM CRC32</th><th class="actions-col"><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>File</th><th>Root</th><th>Size</th><th>Validation</th><th>ROM CRC32</th><th class="actions-col"><span class="table-action-head" title="Delete file" aria-hidden="true">{% include "includes/icon.html" with name="trash" %}</span><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {% for file in files %}
             <tr>

@@ -789,6 +789,7 @@ class GameViewTests(TestCase):
         self.assertContains(response, "already has files in the library")
         self.assertNotContains(response, "<th>Primary</th>")
         self.assertContains(response, "Delete file")
+        self.assertContains(response, "table-action-head")
         self.assertNotContains(
             response, reverse("games:releases", args=[self.game.pk])
         )

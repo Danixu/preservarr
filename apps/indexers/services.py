@@ -396,6 +396,11 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
                 title=filename,
                 url=magnet,
                 filename=filename,
+                size=_int(
+                    item.get("size")
+                    or item.get("size_bytes")
+                    or item.get("file_size")
+                ),
                 protocol=Indexer.Protocol.TORRENT,
                 info_url=(
                     f"{base}/rom?id={item.get('id')}"

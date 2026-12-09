@@ -285,6 +285,7 @@ class IndexerSearchTests(TestCase):
                     "System/Super Mario World (USA).zip"
                 ),
                 "magnet": "magnet:?xt=urn:btih:abc123",
+                "size": 524288,
             },
             {
                 "id": 2,
@@ -300,6 +301,7 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(len(releases), 1)
         self.assertEqual(releases[0].protocol, Indexer.Protocol.TORRENT)
         self.assertEqual(releases[0].filename, "Super Mario World (USA).zip")
+        self.assertEqual(releases[0].size, 524288)
         self.assertTrue(releases[0].url.startswith("magnet:"))
         self.assertEqual(
             releases[0].info_url, "https://minerva-archive.org/rom?id=1"

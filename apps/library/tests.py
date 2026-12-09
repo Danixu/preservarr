@@ -902,6 +902,41 @@ class ImportFormatTests(TestCase):
         self.assertEqual(_cso_index_shift(1 << 40, 512 * 1024 * 1024), 10)
 
 
+class ScanHistoryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="scans-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.create(name="Scans SNES")
+        self.root = RootFolder.objects.create(
+            path="/tmp/scans-history-tests", platform=self.platform
+        )
+
+    def _scan(self, message, days_ago):
+        from datetime import timedelta
+
+        scan = LibraryScan.objects.create(
+            root=self.root,
+            status=LibraryScan.Status.COMPLETED,
+            message=message,
+        )
+        LibraryScan.objects.filter(pk=scan.pk).update(
+            started_at=timezone.now() - timedelta(days=days_ago)
+        )
+        return scan
+
+    @override_settings(PRESERVARR_SCAN_HISTORY_DAYS=30)
+    def test_scan_list_only_shows_recent_history(self):
+        self._scan("Recent scan", 5)
+        self._scan("Old scan", 60)
+
+        response = self.client.get(reverse("library:scans"))
+
+        self.assertContains(response, "Recent scan")
+        self.assertNotContains(response, "Old scan")
+
+
 class FileListViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

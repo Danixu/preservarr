@@ -1521,3 +1521,6 @@ msgstr "{{ root.free_space|human_bytes }} gratis"
 
 msgid "{{ unread_count }} unread"
 msgstr "{{ unread_count }} sin leer"
+msgid "Recent library scans"
+msgstr "Escaneos recientes de la biblioteca"
+

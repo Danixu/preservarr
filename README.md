@@ -181,6 +181,7 @@ La configuración se lee de variables de entorno (ver `.env.example`):
 | `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
 | `PRESERVARR_LIBRARY_SCAN` | `true` | Escaneo diario de la biblioteca en Docker |
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Horas entre escaneos automáticos de una carpeta |
+| `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Días de historial de escaneos visibles en la interfaz |
 | `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
 | `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout en segundos para descargar un DAT |

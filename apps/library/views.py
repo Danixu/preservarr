@@ -1,4 +1,8 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.urls import reverse_lazy
+from django.utils import timezone
 
 from apps.core.mixins import PreservarrDeleteView, SearchListView
 from apps.library.models import GameFile, LibraryScan
@@ -36,9 +40,10 @@ class LibraryScanListView(SearchListView):
     model = LibraryScan
     nav = "scans"
     page_title = "Scans"
-    page_subtitle = "History of library scans"
+    page_subtitle = "Recent library scans"
     search_fields = ["root__path", "message"]
     select_related = ["root"]
+    paginate_by = 50
     empty_message = "No library scans have run yet."
     columns = [
         {"label": "Root", "field": "root.path"},
@@ -49,3 +54,14 @@ class LibraryScanListView(SearchListView):
         {"label": "New", "field": "files_imported", "kind": "number"},
         {"label": "Message", "field": "message"},
     ]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        days = int(
+            getattr(settings, "PRESERVARR_SCAN_HISTORY_DAYS", 30)
+        )
+        if days > 0:
+            queryset = queryset.filter(
+                started_at__gte=timezone.now() - timedelta(days=days)
+            )
+        return queryset

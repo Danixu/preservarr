@@ -1030,6 +1030,19 @@ class FolderImportTests(TestCase):
             self.assertTrue(game.files.exists(), game.title)
             self.assertEqual(game.files.first().validation, "valid")
 
+    def test_missing_dat_game_is_created_and_imported(self):
+        from apps.library.folder_import import import_folder
+
+        title = self.games[0].title
+        platform = self.games[0].platform
+        self.games[0].delete()
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        game = Game.objects.get(platform=platform, title=title)
+        self.assertTrue(game.files.exists())
+
 
 class FileListViewTests(TestCase):
     def setUp(self):

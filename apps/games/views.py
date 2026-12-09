@@ -34,6 +34,10 @@ from apps.core.tasks import (
     start_platform_auto_search,
 )
 from apps.downloadclients.models import DownloadItem
+from apps.games.counts import (
+    platform_game_counts,
+    platforms_game_counts,
+)
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
@@ -62,27 +66,8 @@ class GamePlatformIndexView(PageMixin, ListView):
     page_subtitle = "Choose a platform to browse its catalogue"
 
     def get_queryset(self):
-        queryset = (
-            Platform.objects.filter(managed=True)
-            .annotate(
-                game_count=Count("games", distinct=True),
-                owned_count=Count(
-                    "games",
-                    filter=Q(games__status=Game.Status.OWNED),
-                    distinct=True,
-                ),
-                missing_count=Count(
-                    "games",
-                    filter=Q(games__status__in=MISSING_STATUSES),
-                    distinct=True,
-                ),
-                downloading_count=Count(
-                    "games",
-                    filter=Q(games__status=Game.Status.DOWNLOADING),
-                    distinct=True,
-                ),
-            )
-            .order_by("sort_order", "name")
+        queryset = Platform.objects.filter(managed=True).order_by(
+            "sort_order", "name"
         )
         query = self.request.GET.get("q", "").strip()
         if query:
@@ -93,6 +78,16 @@ class GamePlatformIndexView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        platforms = list(context["object_list"])
+        counts = platforms_game_counts(
+            [platform.pk for platform in platforms]
+        )
+        for platform in platforms:
+            values = counts.get(platform.pk, {})
+            platform.game_count = values.get("total", 0)
+            platform.owned_count = values.get("owned", 0)
+            platform.missing_count = values.get("missing", 0)
+            platform.downloading_count = values.get("downloading", 0)
         context.update(
             {
                 "search_query": self.request.GET.get("q", ""),
@@ -254,23 +249,7 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        counts = self.base_queryset().aggregate(
-            total=Count("id"),
-            owned=Count("id", filter=Q(status=Game.Status.OWNED)),
-            missing=Count("id", filter=Q(status__in=MISSING_STATUSES)),
-            downloading=Count("id", filter=Q(status=Game.Status.DOWNLOADING)),
-            unverified=Count(
-                "id",
-                filter=Q(
-                    files__validation__in=[
-                        GameFile.Validation.INVALID,
-                        GameFile.Validation.UNVERIFIED,
-                        GameFile.Validation.UNSUPPORTED,
-                    ]
-                ),
-                distinct=True,
-            ),
-        )
+        counts = platform_game_counts(self.platform)
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
@@ -622,27 +601,7 @@ def platform_games_events(request, pk):
             )
             .order_by("pk")
         )
-        counts = Game.objects.filter(platform=platform).aggregate(
-            total=Count("id"),
-            owned=Count("id", filter=Q(status=Game.Status.OWNED)),
-            missing=Count(
-                "id", filter=Q(status__in=MISSING_STATUSES)
-            ),
-            downloading=Count(
-                "id", filter=Q(status=Game.Status.DOWNLOADING)
-            ),
-            unverified=Count(
-                "id",
-                filter=Q(
-                    files__validation__in=[
-                        GameFile.Validation.INVALID,
-                        GameFile.Validation.UNVERIFIED,
-                        GameFile.Validation.UNSUPPORTED,
-                    ]
-                ),
-                distinct=True,
-            ),
-        )
+        counts = platform_game_counts(platform)
         return {
             "games": [
                 {
@@ -671,36 +630,27 @@ def platform_index_events(request):
 
     def snapshot():
         close_old_connections()
-        platforms = (
-            Platform.objects.filter(pk__in=ids, managed=True)
-            .annotate(
-                game_count=Count("games", distinct=True),
-                owned_count=Count(
-                    "games",
-                    filter=Q(games__status=Game.Status.OWNED),
-                    distinct=True,
-                ),
-                missing_count=Count(
-                    "games",
-                    filter=Q(games__status__in=MISSING_STATUSES),
-                    distinct=True,
-                ),
-                downloading_count=Count(
-                    "games",
-                    filter=Q(games__status=Game.Status.DOWNLOADING),
-                    distinct=True,
-                ),
-            )
-            .order_by("pk")
-        )
+        platforms = Platform.objects.filter(
+            pk__in=ids, managed=True
+        ).order_by("pk")
+        platforms = list(platforms)
+        counts = platforms_game_counts([platform.pk for platform in platforms])
         return {
             "platforms": [
                 {
                     "id": platform.pk,
-                    "game_count": platform.game_count,
-                    "owned_count": platform.owned_count,
-                    "missing_count": platform.missing_count,
-                    "downloading_count": platform.downloading_count,
+                    "game_count": counts.get(platform.pk, {}).get(
+                        "total", 0
+                    ),
+                    "owned_count": counts.get(platform.pk, {}).get(
+                        "owned", 0
+                    ),
+                    "missing_count": counts.get(platform.pk, {}).get(
+                        "missing", 0
+                    ),
+                    "downloading_count": counts.get(platform.pk, {}).get(
+                        "downloading", 0
+                    ),
                 }
                 for platform in platforms
             ]

@@ -48,6 +48,40 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
 
+    def test_platform_counts_match_paginator_with_multiple_files(self):
+        other = Game.objects.create(
+            title="Second Game",
+            platform=self.platform,
+            status=Game.Status.OWNED,
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/platform-count-tests", platform=self.platform
+        )
+        for index in range(4):
+            GameFile.objects.create(
+                root=root,
+                game=self.game,
+                relative_path=f"Super Mario World {index}.sfc",
+                file_name=f"Super Mario World {index}.sfc",
+            )
+
+        detail = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        counts = detail.context["counts"]
+        self.assertEqual(counts["total"], 2)
+        self.assertEqual(counts["owned"], 2)
+        self.assertEqual(detail.context["paginator"].count, counts["total"])
+
+        index = self.client.get(reverse("games:list"))
+        card = next(
+            platform
+            for platform in index.context["object_list"]
+            if platform.pk == self.platform.pk
+        )
+        self.assertEqual(card.game_count, counts["total"])
+        self.assertEqual(card.owned_count, counts["owned"])
+
     def test_platform_catalogue_filters_by_status(self):
         Game.objects.create(
             title="F-Zero", platform=self.platform, status=Game.Status.MISSING

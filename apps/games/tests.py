@@ -449,7 +449,7 @@ class GameViewTests(TestCase):
         self.assertIn(b"event: snapshot", payload)
         self.assertIn(b"MiNERVA", payload)
 
-    @patch("apps.games.views.start_game_download")
+    @patch("apps.core.tasks.start_game_download")
     def test_release_download_queues_a_job(self, start_download):
         indexer = Indexer.objects.create(
             name="Internet Archive",
@@ -474,7 +474,7 @@ class GameViewTests(TestCase):
         self.assertEqual(release.size, 524288)
         self.assertEqual(user, self.user)
 
-    @patch("apps.games.views.start_game_download")
+    @patch("apps.core.tasks.start_game_download")
     def test_release_download_ajax_returns_json(self, start_download):
         indexer = Indexer.objects.create(
             name="Internet Archive",
@@ -500,7 +500,7 @@ class GameViewTests(TestCase):
         self.assertTrue(response.json()["ok"])
         self.assertIn("Download queued", response.json()["message"])
 
-    @patch("apps.games.views.start_torrent_download")
+    @patch("apps.core.tasks.start_torrent_download")
     def test_torrent_release_is_queued_for_selective_download(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent",
@@ -534,7 +534,7 @@ class GameViewTests(TestCase):
         self.assertEqual(selected_client, client)
         self.assertEqual(user, self.user)
 
-    @patch("apps.games.views.start_torrent_download")
+    @patch("apps.core.tasks.start_torrent_download")
     def test_duplicate_torrent_download_is_blocked(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080
@@ -565,7 +565,7 @@ class GameViewTests(TestCase):
         self.assertRedirects(response, self.game.get_absolute_url())
         start.assert_not_called()
 
-    @patch("apps.games.views.start_torrent_download")
+    @patch("apps.core.tasks.start_torrent_download")
     def test_different_torrent_release_is_allowed(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080
@@ -596,7 +596,7 @@ class GameViewTests(TestCase):
         self.assertRedirects(response, self.game.get_absolute_url())
         start.assert_called_once()
 
-    @patch("apps.games.views.start_torrent_download")
+    @patch("apps.core.tasks.start_torrent_download")
     def test_same_torrent_can_be_reused_for_another_file(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080
@@ -668,7 +668,7 @@ class GameViewTests(TestCase):
             reverse("games:release_search_start", args=[self.game.pk]),
         )
 
-    @patch("apps.games.views.start_torrent_download")
+    @patch("apps.core.tasks.start_torrent_download")
     def test_same_torrent_from_another_game_is_reused(self, start):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080

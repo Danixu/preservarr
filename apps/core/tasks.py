@@ -1059,9 +1059,17 @@ def _run_indexer_search(job_id: int) -> None:
                 except Exception as exc:  # noqa: BLE001 - report and continue
                     errors.append(f"Auto grab: {exc}")
                     status = "error"
-                if status == "grabbed":
+                if status in {
+                    "torrent_reuse",
+                    "torrent_new",
+                    "direct",
+                }:
                     auto_selected = best.title
-                else:
+                elif status not in {
+                    "queued",
+                    "already",
+                    "direct_running",
+                }:
                     errors.append(
                         f"Auto grab: could not queue {best.title} ({status})."
                     )
@@ -1245,9 +1253,17 @@ def _run_platform_auto_search(job_id: int) -> None:
                     except Exception:  # noqa: BLE001 - count and continue
                         counts["error"] += 1
                     else:
-                        if status == "grabbed":
+                        if status in {
+                            "torrent_reuse",
+                            "torrent_new",
+                            "direct",
+                        }:
                             counts["grabbed"] += 1
-                        elif status == "queued":
+                        elif status in {
+                            "queued",
+                            "already",
+                            "direct_running",
+                        }:
                             counts["queued"] += 1
                         else:
                             counts["error"] += 1

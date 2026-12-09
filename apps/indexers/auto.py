@@ -103,7 +103,13 @@ def choose_best_release(game, releases: list[Release]) -> Release | None:
 
 
 def grab_release(game, release: Release, user):
-    """Queue a release using the proper download path."""
+    """Single entry point for every manual or automatic download.
+
+    Returns ``(job, status)`` where status is one of: ``already``, ``queued``,
+    ``no_client``, ``torrent_reuse``, ``torrent_new``, ``direct`` or
+    ``direct_running``.
+    """
+    from apps.core.models import BackgroundJob
     from apps.core.tasks import start_game_download, start_torrent_download
     from apps.downloadclients.models import DownloadClient, DownloadItem
 
@@ -143,10 +149,21 @@ def grab_release(game, release: Release, user):
         job, _item = start_torrent_download(
             game, release, client, user, reuse=reuse
         )
-        return job, "grabbed"
+        return job, "torrent_reuse" if reuse else "torrent_new"
 
+    active = BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.DOWNLOAD,
+        platform=game.platform,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        data__game_id=game.pk,
+    ).first()
+    if active is not None:
+        return active, "direct_running"
     job, _started = start_game_download(game, release, user)
-    return job, "grabbed"
+    return job, "direct"
 
 
 __all__ = [

@@ -1,4 +1,3 @@
-import re
 import string
 from urllib.parse import unquote, urlsplit
 
@@ -26,18 +25,17 @@ from apps.core.tasks import (
     active_cover_job,
     active_job,
     start_cover_update,
-    start_game_download,
     start_indexer_search,
     start_library_scan,
     start_metadata_update,
     start_platform_auto_search,
-    start_torrent_download,
 )
-from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.models import DownloadItem
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
+from apps.indexers.auto import grab_release
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
 from apps.library.renaming import apply_rename_plan, build_rename_plan
@@ -369,15 +367,6 @@ class GameReleaseSearchView(PageMixin, View):
         )
 
 
-def _torrent_hash(url: str) -> str:
-    match = re.search(r"btih:([a-zA-Z0-9]+)", url or "")
-    return match.group(1).lower() if match else ""
-
-
-def _target_name(value: str) -> str:
-    return str(value or "").replace("\\", "/").rsplit("/", 1)[-1].casefold()
-
-
 def _redirect_back(request, fallback: str):
     target = request.POST.get("next")
     if target and url_has_allowed_host_and_scheme(
@@ -601,76 +590,51 @@ class GameReleaseDownloadView(View):
             protocol=indexer.protocol,
         )
 
-        reuse = False
-        if is_torrent:
-            torrent_hash = _torrent_hash(url)
-            same_torrent = (
-                DownloadItem.objects.filter(
-                    external_id__iexact=torrent_hash,
-                ).exclude(status=DownloadItem.Status.FAILED)
-                if torrent_hash
-                else DownloadItem.objects.none()
+        try:
+            _job, status = grab_release(
+                game, release, request.user
             )
-            target = _target_name(release.filename)
-            for existing in same_torrent.filter(game=game):
-                existing_target = _target_name(
-                    existing.target_file or existing.title
-                )
-                if existing_target == target:
-                    return _release_response(
-                        request,
-                        game,
-                        f"This file is already in the queue "
-                        f"({existing.get_status_display()}).",
-                    )
-            reuse = same_torrent.exists()
-
-        if is_torrent:
-            client = (
-                DownloadClient.objects.filter(
-                    enabled=True,
-                    implementation=DownloadClient.Implementation.QBITTORRENT,
-                )
-                .order_by("priority", "name")
-                .first()
-            )
-            if client is None:
-                return _release_response(
-                    request,
-                    game,
-                    "Configure an enabled qBittorrent client before sending "
-                    "torrents.",
-                    ok=False,
-                    status=400,
-                )
-            start_torrent_download(
-                game, release, client, request.user, reuse=reuse
-            )
+        except Exception as exc:  # noqa: BLE001 - report to the UI
             return _release_response(
                 request,
                 game,
-                (
-                    f"File added to the existing torrent for {game.title}."
-                    if reuse
-                    else (
-                        f"Torrent queued for {game.title}; qBittorrent will "
-                        "download only the selected file."
-                    )
-                ),
+                f"Could not queue the download: {exc}",
+                ok=False,
+                status=500,
             )
 
-        job, started = start_game_download(game, release, request.user)
-        if started:
-            return _release_response(
-                request,
-                game,
+        messages_by_status = {
+            "already": f"{game.title} already has files in the library.",
+            "queued": "This file is already in the download queue.",
+            "no_client": (
+                "Configure an enabled qBittorrent client before sending "
+                "torrents."
+            ),
+            "torrent_reuse": (
+                f"File added to the existing torrent for {game.title}."
+            ),
+            "torrent_new": (
+                f"Torrent queued for {game.title}; qBittorrent will download "
+                "only the selected file."
+            ),
+            "direct": (
                 f"Download queued for {game.title}. You will be notified "
-                "when it finishes.",
-            )
+                "when it finishes."
+            ),
+            "direct_running": (
+                f"A download for {game.title} is already running."
+            ),
+        }
+        message = messages_by_status.get(
+            status, f"Download status: {status}."
+        )
+        ok = status not in {"no_client"}
         return _release_response(
             request,
             game,
-            f"A download for {game.title} is already running.",
+            message,
+            ok=ok,
+            status=200 if ok else 400,
         )
 
 

@@ -104,7 +104,7 @@
 </nav>
 {% endif %}
 {% if view_mode == 'table' %}
-<div class="table-wrap panel" data-games-live data-events-url="{% url 'games:platform_events' platform.pk %}">
+<div class="table-wrap panel" data-games-live data-active-filter="{{ active_filter }}" data-events-url="{% url 'games:platform_events' platform.pk %}">
   <table class="data-table">
     <thead>
       <tr>

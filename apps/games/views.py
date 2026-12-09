@@ -575,7 +575,35 @@ def platform_games_events(request, pk):
         close_old_connections()
         games = (
             Game.objects.filter(platform=platform, pk__in=ids)
-            .annotate(file_count=Count("files"))
+            .annotate(
+                file_count=Count("files", distinct=True),
+                valid_file_count=Count(
+                    "files",
+                    filter=Q(files__validation=GameFile.Validation.VALID),
+                    distinct=True,
+                ),
+                invalid_file_count=Count(
+                    "files",
+                    filter=Q(
+                        files__validation=GameFile.Validation.INVALID
+                    ),
+                    distinct=True,
+                ),
+                unverified_file_count=Count(
+                    "files",
+                    filter=Q(
+                        files__validation=GameFile.Validation.UNVERIFIED
+                    ),
+                    distinct=True,
+                ),
+                unsupported_file_count=Count(
+                    "files",
+                    filter=Q(
+                        files__validation=GameFile.Validation.UNSUPPORTED
+                    ),
+                    distinct=True,
+                ),
+            )
             .order_by("pk")
         )
         counts = Game.objects.filter(platform=platform).aggregate(
@@ -596,6 +624,7 @@ def platform_games_events(request, pk):
                     "status_label": game.display_status_label,
                     "status_badge": game.display_status_badge,
                     "file_count": game.file_count,
+                    "verification_status": game.verification_status,
                 }
                 for game in games
             ],

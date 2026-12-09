@@ -170,6 +170,7 @@ class GameViewTests(TestCase):
         self.assertIn(b"status_badge", payload)
         self.assertIn(b'"counts"', payload)
         self.assertIn(b'"owned"', payload)
+        self.assertIn(b'"verification_status"', payload)
 
     def test_platform_index_events_stream_library_counts(self):
         response = self.client.get(

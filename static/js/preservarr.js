@@ -1529,10 +1529,28 @@ window.PreservarrReleaseSearchView = function (root, config) {
   if (!root || !window.EventSource || !window.PreservarrEvents) return;
   const rows = Array.from(root.querySelectorAll("[data-game-row]"));
   if (!rows.length) return;
+  const activeFilter = root.getAttribute("data-active-filter") || "all";
   const ids = rows.map(function (row) {
     return row.getAttribute("data-game-row");
   });
   const base = root.getAttribute("data-events-url");
+
+  function matchesFilter(game) {
+    if (activeFilter === "owned") return game.status === "owned";
+    if (activeFilter === "missing") return game.status === "missing";
+    if (activeFilter === "downloading") {
+      return game.status === "downloading";
+    }
+    if (activeFilter === "unverified") {
+      return (
+        Number(game.file_count || 0) > 0 &&
+        ["invalid", "partial", "unverified", "unsupported"].includes(
+          game.verification_status
+        )
+      );
+    }
+    return true;
+  }
   const source = window.PreservarrEvents.create(
     base + (base.includes("?") ? "&" : "?") + "ids=" + ids.join(",")
   );
@@ -1586,6 +1604,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
             element.removeAttribute("aria-disabled");
           }
         });
+      }
+      if (!matchesFilter(game)) {
+        const row = root.querySelector(
+          '[data-game-row="' + game.id + '"]'
+        );
+        if (row) row.remove();
       }
     });
   });

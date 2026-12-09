@@ -621,6 +621,17 @@ def platform_games_events(request, pk):
             downloading=Count(
                 "id", filter=Q(status=Game.Status.DOWNLOADING)
             ),
+            unverified=Count(
+                "id",
+                filter=Q(
+                    files__validation__in=[
+                        GameFile.Validation.INVALID,
+                        GameFile.Validation.UNVERIFIED,
+                        GameFile.Validation.UNSUPPORTED,
+                    ]
+                ),
+                distinct=True,
+            ),
         )
         return {
             "games": [

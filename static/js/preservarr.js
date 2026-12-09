@@ -1024,6 +1024,51 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const empty = root.querySelector("[data-queue-empty]");
   if (!eventsUrl || !rows) return;
 
+  const deleteModal = document.querySelector("[data-queue-delete-modal]");
+  const deleteForm = deleteModal
+    ? deleteModal.querySelector("[data-queue-delete-form]")
+    : null;
+  const deleteTitle = deleteModal
+    ? deleteModal.querySelector("[data-queue-delete-title]")
+    : null;
+  const deleteNext = deleteModal
+    ? deleteModal.querySelector("[data-queue-delete-next]")
+    : null;
+
+  function closeDeleteModal() {
+    if (deleteModal) deleteModal.hidden = true;
+  }
+
+  function openDeleteModal(trigger) {
+    if (!deleteModal || !deleteForm) return;
+    deleteForm.action = trigger.getAttribute("data-delete-url") || "";
+    if (deleteTitle) {
+      deleteTitle.textContent = trigger.getAttribute("data-item-title") || "";
+    }
+    if (deleteNext) deleteNext.value = returnUrl;
+    deleteModal.hidden = false;
+  }
+
+  if (deleteModal) {
+    deleteModal.querySelectorAll("[data-queue-delete-close]").forEach(
+      function (button) {
+        button.addEventListener("click", closeDeleteModal);
+      }
+    );
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !deleteModal.hidden) {
+        closeDeleteModal();
+      }
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    const trigger = event.target.closest("[data-queue-delete-open]");
+    if (!trigger) return;
+    event.preventDefault();
+    openDeleteModal(trigger);
+  });
+
   const STATUS_BADGES = {
     queued: "badge-info",
     downloading: "badge-info",
@@ -1125,12 +1170,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
       retryForm.appendChild(retryButton);
       actionWrap.appendChild(retryForm);
     }
-    const link = document.createElement("a");
+    const link = document.createElement("button");
+    link.type = "button";
     link.className = "icon-btn icon-action danger";
-    link.href =
-      item.delete_url +
-      (item.delete_url.includes("?") ? "&" : "?") +
-      "next=" + encodeURIComponent(returnUrl);
+    link.setAttribute("data-queue-delete-open", "");
+    link.setAttribute("data-delete-url", item.delete_url);
+    link.setAttribute("data-item-title", item.title);
     link.setAttribute("data-tooltip", "Delete");
     link.setAttribute("title", "Delete");
     link.setAttribute("aria-label", "Delete");

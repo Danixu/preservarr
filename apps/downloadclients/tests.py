@@ -479,6 +479,13 @@ class QueueFilterTests(TestCase):
 
         self.assertNotContains(response, reverse("downloads:queue_add"))
 
+    def test_queue_delete_uses_an_inline_modal(self):
+        response = self.browser.get(reverse("downloads:queue"))
+
+        self.assertContains(response, "data-queue-delete-modal")
+        self.assertContains(response, "data-queue-delete-open")
+        self.assertNotContains(response, "data-confirm=\"Delete")
+
 
 class DownloadSyncTests(TestCase):
     def setUp(self):

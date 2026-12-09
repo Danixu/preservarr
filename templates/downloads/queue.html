@@ -79,9 +79,9 @@
                 </button>
               </form>
               {% endif %}
-              <a class="icon-btn icon-action danger" href="{% url 'downloads:queue_delete' item.pk %}?next={{ request.get_full_path|urlencode }}" data-tooltip="Delete" title="Delete" aria-label="Delete">
+              <button class="icon-btn icon-action danger" type="button" data-queue-delete-open data-delete-url="{% url 'downloads:queue_delete' item.pk %}" data-item-title="{{ item.title }}" data-tooltip="Delete" title="Delete" aria-label="Delete">
                 {% include "includes/icon.html" with name="trash" %}
-              </a>
+              </button>
             </div>
           </td>
         </tr>
@@ -104,4 +104,28 @@
     </div>
   </div>
 </section>
+
+<div class="modal" data-queue-delete-modal hidden>
+  <div class="modal-backdrop" data-queue-delete-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="queue-delete-title">
+    <form method="post" data-queue-delete-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" data-queue-delete-next>
+      <header class="modal-header">
+        <div>
+          <h2 id="queue-delete-title">Delete queue item</h2>
+          <p class="modal-subtitle">Remove <strong data-queue-delete-title></strong> from the queue?</p>
+        </div>
+        <button class="modal-close" type="button" data-queue-delete-close aria-label="Close">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted.</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">Delete</button>
+        <button class="btn btn-ghost" type="button" data-queue-delete-close>Cancel</button>
+      </footer>
+    </form>
+  </div>
+</div>
 {% endblock %}

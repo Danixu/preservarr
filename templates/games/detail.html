@@ -18,6 +18,7 @@
     type="button"
     data-release-open
     data-start-url="{% url 'games:release_search_start' object.pk %}"
+    data-game-id="{{ object.pk }}"
     data-game-title="{{ object.title }}"
   >Interactive search</button>
   {% endif %}

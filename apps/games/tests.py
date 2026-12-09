@@ -122,6 +122,9 @@ class GameViewTests(TestCase):
         self.assertContains(response, "data-games-live")
         self.assertContains(response, "data-auto-search-form")
         self.assertContains(response, "data-game-row")
+        self.assertContains(
+            response, f'data-game-actions="{self.game.pk}"'
+        )
 
     def test_platform_catalogue_table_shows_verification(self):
         root = RootFolder.objects.create(

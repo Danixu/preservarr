@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import json
 import re
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from django.conf import settings
 from django.utils import translation
 
 LOCALE_DIR = Path(__file__).resolve().parent / "locales"
-PLACEHOLDER_RE = re.compile(r"(\{\{.*?\}\})", re.S)
+PLACEHOLDER_RE = re.compile(r"(\{\{.*?\}\})", re.DOTALL)
 ATTRIBUTE_RE = re.compile(
     r'(placeholder|title|aria-label|data-confirm)="([^"]*)"'
 )
@@ -28,6 +28,11 @@ JS_KEYS = (
     "Completed",
     "Skipped",
     "Failed",
+    "Owned",
+    "Monitored",
+    "Unmonitored",
+    "Missing",
+    "Ignored",
     "Pending",
     "Checking…",
     "Done",
@@ -62,7 +67,7 @@ def available_languages() -> list[tuple[str, str]]:
     return list(getattr(settings, "LANGUAGES", [("en", "English")]))
 
 
-@lru_cache(maxsize=None)
+@cache
 def catalog(language: str) -> dict[str, str]:
     language = normalize_language(language)
     path = LOCALE_DIR / f"{language}.json"
@@ -74,7 +79,7 @@ def catalog(language: str) -> dict[str, str]:
         return {}
 
 
-@lru_cache(maxsize=None)
+@cache
 def patterns(language: str):
     result = []
     for source, translated in catalog(language).items():
@@ -97,7 +102,7 @@ def patterns(language: str):
                 regex += re.escape(part)
         regex += "$"
         try:
-            compiled = re.compile(regex, re.S)
+            compiled = re.compile(regex, re.DOTALL)
         except re.error:
             continue
         result.append((compiled, tokens, translated))

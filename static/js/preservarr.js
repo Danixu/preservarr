@@ -8,6 +8,23 @@
       : key;
   };
 
+  window.PreservarrDisableGameActions = function (gameId, disabled) {
+    const actions = document.querySelector(
+      '[data-game-actions="' + gameId + '"]'
+    );
+    if (!actions) return;
+    actions.querySelectorAll("button, a").forEach(function (element) {
+      element.classList.toggle("is-disabled", disabled);
+      if (element.tagName === "BUTTON") {
+        element.disabled = disabled;
+      } else if (disabled) {
+        element.setAttribute("aria-disabled", "true");
+      } else {
+        element.removeAttribute("aria-disabled");
+      }
+    });
+  };
+
   const activeSources = new Set();
 
   window.PreservarrEvents = {
@@ -620,6 +637,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
     config.eventsUrl || root.getAttribute("data-events-url");
   const downloadUrl =
     config.downloadUrl || root.getAttribute("data-download-url");
+  const gameId =
+    config.gameId || root.getAttribute("data-game-id") || "";
   const csrfInput = root.querySelector('input[name="csrfmiddlewaretoken"]');
   const csrfToken = csrfInput ? csrfInput.value : "";
   const bar = root.querySelector("[data-search-bar]");
@@ -903,6 +922,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
         throw new Error(payload.message || "Could not queue the download.");
       }
       if (current) current.textContent = payload.message || "Queued.";
+      if (gameId && window.PreservarrDisableGameActions) {
+        window.PreservarrDisableGameActions(gameId, true);
+      }
       if (button) {
         button.textContent = window.PreservarrT("Queued");
         button.classList.remove("btn-primary");
@@ -1142,6 +1164,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
         statusUrl: data.status_url,
         eventsUrl: data.events_url,
         downloadUrl: data.download_url,
+        gameId: button.getAttribute("data-game-id") || "",
       });
     } catch (error) {
       if (current) current.textContent = error.message;
@@ -1171,8 +1194,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   document.querySelectorAll("form[data-auto-search-form]").forEach(function (form) {
     form.addEventListener("submit", function () {
-      form.querySelectorAll("button[type=submit]").forEach(function (button) {
-        button.disabled = true;
+      const row = form.closest("[data-game-row]");
+      const scope = row || form;
+      scope.querySelectorAll("button, a.icon-btn").forEach(function (element) {
+        element.classList.add("is-disabled");
+        if (element.tagName === "BUTTON") element.disabled = true;
       });
     });
   });
@@ -1207,6 +1233,23 @@ window.PreservarrReleaseSearchView = function (root, config) {
         '[data-game-files="' + game.id + '"]'
       );
       if (files) files.textContent = String(game.file_count);
+      const actions = root.querySelector(
+        '[data-game-actions="' + game.id + '"]'
+      );
+      if (actions) {
+        const disabled =
+          Number(game.file_count) > 0 || game.status === "downloading";
+        actions.querySelectorAll("button, a").forEach(function (element) {
+          element.classList.toggle("is-disabled", disabled);
+          if (element.tagName === "BUTTON") {
+            element.disabled = disabled;
+          } else if (disabled) {
+            element.setAttribute("aria-disabled", "true");
+          } else {
+            element.removeAttribute("aria-disabled");
+          }
+        });
+      }
     });
   });
 })();

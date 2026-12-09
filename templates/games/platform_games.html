@@ -140,11 +140,11 @@
           {% else %}—{% endif %}
         </td>
         <td data-game-files="{{ game.pk }}">{{ game.file_count }}</td>
-        <td class="actions">
+        <td class="actions" data-game-actions="{{ game.pk }}">
           <span class="table-actions">
-            {% if game.file_count %}
-            <span class="icon-btn is-disabled" title="Automatic search (already in library)">{% include "includes/icon.html" with name="downloads" %}</span>
-            <span class="icon-btn is-disabled" title="Interactive search (already in library)">{% include "includes/icon.html" with name="search" %}</span>
+            {% if game.file_count or game.status == "downloading" %}
+            <span class="icon-btn is-disabled" title="Automatic search (already in library or downloading)">{% include "includes/icon.html" with name="downloads" %}</span>
+            <span class="icon-btn is-disabled" title="Interactive search (already in library or downloading)">{% include "includes/icon.html" with name="search" %}</span>
             {% else %}
             <form method="post" action="{% url 'games:auto_search' game.pk %}" data-auto-search-form>
               {% csrf_token %}
@@ -156,6 +156,7 @@
               type="button"
               data-release-open
               data-start-url="{% url 'games:release_search_start' game.pk %}"
+              data-game-id="{{ game.pk }}"
               data-game-title="{{ game.title }}"
               title="Interactive search: choose a release manually"
             >{% include "includes/icon.html" with name="search" %}</button>

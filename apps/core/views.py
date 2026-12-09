@@ -1,4 +1,5 @@
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.utils.translation import ngettext
 from django.conf import settings
 from django.contrib import messages
@@ -38,8 +39,8 @@ from apps.platforms.models import Platform
 class DashboardView(PageMixin, TemplateView):
     template_name = "dashboard.html"
     nav = "dashboard"
-    page_title = "Dashboard"
-    page_subtitle = "Your game preservation library at a glance"
+    page_title = gettext_lazy("Dashboard")
+    page_subtitle = gettext_lazy("Your game preservation library at a glance")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -59,27 +60,27 @@ class DashboardView(PageMixin, TemplateView):
         status_breakdown = [
             {
                 "value": "monitored",
-                "label": "Monitored",
+                "label": gettext_lazy("Monitored"),
                 "count": monitored_missing,
             },
             {
                 "value": "missing",
-                "label": "Missing",
+                "label": gettext_lazy("Missing"),
                 "count": unmonitored_missing,
             },
             {
                 "value": "downloading",
-                "label": "Downloading",
+                "label": gettext_lazy("Downloading"),
                 "count": status_counts.get(Game.Status.DOWNLOADING, 0),
             },
             {
                 "value": "owned",
-                "label": "Owned",
+                "label": gettext_lazy("Owned"),
                 "count": status_counts.get(Game.Status.OWNED, 0),
             },
             {
                 "value": "ignored",
-                "label": "Ignored",
+                "label": gettext_lazy("Ignored"),
                 "count": status_counts.get(Game.Status.IGNORED, 0),
             },
         ]
@@ -135,8 +136,8 @@ class SettingsView(PageMixin, UpdateView):
     template_name = "settings.html"
     success_url = reverse_lazy("core:settings")
     nav = "settings"
-    page_title = "Settings"
-    page_subtitle = "Instance preferences and system information"
+    page_title = gettext_lazy("Settings")
+    page_subtitle = gettext_lazy("Instance preferences and system information")
 
     def get_object(self, queryset=None):
         instance = AppSetting.get_solo()
@@ -286,8 +287,8 @@ class SetLanguageView(View):
 class ProfileView(PageMixin, View):
     template_name = "core/profile.html"
     nav = "profile"
-    page_title = "Your profile"
-    page_subtitle = "Personal preferences for this account"
+    page_title = gettext_lazy("Your profile")
+    page_subtitle = gettext_lazy("Personal preferences for this account")
 
     def get(self, request):
         from django.shortcuts import render
@@ -348,8 +349,8 @@ class NotificationsListView(PageMixin, ListView):
     template_name = "notifications/list.html"
     paginate_by = 50
     nav = "notifications"
-    page_title = "Notifications"
-    page_subtitle = "Background tasks and system messages"
+    page_title = gettext_lazy("Notifications")
+    page_subtitle = gettext_lazy("Background tasks and system messages")
 
     def get_queryset(self):
         return Notification.objects.filter(user=self.request.user)

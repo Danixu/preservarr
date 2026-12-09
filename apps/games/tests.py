@@ -82,6 +82,30 @@ class GameViewTests(TestCase):
         self.assertEqual(card.game_count, counts["total"])
         self.assertEqual(card.owned_count, counts["owned"])
 
+    def test_platform_catalogue_links_back_to_the_platform_list(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertContains(response, 'class="back-link"')
+        self.assertContains(response, reverse("games:list"))
+
+    def test_platform_catalogue_actions_are_translated(self):
+        session = self.client.session
+        session["preservarr_language"] = "es"
+        session.save()
+
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertContains(response, "Explorar el catálogo de la plataforma")
+        self.assertContains(response, "Todas las plataformas")
+        self.assertContains(response, "Previsualizar renombrado")
+        self.assertContains(response, "Actualizar carátulas")
+        self.assertContains(response, "Actualizar metadatos")
+        self.assertNotContains(response, "Browse the platform catalogue")
+
     def test_platform_catalogue_filters_by_status(self):
         Game.objects.create(
             title="F-Zero", platform=self.platform, status=Game.Status.MISSING
@@ -137,6 +161,15 @@ class GameViewTests(TestCase):
         self.assertContains(response, "Unverified Game")
         self.assertNotContains(response, "Super Mario World")
         self.assertEqual(response.context["counts"]["unverified"], 1)
+
+        session = self.client.session
+        session["preservarr_language"] = "es"
+        session.save()
+        spanish = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"status": "unverified", "view": "table"},
+        )
+        self.assertContains(spanish, "Sin verificar")
 
     def test_global_search(self):
         response = self.client.get(reverse("games:search"), {"q": "mario"})
@@ -226,6 +259,45 @@ class GameViewTests(TestCase):
         self.assertIn(b'"owned"', payload)
         self.assertIn(b'"unverified"', payload)
         self.assertIn(b'"verification_status"', payload)
+
+    def test_platform_games_events_keep_the_request_language(self):
+        session = self.client.session
+        session["preservarr_language"] = "es"
+        session.save()
+        response = self.client.get(
+            reverse("games:platform_events", args=[self.platform.pk]),
+            {"ids": f"{self.game.pk}"},
+        )
+
+        iterator = iter(response.streaming_content)
+        payload = b""
+        try:
+            for _chunk in range(2):
+                payload += next(iterator)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close:
+                close()
+
+        self.assertIn(
+            '"status_label":"En biblioteca"'.encode(), payload
+        )
+
+    def test_status_and_verification_labels_are_translated(self):
+        from django.utils import translation
+
+        with translation.override("es"):
+            self.assertEqual(
+                str(self.game.display_status_label), "En biblioteca"
+            )
+
+        self.game.status = Game.Status.MISSING
+        self.game.monitored = True
+        self.game.save(update_fields=["status", "monitored"])
+        with translation.override("es"):
+            self.assertEqual(
+                str(self.game.display_status_label), "Monitorizado"
+            )
 
     def test_platform_index_events_stream_library_counts(self):
         response = self.client.get(

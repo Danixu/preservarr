@@ -1,4 +1,5 @@
 from django.utils.translation import ngettext
+from django.utils.translation import gettext_lazy
 from django.utils.translation import gettext as _
 import string
 from pathlib import Path
@@ -62,8 +63,8 @@ class GamePlatformIndexView(PageMixin, ListView):
     template_name = "games/platform_index.html"
     paginate_by = 24
     nav = "games"
-    page_title = "Games"
-    page_subtitle = "Choose a platform to browse its catalogue"
+    page_title = gettext_lazy("Games")
+    page_subtitle = gettext_lazy("Choose a platform to browse its catalogue")
 
     def get_queryset(self):
         queryset = Platform.objects.filter(managed=True).order_by(
@@ -229,7 +230,7 @@ class PlatformGamesView(PageMixin, ListView):
 
         entries = [
             {
-                "label": "#",
+                "label": gettext_lazy("#"),
                 "page": (
                     first_non_letter // per_page + 1
                     if first_non_letter is not None
@@ -297,7 +298,7 @@ class PlatformGamesView(PageMixin, ListView):
                     self.platform, BackgroundJob.Kind.SCAN
                 ),
                 "page_title": self.platform.name,
-                "page_subtitle": "Browse the platform catalogue",
+                "page_subtitle": _("Browse the platform catalogue"),
             }
         )
         return context
@@ -306,18 +307,18 @@ class PlatformGamesView(PageMixin, ListView):
 class GameSearchView(SearchListView):
     model = Game
     nav = "games"
-    page_title = "Search games"
-    page_subtitle = "Results across every platform"
+    page_title = gettext_lazy("Search games")
+    page_subtitle = gettext_lazy("Results across every platform")
     search_fields = ["title", "developer", "publisher", "platform__name"]
     select_related = ["platform"]
-    empty_message = "Search for a game by title, platform, developer or publisher."
+    empty_message = gettext_lazy("Search for a game by title, platform, developer or publisher.")
     columns = [
-        {"label": "Game", "field": "title", "subfield": "platform.name"},
-        {"label": "Region", "field": "region"},
-        {"label": "Year", "field": "release_year"},
-        {"label": "Status", "field": "display_status_label", "kind": "badge"},
-        {"label": "Files", "field": "file_count", "kind": "number"},
-        {"label": "Size", "field": "total_size", "kind": "bytes"},
+        {"label": gettext_lazy("Game"), "field": "title", "subfield": "platform.name"},
+        {"label": gettext_lazy("Region"), "field": "region"},
+        {"label": gettext_lazy("Year"), "field": "release_year"},
+        {"label": gettext_lazy("Status"), "field": "display_status_label", "kind": "badge"},
+        {"label": gettext_lazy("Files"), "field": "file_count", "kind": "number"},
+        {"label": gettext_lazy("Size"), "field": "total_size", "kind": "bytes"},
     ]
 
     def get_queryset(self):
@@ -443,8 +444,8 @@ class GameReleaseSearchView(PageMixin, View):
                 "nav": "games",
                 "game": game,
                 "search_job": job,
-                "page_title": f"Releases for {game.title}",
-                "page_subtitle": f"{game.platform.name} · downloads",
+                "page_title": _("Releases for %(title)s") % {"title": game.title},
+                "page_subtitle": _("%(platform)s · downloads") % {"platform": game.platform.name},
             },
         )
 
@@ -1146,8 +1147,8 @@ class GameBulkDeleteView(View):
 class GameDeleteView(PreservarrDeleteView):
     model = Game
     nav = "games"
-    page_title = "Delete game"
-    success_message = "Game deleted."
+    page_title = gettext_lazy("Delete game")
+    success_message = gettext_lazy("Game deleted.")
 
     def get_success_url(self):
         if self.object.platform_id:

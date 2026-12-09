@@ -109,7 +109,7 @@ class Game(models.Model):
     @property
     def display_status_label(self) -> str:
         if self.display_status == "monitored":
-            return "Monitored"
+            return _("Monitored")
         return self.get_status_display()
 
     @property
@@ -161,11 +161,11 @@ class Game(models.Model):
     @property
     def verification_label(self) -> str:
         return {
-            "valid": "Verified",
-            "invalid": "Invalid",
-            "partial": "Partial",
-            "unverified": "Unverified",
-            "unsupported": "Can't verify",
+            "valid": _("Verified"),
+            "invalid": _("Invalid"),
+            "partial": _("Partial"),
+            "unverified": _("Unverified"),
+            "unsupported": _("Can't verify"),
         }.get(self.verification_status, "—")
 
     @property

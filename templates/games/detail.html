@@ -3,7 +3,7 @@
 {% load preservarr %}
 
 {% block page_breadcrumb %}
-  <a class="back-link" href="{% url 'games:platform' object.platform.pk %}" title="Back to {{ object.platform.name }}">
+  <a class="back-link" href="{% url 'games:platform' object.platform.pk %}" title="{% blocktrans with name=object.platform.name %}Back to {{ name }}{% endblocktrans %}">
     {% include "includes/icon.html" with name="arrow-left" %}
     <span>{{ object.platform.name }}</span>
   </a>

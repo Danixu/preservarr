@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.db.models import Q
 from django.urls import reverse
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
@@ -27,12 +29,12 @@ class SearchListView(PageMixin, ListView):
     search_fields: list[str] = []
     columns: list[dict] = []
     add_url_name: str | None = None
-    add_label = "Add"
+    add_label = gettext_lazy("Add")
     row_url_name: str | None = None
     edit_url_name: str | None = None
     delete_url_name: str | None = None
     delete_as_icon = False
-    empty_message = "Nothing here yet."
+    empty_message = gettext_lazy("Nothing here yet.")
     select_related: list[str] = []
 
     def get_queryset(self):
@@ -69,7 +71,7 @@ class SearchListView(PageMixin, ListView):
 
 class FormContextMixin(PageMixin):
     template_name = "crud/form.html"
-    submit_label = "Save"
+    submit_label = gettext_lazy("Save")
     cancel_url_name: str | None = None
 
     def get_context_data(self, **kwargs):
@@ -88,20 +90,26 @@ class FormContextMixin(PageMixin):
 class PreservarrCreateView(FormContextMixin, CreateView):
     def form_valid(self, form):
         response = super().form_valid(form)
-        messages.success(self.request, f"{self.object} created.")
+        messages.success(
+            self.request,
+            _("%(name)s created.") % {"name": self.object},
+        )
         return response
 
 
 class PreservarrUpdateView(FormContextMixin, UpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
-        messages.success(self.request, f"{self.object} updated.")
+        messages.success(
+            self.request,
+            _("%(name)s updated.") % {"name": self.object},
+        )
         return response
 
 
 class PreservarrDeleteView(PageMixin, DeleteView):
     template_name = "crud/confirm_delete.html"
-    success_message = "Entry deleted."
+    success_message = gettext_lazy("Entry deleted.")
     cancel_url_name: str | None = None
 
     def get_context_data(self, **kwargs):

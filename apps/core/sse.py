@@ -7,11 +7,20 @@ import time
 from collections.abc import Callable
 
 from django.http import StreamingHttpResponse
+from django.utils import translation
 
 
 def sse_response(generator) -> StreamingHttpResponse:
+    # Streaming generators run after LocaleMiddleware has torn down the
+    # request language, so re-activate it while snapshots are produced.
+    language = translation.get_language()
+
+    def stream():
+        with translation.override(language):
+            yield from generator
+
     response = StreamingHttpResponse(
-        generator, content_type="text/event-stream"
+        stream(), content_type="text/event-stream"
     )
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"

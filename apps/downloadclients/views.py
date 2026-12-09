@@ -1,4 +1,5 @@
 from django.utils.translation import ngettext
+from django.utils.translation import gettext_lazy
 from django.utils.translation import gettext as _
 import re
 
@@ -33,21 +34,21 @@ from apps.downloadclients.sync import reconcile_game_statuses, sync_all
 class DownloadClientListView(SearchListView):
     model = DownloadClient
     nav = "downloads"
-    page_title = "Download clients"
-    page_subtitle = "qBittorrent used by Preservarr"
+    page_title = gettext_lazy("Download clients")
+    page_subtitle = gettext_lazy("qBittorrent used by Preservarr")
     search_fields = ["name", "host", "implementation"]
     add_url_name = "downloads:client_add"
-    add_label = "Add client"
+    add_label = gettext_lazy("Add client")
     edit_url_name = "downloads:client_edit"
     delete_url_name = "downloads:client_delete"
-    empty_message = "No download clients configured yet."
+    empty_message = gettext_lazy("No download clients configured yet.")
     columns = [
-        {"label": "Client", "field": "name", "subfield": "base_url"},
-        {"label": "Protocol", "field": "protocol", "kind": "badge"},
-        {"label": "Implementation", "field": "implementation"},
-        {"label": "Queue", "field": "item_count", "kind": "number"},
-        {"label": "Priority", "field": "priority", "kind": "number"},
-        {"label": "Enabled", "field": "enabled", "kind": "bool"},
+        {"label": gettext_lazy("Client"), "field": "name", "subfield": "base_url"},
+        {"label": gettext_lazy("Protocol"), "field": "protocol", "kind": "badge"},
+        {"label": gettext_lazy("Implementation"), "field": "implementation"},
+        {"label": gettext_lazy("Queue"), "field": "item_count", "kind": "number"},
+        {"label": gettext_lazy("Priority"), "field": "priority", "kind": "number"},
+        {"label": gettext_lazy("Enabled"), "field": "enabled", "kind": "bool"},
     ]
 
     def get_queryset(self):
@@ -85,8 +86,8 @@ class DownloadClientCreateView(DownloadClientTestMixin, PreservarrCreateView):
     model = DownloadClient
     form_class = DownloadClientForm
     nav = "downloads"
-    page_title = "Add download client"
-    page_subtitle = "Connect qBittorrent"
+    page_title = gettext_lazy("Add download client")
+    page_subtitle = gettext_lazy("Connect qBittorrent")
     template_name = "downloadclients/form.html"
     cancel_url_name = "downloads:clients"
     success_url = reverse_lazy("downloads:clients")
@@ -96,7 +97,7 @@ class DownloadClientUpdateView(DownloadClientTestMixin, PreservarrUpdateView):
     model = DownloadClient
     form_class = DownloadClientForm
     nav = "downloads"
-    page_title = "Edit download client"
+    page_title = gettext_lazy("Edit download client")
     template_name = "downloadclients/form.html"
     cancel_url_name = "downloads:clients"
     success_url = reverse_lazy("downloads:clients")
@@ -105,9 +106,9 @@ class DownloadClientUpdateView(DownloadClientTestMixin, PreservarrUpdateView):
 class DownloadClientDeleteView(PreservarrDeleteView):
     model = DownloadClient
     nav = "downloads"
-    page_title = "Delete download client"
+    page_title = gettext_lazy("Delete download client")
     success_url = reverse_lazy("downloads:clients")
-    success_message = "Download client deleted."
+    success_message = gettext_lazy("Download client deleted.")
 
 
 def queue_redirect(request, default="downloads:queue"):
@@ -202,20 +203,20 @@ class DownloadQueueListView(SearchListView):
     model = DownloadItem
     nav = "downloads"
     template_name = "downloads/queue.html"
-    page_title = "Queue"
-    page_subtitle = "Active and recent downloads"
+    page_title = gettext_lazy("Queue")
+    page_subtitle = gettext_lazy("Active and recent downloads")
     search_fields = ["title", "game__title", "client__name"]
     select_related = ["client", "game"]
     delete_url_name = "downloads:queue_delete"
-    empty_message = "The download queue is empty."
+    empty_message = gettext_lazy("The download queue is empty.")
     columns = [
-        {"label": "Release", "field": "title", "subfield": "game.title"},
-        {"label": "Client", "field": "client.name"},
-        {"label": "Status", "field": "status", "kind": "badge"},
-        {"label": "Progress", "field": "progress", "kind": "progress"},
-        {"label": "Size", "field": "size_bytes", "kind": "bytes"},
-        {"label": "Imported", "field": "imported_at", "kind": "datetime"},
-        {"label": "Error", "field": "error"},
+        {"label": gettext_lazy("Release"), "field": "title", "subfield": "game.title"},
+        {"label": gettext_lazy("Client"), "field": "client.name"},
+        {"label": gettext_lazy("Status"), "field": "status", "kind": "badge"},
+        {"label": gettext_lazy("Progress"), "field": "progress", "kind": "progress"},
+        {"label": gettext_lazy("Size"), "field": "size_bytes", "kind": "bytes"},
+        {"label": gettext_lazy("Imported"), "field": "imported_at", "kind": "datetime"},
+        {"label": gettext_lazy("Error"), "field": "error"},
     ]
 
     def get_queryset(self):
@@ -396,17 +397,17 @@ class DownloadItemCreateView(PreservarrCreateView):
     model = DownloadItem
     form_class = DownloadItemForm
     nav = "downloads"
-    page_title = "Add queue item"
-    page_subtitle = "Track a download manually"
+    page_title = gettext_lazy("Add queue item")
+    page_subtitle = gettext_lazy("Track a download manually")
     cancel_url_name = "downloads:queue"
 
 
 class DownloadItemDeleteView(PreservarrDeleteView):
     model = DownloadItem
     nav = "downloads"
-    page_title = "Remove queue item"
+    page_title = gettext_lazy("Remove queue item")
     success_url = reverse_lazy("downloads:queue")
-    success_message = "Queue item removed."
+    success_message = gettext_lazy("Queue item removed.")
 
     def form_valid(self, form):
         item = self.object

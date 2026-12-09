@@ -2,49 +2,56 @@
 {% load i18n %}
 {% load preservarr %}
 
+{% block page_breadcrumb %}
+  <a class="back-link" href="{% url 'games:list' %}" title="{% trans "Back to the platform list" %}">
+    {% include "includes/icon.html" with name="arrow-left" %}
+    <span>{% trans "All platforms" %}</span>
+  </a>
+{% endblock %}
+
 {% block page_actions %}
   <button class="btn btn-ghost" type="button" data-rename-open title="{% trans "Preview how the ROM files on disk will be renamed from their game titles" %}">
-    {% include "includes/icon.html" with name="files" %}Preview renaming
+    {% include "includes/icon.html" with name="files" %}{% trans "Preview renaming" %}
   </button>
   {% if scan_job %}
     <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
-      {% if scan_job.status == "queued" %}Scan queued…{% else %}Scanning library…{% endif %}
+      {% if scan_job.status == "queued" %}{% trans "Scan queued…" %}{% else %}{% trans "Scanning library…" %}{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_scan' platform.pk %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" title="{% trans "Scan the platform folder: add new ROMs and remove files that disappeared" %}">
-      {% include "includes/icon.html" with name="scans" %}Refresh
+      {% include "includes/icon.html" with name="scans" %}{% trans "Refresh" %}
     </button>
   </form>
   {% endif %}
   <form method="post" action="{% url 'games:platform_auto_search' platform.pk %}" data-auto-search-form>
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" title="{% trans "Search all monitored missing games and queue the best release automatically" %}">
-      {% include "includes/icon.html" with name="search" %}Auto search
+      {% include "includes/icon.html" with name="search" %}{% trans "Auto search" %}
     </button>
   </form>
   {% if cover_job %}
     <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
-      {% if cover_job.status == "queued" %}Covers queued…{% else %}Updating covers…{% endif %}
+      {% if cover_job.status == "queued" %}{% trans "Covers queued…" %}{% else %}{% trans "Updating covers…" %}{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" title="{% trans "Update missing and broken covers for every game on this platform" %}">
-      {% include "includes/icon.html" with name="scans" %}Update covers
+      {% include "includes/icon.html" with name="scans" %}{% trans "Update covers" %}
     </button>
   </form>
   {% endif %}
   {% if metadata_job %}
     <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
-      {% if metadata_job.status == "queued" %}Metadata queued…{% else %}Updating metadata…{% endif %}
+      {% if metadata_job.status == "queued" %}{% trans "Metadata queued…" %}{% else %}{% trans "Updating metadata…" %}{% endif %}
     </span>
   {% else %}
   <form method="post" action="{% url 'games:platform_metadata' platform.pk %}">
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" title="{% trans "Download description, developer, publisher, genre and year for every game on this platform" %}">
-      {% include "includes/icon.html" with name="search" %}Update metadata
+      {% include "includes/icon.html" with name="search" %}{% trans "Update metadata" %}
     </button>
   </form>
   {% endif %}
@@ -100,7 +107,7 @@
   <span class="alphabet-title">{% trans "Jump to" %}</span>
   {% for item in alphabet %}
     {% if item.page %}
-      <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ page_link_prefix }}page={{ item.page }}" title="Games starting with {{ item.label }}">{{ item.label }}</a>
+      <a class="alphabet-letter{% if item.active %} active{% endif %}" href="{{ page_link_prefix }}page={{ item.page }}" title="{% blocktrans with letter=item.label %}Games starting with {{ letter }}{% endblocktrans %}">{{ item.label }}</a>
     {% else %}
       <span class="alphabet-letter disabled">{{ item.label }}</span>
     {% endif %}

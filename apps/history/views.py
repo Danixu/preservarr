@@ -1,19 +1,20 @@
 from apps.core.mixins import SearchListView
+from django.utils.translation import gettext_lazy
 from apps.history.models import HistoryEvent
 
 
 class HistoryListView(SearchListView):
     model = HistoryEvent
     nav = "history"
-    page_title = "History"
-    page_subtitle = "Activity across the library"
+    page_title = gettext_lazy("History")
+    page_subtitle = gettext_lazy("Activity across the library")
     search_fields = ["message", "source", "game__title"]
     select_related = ["game"]
-    empty_message = "No activity recorded yet."
+    empty_message = gettext_lazy("No activity recorded yet.")
     columns = [
-        {"label": "When", "field": "created_at", "kind": "datetime"},
-        {"label": "Event", "field": "event_type", "kind": "badge"},
-        {"label": "Game", "field": "game.title"},
-        {"label": "Source", "field": "source"},
-        {"label": "Message", "field": "message"},
+        {"label": gettext_lazy("When"), "field": "created_at", "kind": "datetime"},
+        {"label": gettext_lazy("Event"), "field": "event_type", "kind": "badge"},
+        {"label": gettext_lazy("Game"), "field": "game.title"},
+        {"label": gettext_lazy("Source"), "field": "source"},
+        {"label": gettext_lazy("Message"), "field": "message"},
     ]

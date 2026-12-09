@@ -1,4 +1,5 @@
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
@@ -26,10 +27,10 @@ class PlatformListView(SearchListView):
     model = Platform
     template_name = "platforms/list.html"
     nav = "platforms"
-    page_title = "Platforms"
-    page_subtitle = "Consoles and systems managed by the library"
+    page_title = gettext_lazy("Platforms")
+    page_subtitle = gettext_lazy("Consoles and systems managed by the library")
     search_fields = ["name", "manufacturer"]
-    empty_message = "You are not managing any platform yet."
+    empty_message = gettext_lazy("You are not managing any platform yet.")
     columns = []
 
     def get_queryset(self):
@@ -60,8 +61,8 @@ class PlatformCatalogView(PageMixin, ListView):
     template_name = "platforms/catalog.html"
     paginate_by = 60
     nav = "platforms"
-    page_title = "Platform catalog"
-    page_subtitle = "Every platform supported by RomM — add the ones you want to manage"
+    page_title = gettext_lazy("Platform catalog")
+    page_subtitle = gettext_lazy("Every platform supported by RomM — add the ones you want to manage")
 
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
@@ -117,7 +118,7 @@ class PlatformDetailView(PageMixin, DetailView):
         context.update(
             {
                 "page_title": platform.name,
-                "page_subtitle": platform.manufacturer or "Platform details",
+                "page_subtitle": platform.manufacturer or _("Platform details"),
                 "games": platform.games.select_related("platform").order_by(
                     "sort_title", "title"
                 )[:10],
@@ -138,7 +139,7 @@ class PlatformUpdateView(PreservarrUpdateView):
     form_class = PlatformForm
     template_name = "platforms/form.html"
     nav = "platforms"
-    page_title = "Edit platform"
+    page_title = gettext_lazy("Edit platform")
     cancel_url_name = "platforms:list"
 
     def get_queryset(self):
@@ -246,7 +247,7 @@ class PlatformAddView(PageMixin, DetailView):
     model = Platform
     template_name = "platforms/add.html"
     nav = "platforms"
-    page_subtitle = "Choose what to monitor and search"
+    page_subtitle = gettext_lazy("Choose what to monitor and search")
 
     def get_queryset(self):
         return Platform.objects.filter(managed=False)
@@ -255,7 +256,7 @@ class PlatformAddView(PageMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context.update(
             {
-                "page_title": f"Add {self.object.name}",
+                "page_title": _("Add %(name)s") % {"name": self.object.name},
                 "cancel_url": reverse("platforms:catalog"),
             }
         )

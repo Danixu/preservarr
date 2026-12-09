@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views import View
 
 from apps.core.mixins import (
@@ -29,28 +30,28 @@ class IndexerListView(SearchListView):
     model = Indexer
     nav = "indexers"
     template_name = "indexers/list.html"
-    page_title = "Indexers"
-    page_subtitle = "Sources searched when a game is monitored"
+    page_title = gettext_lazy("Indexers")
+    page_subtitle = gettext_lazy("Sources searched when a game is monitored")
     search_fields = ["name", "base_url"]
     add_url_name = "indexers:add"
-    add_label = "Add indexer"
+    add_label = gettext_lazy("Add indexer")
     edit_url_name = "indexers:edit"
     delete_url_name = "indexers:delete"
-    empty_message = "No indexers configured yet."
+    empty_message = gettext_lazy("No indexers configured yet.")
     columns = [
-        {"label": "Indexer", "field": "name", "subfield": "base_url"},
-        {"label": "Protocol", "field": "protocol", "kind": "badge"},
-        {"label": "Implementation", "field": "implementation"},
-        {"label": "Priority", "field": "priority", "kind": "number"},
-        {"label": "Enabled", "field": "enabled", "kind": "bool"},
+        {"label": gettext_lazy("Indexer"), "field": "name", "subfield": "base_url"},
+        {"label": gettext_lazy("Protocol"), "field": "protocol", "kind": "badge"},
+        {"label": gettext_lazy("Implementation"), "field": "implementation"},
+        {"label": gettext_lazy("Priority"), "field": "priority", "kind": "number"},
+        {"label": gettext_lazy("Enabled"), "field": "enabled", "kind": "bool"},
     ]
 
 
 class ProwlarrImportView(PageMixin, View):
     template_name = "indexers/prowlarr_import.html"
     nav = "indexers"
-    page_title = "Import from Prowlarr"
-    page_subtitle = "Create Preservarr indexers from your Prowlarr instance"
+    page_title = gettext_lazy("Import from Prowlarr")
+    page_subtitle = gettext_lazy("Create Preservarr indexers from your Prowlarr instance")
 
     def get(self, request):
         return render(
@@ -86,8 +87,8 @@ class ProwlarrImportView(PageMixin, View):
 class FolderImportView(PageMixin, View):
     template_name = "indexers/folder_import.html"
     nav = "importer"
-    page_title = "Importer"
-    page_subtitle = "Import a mixed folder into its matching platforms"
+    page_title = gettext_lazy("Importer")
+    page_subtitle = gettext_lazy("Import a mixed folder into its matching platforms")
 
     def _jobs(self, request):
         jobs = BackgroundJob.objects.filter(kind=BackgroundJob.Kind.IMPORT)
@@ -249,8 +250,8 @@ class IndexerCreateView(PreservarrCreateView):
     model = Indexer
     form_class = IndexerForm
     nav = "indexers"
-    page_title = "Add indexer"
-    page_subtitle = "Register a ROM source"
+    page_title = gettext_lazy("Add indexer")
+    page_subtitle = gettext_lazy("Register a ROM source")
     cancel_url_name = "indexers:list"
     success_url = reverse_lazy("indexers:list")
 
@@ -259,7 +260,7 @@ class IndexerUpdateView(PreservarrUpdateView):
     model = Indexer
     form_class = IndexerForm
     nav = "indexers"
-    page_title = "Edit indexer"
+    page_title = gettext_lazy("Edit indexer")
     cancel_url_name = "indexers:list"
     success_url = reverse_lazy("indexers:list")
 
@@ -267,6 +268,6 @@ class IndexerUpdateView(PreservarrUpdateView):
 class IndexerDeleteView(PreservarrDeleteView):
     model = Indexer
     nav = "indexers"
-    page_title = "Delete indexer"
+    page_title = gettext_lazy("Delete indexer")
     success_url = reverse_lazy("indexers:list")
-    success_message = "Indexer deleted."
+    success_message = gettext_lazy("Indexer deleted.")

@@ -883,6 +883,29 @@ class GameViewTests(TestCase):
         )
         self.assertNotContains(filtered, self.game.title)
 
+    def test_bulk_monitor_updates_selected_games(self):
+        other = Game.objects.create(
+            title="Monitor Other", platform=self.platform, monitored=False
+        )
+        self.game.monitored = False
+        self.game.save(update_fields=["monitored"])
+        target = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.post(
+            reverse("games:bulk_monitor"),
+            {
+                "ids": [self.game.pk, other.pk],
+                "monitor": "1",
+                "next": target,
+            },
+        )
+
+        self.assertRedirects(response, target)
+        self.game.refresh_from_db()
+        other.refresh_from_db()
+        self.assertTrue(self.game.monitored)
+        self.assertTrue(other.monitored)
+
     def test_bulk_delete_games_returns_to_the_platform(self):
         other = Game.objects.create(
             title="Bulk Other", platform=self.platform

@@ -2083,6 +2083,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const bar = root.querySelector("[data-games-bulk-bar]");
   const countLabel = root.querySelector("[data-games-selected-count]");
   const selectAll = root.querySelector("[data-games-select-all]");
+  const monitorForm = root.querySelector(
+    "[data-games-bulk-monitor-form]"
+  );
+  const monitorIds = root.querySelector("[data-games-bulk-monitor-ids]");
   const modal = document.querySelector("[data-games-bulk-delete-modal]");
   const modalForm = modal
     ? modal.querySelector("[data-games-bulk-delete-form]")
@@ -2154,6 +2158,19 @@ window.PreservarrReleaseSearchView = function (root, config) {
       sync();
     }
   });
+
+  if (monitorForm && monitorIds) {
+    monitorForm.addEventListener("submit", function () {
+      monitorIds.replaceChildren();
+      selected.forEach(function (id) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "ids";
+        input.value = id;
+        monitorIds.appendChild(input);
+      });
+    });
+  }
 
   const openButton = root.querySelector("[data-games-bulk-delete-open]");
   if (openButton) openButton.addEventListener("click", openModal);

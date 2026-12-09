@@ -1116,6 +1116,49 @@ class PlatformRenameApplyView(View):
         return redirect("games:platform", pk=platform.pk)
 
 
+class GameBulkMonitorView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        ids = [
+            int(value)
+            for value in request.POST.getlist("ids")
+            if str(value).isdigit()
+        ]
+        monitor = request.POST.get("monitor") == "1"
+        games = Game.objects.filter(pk__in=ids)
+        count = games.count()
+        if count:
+            games.update(monitored=monitor)
+            messages.success(
+                request,
+                (
+                    ngettext(
+                        "Marked %(count)s game as monitored.",
+                        "Marked %(count)s games as monitored.",
+                        count,
+                    )
+                    if monitor
+                    else ngettext(
+                        "Unmonitored %(count)s game.",
+                        "Unmonitored %(count)s games.",
+                        count,
+                    )
+                )
+                % {"count": count},
+            )
+        else:
+            messages.info(request, _("Select at least one game."))
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:list")
+
+
 class GameBulkDeleteView(View):
     http_method_names = ["post"]
 

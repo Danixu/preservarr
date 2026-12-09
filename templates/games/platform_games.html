@@ -111,7 +111,16 @@
 <div class="table-wrap panel" data-games-live data-active-filter="{{ active_filter }}" data-events-url="{% url 'games:platform_events' platform.pk %}">
   <div class="queue-bulk-bar" data-games-bulk-bar hidden>
     <span><strong data-games-selected-count>0</strong> {% trans "selected" %}</span>
-    <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
+    <div class="table-actions" style="margin-left:auto;">
+      <form method="post" action="{% url 'games:bulk_monitor' %}" data-games-bulk-monitor-form>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div data-games-bulk-monitor-ids></div>
+        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="1">{% trans "Monitor" %}</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="0">{% trans "Unmonitor" %}</button>
+      </form>
+      <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
+    </div>
   </div>
   <table class="data-table">
     <thead>

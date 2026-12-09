@@ -49,6 +49,11 @@ urlpatterns = [
         name="platform_rename_preview",
     ),
     path(
+        "bulk-monitor/",
+        views.GameBulkMonitorView.as_view(),
+        name="bulk_monitor",
+    ),
+    path(
         "bulk-delete/",
         views.GameBulkDeleteView.as_view(),
         name="bulk_delete",

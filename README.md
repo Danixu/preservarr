@@ -130,7 +130,8 @@ Ese compose de desarrollo:
 Los cambios en Python, plantillas, CSS y JS se ven al guardar. Los datos siguen
 en `./data`. El servidor de desarrollo escucha en <http://localhost:8788> por
 defecto para no chocar con una instancia de producción en el 8787; puedes
-cambiarlo con `PRESERVARR_DEV_PORT`. Si cambias `requirements.txt` o el
+cambiar el puerto publicado en el host con `PRESERVARR_DEV_PORT` (el puerto
+interno del contenedor sigue siendo 8787). Si cambias `requirements.txt` o el
 `Dockerfile`, vuelve a ejecutar el comando con `--build`.
 
 El compose de desarrollo incluye también **qBittorrent**:
@@ -139,8 +140,9 @@ El compose de desarrollo incluye también **qBittorrent**:
 - En Preservarr, configura el cliente con host `qbittorrent` y puerto `8080`.
 - La contraseña temporal de `admin` aparece en los logs:
   `docker compose -f docker-compose.yml -f docker-compose.dev.yml logs qbittorrent`.
-- Sus descargas van a `/downloads`, montado sobre `./data/library`, que es la
-  misma carpeta que escanea Preservarr.
+- Sus descargas van a `/downloads`, montado sobre `./data/downloads`, separado
+  de la biblioteca. Cuando quieras importar algo, muévelo o cópialo a la
+  carpeta de la plataforma dentro de `./data/library` y lanza un escaneo.
 
 ## Configuración
 

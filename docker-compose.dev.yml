@@ -31,5 +31,4 @@ services:
       - "6881:6881/udp"
     volumes:
       - ./data/qbittorrent:/config
-      # Downloads land in the same place as the Preservarr library.
-      - ./data/library:/downloads
+      - ./data/downloads:/downloads

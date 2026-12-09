@@ -39,6 +39,28 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Preservarr")
 
+    def test_dashboard_recent_games_are_paginated_and_sources_removed(self):
+        from apps.games.models import Game
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.create(name="Dashboard Test")
+        for index in range(7):
+            Game.objects.create(
+                title=f"Recent Game {index}", platform=platform
+            )
+
+        response = self.client.get(reverse("core:home"))
+
+        self.assertEqual(len(response.context["recent_games"]), 5)
+        self.assertEqual(
+            response.context["recent_games_page"].paginator.num_pages, 2
+        )
+        self.assertContains(response, 'class="panel-pager"')
+        self.assertNotContains(response, "<h2>Sources</h2>")
+        self.assertEqual(
+            response.context["recent_games"][0].title, "Recent Game 6"
+        )
+
     def test_health_endpoint(self):
         response = self.client.get(reverse("core:health"))
         self.assertEqual(response.status_code, 200)

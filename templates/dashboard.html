@@ -54,6 +54,21 @@
       </a>
       {% endfor %}
     </div>
+    {% if recent_games_page.paginator.num_pages > 1 %}
+    <div class="panel-pager">
+      {% if recent_games_page.has_previous %}
+      <a href="?recent_page={{ recent_games_page.previous_page_number }}">Previous</a>
+      {% else %}
+      <span class="disabled">Previous</span>
+      {% endif %}
+      <span>Page {{ recent_games_page.number }} of {{ recent_games_page.paginator.num_pages }}</span>
+      {% if recent_games_page.has_next %}
+      <a href="?recent_page={{ recent_games_page.next_page_number }}">Next</a>
+      {% else %}
+      <span class="disabled">Next</span>
+      {% endif %}
+    </div>
+    {% endif %}
     {% else %}
     <div class="empty-state">
       <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
@@ -77,24 +92,6 @@
         <strong>{{ row.count }}</strong>
       </div>
       {% endfor %}
-    </div>
-    <div class="panel-head" style="border-top:1px solid var(--border-soft);border-bottom:0;">
-      <h2>Sources</h2>
-      <a href="{% url 'core:settings' %}">Configure</a>
-    </div>
-    <div class="info-list" style="padding-bottom:6px;">
-      <div class="info-row">
-        <span class="info-label">Indexers</span>
-        <span class="info-value">{{ indexer_count }} enabled</span>
-      </div>
-      <div class="info-row">
-        <span class="info-label">Download clients</span>
-        <span class="info-value">{{ client_count }} enabled</span>
-      </div>
-      <div class="info-row">
-        <span class="info-label">Queue</span>
-        <span class="info-value">{{ queue_count }} item{{ queue_count|pluralize }}</span>
-      </div>
     </div>
   </section>
 </div>

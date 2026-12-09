@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
+from django.core.paginator import Paginator
 from django.db import close_old_connections, connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
@@ -18,11 +19,10 @@ from apps.core.middleware import LANGUAGE_SESSION_KEY
 from apps.core.mixins import PageMixin
 from apps.core.models import ApiKey, AppSetting, Notification, UserProfile
 from apps.core.sse import snapshot_stream, sse_response
-from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.models import DownloadItem
 from apps.games.models import Game
 from apps.games.regions import REGION_CHOICES, normalize_region_priority
 from apps.history.models import HistoryEvent
-from apps.indexers.models import Indexer
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
 
@@ -80,6 +80,11 @@ class DashboardView(PageMixin, TemplateView):
                 round(row["count"] / game_count * 100) if game_count else 0
             )
 
+        recent_page = Paginator(
+            Game.objects.select_related("platform").order_by("-added_at"),
+            5,
+        ).get_page(self.request.GET.get("recent_page") or 1)
+
         context.update(
             {
                 "status_counts": status_counts,
@@ -92,14 +97,10 @@ class DashboardView(PageMixin, TemplateView):
                 "file_count": library_stats["files"] or 0,
                 "library_size": library_stats["size"] or 0,
                 "root_folders": RootFolder.objects.select_related("platform")[:6],
-                "recent_games": Game.objects.select_related("platform")[:8],
+                "recent_games_page": recent_page,
+                "recent_games": recent_page.object_list,
                 "recent_history": HistoryEvent.objects.select_related("game")[:8],
                 "last_scan": LibraryScan.objects.select_related("root").first(),
-                "indexer_count": Indexer.objects.filter(enabled=True).count(),
-                "client_count": DownloadClient.objects.filter(enabled=True).count(),
-                "queue_count": DownloadItem.objects.exclude(
-                    status=DownloadItem.Status.COMPLETED
-                ).count(),
             }
         )
         return context

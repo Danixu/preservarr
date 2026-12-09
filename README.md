@@ -359,6 +359,7 @@ Las páginas dinámicas usan **SSE**, no polling del navegador:
 
 - cola de descargas: `/downloads/queue/events/`;
 - notificaciones y progreso de trabajos: `/notifications/events/`;
+- tabla de juegos de una plataforma: `/games/platform/<id>/events/`;
 - búsqueda de indexers: `/games/<id>/releases/<job>/events/`.
 
 Solo se envían eventos cuando cambia el snapshot. El frontend cierra todos los

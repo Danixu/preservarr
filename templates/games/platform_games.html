@@ -17,7 +17,7 @@
     </button>
   </form>
   {% endif %}
-  <form method="post" action="{% url 'games:platform_auto_search' platform.pk %}">
+  <form method="post" action="{% url 'games:platform_auto_search' platform.pk %}" data-auto-search-form>
     {% csrf_token %}
     <button class="btn btn-ghost" type="submit" title="Search all monitored missing games and queue the best release automatically">
       {% include "includes/icon.html" with name="search" %}Auto search
@@ -101,7 +101,7 @@
 </nav>
 {% endif %}
 {% if view_mode == 'table' %}
-<div class="table-wrap panel">
+<div class="table-wrap panel" data-games-live data-events-url="{% url 'games:platform_events' platform.pk %}">
   <table class="data-table">
     <thead>
       <tr>
@@ -116,7 +116,7 @@
     </thead>
     <tbody>
       {% for game in object_list %}
-      <tr>
+      <tr data-game-row="{{ game.pk }}">
         <td class="game-name-cell">
           <form method="post" action="{% url 'games:monitor' game.pk %}" class="monitor-form" data-monitor-form>
             {% csrf_token %}
@@ -133,20 +133,20 @@
         </td>
         <td>{{ game.get_region_display }}</td>
         <td>{{ game.release_year|default:"—" }}</td>
-        <td><span class="badge badge-{{ game.display_status_badge }}" data-game-badge>{{ game.display_status_label }}</span></td>
+        <td><span class="badge badge-{{ game.display_status_badge }}" data-game-badge="{{ game.pk }}">{{ game.display_status_label }}</span></td>
         <td>
           {% if game.verification_status %}
           <span class="badge badge-{{ game.verification_badge }}" title="{{ game.verification_detail }}">{{ game.verification_label }}</span>
           {% else %}—{% endif %}
         </td>
-        <td>{{ game.file_count }}</td>
+        <td data-game-files="{{ game.pk }}">{{ game.file_count }}</td>
         <td class="actions">
           <span class="table-actions">
             {% if game.file_count %}
             <span class="icon-btn is-disabled" title="Automatic search (already in library)">{% include "includes/icon.html" with name="downloads" %}</span>
             <span class="icon-btn is-disabled" title="Interactive search (already in library)">{% include "includes/icon.html" with name="search" %}</span>
             {% else %}
-            <form method="post" action="{% url 'games:auto_search' game.pk %}">
+            <form method="post" action="{% url 'games:auto_search' game.pk %}" data-auto-search-form>
               {% csrf_token %}
               <input type="hidden" name="next" value="{{ request.get_full_path }}">
               <button class="icon-btn" type="submit" title="Automatic search and download the best match">{% include "includes/icon.html" with name="downloads" %}</button>

@@ -1107,6 +1107,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const title = modal.querySelector("[data-release-title]");
   const closeButtons = modal.querySelectorAll("[data-release-close]");
   let handle = null;
+  let trigger = null;
 
   function closeModal() {
     modal.hidden = true;
@@ -1114,11 +1115,17 @@ window.PreservarrReleaseSearchView = function (root, config) {
       handle.close();
       handle = null;
     }
+    if (trigger) {
+      trigger.disabled = false;
+      trigger = null;
+    }
     content.replaceChildren();
   }
 
   async function openModal(button) {
     closeModal();
+    trigger = button;
+    button.disabled = true;
     modal.hidden = false;
     if (title) title.textContent = button.getAttribute("data-game-title") || "Interactive search";
     const fragment = template.content.cloneNode(true);
@@ -1156,5 +1163,50 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+})();
+
+(function () {
+  "use strict";
+
+  document.querySelectorAll("form[data-auto-search-form]").forEach(function (form) {
+    form.addEventListener("submit", function () {
+      form.querySelectorAll("button[type=submit]").forEach(function (button) {
+        button.disabled = true;
+      });
+    });
+  });
+
+  const root = document.querySelector("[data-games-live]");
+  if (!root || !window.EventSource || !window.PreservarrEvents) return;
+  const rows = Array.from(root.querySelectorAll("[data-game-row]"));
+  if (!rows.length) return;
+  const ids = rows.map(function (row) {
+    return row.getAttribute("data-game-row");
+  });
+  const base = root.getAttribute("data-events-url");
+  const source = window.PreservarrEvents.create(
+    base + (base.includes("?") ? "&" : "?") + "ids=" + ids.join(",")
+  );
+  source.addEventListener("snapshot", function (event) {
+    let payload;
+    try {
+      payload = JSON.parse(event.data);
+    } catch (error) {
+      return;
+    }
+    (payload.games || []).forEach(function (game) {
+      const badge = root.querySelector(
+        '[data-game-badge="' + game.id + '"]'
+      );
+      if (badge) {
+        badge.className = "badge badge-" + game.status_badge;
+        badge.textContent = window.PreservarrT(game.status_label);
+      }
+      const files = root.querySelector(
+        '[data-game-files="' + game.id + '"]'
+      );
+      if (files) files.textContent = String(game.file_count);
+    });
   });
 })();

@@ -9,6 +9,11 @@ urlpatterns = [
     path("search/", views.GameSearchView.as_view(), name="search"),
     path("platform/<int:pk>/", views.PlatformGamesView.as_view(), name="platform"),
     path(
+        "platform/<int:pk>/events/",
+        views.platform_games_events,
+        name="platform_events",
+    ),
+    path(
         "platform/<int:pk>/auto-search/",
         views.PlatformAutoSearchView.as_view(),
         name="platform_auto_search",

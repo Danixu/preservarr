@@ -486,6 +486,38 @@ class GameReleaseSearchStatusView(View):
 
 
 @login_required
+def platform_games_events(request, pk):
+    platform = get_object_or_404(Platform, pk=pk, managed=True)
+    ids = []
+    for value in request.GET.get("ids", "").split(","):
+        if value.isdigit():
+            ids.append(int(value))
+    ids = ids[:200]
+
+    def snapshot():
+        close_old_connections()
+        games = (
+            Game.objects.filter(platform=platform, pk__in=ids)
+            .annotate(file_count=Count("files"))
+            .order_by("pk")
+        )
+        return {
+            "games": [
+                {
+                    "id": game.pk,
+                    "status": game.status,
+                    "status_label": game.display_status_label,
+                    "status_badge": game.display_status_badge,
+                    "file_count": game.file_count,
+                }
+                for game in games
+            ]
+        }
+
+    return sse_response(snapshot_stream(snapshot, interval=1.0))
+
+
+@login_required
 def release_search_events(request, pk, job_id):
     job = _release_search_job(request, pk, job_id)
 

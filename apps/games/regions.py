@@ -105,8 +105,8 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     if not priority:
         return None
 
-    from apps.games.covers import normalize_cover_title
     from apps.games.models import Game
+    from apps.games.titles import normalize_dat_title
 
     rows = Game.objects.filter(platform=platform).values(
         "id", "variant_group", "region", "sort_title", "title", "status"
@@ -120,7 +120,7 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
             continue
         # Retool groups cover most variants; the normalised title is a safe
         # fallback for DAT entries that do not appear in a clone list.
-        normalized = normalize_cover_title(row["title"])
+        normalized = normalize_dat_title(row["title"])
         group = row["variant_group"] or (
             f"title:{normalized}" if normalized else ""
         )

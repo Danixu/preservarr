@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from django.utils.text import slugify
 
-from apps.games.covers import normalize_cover_title
 from apps.games.models import Game
+from apps.games.titles import normalize_dat_title
 from apps.games.regions import (
     apply_one_game_one_rom,
     effective_region_priority,
@@ -72,7 +72,7 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
         region = map_region(entry.region)
         if region not in priority:
             continue
-        normalized = normalize_cover_title(entry.name)
+        normalized = normalize_dat_title(entry.name)
         group = entry.variant_group or (
             f"title:{normalized}" if normalized else entry.name
         )
@@ -114,7 +114,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
 
     existing_by_title: dict[tuple[str, str], list[Game]] = {}
     for game in Game.objects.filter(platform=platform):
-        key = (normalize_cover_title(game.title), game.region)
+        key = (normalize_dat_title(game.title), game.region)
         existing_by_title.setdefault(key, []).append(game)
     used_slugs = set(Game.objects.values_list("slug", flat=True))
 
@@ -132,7 +132,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         if entry.name in seen:
             continue
         seen.add(entry.name)
-        key = (normalize_cover_title(entry.name), map_region(entry.region))
+        key = (normalize_dat_title(entry.name), map_region(entry.region))
         matches = existing_by_title.get(key)
         if matches:
             # Pair the DAT entry with an existing game (for example a demo

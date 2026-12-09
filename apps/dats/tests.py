@@ -141,6 +141,46 @@ class DatImportTests(TestCase):
             ).exists()
         )
 
+    def test_publisher_variants_are_kept_but_regions_collapse(self):
+        dat = """clrmamepro (
+    name "Nintendo - Super Nintendo Entertainment System"
+    version "2026.12.08"
+)
+
+game (
+    name "Ms. Pac-Man (USA) (Namco)"
+    region "USA"
+    rom ( name "Ms. Pac-Man (USA) (Namco).sfc" size 128 crc 11111111 )
+)
+
+game (
+    name "Ms. Pac-Man (Europe) (Namco)"
+    region "Europe"
+    rom ( name "Ms. Pac-Man (Europe) (Namco).sfc" size 128 crc 22222222 )
+)
+
+game (
+    name "Ms. Pac-Man (USA) (Tengen)"
+    region "USA"
+    rom ( name "Ms. Pac-Man (USA) (Tengen).sfc" size 128 crc 33333333 )
+)
+"""
+        dat_path = self._write("pacman.dat", dat)
+
+        import_dat_file(self.platform, dat_path)
+
+        titles = set(
+            Game.objects.filter(platform=self.platform).values_list(
+                "title", flat=True
+            )
+        )
+        self.assertIn("Ms. Pac-Man (USA) (Namco)", titles)
+        self.assertIn("Ms. Pac-Man (USA) (Tengen)", titles)
+        self.assertEqual(
+            [title for title in titles if "Namco" in title],
+            ["Ms. Pac-Man (USA) (Namco)"],
+        )
+
     def test_sync_games_preserves_existing_status(self):
         dat_path = self._write("test.dat", TEXT_DAT)
         import_dat_file(self.platform, dat_path)

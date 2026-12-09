@@ -706,6 +706,57 @@ class ImportFormatTests(TestCase):
                 archive.read("Super Mario World (USA).sfc"), b"rom-data"
             )
 
+    def test_zip_member_name_matches_game_without_a_dat_crc(self):
+        import zipfile
+
+        source = self.base / "download.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr(
+                "nested/Super Mario World (USA).sfc", b"not-in-the-dat"
+            )
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [target])
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.namelist(), ["Super Mario World (USA).sfc"]
+            )
+
+    def test_headerless_nes_payload_is_imported(self):
+        import zipfile
+
+        nes = Platform.objects.create(
+            name="Import NES",
+            extensions=".nes",
+            folder_name="nes",
+            import_format="zip",
+            compression_level=1,
+        )
+        game = Game.objects.create(
+            title="Adventures of Lex and Grim, The (World)", platform=nes
+        )
+        source = self.base / "headerless.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr(
+                "Adventures of Lex and Grim, The (World).unh", b"rom-data"
+            )
+
+        from apps.library.importing import import_source
+
+        with patch(
+            "apps.library.importing.ensure_platform_root"
+        ), patch("apps.library.importing.scan_root"):
+            result = import_source(source, game)
+
+        target = (
+            self.library
+            / "nes"
+            / "Adventures of Lex and Grim, The (World).zip"
+        )
+        self.assertEqual(result.written, [target])
+
     def test_7z_import_uses_the_configured_format(self):
         import py7zr
 

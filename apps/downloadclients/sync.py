@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,6 +22,33 @@ COMPLETED_STATES = {
     "forcedUP",
 }
 ERROR_STATES = {"error", "missingFiles"}
+
+logger = logging.getLogger(__name__)
+
+
+def _rescan_platforms(platform_ids: set[int]) -> None:
+    """Index files that already existed when their import was attempted.
+
+    An import that ends up skipping every file does not write anything, so it
+    normally does not trigger a library scan. If a previous import was
+    interrupted after writing the file but before scanning it, the ROM exists
+    on disk but stays unlinked from its game. Rescanning once per platform
+    repairs that state.
+    """
+    if not platform_ids:
+        return
+    from apps.library.services import ensure_platform_root, scan_root
+    from apps.platforms.models import Platform
+
+    for platform in Platform.objects.filter(pk__in=platform_ids):
+        try:
+            scan_root(
+                ensure_platform_root(platform),
+                compute_hashes=True,
+                fetch_covers=False,
+            )
+        except Exception:  # a scan must not break the sync
+            logger.exception("Could not rescan platform %s", platform.pk)
 
 
 def _map_path(client, value: str) -> Path:
@@ -79,6 +107,7 @@ def sync_client(client: DownloadClient) -> dict:
         str(torrent.get("hash") or "").lower(): torrent for torrent in torrents
     }
     updated = imported = failed = 0
+    rescan_platforms: set[int] = set()
     now = timezone.now()
     for item in items:
         if not item.prepared:
@@ -135,11 +164,12 @@ def sync_client(client: DownloadClient) -> dict:
                 else:
                     item.imported_at = now
                     item.error = ""
-                    item.status = (
-                        DownloadItem.Status.SKIPPED
-                        if not result.written and result.skipped
-                        else DownloadItem.Status.COMPLETED
-                    )
+                    if not result.written and result.skipped:
+                        item.status = DownloadItem.Status.SKIPPED
+                        if item.game is not None:
+                            rescan_platforms.add(item.game.platform_id)
+                    else:
+                        item.status = DownloadItem.Status.COMPLETED
                     imported += 1
             elif item.status not in {
                 DownloadItem.Status.COMPLETED,
@@ -173,6 +203,7 @@ def sync_client(client: DownloadClient) -> dict:
                 ]
             )
             updated += 1
+    _rescan_platforms(rescan_platforms)
     return {
         "tracked": len(items),
         "updated": updated,

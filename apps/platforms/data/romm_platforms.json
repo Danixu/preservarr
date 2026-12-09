@@ -1480,7 +1480,7 @@
     "manufacturer": "Nintendo",
     "generation": 3,
     "release_year": 1983,
-    "extensions": ".nes,.unf,.fds",
+    "extensions": ".nes,.unf,.unh,.fds",
     "sort_order": 10,
     "description": "Nintendo's 8-bit home console, the foundation of many long-running franchises.",
     "aliases": [

@@ -29,6 +29,9 @@ from apps.library.services import (
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
+# Headerless dumps use a different suffix than the platform's usual ROM
+# extension. They are still valid payloads for that platform.
+HEADERLESS_EXTENSIONS = {".unh": ".nes"}
 INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
 
 
@@ -83,7 +86,10 @@ def _allowed_payload(platform, path: Path) -> bool:
     allowed = {e.lower() for e in platform.extension_list}
     if not allowed:
         allowed = {".zip", ".7z"}
-    return extension in allowed or extension in DISC_SOURCE
+    if extension in allowed or extension in DISC_SOURCE:
+        return True
+    alias = HEADERLESS_EXTENSIONS.get(extension)
+    return alias is not None and alias in allowed
 
 
 def _extract_zip(source: Path, workspace: Path, platform):
@@ -95,7 +101,12 @@ def _extract_zip(source: Path, workspace: Path, platform):
             candidate = Path(name)
             if not _allowed_payload(platform, candidate):
                 continue
-            target = workspace / f"{len(list(workspace.iterdir()))}_{_safe_name(name)}"
+            # Keep the original basename: it is used to match the ROM against
+            # the DAT and the game. A prefix here would break that matching.
+            member_dir = Path(
+                tempfile.mkdtemp(prefix="zip-member-", dir=workspace)
+            )
+            target = member_dir / _safe_name(name)
             with archive.open(info) as reader, target.open("wb") as handle:
                 shutil.copyfileobj(reader, handle)
             yield target
@@ -106,9 +117,10 @@ def _extract_7z(source: Path, workspace: Path, platform):
         import py7zr
     except ImportError as exc:  # pragma: no cover
         raise PackingError("py7zr is not installed.") from exc
+    target_dir = Path(tempfile.mkdtemp(prefix="7z-member-", dir=workspace))
     with py7zr.SevenZipFile(source) as archive:
-        archive.extractall(path=workspace)
-    for path in sorted(workspace.rglob("*")):
+        archive.extractall(path=target_dir)
+    for path in sorted(target_dir.rglob("*")):
         if path.is_file() and _allowed_payload(platform, path):
             yield path
 

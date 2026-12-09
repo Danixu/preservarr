@@ -419,10 +419,11 @@ class DownloadSyncTests(TestCase):
         self.assertIsNotNone(self.item.imported_at)
         import_source.assert_called_once_with(source, self.game)
 
+    @patch("apps.downloadclients.sync._rescan_platforms")
     @patch("apps.library.importing.import_source")
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_existing_destination_counts_as_imported(
-        self, torrents, import_source
+        self, torrents, import_source, rescan_platforms
     ):
         from types import SimpleNamespace
 
@@ -449,3 +450,4 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(result["failed"], 0)
         self.assertEqual(self.item.status, DownloadItem.Status.SKIPPED)
         self.assertIsNotNone(self.item.imported_at)
+        rescan_platforms.assert_called_once_with({self.platform.pk})

@@ -114,19 +114,27 @@ def crc32_checksum(path: Path) -> str:
     return f"{checksum & 0xFFFFFFFF:08x}"
 
 
-def build_game_index(platform) -> tuple[dict, dict, dict]:
-    """Return DAT-title, variant-group and loose-title game indexes."""
+def build_game_index(platform) -> tuple[dict, dict, dict, dict]:
+    """Return exact-title, normalised-title, variant-group and loose indexes.
+
+    Exact titles are checked first so distinct releases such as
+    ``(USA) (Retro-Bit Generations)`` and ``(USA, Europe)`` are never assigned
+    to the same game. Normalised and loose titles are only used as fallbacks
+    when they point to a single unambiguous game.
+    """
     exact: dict[str, Game] = {}
+    normalized: dict[str, list[Game]] = {}
     variants: dict[str, Game] = {}
-    loose: dict[str, Game] = {}
+    loose: dict[str, list[Game]] = {}
     if not platform:
-        return exact, variants, loose
+        return exact, normalized, variants, loose
     for game in Game.objects.filter(platform=platform):
-        exact.setdefault(normalize_dat_title(game.title), game)
-        loose.setdefault(normalize_title(game.title), game)
+        exact.setdefault(game.title, game)
+        normalized.setdefault(normalize_dat_title(game.title), []).append(game)
+        loose.setdefault(normalize_title(game.title), []).append(game)
         if game.variant_group:
             variants.setdefault(game.variant_group, game)
-    return exact, variants, loose
+    return exact, normalized, variants, loose
 
 
 def scan_root(
@@ -177,8 +185,8 @@ def scan_root(
         if progress is not None:
             progress.set_total(len(file_paths))
 
-        exact_index, variant_index, loose_index = build_game_index(
-            root.platform
+        exact_index, normalized_index, variant_index, loose_index = (
+            build_game_index(root.platform)
         )
         verifier = DatVerifier(root.platform) if compute_hashes else None
         seen_ids = []
@@ -198,10 +206,10 @@ def scan_root(
                 verification.dat_entry_name if verification else ""
             )
             if dat_name:
-                # The DAT identifies the game. Match on a normalised title
-                # that ignores region/revision flags but keeps identifying
-                # qualifiers, so "(Namco)" and "(Tengen)" stay separate.
-                game = exact_index.get(normalize_dat_title(dat_name))
+                # The DAT identifies the release. Prefer the exact game so
+                # distinct editions are not merged, then fall back to the
+                # selected variant of the same clone group.
+                game = exact_index.get(dat_name)
                 if game is None and verification.dat_variant_group:
                     candidate = variant_index.get(
                         verification.dat_variant_group
@@ -210,8 +218,20 @@ def scan_root(
                         candidate.title
                     ) == normalize_title(dat_name):
                         game = candidate
+                if game is None:
+                    candidates = normalized_index.get(
+                        normalize_dat_title(dat_name), []
+                    )
+                    if len(candidates) == 1:
+                        game = candidates[0]
             else:
-                game = loose_index.get(normalize_title(file_path.stem))
+                game = exact_index.get(file_path.stem)
+                if game is None:
+                    candidates = loose_index.get(
+                        normalize_title(file_path.stem), []
+                    )
+                    if len(candidates) == 1:
+                        game = candidates[0]
 
             defaults = {
                 "file_name": file_path.name,
@@ -228,8 +248,7 @@ def scan_root(
                         "validated_at": timezone.now(),
                     }
                 )
-            if game:
-                defaults["game"] = game
+            defaults["game"] = game
 
             game_file, created = GameFile.objects.update_or_create(
                 root=root, relative_path=str(relative), defaults=defaults
@@ -269,6 +288,16 @@ def scan_root(
                 if unmonitor:
                     fields["monitored"] = False
                 Game.objects.filter(pk=game_id).update(**fields)
+
+            # A file can move from one catalogue entry to another when the DAT
+            # matching is corrected. Reset entries that kept an "owned" status
+            # but no longer have any file linked to them.
+            if root.platform is not None:
+                Game.objects.filter(
+                    platform=root.platform,
+                    status=Game.Status.OWNED,
+                    files__isnull=True,
+                ).update(status=Game.Status.MISSING)
 
         if fetch_covers and not cancelled:
             for game in cover_games.values():

@@ -60,6 +60,36 @@ class ScanServiceTests(TestCase):
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
 
+    def test_scan_matches_distinct_releases_to_their_own_game(self):
+        retro = Game.objects.create(
+            title="10-Yard Fight (USA) (Retro-Bit Generations)",
+            platform=self.platform,
+        )
+        europe = Game.objects.create(
+            title="10-Yard Fight (USA, Europe)",
+            platform=self.platform,
+        )
+        rom = Path(self.tmp.name) / "10-Yard Fight (USA, Europe).sfc"
+        rom.write_bytes(b"demo-rom-data" * 100)
+
+        scan_root(self.root)
+
+        game_file = GameFile.objects.get()
+        self.assertEqual(game_file.game, europe)
+        europe.refresh_from_db()
+        retro.refresh_from_db()
+        self.assertEqual(europe.status, Game.Status.OWNED)
+        self.assertEqual(retro.status, Game.Status.MISSING)
+
+    def test_scan_resets_owned_games_without_files(self):
+        self.game.status = Game.Status.OWNED
+        self.game.save(update_fields=["status"])
+
+        scan_root(self.root)
+
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.MISSING)
+
     def test_cancelled_scan_does_not_remove_indexed_files(self):
         rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
         rom.write_bytes(b"demo-rom-data" * 100)

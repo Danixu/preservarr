@@ -30,6 +30,45 @@ class BootstrapAdminTests(TestCase):
         )
 
 
+class LoginPersistenceTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="login-user", password="secret"
+        )
+
+    def test_remember_me_is_checked_by_default(self):
+        response = self.client.get(reverse("core:login"))
+
+        self.assertContains(response, "Keep me signed in")
+        self.assertContains(
+            response,
+            'name="remember_me"',
+        )
+        self.assertContains(response, "checked")
+
+    def test_remember_me_keeps_the_session_cookie(self):
+        response = self.client.post(
+            reverse("core:login"),
+            {
+                "username": "login-user",
+                "password": "secret",
+                "remember_me": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertGreater(self.client.session.get_expiry_age(), 0)
+
+    def test_unchecked_remember_me_expires_with_the_browser(self):
+        response = self.client.post(
+            reverse("core:login"),
+            {"username": "login-user", "password": "secret"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session.get("_session_expiry"), 0)
+
+
 class DashboardTests(AuthenticatedTestCase):
     def test_dashboard_requires_login(self):
         self.client.logout()

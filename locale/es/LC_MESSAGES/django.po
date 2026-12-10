@@ -2,18 +2,26 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 21:49+0000\n"
+"POT-Creation-Date: 2026-12-10 21:55+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: apps/core/forms.py:33
+msgid "Keep me signed in"
+msgstr "Mantener la sesión iniciada"
+
+#: apps/core/forms.py:35
+msgid "Stay signed in on this browser after closing it. Uncheck it on shared computers."
+msgstr "Mantén la sesión iniciada en este navegador después de cerrarlo. Desmárcalo en equipos compartidos."
+
 #: apps/core/mixins.py:32 templates/platforms/catalog.html:66
 msgid "Add"
 msgstr "Añadir"
 
-#: apps/core/mixins.py:37 apps/core/tests.py:91
+#: apps/core/mixins.py:37 apps/core/tests.py:130
 #: templates/crud/confirm_delete.html:14 templates/crud/list.html:52
 #: templates/downloads/queue.html:90 templates/downloads/queue.html:134
 #: templates/downloads/queue.html:160 templates/games/detail.html:209
@@ -451,7 +459,7 @@ msgid_plural "Processing %(count)s downloads…"
 msgstr[0] "Procesando %(count)s descarga…"
 msgstr[1] "Procesando %(count)s descargas…"
 
-#: apps/core/tasks.py:1358 apps/core/tests.py:130
+#: apps/core/tasks.py:1358 apps/core/tests.py:169
 #, python-format
 msgid "Processing downloads… %(index)s/%(total)s"
 msgstr "Procesando descargas… %(index)s/%(total)s"
@@ -619,17 +627,17 @@ msgstr "Esperando para buscar en indexadores para %(game)s…"
 msgid "Searching %(count)s missing games…"
 msgstr "Buscando %(count)s juegos faltantes…"
 
-#: apps/core/tasks.py:2196 apps/core/tests.py:93
+#: apps/core/tasks.py:2196 apps/core/tests.py:132
 #, python-format
 msgid "Searching %(game)s…"
 msgstr "Buscando %(game)s…"
 
-#: apps/core/tasks.py:2260 apps/core/tests.py:114
+#: apps/core/tasks.py:2260 apps/core/tests.py:153
 #, python-format
 msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
 msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
 
-#: apps/core/tasks.py:2276 apps/core/tests.py:111
+#: apps/core/tasks.py:2276 apps/core/tests.py:150
 #, python-format
 msgid "Automatic search finished: %(platform)s"
 msgstr "Búsqueda automática finalizada: %(platform)s"
@@ -685,67 +693,67 @@ msgstr "En biblioteca"
 msgid "Ignored"
 msgstr "Ignorado"
 
-#: apps/core/views.py:139 templates/base.html:63
+#: apps/core/views.py:147 templates/base.html:63
 msgid "Settings"
 msgstr "Ajustes"
 
-#: apps/core/views.py:140
+#: apps/core/views.py:148
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:174 apps/platforms/views.py:222
+#: apps/core/views.py:182 apps/platforms/views.py:222
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
 
-#: apps/core/views.py:199
+#: apps/core/views.py:207
 #, python-format
 msgid "Metadata language set to %(language)s. Refresh queued for %(count)s platform%(plural)s."
 msgstr "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataforma%(plural)s."
 
-#: apps/core/views.py:212
+#: apps/core/views.py:220
 msgid "Metadata language saved, but the selected metadata provider is not configured yet."
 msgstr "Se guardó el idioma de los metadatos, pero el proveedor seleccionado aún no está configurado."
 
-#: apps/core/views.py:217
+#: apps/core/views.py:225
 msgid "Settings saved."
 msgstr "Ajustes guardados."
 
-#: apps/core/views.py:231
+#: apps/core/views.py:239
 #, python-format
 msgid "Metadata connection failed: %(error)s"
 msgstr "Error de conexión de metadatos: %(error)s"
 
-#: apps/core/views.py:275
+#: apps/core/views.py:283
 msgid "Unsupported language."
 msgstr "Idioma no compatible."
 
-#: apps/core/views.py:283
+#: apps/core/views.py:291
 msgid "Language updated."
 msgstr "Idioma actualizado."
 
-#: apps/core/views.py:290
+#: apps/core/views.py:298
 msgid "Your profile"
 msgstr "Tu perfil"
 
-#: apps/core/views.py:291
+#: apps/core/views.py:299
 msgid "Personal preferences for this account"
 msgstr "Preferencias personales para esta cuenta"
 
-#: apps/core/views.py:352 templates/includes/notifications.html:4
+#: apps/core/views.py:360 templates/includes/notifications.html:4
 #: templates/includes/notifications.html:11
 msgid "Notifications"
 msgstr "Notificaciones"
 
-#: apps/core/views.py:353
+#: apps/core/views.py:361
 msgid "Background tasks and system messages"
 msgstr "Tareas en segundo plano y mensajes del sistema"
 
-#: apps/core/views.py:430
+#: apps/core/views.py:438
 msgid "Cancelled."
 msgstr "Cancelado."
 
-#: apps/core/views.py:445
+#: apps/core/views.py:453
 #, python-format
 msgid "Cancelled %(count)s task."
 msgid_plural "Cancelled %(count)s tasks."
@@ -1430,7 +1438,7 @@ msgstr "Aún no hay indexadores configurados."
 msgid "Indexer"
 msgstr "Indexador"
 
-#: apps/indexers/views.py:54 templates/indexers/list.html:6
+#: apps/indexers/views.py:54 templates/indexers/list.html:5
 msgid "Import from Prowlarr"
 msgstr "Importar desde Prowlarr"
 
@@ -3051,7 +3059,7 @@ msgstr "Elige las consolas y los sistemas que quieres conservar del catálogo de
 msgid "Sign in · %(name)s"
 msgstr "Iniciar sesión · %(name)s"
 
-#: templates/registration/login.html:22 templates/registration/login.html:52
+#: templates/registration/login.html:22 templates/registration/login.html:58
 msgid "Sign in"
 msgstr "Iniciar sesión"
 
@@ -3075,7 +3083,7 @@ msgstr "Usuario"
 msgid "Password"
 msgstr "Contraseña"
 
-#: templates/registration/login.html:56
+#: templates/registration/login.html:62
 msgid "System health"
 msgstr "Estado del sistema"
 

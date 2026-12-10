@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import AppSetting
 from apps.games.regions import normalize_region_priority
@@ -25,6 +26,17 @@ class StyledModelForm(forms.ModelForm):
 
 class PreservarrAuthenticationForm(AuthenticationForm):
     """Login form with the same widget styling used by the rest of the UI."""
+
+    remember_me = forms.BooleanField(
+        required=False,
+        initial=True,
+        label=_("Keep me signed in"),
+        help_text=_(
+            "Stay signed in on this browser after closing it. Uncheck it on "
+            "shared computers."
+        ),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox"}),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

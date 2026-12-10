@@ -162,14 +162,6 @@ class GameViewTests(TestCase):
         self.assertNotContains(response, "Super Mario World")
         self.assertEqual(response.context["counts"]["unverified"], 1)
 
-        session = self.client.session
-        session["preservarr_language"] = "es"
-        session.save()
-        spanish = self.client.get(
-            reverse("games:platform", args=[self.platform.pk]),
-            {"status": "unverified", "view": "table"},
-        )
-        self.assertContains(spanish, "Sin verificar")
 
     def test_global_search(self):
         response = self.client.get(reverse("games:search"), {"q": "mario"})

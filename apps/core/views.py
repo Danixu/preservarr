@@ -129,6 +129,14 @@ class PreservarrLoginView(LoginView):
         context["no_users"] = not get_user_model().objects.exists()
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        # None uses SESSION_COOKIE_AGE; 0 expires when the browser closes.
+        self.request.session.set_expiry(
+            None if form.cleaned_data.get("remember_me") else 0
+        )
+        return response
+
 
 class SettingsView(PageMixin, UpdateView):
     model = AppSetting

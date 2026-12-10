@@ -49,6 +49,12 @@
         {{ form.password }}
         {% for error in form.password.errors %}<p class="error">{{ error }}</p>{% endfor %}
       </div>
+      <div class="field field-check {% if form.remember_me.errors %}has-error{% endif %}">
+        {{ form.remember_me }}
+        <label for="{{ form.remember_me.id_for_label }}">{{ form.remember_me.label }}</label>
+        {% if form.remember_me.help_text %}<p class="help">{{ form.remember_me.help_text }}</p>{% endif %}
+        {% for error in form.remember_me.errors %}<p class="error">{{ error }}</p>{% endfor %}
+      </div>
       <button type="submit" class="btn btn-primary">{% trans "Sign in" %}</button>
     </form>
 

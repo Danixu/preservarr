@@ -128,7 +128,7 @@ docker pull danixu86/preservarr:latest
 Each release is also available under its version tag:
 
 ```bash
-docker pull danixu86/preservarr:v0.2.0
+docker pull danixu86/preservarr:v0.2.1
 ```
 
 The image listens on port **8787**. Its working directory is `/app`, so by

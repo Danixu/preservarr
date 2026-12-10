@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+### Added
+
+- Bulk selection and deletion on the Files and Unmatched files pages, using
+  the same selection bar and confirmation modal as the game catalogue.
+- Delete-from-disk and record-only actions on the Files page, matching the
+  Unmatched files page.
+
 ### Changed
 
 - Single-entry delete actions in list views now open a confirmation modal,
@@ -19,9 +28,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Bulk selection and deletion on the Files and Unmatched files pages, with
-  delete-from-disk and record-only actions, using the same selection bar and
-  confirmation modal as the game catalogue.
 - Unmatched files page listing indexed ROMs that could not be linked to a
   catalogue game, with actions to remove only the record or delete the file
   from disk.

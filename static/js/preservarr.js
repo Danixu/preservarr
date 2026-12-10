@@ -478,7 +478,8 @@
   }
 
 
-  document.querySelectorAll("[data-region-priority]").forEach(function (root) {
+  function initRegionPriority(root) {
+
     const list = root.querySelector("[data-region-list]");
     const hidden = root.querySelector("[data-region-input]");
     const select = root.querySelector("[data-region-select]");
@@ -572,8 +573,16 @@
     }
 
     sync();
-  });
+  }
 
+  window.PreservarrInitRegionPriority = function (scope) {
+    (scope || document).querySelectorAll("[data-region-priority]").forEach(function (root) {
+      if (root.dataset.regionReady) return;
+      root.dataset.regionReady = "1";
+      initRegionPriority(root);
+    });
+  };
+  window.PreservarrInitRegionPriority(document);
   const metadataProvider = document.getElementById("id_metadata_provider");
   if (metadataProvider) {
     const updateProvider = function () {
@@ -593,17 +602,22 @@
     updateProvider();
   }
 
-  const globalToggle = document.getElementById("id_use_global_one_game_one_rom");
-  if (globalToggle) {
-    const override = document.querySelector("[data-region-override]");
-    if (override) {
-      const update = function () {
-        override.classList.toggle("is-hidden", globalToggle.checked);
-      };
-      globalToggle.addEventListener("change", update);
-      update();
-    }
+  function initRegionOverride(scope) {
+    const root = scope || document;
+    const globalToggle = root.querySelector("#id_use_global_one_game_one_rom");
+    if (!globalToggle || globalToggle.dataset.regionOverrideReady) return;
+    const override = root.querySelector("[data-region-override]");
+    if (!override) return;
+    globalToggle.dataset.regionOverrideReady = "1";
+    const update = function () {
+      override.classList.toggle("is-hidden", globalToggle.checked);
+    };
+    globalToggle.addEventListener("change", update);
+    update();
   }
+
+  window.PreservarrInitRegionOverride = initRegionOverride;
+  initRegionOverride(document);
 
   document.querySelectorAll("[data-monitor-form]").forEach(function (form) {
     form.addEventListener("submit", async function (event) {
@@ -2637,4 +2651,93 @@ window.PreservarrReleaseSearchView = function (root, config) {
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !modal.hidden) close();
   });
+  const platformFormModal = document.querySelector("[data-platform-form-modal]");
+  if (platformFormModal) {
+    const content = platformFormModal.querySelector("[data-platform-form-content]");
+    let lastFocus = null;
+
+    function enhance(scope) {
+      if (window.PreservarrInitRegionPriority) {
+        window.PreservarrInitRegionPriority(scope);
+      }
+      if (window.PreservarrInitRegionOverride) {
+        window.PreservarrInitRegionOverride(scope);
+      }
+    }
+
+    function close() {
+      platformFormModal.hidden = true;
+      content.replaceChildren();
+      if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+      lastFocus = null;
+    }
+
+    async function open(url) {
+      lastFocus = document.activeElement;
+      platformFormModal.hidden = false;
+      content.replaceChildren();
+      try {
+        const response = await fetch(
+          url + (url.indexOf("?") === -1 ? "?" : "&") + "modal=1",
+          { headers: { "X-Requested-With": "XMLHttpRequest" } }
+        );
+        if (response.redirected) {
+          window.location.href = response.url;
+          return;
+        }
+        content.innerHTML = await response.text();
+        enhance(content);
+        const field = content.querySelector(
+          "input:not([type=hidden]), select, textarea"
+        );
+        if (field) field.focus();
+      } catch (error) {
+        window.location.href = url;
+      }
+    }
+
+    document.addEventListener("click", function (event) {
+      const link = event.target.closest("[data-platform-form-open]");
+      if (!link) return;
+      event.preventDefault();
+      open(link.href);
+    });
+
+    platformFormModal.addEventListener("click", function (event) {
+      if (event.target.closest("[data-platform-form-close]")) close();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !platformFormModal.hidden) close();
+    });
+
+    content.addEventListener("submit", async function (event) {
+      const form = event.target.closest("form[data-platform-form]");
+      if (!form) return;
+      event.preventDefault();
+      const submit = form.querySelector('[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (response.redirected) {
+          window.location.href = response.url;
+          return;
+        }
+        const contentType = response.headers.get("content-type") || "";
+        if (response.ok && contentType.indexOf("application/json") !== -1) {
+          window.location.reload();
+          return;
+        }
+        content.innerHTML = await response.text();
+        enhance(content);
+      } catch (error) {
+        form.submit();
+      }
+    });
+  }
+
 })();

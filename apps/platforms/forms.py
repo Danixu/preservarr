@@ -61,6 +61,9 @@ class PlatformForm(StyledModelForm):
                 "0 is fastest and 9 produces the smallest files. Disc formats "
                 "may use their own encoder defaults."
             ),
+            "search_missing": _(
+                "Treat unowned games as search targets for indexers."
+            ),
             "group_variants": _(
                 "Merge entries that share a Retool variant group into one game "
                 "using the region priority. Disable it to keep every DAT "

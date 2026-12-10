@@ -132,6 +132,14 @@
   </div>
 
   {% if user.is_authenticated %}{% include "includes/release_search_modal.html" %}{% endif %}
+  {% if user.is_authenticated %}
+  <div class="modal" data-platform-form-modal hidden>
+    <div class="modal-backdrop" data-platform-form-close></div>
+    <div class="modal-dialog modal-wide" role="dialog" aria-modal="true" aria-labelledby="platform-form-title">
+      <div data-platform-form-content></div>
+    </div>
+  </div>
+  {% endif %}
   <script src="{% url 'core:javascript-catalog' %}"></script>
   <script src="{% static 'js/preservarr.js' %}"></script>
   {% block extra_js %}{% endblock %}

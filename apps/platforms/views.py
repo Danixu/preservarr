@@ -2,13 +2,19 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.contrib import messages
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.views.generic import DetailView, ListView
+from django.views.generic import DetailView, ListView, UpdateView
 
-from apps.core.mixins import PageMixin, PreservarrUpdateView, SearchListView
+from apps.core.mixins import (
+    FormContextMixin,
+    PageMixin,
+    PreservarrUpdateView,
+    SearchListView,
+)
 from apps.core.models import AppSetting
 from apps.dats.sync import sync_platform_dat
 from apps.games.models import Game
@@ -134,16 +140,28 @@ class PlatformDetailView(PageMixin, DetailView):
         return context
 
 
-class PlatformUpdateView(PreservarrUpdateView):
-    model = Platform
-    form_class = PlatformForm
-    template_name = "platforms/form.html"
-    nav = "platforms"
-    page_title = gettext_lazy("Edit platform")
+def _is_ajax(request) -> bool:
+    return request.headers.get("x-requested-with") == "XMLHttpRequest"
+
+
+class PlatformFormContextMixin:
+    """Shared context for the full page and modal platform forms."""
+
+    form_action_name = None
+    modal_title = gettext_lazy("Platform settings")
+    submit_label = gettext_lazy("Save")
     cancel_url_name = "platforms:list"
 
-    def get_queryset(self):
-        return Platform.objects.filter(managed=True)
+    def get_modal_subtitle(self) -> str:
+        return self.object.name
+
+    def get_form_action(self) -> str:
+        return reverse(self.form_action_name, args=[self.object.pk])
+
+    def get_template_names(self):
+        if self.request.GET.get("modal") == "1":
+            return ["platforms/_form_modal.html"]
+        return [self.template_name]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -169,9 +187,28 @@ class PlatformUpdateView(PreservarrUpdateView):
                     AppSetting.get_solo().one_game_one_rom_regions
                 )
                 or DEFAULT_REGION_PRIORITY,
+                "form_action": self.get_form_action(),
+                "modal_title": self.modal_title,
+                "modal_subtitle": self.get_modal_subtitle(),
+                "submit_label": self.submit_label,
+                "cancel_url": reverse(self.cancel_url_name),
             }
         )
         return context
+
+
+class PlatformUpdateView(PlatformFormContextMixin, PreservarrUpdateView):
+    model = Platform
+    form_class = PlatformForm
+    template_name = "platforms/form.html"
+    nav = "platforms"
+    page_title = gettext_lazy("Edit platform")
+    form_action_name = "platforms:edit"
+    modal_title = gettext_lazy("Edit platform")
+    cancel_url_name = "platforms:list"
+
+    def get_queryset(self):
+        return Platform.objects.filter(managed=True)
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -188,6 +225,14 @@ class PlatformUpdateView(PreservarrUpdateView):
                     "removed": result.get("removed", 0),
                 },
             )
+        if _is_ajax(self.request):
+            return JsonResponse({"ok": True})
+        return response
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        if _is_ajax(self.request):
+            response.status_code = 422
         return response
 
 
@@ -241,26 +286,61 @@ class PlatformDatSyncView(View):
         return redirect("platforms:list")
 
 
-class PlatformAddView(PageMixin, DetailView):
-    """Confirmation page shown before adding a platform to the library."""
+class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
+    """Configure and add an available platform to the library."""
 
     model = Platform
+    form_class = PlatformForm
     template_name = "platforms/add.html"
     nav = "platforms"
-    page_subtitle = gettext_lazy("Choose what to monitor and search")
+    page_subtitle = gettext_lazy(
+        "Configure the platform before adding it to the library"
+    )
+    form_action_name = "platforms:add_confirm"
+    modal_title = gettext_lazy("Add platform")
+    submit_label = gettext_lazy("Add platform")
+    cancel_url_name = "platforms:catalog"
+    success_url = reverse_lazy("platforms:catalog")
 
     def get_queryset(self):
         return Platform.objects.filter(managed=False)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(
-            {
-                "page_title": _("Add %(name)s") % {"name": self.object.name},
-                "cancel_url": reverse("platforms:catalog"),
-            }
-        )
+        context["page_title"] = _("Add %(name)s") % {
+            "name": self.object.name
+        }
         return context
+
+    def get_modal_subtitle(self) -> str:
+        return f"{self.object.name} · {self.object.slug}"
+
+    def form_valid(self, form):
+        platform = form.instance
+        platform.managed = True
+        response = super().form_valid(form)
+        ensure_platform_root(platform)
+        if platform.monitored:
+            platform.games.update(monitored=True)
+        else:
+            platform.games.update(monitored=False)
+        from apps.dats.game_sync import reapply_one_game_one_rom
+
+        reapply_one_game_one_rom(platform)
+        messages.success(
+            self.request,
+            _("%(platform)s added to managed platforms.")
+            % {"platform": platform.name},
+        )
+        if _is_ajax(self.request):
+            return JsonResponse({"ok": True})
+        return response
+
+    def form_invalid(self, form):
+        response = super().form_invalid(form)
+        if _is_ajax(self.request):
+            response.status_code = 422
+        return response
 
 
 class PlatformToggleView(View):

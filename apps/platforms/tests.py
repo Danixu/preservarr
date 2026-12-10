@@ -43,14 +43,84 @@ class PlatformCatalogTests(TestCase):
         platform.refresh_from_db()
         self.assertFalse(platform.managed)
 
-    def test_add_platform_confirmation_asks_about_monitoring(self):
+    def test_add_platform_form_shows_all_options(self):
         platform = Platform.objects.get(slug="arcade")
         response = self.client.get(
             reverse("platforms:add_confirm", args=[platform.pk])
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Monitor all games")
-        self.assertContains(response, "Search them when accepting")
+        self.assertContains(response, "Use unowned games as search targets")
+        self.assertContains(response, "Subfolder")
+        self.assertContains(response, "ROM extensions")
+        self.assertContains(response, "Group game versions (1G1R)")
+        self.assertContains(response, "Use global 1G1R regions")
+
+    def test_add_platform_modal_returns_partial(self):
+        platform = Platform.objects.get(slug="arcade")
+        response = self.client.get(
+            reverse("platforms:add_confirm", args=[platform.pk]) + "?modal=1"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-platform-form")
+        self.assertNotContains(response, "<aside")
+
+    def test_add_platform_form_saves_all_options(self):
+        platform = Platform.objects.get(slug="arcade")
+        response = self.client.post(
+            reverse("platforms:add_confirm", args=[platform.pk]),
+            {
+                "folder_name": "arcade",
+                "extensions": ".zip,.7z",
+                "import_format": "7z",
+                "compression_level": "7",
+                "bios_required": "on",
+                "monitored": "on",
+                "search_missing": "on",
+                "group_variants": "on",
+                "use_global_one_game_one_rom": "on",
+                "regions_order": "usa,europe",
+            },
+        )
+        self.assertRedirects(response, reverse("platforms:catalog"))
+        platform.refresh_from_db()
+        self.assertTrue(platform.managed)
+        self.assertEqual(platform.import_format, "7z")
+        self.assertEqual(platform.compression_level, 7)
+        self.assertTrue(platform.group_variants)
+        self.assertTrue(platform.search_missing)
+
+    def test_add_platform_ajax_returns_json(self):
+        platform = Platform.objects.get(slug="arcade")
+        response = self.client.post(
+            reverse("platforms:add_confirm", args=[platform.pk]),
+            {
+                "folder_name": "arcade",
+                "extensions": ".zip",
+                "import_format": "zip",
+                "compression_level": "6",
+                "monitored": "on",
+                "group_variants": "on",
+                "use_global_one_game_one_rom": "on",
+                "regions_order": "usa,europe",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertJSONEqual(response.content, {"ok": True})
+        platform.refresh_from_db()
+        self.assertTrue(platform.managed)
+
+    def test_edit_platform_modal_returns_partial(self):
+        platform = Platform.objects.get(slug="arcade")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+        response = self.client.get(
+            reverse("platforms:edit", args=[platform.pk]) + "?modal=1"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-platform-form")
+        self.assertNotContains(response, "<aside")
 
     def test_add_platform_applies_monitoring_and_search_choices(self):
         from apps.games.models import Game

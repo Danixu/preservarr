@@ -7,7 +7,7 @@
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button class="btn btn-ghost" type="submit" title="{% trans "Refresh DAT catalogues for managed platforms" %}">
-      {% include "includes/icon.html" with name="scans" %}Update DATs
+      {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
     </button>
   </form>
   <a class="btn btn-ghost" href="{{ list_url }}">{% trans "Managed platforms" %}</a>
@@ -51,7 +51,7 @@
           <span class="badge badge-muted">{% trans "Available" %}</span>
         {% endif %}
       </div>
-      <p>{{ platform.manufacturer|default:"Unknown manufacturer" }}</p>
+      <p>{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
       <span class="catalog-slug mono">{{ platform.slug }}</span>
     </div>
     <div class="catalog-card-actions">
@@ -63,7 +63,7 @@
           <button class="btn btn-ghost btn-sm" type="submit">{% trans "Remove" %}</button>
         </form>
       {% else %}
-        <a class="btn btn-primary btn-sm" href="{% url 'platforms:add_confirm' platform.pk %}">{% include "includes/icon.html" with name="plus" %}Add</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'platforms:add_confirm' platform.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="plus" %}{% trans "Add" %}</a>
       {% endif %}
     </div>
   </article>

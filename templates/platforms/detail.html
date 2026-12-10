@@ -5,7 +5,7 @@
 {% block page_actions %}
   <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% trans "Back to platforms" %}</a>
   <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% trans "Browse games" %}</a>
-  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}">{% trans "Edit" %}</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% trans "Edit" %}</a>
   <form method="post" action="{% url 'platforms:disable' object.pk %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
@@ -18,7 +18,7 @@
   {% include "platforms/_platform_art.html" with platform=object %}
   <div class="hero-main">
     <h2>{{ object.name }}</h2>
-    <div class="hero-sub">{{ object.manufacturer|default:"Unknown manufacturer" }}{% if object.release_year %} · {{ object.release_year }}{% endif %}</div>
+    <div class="hero-sub">{% if object.manufacturer %}{{ object.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}{% if object.release_year %} · {{ object.release_year }}{% endif %}</div>
     <div class="hero-meta">
       {% if object.monitored %}<span class="badge badge-info">{% trans "Monitored" %}</span>{% else %}<span class="badge badge-muted">{% trans "Unmonitored" %}</span>{% endif %}
       {% if object.bios_required %}<span class="badge badge-warning">{% trans "BIOS required" %}</span>{% endif %}
@@ -80,7 +80,7 @@
 
   <div class="stack">
     <section class="panel">
-      <div class="section-title"><h2>{% trans "Destination" %}</h2><a href="{% url 'platforms:edit' object.pk %}">{% trans "Edit" %}</a></div>
+      <div class="section-title"><h2>{% trans "Destination" %}</h2><a href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% trans "Edit" %}</a></div>
       <div class="info-list">
         <div class="info-row">
           <span class="info-label">{% trans "Subfolder" %}</span>

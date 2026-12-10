@@ -7,12 +7,12 @@
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
     <button class="btn btn-ghost" type="submit" title="{% trans "Refresh DAT catalogues for managed platforms" %}">
-      {% include "includes/icon.html" with name="scans" %}Update DATs
+      {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
     </button>
   </form>
   <a class="btn btn-primary" href="{{ catalog_url }}">
     {% include "includes/icon.html" with name="platforms" %}
-    Platform catalog
+    {% trans "Platform catalog" %}
     {% if available_count %}<span class="btn-count">{{ available_count }}</span>{% endif %}
   </a>
 {% endblock %}
@@ -34,7 +34,7 @@
       {% include "platforms/_platform_art.html" %}
       <span class="managed-platform-text">
         <strong>{{ platform.name }}</strong>
-        <small>{{ platform.manufacturer|default:"Unknown manufacturer" }}</small>
+        <small>{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</small>
       </span>
       <span class="managed-platform-count">
         <strong>{{ platform.game_count }}</strong>
@@ -47,7 +47,7 @@
     </div>
     <div class="managed-platform-actions">
       <a class="btn btn-ghost btn-sm" href="{% url 'games:platform' platform.pk %}">{% trans "Games" %}</a>
-      <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}">{% trans "Edit" %}</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}" data-platform-form-open>{% trans "Edit" %}</a>
       <form method="post" action="{% url 'platforms:disable' platform.pk %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{% url 'platforms:list' %}">

@@ -6,7 +6,7 @@
     <li class="region-item" draggable="true" data-region="{{ region }}">
       <span class="region-grip" aria-hidden="true">⠿</span>
       <span class="region-label">{{ region|region_label }}</span>
-      <button class="region-remove" type="button" data-region-remove aria-label="Remove {{ region|region_label }}">&times;</button>
+      <button class="region-remove" type="button" data-region-remove aria-label="{% trans "Remove" %} {{ region|region_label }}">&times;</button>
     </li>
     {% endfor %}
   </ul>
@@ -16,7 +16,7 @@
   <div class="region-add">
     <select class="select" data-region-select aria-label="{% trans "Add region" %}">
       {% for code, label in region_choices %}
-      <option value="{{ code }}" {% if code in selected_regions %}disabled{% endif %}>{{ label }}</option>
+      <option value="{{ code }}" {% if code in selected_regions %}disabled{% endif %}>{{ code|region_label }}</option>
       {% endfor %}
     </select>
     <button class="btn btn-ghost btn-sm" type="button" data-region-add>{% trans "Add region" %}</button>

@@ -5,6 +5,7 @@
 <div class="form-layout">
   <form method="post" class="panel form-panel" novalidate>
     {% csrf_token %}
+    {% block form_intro %}{% endblock %}
     <div class="form-grid">
       {% include "crud/_fields.html" %}
     </div>

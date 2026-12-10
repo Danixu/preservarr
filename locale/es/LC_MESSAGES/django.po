@@ -2,14 +2,14 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:03+0000\n"
+"POT-Creation-Date: 2026-12-10 20:09+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: apps/core/mixins.py:32
+#: apps/core/mixins.py:32 templates/platforms/catalog.html:66
 msgid "Add"
 msgstr "Añadir"
 
@@ -24,7 +24,7 @@ msgstr "Eliminar"
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:76
+#: apps/core/mixins.py:76 apps/platforms/views.py:152
 msgid "Save"
 msgstr "Guardar"
 
@@ -693,7 +693,7 @@ msgstr "Ajustes"
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:174 apps/platforms/views.py:185
+#: apps/core/views.py:174 apps/platforms/views.py:222
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
@@ -884,7 +884,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:319
-#: apps/library/views.py:158 templates/downloads/queue.html:50
+#: apps/library/views.py:157 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:139
 #: templates/games/platform_games.html:327
 #: templates/indexers/folder_import.html:64
@@ -899,7 +899,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:321
-#: apps/library/views.py:31 apps/library/views.py:68
+#: apps/library/views.py:31 apps/library/views.py:67
 #: templates/downloads/queue.html:52 templates/games/detail.html:114
 #: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
@@ -1109,7 +1109,7 @@ msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:405 apps/library/views.py:140
+#: apps/games/views.py:405 apps/library/views.py:139
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
@@ -1343,7 +1343,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:163
+#: apps/history/views.py:19 apps/library/views.py:162
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1515,23 +1515,23 @@ msgstr "Archivos ROM encontrados en la biblioteca"
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:28 apps/library/views.py:59
+#: apps/library/views.py:28 apps/library/views.py:58
 #: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:30 apps/library/views.py:64
+#: apps/library/views.py:30 apps/library/views.py:63
 #: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:32 apps/library/views.py:73
+#: apps/library/views.py:32 apps/library/views.py:72
 #: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:33 apps/library/views.py:78
+#: apps/library/views.py:33 apps/library/views.py:77
 #: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
@@ -1540,7 +1540,7 @@ msgstr "CRC32 de ROM"
 msgid "Delete file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:42 apps/library/views.py:98
+#: apps/library/views.py:42 apps/library/views.py:97
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
@@ -1553,68 +1553,68 @@ msgstr "Archivos sin coincidencia"
 msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
-#: apps/library/views.py:55
+#: apps/library/views.py:54
 msgid "Delete from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:56
+#: apps/library/views.py:55
 msgid "No unmatched files. Everything is linked."
 msgstr "No hay archivos sin coincidencia. Todo está enlazado."
 
-#: apps/library/views.py:83
+#: apps/library/views.py:82
 msgid "Reason"
 msgstr "Motivo"
 
-#: apps/library/views.py:95
+#: apps/library/views.py:94
 msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:107
+#: apps/library/views.py:106
 msgid "Only the catalogue record is removed. The file stays on disk."
 msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
 
-#: apps/library/views.py:115
+#: apps/library/views.py:114
 msgid "Delete file from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:117
+#: apps/library/views.py:116
 msgid "File deleted from disk."
 msgstr "Archivo eliminado del disco."
 
-#: apps/library/views.py:125
+#: apps/library/views.py:124
 msgid "The ROM file will be permanently deleted from disk."
 msgstr "El archivo ROM se eliminará permanentemente del disco."
 
-#: apps/library/views.py:150 templates/base.html:41 templates/dashboard.html:6
+#: apps/library/views.py:149 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:151
+#: apps/library/views.py:150
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:155
+#: apps/library/views.py:154
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:157 templates/games/detail.html:114
+#: apps/library/views.py:156 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:159 templates/indexers/folder_import.html:122
+#: apps/library/views.py:158 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:160
+#: apps/library/views.py:159
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:161 templates/dashboard.html:165
+#: apps/library/views.py:160 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:162
+#: apps/library/views.py:161
 msgid "New"
 msgstr "Nuevos"
 
@@ -1639,7 +1639,7 @@ msgstr "Nivel de compresión"
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
-#: apps/platforms/forms.py:43 templates/platforms/add.html:23
+#: apps/platforms/forms.py:43
 msgid "Monitor all games"
 msgstr "Monitorizar todos los juegos"
 
@@ -1651,7 +1651,7 @@ msgstr "Usar juegos no poseídos como objetivos de búsqueda"
 msgid "Group game versions (1G1R)"
 msgstr "Agrupar versiones de juegos (1G1R)"
 
-#: apps/platforms/forms.py:46 templates/platforms/form.html:9
+#: apps/platforms/forms.py:46 templates/platforms/_form_extra.html:6
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
@@ -1672,62 +1672,79 @@ msgid "0 is fastest and 9 produces the smallest files. Disc formats may use thei
 msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Los formatos de disco pueden usar sus propios valores del codificador."
 
 #: apps/platforms/forms.py:65
+msgid "Treat unowned games as search targets for indexers."
+msgstr "Trata los juegos no poseídos como objetivos de búsqueda para los indexadores."
+
+#: apps/platforms/forms.py:68
 msgid "Merge entries that share a Retool variant group into one game using the region priority. Disable it to keep every DAT release as a separate game."
 msgstr "Agrupa las entradas que comparten un grupo de variantes de Retool en un solo juego según la prioridad regional. Desactívalo para mantener cada lanzamiento del DAT como un juego separado."
 
-#: apps/platforms/forms.py:70
+#: apps/platforms/forms.py:73
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
-#: apps/platforms/views.py:30 templates/base.html:32 templates/dashboard.html:7
+#: apps/platforms/views.py:36 templates/base.html:32 templates/dashboard.html:7
 #: templates/dashboard.html:28
 msgid "Platforms"
 msgstr "Plataformas"
 
-#: apps/platforms/views.py:31
+#: apps/platforms/views.py:37
 msgid "Consoles and systems managed by the library"
 msgstr "Consolas y sistemas gestionados por la biblioteca"
 
-#: apps/platforms/views.py:33
+#: apps/platforms/views.py:39
 msgid "You are not managing any platform yet."
 msgstr "Todavía no gestionas ninguna plataforma."
 
-#: apps/platforms/views.py:64
+#: apps/platforms/views.py:70 templates/platforms/list.html:15
 msgid "Platform catalog"
 msgstr "Catálogo de plataformas"
 
-#: apps/platforms/views.py:65
+#: apps/platforms/views.py:71
 msgid "Every platform supported by RomM — add the ones you want to manage"
 msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
 
-#: apps/platforms/views.py:121
+#: apps/platforms/views.py:127
 msgid "Platform details"
 msgstr "Detalles de la plataforma"
 
-#: apps/platforms/views.py:142
+#: apps/platforms/views.py:151
+msgid "Platform settings"
+msgstr "Ajustes de la plataforma"
+
+#: apps/platforms/views.py:205 apps/platforms/views.py:207
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:213
+#: apps/platforms/views.py:258
 #, python-format
 msgid "DAT sync finished with %(errors)s error(s): %(updated)s updated, %(unchanged)s unchanged."
 msgstr "Sincronización DAT finalizada con %(errors)s error(es): %(updated)s actualizados, %(unchanged)s sin cambios."
 
-#: apps/platforms/views.py:226
+#: apps/platforms/views.py:271
 #, python-format
 msgid "DAT sync finished: %(updated)s updated, %(unchanged)s unchanged, %(unsupported)s without source."
 msgstr "Sincronización DAT finalizada: %(updated)s actualizados, %(unchanged)s sin cambios, %(unsupported)s sin fuente."
 
-#: apps/platforms/views.py:250
-msgid "Choose what to monitor and search"
-msgstr "Elige qué monitorizar y buscar"
+#: apps/platforms/views.py:297
+msgid "Configure the platform before adding it to the library"
+msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:259
+#: apps/platforms/views.py:300 apps/platforms/views.py:301
+msgid "Add platform"
+msgstr "Añadir plataforma"
+
+#: apps/platforms/views.py:310
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:315
+#: apps/platforms/views.py:332
+#, python-format
+msgid "%(platform)s added to managed platforms."
+msgstr "%(platform)s añadida a las plataformas gestionadas."
+
+#: apps/platforms/views.py:395
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -1806,14 +1823,15 @@ msgid "Save changes"
 msgstr "Guardar cambios"
 
 #: templates/core/profile.html:27 templates/crud/confirm_delete.html:15
-#: templates/crud/form.html:14 templates/downloads/queue.html:135
+#: templates/crud/form.html:15 templates/downloads/queue.html:135
 #: templates/downloads/queue.html:161 templates/downloads/queue.html:185
 #: templates/games/detail.html:186 templates/games/detail.html:210
 #: templates/games/detail.html:235 templates/games/platform_games.html:301
 #: templates/games/platform_games.html:343
 #: templates/includes/active_jobs.html:20
 #: templates/indexers/folder_import.html:197
-#: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
+#: templates/indexers/prowlarr_import.html:30
+#: templates/platforms/_form_modal.html:19
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -1829,11 +1847,11 @@ msgstr "¿Suprimir esta entrada?"
 msgid "This action cannot be undone. Related data may be removed as well."
 msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
 
-#: templates/crud/form.html:16
+#: templates/crud/form.html:17
 msgid "Fields marked"
 msgstr "Los campos marcados con"
 
-#: templates/crud/form.html:16
+#: templates/crud/form.html:17
 msgid "are required"
 msgstr "obligatorio"
 
@@ -2117,6 +2135,7 @@ msgstr "¿Eliminar este elemento de la cola?"
 #: templates/games/platform_games.html:315
 #: templates/includes/release_search_modal.html:10
 #: templates/indexers/folder_import.html:166
+#: templates/platforms/_form_modal.html:7
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2613,6 +2632,12 @@ msgid_plural "%(counter)s platforms"
 msgstr[0] "%(counter)s plataforma"
 msgstr[1] "%(counter)s plataformas"
 
+#: templates/games/platform_index.html:35 templates/platforms/add.html:9
+#: templates/platforms/catalog.html:54 templates/platforms/detail.html:21
+#: templates/platforms/list.html:37
+msgid "Unknown manufacturer"
+msgstr "Fabricante desconocido"
+
 #: templates/games/platform_index.html:42
 #, python-format
 msgid "<strong data-platform-count=\"game\">%(counter)s</strong> game"
@@ -2692,6 +2717,11 @@ msgstr "Estás al día."
 #: templates/includes/notifications.html:33
 msgid "View all notifications"
 msgstr "Ver todas las notificaciones"
+
+#: templates/includes/region_priority.html:9
+#: templates/platforms/catalog.html:63
+msgid "Remove"
+msgstr "Quitar"
 
 #: templates/includes/region_priority.html:14
 msgid "No regions selected. Add at least one to enable 1G1R."
@@ -2824,25 +2854,30 @@ msgstr "Todavía no hay notificaciones."
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s"
 
-#: templates/platforms/add.html:24
-msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
-msgstr "Marcar todos los juegos de esta plataforma como supervisados, incluidos los juegos añadidos posteriormente por el catálogo DAT."
+#: templates/platforms/_form_extra.html:4
+msgid "Platform 1G1R region priority"
+msgstr "Prioridad regional de la plataforma 1G1R"
 
-#: templates/platforms/add.html:29
-msgid "Search them when accepting"
-msgstr "Búscalas al aceptar"
+#: templates/platforms/_form_extra.html:6
+msgid "This override is used only when"
+msgstr "Esta anulación solo se utiliza cuando"
 
-#: templates/platforms/add.html:30
-msgid "Use unowned games as search targets and keep future catalogue additions searchable."
-msgstr "Utiliza los juegos que no tengas como objetivos de búsqueda y haz que las futuras incorporaciones al catálogo se puedan buscar."
+#: templates/platforms/_form_extra.html:6
+msgid "is unchecked."
+msgstr "no está marcada."
 
-#: templates/platforms/add.html:35
-msgid "Add platform"
-msgstr "Añadir plataforma"
+#: templates/platforms/_form_extra.html:7
+msgid "Global order:"
+msgstr "Orden global:"
 
 #: templates/platforms/catalog.html:9 templates/platforms/list.html:9
 msgid "Refresh DAT catalogues for managed platforms"
 msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
+
+#: templates/platforms/catalog.html:10 templates/platforms/detail.html:56
+#: templates/platforms/list.html:10
+msgid "Update DATs"
+msgstr "Actualizar los DAT"
 
 #: templates/platforms/catalog.html:13
 msgid "Managed platforms"
@@ -2850,12 +2885,12 @@ msgstr "Plataformas gestionadas"
 
 #: templates/platforms/catalog.html:19
 msgid "managed"
-msgstr "administrado"
+msgstr "gestionadas"
 
 #: templates/platforms/catalog.html:20
 #, python-format
 msgid "%(available_count)s available · %(total_count)s supported by RomM"
-msgstr "%(available_count)s disponible · %(total_count)s compatible con RomM"
+msgstr "%(available_count)s disponibles · %(total_count)s compatibles con RomM"
 
 #: templates/platforms/catalog.html:27 templates/platforms/catalog.html:49
 msgid "Managed"
@@ -2876,10 +2911,6 @@ msgstr "Buscar en todas las plataformas"
 #: templates/platforms/catalog.html:59
 msgid "Open"
 msgstr "Abrir"
-
-#: templates/platforms/catalog.html:63
-msgid "Remove"
-msgstr "Quitar"
 
 #: templates/platforms/catalog.html:91
 msgid "No platforms found"
@@ -2904,10 +2935,6 @@ msgstr "Explorar todo"
 #: templates/platforms/detail.html:56
 msgid "Run"
 msgstr "Corrida"
-
-#: templates/platforms/detail.html:56
-msgid "Update DATs"
-msgstr "Actualizar los DAT"
 
 #: templates/platforms/detail.html:56
 #, python-format
@@ -2968,14 +2995,6 @@ msgstr "Agregado"
 msgid "Sort order"
 msgstr "Orden de clasificación"
 
-#: templates/platforms/form.html:7
-msgid "Platform 1G1R region priority"
-msgstr "Prioridad regional de la plataforma 1G1R"
-
-#: templates/platforms/form.html:9
-msgid "This override is used only when"
-msgstr "Esta anulación solo se utiliza cuando"
-
 #: templates/platforms/list.html:23
 msgid "Search managed platforms…"
 msgstr "Buscar plataformas gestionadas…"
@@ -2994,8 +3013,8 @@ msgstr[1] "%(counter)s plataformas gestionadas"
 #: templates/platforms/list.html:41
 msgid "game"
 msgid_plural "games"
-msgstr[0] "Juego DAT"
-msgstr[1] "Juego DAT"
+msgstr[0] "juego"
+msgstr[1] "juego"
 
 #: templates/platforms/list.html:80
 msgid "No matching platforms"
@@ -3199,6 +3218,18 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:162
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+
+#~ msgid "Choose what to monitor and search"
+#~ msgstr "Elige qué monitorizar y buscar"
+
+#~ msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
+#~ msgstr "Marcar todos los juegos de esta plataforma como supervisados, incluidos los juegos añadidos posteriormente por el catálogo DAT."
+
+#~ msgid "Search them when accepting"
+#~ msgstr "Búscalas al aceptar"
+
+#~ msgid "Use unowned games as search targets and keep future catalogue additions searchable."
+#~ msgstr "Utiliza los juegos que no tengas como objetivos de búsqueda y haz que las futuras incorporaciones al catálogo se puedan buscar."
 
 #~| msgid "Delete file record"
 #~ msgid "Keep file, remove record"

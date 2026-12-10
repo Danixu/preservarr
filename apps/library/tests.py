@@ -1234,6 +1234,10 @@ class UnmatchedFileViewTests(TestCase):
         self.assertContains(response, "Lost Game.nes")
         self.assertNotContains(response, "Matched Game.nes")
         self.assertContains(response, 'data-tooltip="Delete from disk"')
+        self.assertContains(
+            response,
+            f'href="/library/files/unmatched/{self.unmatched.pk}/delete-disk/"',
+        )
         self.assertContains(response, 'data-tooltip="Remove from catalogue"')
         self.assertNotContains(response, "Keep file, remove record")
 

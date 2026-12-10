@@ -32,7 +32,7 @@
     <div class="platform-body">
       <div>
         <h2>{{ platform.name }}</h2>
-        <p class="platform-manufacturer">{{ platform.manufacturer|default:"Unknown manufacturer" }}</p>
+        <p class="platform-manufacturer">{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
       </div>
       <div class="platform-progress" data-platform-title title="{{ platform.owned_count }} of {{ platform.game_count }} owned">
         <span data-platform-progress style="width: {% if platform.game_count %}{% widthratio platform.owned_count platform.game_count 100 %}{% else %}0{% endif %}%"></span>

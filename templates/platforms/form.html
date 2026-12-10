@@ -1,15 +1,6 @@
 {% extends "crud/form.html" %}
 {% load i18n %}
-{% load preservarr %}
 
 {% block form_extra %}
-<div class="form-section" data-region-override>
-  <h3>{% trans "Platform 1G1R region priority" %}</h3>
-  <p>
-    {% trans "This override is used only when" %} <strong>{% trans "Use global 1G1R regions" %}</strong> is unchecked.
-    Global order:
-    {% for region in global_regions %}{{ region|region_label }}{% if not forloop.last %} → {% endif %}{% endfor %}.
-  </p>
-  {% include "includes/region_priority.html" with selected_regions=selected_regions region_choices=region_choices input_name="regions_order" %}
-</div>
+  {% include "platforms/_form_extra.html" %}
 {% endblock %}

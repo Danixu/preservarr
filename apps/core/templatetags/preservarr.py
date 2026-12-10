@@ -1,4 +1,5 @@
 from django import template
+from django.utils.translation import gettext
 
 from apps.games.regions import REGION_LABELS
 
@@ -72,7 +73,8 @@ def badge_class(value):
 
 @register.filter
 def region_label(value):
-    return REGION_LABELS.get(str(value).strip().lower(), str(value).title())
+    label = REGION_LABELS.get(str(value).strip().lower())
+    return gettext(label) if label else str(value).title()
 
 
 @register.filter

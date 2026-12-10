@@ -1,5 +1,7 @@
 # Preservarr
 
+[![Docker Pulls](https://img.shields.io/docker/pulls/danixu86/preservarr)](https://hub.docker.com/r/danixu86/preservarr)
+
 **Preservarr** is a ROM manager and game library built with the same philosophy as the *arr* family (Sonarr, Radarr, Lidarr): a self-hosted web application that centralises your catalogue, sources, downloads and collection status.
 
 > It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent integration, a REST API and Docker deployment.
@@ -32,7 +34,7 @@
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
 - **Django admin** at `/admin/` for advanced management.
 - Dark interface inspired by the *arr* applications.
-- Docker and Docker Compose ready to use.
+- Docker and Docker Compose ready to use, with prebuilt images on Docker Hub.
 
 ## Stack
 
@@ -111,6 +113,47 @@ docker compose up -d --build
 ```
 
 The container applies migrations on startup and stores the database and library in `./data`.
+
+### 3. Published Docker image
+
+Every tag pushes a production image to Docker Hub at
+[`danixu86/preservarr`](https://hub.docker.com/r/danixu86/preservarr):
+
+```bash
+docker pull danixu86/preservarr:latest
+```
+
+Each release is also available under its version tag:
+
+```bash
+docker pull danixu86/preservarr:v0.1.0
+```
+
+The image listens on port **8787** and keeps its state in `/data`. A minimal
+run:
+
+```bash
+docker run -d \
+  --name preservarr \
+  --restart unless-stopped \
+  -p 8787:8787 \
+  -v "$PWD/data:/data" \
+  -e DJANGO_SECRET_KEY=change-me-to-a-long-random-string \
+  -e DJANGO_DEBUG=false \
+  danixu86/preservarr:latest
+```
+
+To use the published image with Compose, replace `build: .` in
+`docker-compose.yml` with the image reference:
+
+```yaml
+services:
+  preservarr:
+    image: danixu86/preservarr:latest
+```
+
+The first run creates the initial administrator (`admin` / `preservarr`); change
+it with the `PRESERVARR_ADMIN_*` variables or from `/admin/`.
 
 ### Docker development
 

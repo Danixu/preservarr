@@ -42,6 +42,7 @@ from apps.games.counts import (
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
+from apps.games.regions import filtered_game_ids
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -80,9 +81,7 @@ class GamePlatformIndexView(PageMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         platforms = list(context["object_list"])
-        counts = platforms_game_counts(
-            [platform.pk for platform in platforms]
-        )
+        counts = platforms_game_counts(platforms)
         for platform in platforms:
             values = counts.get(platform.pk, {})
             platform.game_count = values.get("total", 0)
@@ -108,10 +107,16 @@ class PlatformGamesView(PageMixin, ListView):
 
     def dispatch(self, request, *args, **kwargs):
         self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
+        # The catalogue listing always reflects the active 1G1R and version
+        # filters, including owned games that storage keeps for safety.
+        self._catalogue_ids = filtered_game_ids(self.platform)
         return super().dispatch(request, *args, **kwargs)
 
     def base_queryset(self):
-        return Game.objects.filter(platform=self.platform)
+        queryset = Game.objects.filter(platform=self.platform)
+        if self._catalogue_ids is not None:
+            queryset = queryset.filter(pk__in=self._catalogue_ids)
+        return queryset
 
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
@@ -250,7 +255,9 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        counts = platform_game_counts(self.platform)
+        counts = platform_game_counts(
+            self.platform, game_ids=self._catalogue_ids
+        )
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
@@ -602,7 +609,9 @@ def platform_games_events(request, pk):
             )
             .order_by("pk")
         )
-        counts = platform_game_counts(platform)
+        counts = platform_game_counts(
+            platform, game_ids=filtered_game_ids(platform)
+        )
         return {
             "games": [
                 {
@@ -635,7 +644,7 @@ def platform_index_events(request):
             pk__in=ids, managed=True
         ).order_by("pk")
         platforms = list(platforms)
-        counts = platforms_game_counts([platform.pk for platform in platforms])
+        counts = platforms_game_counts(platforms)
         return {
             "platforms": [
                 {

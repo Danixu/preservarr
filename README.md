@@ -347,34 +347,33 @@ global list by default.
 In each platform's **Edit** screen you can clear
 **Use global 1G1R regions** and define a custom order for that platform.
 
-1G1R is a **hard filter**: when enabled, the database only stores the winning
-variant of each regional group according to the configured priority; not all
-regional variants are stored. Region, language and revision tags are ignored
-when grouping, but edition qualifiers are kept, so `(USA)` and `(Europe)`
-collapse while `(Retro-Bit Generations)`, `(Namco)` or `(Tengen)` remain
-separate games. When Retool provides a `variant_group`, it is used as the
-group; otherwise the normalised title is the fallback. Changing the region
-priority (global or per platform) recalculates the catalogue: variants that
-now win are added and those that no longer pass the filter are removed. Games
-that have files on disk are never deleted.
+The catalogue listing applies the platform filters in this order:
 
-The filter is enabled or disabled with **Enforce 1G1R (hard filter)** in
-**Settings**. When disabled, the next synchronisation stores all DAT variants
-again.
+1. **1G1R** (when enabled): releases from regions outside the configured
+   priority list are excluded, and only the winning regional release of each
+   game is kept. Region and language tags are ignored when grouping, but
+   revision and edition tags are kept for the next step.
+2. **Group game versions** (when enabled): the remaining releases are grouped
+   by game title and only one build is kept, preferring a final release over a
+   revision, a revision over a prototype, and a build with files on disk over
+   a missing one.
 
-Each platform also has two independent checkboxes in its **Edit** screen:
+With both filters active, each game has a single visible entry: the best
+region according to the priority list and a single revision of that release.
+Edition qualifiers such as `(Retro-Bit Generations)`, `(Namco)` or `(Tengen)`
+remain separate.
 
-- **Group regional variants (1G1R)**: uncheck it to keep every regional
-  release as its own catalogue game, even when Retool marks them as variants
-  of the same game.
-- **Group game versions**: keep a single catalogue entry for releases that
-  only differ by prototype, beta, demo, revision or alternate-build tags
-  (`Proto 1`, `Proto 2`, `Rev 1`, etc.). The final release is preferred over
-  a revision, and a revision over a prototype. A build that already has files
-  on disk always wins so the ROM is never orphaned. Regions and editions stay
-  separate. Uncheck it to list every build as its own game.
+The filters are enabled or disabled with **Enforce 1G1R (hard filter)** in
+**Settings** and with two independent per-platform checkboxes in the platform
+**Edit** screen:
 
-Saving the platform rebuilds its catalogue immediately.
+- **Group regional variants (1G1R)**.
+- **Group game versions**.
+
+Changing the region priority or either checkbox recalculates the catalogue
+immediately. Games with files on disk are never deleted from the database; if
+a filter excludes one, it is hidden from the listing but its files stay safe.
+Missing games that no longer pass the filters are removed.
 
 ### Selective monitoring
 

@@ -221,9 +221,12 @@ game (
                 "title", flat=True
             )
         )
+        # 1G1R selects the best region for each regional group. Revision
+        # tags are left for the separate version-grouping filter.
         self.assertEqual(
             titles,
             {
+                "10-Yard Fight (Japan) (En) (Rev 1)",
                 "10-Yard Fight (USA) (Retro-Bit Generations)",
                 "10-Yard Fight (USA, Europe)",
             },
@@ -233,7 +236,7 @@ game (
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["removed"], 0)
         self.assertEqual(
-            Game.objects.filter(platform=self.platform).count(), 2
+            Game.objects.filter(platform=self.platform).count(), 3
         )
 
     def test_platform_can_disable_grouping_for_every_release(self):

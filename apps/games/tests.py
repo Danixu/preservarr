@@ -1456,16 +1456,16 @@ class GameCoverViewTests(TestCase):
 
         removed = apply_one_game_one_rom(self.platform)
 
-        # Only the real variant group is pruned. The World demo game has no
-        # clone information, so it is a standalone release and is kept.
-        self.assertEqual(removed, 2)
+        # 1G1R selects Spain and removes the other regional variants,
+        # including the World demo game outside the priority list.
+        self.assertEqual(removed, 3)
         self.assertEqual(
-            set(
+            list(
                 Game.objects.filter(platform=self.platform).values_list(
                     "title", flat=True
                 )
             ),
-            {"Super Mario World", "Same Game (Spain)"},
+            ["Same Game (Spain)"],
         )
 
     def test_platform_region_override_prunes_stored_games(self):
@@ -1498,12 +1498,12 @@ class GameCoverViewTests(TestCase):
         apply_one_game_one_rom(self.platform)
 
         self.assertEqual(
-            set(
+            list(
                 Game.objects.filter(platform=self.platform).values_list(
                     "title", flat=True
                 )
             ),
-            {"Super Mario World", "Override Game (USA)"},
+            ["Override Game (USA)"],
         )
 
     def test_games_with_files_are_never_pruned(self):
@@ -1535,9 +1535,8 @@ class GameCoverViewTests(TestCase):
 
         removed = apply_one_game_one_rom(self.platform)
 
-        # The standalone World demo game is kept and the owned variant group
-        # winner is kept too.
-        self.assertEqual(removed, 0)
+        # The World demo game is outside the priority list and is removed.
+        self.assertEqual(removed, 1)
         self.assertTrue(Game.objects.filter(pk=owned.pk).exists())
 
     def test_version_grouping_prunes_prototypes_without_1g1r(self):
@@ -1694,3 +1693,81 @@ class CoverBackgroundJobTests(TestCase):
         existing, started_again = start_cover_update(self.platform, self.user)
         self.assertFalse(started_again)
         self.assertEqual(existing.pk, job.pk)
+
+
+class PlatformCatalogueFilterTests(TestCase):
+    def setUp(self):
+        from apps.core.models import AppSetting
+
+        self.user = get_user_model().objects.create_user(
+            username="catalogue-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.create(
+            name="Filter Platform", managed=True
+        )
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = True
+        settings.one_game_one_rom_regions = ["usa", "europe"]
+        settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        self.platform.group_variants = True
+        self.platform.group_game_versions = True
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
+        self.root = RootFolder.objects.create(
+            path="/tmp/catalogue-filter", platform=self.platform
+        )
+        self.games = {}
+        for title, region in (
+            ("Filtered Game (Japan)", Game.Region.JAPAN),
+            ("Filtered Game (USA)", Game.Region.USA),
+            ("Filtered Game (Europe)", Game.Region.EUROPE),
+            ("Filtered Game (USA) (Proto 1)", Game.Region.USA),
+            ("Filtered Game (USA) (Proto 3)", Game.Region.USA),
+        ):
+            self.games[title] = Game.objects.create(
+                title=title,
+                platform=self.platform,
+                region=region,
+                status=(
+                    Game.Status.OWNED
+                    if title
+                    in {
+                        "Filtered Game (Japan)",
+                        "Filtered Game (USA) (Proto 1)",
+                    }
+                    else Game.Status.MISSING
+                ),
+            )
+        GameFile.objects.create(
+            root=self.root,
+            game=self.games["Filtered Game (Japan)"],
+            relative_path="Filtered Game (Japan).sfc",
+            file_name="Filtered Game (Japan).sfc",
+        )
+        GameFile.objects.create(
+            root=self.root,
+            game=self.games["Filtered Game (USA) (Proto 1)"],
+            relative_path="Filtered Game (USA) (Proto 1).sfc",
+            file_name="Filtered Game (USA) (Proto 1).sfc",
+        )
+
+    def test_listing_hides_non_priority_and_duplicate_versions(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Filtered Game (USA) (Proto 1)")
+        self.assertNotContains(response, "Filtered Game (Japan)")
+        self.assertNotContains(response, "Filtered Game (Europe)")
+        self.assertNotContains(response, "Filtered Game (USA) (Proto 3)")
+        self.assertNotContains(response, ">Filtered Game (USA)<")
+        self.assertEqual(response.context["counts"]["total"], 1)
+        self.assertEqual(response.context["counts"]["owned"], 1)

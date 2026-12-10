@@ -76,26 +76,18 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
     ``(Retro-Bit Generations)`` stays separate.
     """
     best: dict[str, tuple] = {}
-    group_members: dict[str, list[str]] = {}
     for entry in entries:
-        group = variant_group_key(entry.variant_group, entry.name)
-        group_members.setdefault(group, []).append(entry.name)
         region = map_region(entry.region)
         if region not in priority:
+            # 1G1R only keeps the regions the user selected.
             continue
+        group = variant_group_key(entry.variant_group, entry.name)
         rank = priority.index(region)
         key = (rank, _sort_title(entry.name), entry.name)
         current = best.get(group)
         if current is None or key < current[0]:
             best[group] = (key, entry.name)
-
-    selected = {value[1] for value in best.values()}
-    # A group with no region in the priority list has no winner: keep all of
-    # its members instead of silently deleting them.
-    for group, names in group_members.items():
-        if group not in best:
-            selected.update(names)
-    return selected
+    return {value[1] for value in best.values()}
 
 
 def _selected_version_entry_names(entries, allowed_names) -> set[str]:

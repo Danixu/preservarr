@@ -183,6 +183,31 @@ def _strip_variant_tags(match: re.Match) -> str:
     return f" {inner} "
 
 
+def is_region_language_tag(value: str) -> bool:
+    part = value.strip().casefold()
+    return bool(part) and (part in _REGION_FLAGS or part in _LANGUAGE_FLAGS)
+
+
+def _strip_region_language_tags(match: re.Match) -> str:
+    inner = match.group(0)[1:-1]
+    parts = inner.split(",")
+    if parts and all(is_region_language_tag(part) for part in parts):
+        return " "
+    return f" {inner} "
+
+
+def normalize_regional_title(value: str) -> str:
+    """Title key for 1G1R regional grouping.
+
+    Region and language tags are removed; revisions, publisher tags and
+    edition qualifiers are kept so the separate version filter can decide
+    which build of the selected region to keep.
+    """
+    value = TAG_RE.sub(_strip_region_language_tags, value)
+    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
+    return " ".join(value.split())
+
+
 def normalize_variant_title(value: str) -> str:
     """Normalize a title for 1G1R regional-variant grouping.
 
@@ -302,18 +327,20 @@ def variant_group_key(variant_group: str, title: str) -> str:
     """
     if variant_group:
         return variant_group
-    variant = normalize_variant_title(title)
-    if variant:
-        return f"title:{variant}"
+    regional = normalize_regional_title(title)
+    if regional:
+        return f"title:{regional}"
     return f"name:{title}"
 
 
 __all__ = [
     "TAG_RE",
     "is_flag_tag",
+    "is_region_language_tag",
     "is_variant_flag",
     "is_version_tag",
     "normalize_dat_title",
+    "normalize_regional_title",
     "normalize_variant_title",
     "normalize_version_title",
     "variant_group_key",

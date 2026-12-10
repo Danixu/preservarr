@@ -175,18 +175,12 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
         "id", "variant_group", "region", "sort_title", "title", "status"
     )
     best_by_group: dict[str, tuple] = {}
-    group_members: dict[str, list[int]] = {}
-    keep: list[int] = []
     for row in rows:
-        # Group regional revisions of the same release. Edition qualifiers
-        # stay in the key, so distinct editions remain separate games.
-        group = variant_group_key(row["variant_group"], row["title"])
-        group_members.setdefault(group, []).append(row["id"])
         region = (row["region"] or "").lower()
         if region not in priority:
-            # It can still be removed when another member of the same group
-            # matches the priority list.
+            # 1G1R only keeps the regions the user selected.
             continue
+        group = variant_group_key(row["variant_group"], row["title"])
         rank = priority.index(region)
         key = (
             rank,
@@ -197,11 +191,4 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
         current = best_by_group.get(group)
         if current is None or key < current[0]:
             best_by_group[group] = (key, row["id"])
-
-    keep.extend(value[1] for value in best_by_group.values())
-    # A group with no region in the priority list has no winner: keep all of
-    # its members instead of silently deleting them.
-    for group, ids in group_members.items():
-        if group not in best_by_group:
-            keep.extend(ids)
-    return keep
+    return [value[1] for value in best_by_group.values()]

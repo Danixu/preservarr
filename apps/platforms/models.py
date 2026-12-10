@@ -61,6 +61,15 @@ class Platform(models.Model):
         db_index=True,
         help_text="Managed platforms appear in Games and can be used by the library.",
     )
+    group_variants = models.BooleanField(
+        default=True,
+        verbose_name="Group game versions (1G1R)",
+        help_text=(
+            "Merge entries that share a Retool variant group into one game "
+            "using the region priority. Disable it to keep every DAT release "
+            "as a separate game."
+        ),
+    )
     use_global_one_game_one_rom = models.BooleanField(
         default=True,
         verbose_name="Use global 1G1R regions",

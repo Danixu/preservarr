@@ -242,6 +242,30 @@ game (
             Game.objects.filter(platform=self.platform).count(), 4
         )
 
+    def test_platform_can_keep_every_release_without_grouping(self):
+        self.platform.group_variants = False
+        self.platform.save(update_fields=["group_variants"])
+        dat_path = self._write("test.dat", TEXT_DAT)
+        clone_path = self._write("clones.json", CLONE_LIST)
+
+        import_dat_file(
+            self.platform, dat_path, clone_list_path=clone_path
+        )
+
+        titles = set(
+            Game.objects.filter(platform=self.platform).values_list(
+                "title", flat=True
+            )
+        )
+        self.assertEqual(
+            titles,
+            {
+                "Super Mario World (USA)",
+                "Super Mario World (Japan)",
+                "Chrono Trigger (USA)",
+            },
+        )
+
     def test_sync_games_preserves_existing_status(self):
         dat_path = self._write("test.dat", TEXT_DAT)
         import_dat_file(self.platform, dat_path)

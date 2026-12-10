@@ -364,6 +364,12 @@ collapsed. Releases without clone information are always stored separately,
 even when their titles only differ in region or edition tags (for example
 `(Japan)`, `(USA, Europe)` or `(USA) (Retro-Bit Generations)`).
 
+Each platform also has a **Group game versions (1G1R)** checkbox in its
+**Edit** screen. Uncheck it to keep every distinct DAT release as its own
+catalogue game on that platform, even when Retool marks several entries as
+variants of the same game. Saving the platform rebuilds its catalogue
+immediately.
+
 ### Selective monitoring
 
 When adding a platform from **Platform catalog**, the confirmation screen
@@ -519,8 +525,8 @@ on every `migrate`.
   that platform.
 - The subfolder can be changed from the platform's **Edit** screen; the rest of
   the data (name, slug) still comes from the catalogue.
-- You can adjust ROM extensions, BIOS requirements and monitoring from the
-  platform editor.
+- You can adjust ROM extensions, BIOS requirements, monitoring and the
+  **Group game versions (1G1R)** option from the platform editor.
 - Each platform has an **import format** (ZIP by default) and a **compression
   level** from 0 to 9. Available formats depend on the extensions: ZIP/7z
   always; CHD for disc platforms; CSO/ZSO for platforms that accept ISO.

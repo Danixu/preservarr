@@ -100,9 +100,10 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
 def sync_games_from_dat(platform, dat_file=None) -> dict:
     """Create missing Game rows for the platform's DAT entries.
 
-    When the hard 1G1R filter is enabled only the winning release of each
-    variant group is stored, and games that stopped matching the filter are
-    removed from the database.
+    When the hard 1G1R filter is enabled and the platform groups variants, only
+    the winning release of each variant group is stored, and games that stopped
+    matching the filter are removed. Platforms with grouping disabled keep
+    every distinct DAT release as its own game.
     """
     if dat_file is None:
         dat_file = getattr(platform, "dat_file", None)
@@ -112,6 +113,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     priority = (
         effective_region_priority(platform)
         if one_game_one_rom_enabled()
+        and getattr(platform, "group_variants", True)
         else []
     )
     entries = list(dat_file.entries.all().order_by("pk"))

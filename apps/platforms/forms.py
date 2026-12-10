@@ -30,12 +30,14 @@ class PlatformForm(StyledModelForm):
             "bios_required",
             "monitored",
             "search_missing",
+            "group_variants",
             "use_global_one_game_one_rom",
         ]
         labels = {
             "folder_name": "Subfolder",
             "monitored": "Monitor all games",
             "search_missing": "Use unowned games as search targets",
+            "group_variants": "Group game versions (1G1R)",
             "use_global_one_game_one_rom": "Use global 1G1R regions",
         }
         help_texts = {

@@ -73,6 +73,8 @@ def apply_one_game_one_rom(platform) -> int:
     """
     if not one_game_one_rom_enabled():
         return 0
+    if not getattr(platform, "group_variants", True):
+        return 0
     priority = effective_region_priority(platform)
     if not priority:
         return 0
@@ -101,6 +103,8 @@ def apply_one_game_one_rom(platform) -> int:
 
 def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     """Return the Game IDs kept by 1G1R, or ``None`` when it is disabled."""
+    if not getattr(platform, "group_variants", True):
+        return None
     priority = normalize_region_priority(priority)
     if not priority:
         return None

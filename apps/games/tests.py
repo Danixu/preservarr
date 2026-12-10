@@ -1540,6 +1540,31 @@ class GameCoverViewTests(TestCase):
         self.assertEqual(removed, 0)
         self.assertTrue(Game.objects.filter(pk=owned.pk).exists())
 
+    def test_disabling_platform_grouping_keeps_every_game(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import apply_one_game_one_rom
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_regions = ["spain"]
+        app_settings.save(update_fields=["one_game_one_rom_regions"])
+        self.platform.group_variants = False
+        self.platform.save(update_fields=["group_variants"])
+        Game.objects.create(
+            title="Same Game (Europe)",
+            platform=self.platform,
+            variant_group="Same Game",
+        )
+        Game.objects.create(
+            title="Same Game (USA)",
+            platform=self.platform,
+            variant_group="Same Game",
+        )
+
+        self.assertEqual(apply_one_game_one_rom(self.platform), 0)
+        self.assertEqual(
+            Game.objects.filter(platform=self.platform).count(), 3
+        )
+
     def test_disabling_hard_filter_keeps_every_game(self):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom

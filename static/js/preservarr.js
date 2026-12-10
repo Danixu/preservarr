@@ -2911,3 +2911,63 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   sync();
 })();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-delete-modal]");
+  if (!modal) return;
+
+  const form = modal.querySelector("[data-delete-modal-form]");
+  const title = modal.querySelector("[data-delete-modal-title]");
+  const warning = modal.querySelector("[data-delete-modal-warning]");
+  const name = modal.querySelector("[data-delete-modal-name]");
+  const confirm = modal.querySelector("[data-delete-modal-confirm]");
+  let lastFocus = null;
+
+  function close() {
+    modal.hidden = true;
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    lastFocus = null;
+  }
+
+  function open(link) {
+    if (!form) return;
+    lastFocus = document.activeElement;
+    form.action = link.getAttribute("data-delete-url") || link.href;
+    if (title) {
+      title.textContent =
+        link.getAttribute("data-delete-title") ||
+        window.PreservarrT("Delete this entry?");
+    }
+    if (warning) {
+      warning.textContent =
+        link.getAttribute("data-delete-warning") ||
+        window.PreservarrT("This action cannot be undone.");
+    }
+    if (name) {
+      name.textContent = link.getAttribute("data-delete-name") || "";
+    }
+    if (confirm) {
+      confirm.textContent =
+        link.getAttribute("data-delete-confirm") ||
+        window.PreservarrT("Delete");
+    }
+    modal.hidden = false;
+  }
+
+  document.addEventListener("click", function (event) {
+    const link = event.target.closest("[data-delete-modal-open]");
+    if (!link) return;
+    event.preventDefault();
+    open(link);
+  });
+
+  modal.addEventListener("click", function (event) {
+    if (event.target.closest("[data-delete-modal-close]")) close();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();

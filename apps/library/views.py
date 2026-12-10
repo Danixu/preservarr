@@ -52,6 +52,10 @@ class GameFileListView(SearchListView):
     delete_url_name = "library:file_disk_delete"
     delete_as_icon = True
     delete_label = gettext_lazy("Delete from disk")
+    delete_modal_title = gettext_lazy("Delete file from disk?")
+    delete_modal_warning = gettext_lazy(
+        "The ROM file will be permanently deleted from disk."
+    )
     bulk_actions = True
     bulk_primary_url_name = "library:files_bulk_disk_delete"
     bulk_primary_label = gettext_lazy("Delete from disk")

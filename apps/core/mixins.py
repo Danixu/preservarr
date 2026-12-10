@@ -35,6 +35,10 @@ class SearchListView(PageMixin, ListView):
     delete_url_name: str | None = None
     delete_as_icon = False
     delete_label = gettext_lazy("Delete")
+    delete_modal_title = gettext_lazy("Delete this entry?")
+    delete_modal_warning = gettext_lazy(
+        "This action cannot be undone. Related data may be removed as well."
+    )
     bulk_actions = False
     bulk_primary_url_name: str | None = None
     bulk_primary_label = gettext_lazy("Delete selected")
@@ -73,6 +77,8 @@ class SearchListView(PageMixin, ListView):
                 "delete_url_name": self.delete_url_name,
                 "delete_as_icon": self.delete_as_icon,
                 "delete_label": self.delete_label,
+                "delete_modal_title": self.delete_modal_title,
+                "delete_modal_warning": self.delete_modal_warning,
                 "bulk_actions": self.bulk_actions,
                 "bulk_primary_url": (
                     reverse(self.bulk_primary_url_name)

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:38+0000\n"
+"POT-Creation-Date: 2026-12-10 22:42+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -23,52 +23,63 @@ msgstr "Añadir"
 
 #: apps/core/mixins.py:37 apps/core/tests.py:130
 #: templates/crud/confirm_delete.html:14 templates/crud/list.html:73
-#: templates/downloads/queue.html:90 templates/downloads/queue.html:134
-#: templates/downloads/queue.html:160 templates/games/detail.html:209
+#: templates/crud/list.html:131 templates/downloads/queue.html:90
+#: templates/downloads/queue.html:134 templates/downloads/queue.html:160
+#: templates/games/detail.html:209
 msgid "Delete"
 msgstr "Eliminar"
 
-#: apps/core/mixins.py:40 apps/library/views.py:56 templates/crud/list.html:132
+#: apps/core/mixins.py:38 templates/crud/confirm_delete.html:6
+#: templates/crud/list.html:122
+msgid "Delete this entry?"
+msgstr "¿Suprimir esta entrada?"
+
+#: apps/core/mixins.py:40 templates/crud/confirm_delete.html:7
+msgid "This action cannot be undone. Related data may be removed as well."
+msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
+
+#: apps/core/mixins.py:44 templates/crud/list.html:158
 #: templates/downloads/queue.html:40 templates/games/platform_games.html:144
 #: templates/games/platform_games.html:315
 msgid "Delete selected"
 msgstr "Eliminar seleccionados"
 
-#: apps/core/mixins.py:41 templates/crud/list.html:123
+#: apps/core/mixins.py:45 templates/crud/list.html:149
 msgid "Delete selected entries?"
 msgstr "¿Eliminar las entradas seleccionadas?"
 
-#: apps/core/mixins.py:42 apps/core/mixins.py:46 templates/crud/list.html:129
+#: apps/core/mixins.py:46 apps/core/mixins.py:50 templates/crud/list.html:128
+#: templates/crud/list.html:155
 msgid "This action cannot be undone."
 msgstr "Esta acción no se puede deshacer."
 
-#: apps/core/mixins.py:44 apps/library/views.py:175
+#: apps/core/mixins.py:48 apps/library/views.py:67 apps/library/views.py:231
 msgid "Remove records"
 msgstr "Quitar registros"
 
-#: apps/core/mixins.py:45
+#: apps/core/mixins.py:49
 msgid "Remove selected records?"
 msgstr "¿Quitar los registros seleccionados?"
 
-#: apps/core/mixins.py:47
+#: apps/core/mixins.py:51
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:102 apps/platforms/views.py:152
+#: apps/core/mixins.py:108 apps/platforms/views.py:152
 msgid "Save"
 msgstr "Guardar"
 
-#: apps/core/mixins.py:123
+#: apps/core/mixins.py:129
 #, python-format
 msgid "%(name)s created."
 msgstr "%(name)s creado."
 
-#: apps/core/mixins.py:133
+#: apps/core/mixins.py:139
 #, python-format
 msgid "%(name)s updated."
 msgstr "%(name)s actualizado."
 
-#: apps/core/mixins.py:140
+#: apps/core/mixins.py:146
 msgid "Entry deleted."
 msgstr "Entrada eliminada."
 
@@ -958,7 +969,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:326
-#: apps/library/views.py:277 templates/downloads/queue.html:50
+#: apps/library/views.py:311 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:154
 #: templates/games/platform_games.html:342
 #: templates/indexers/folder_import.html:64
@@ -973,7 +984,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:328
-#: apps/library/views.py:67 apps/library/views.py:192
+#: apps/library/views.py:77 apps/library/views.py:248
 #: templates/downloads/queue.html:52 templates/games/detail.html:114
 #: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
@@ -1153,7 +1164,7 @@ msgstr "Resultados de todas las plataformas"
 msgid "Search for a game by title, platform, developer or publisher."
 msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
-#: apps/games/views.py:323 apps/history/views.py:17 apps/library/views.py:65
+#: apps/games/views.py:323 apps/history/views.py:17 apps/library/views.py:75
 #: templates/games/platform_games.html:151
 #: templates/indexers/folder_import.html:82 templates/platforms/detail.html:38
 msgid "Game"
@@ -1183,7 +1194,7 @@ msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:412 apps/library/views.py:259
+#: apps/games/views.py:412 apps/library/views.py:120
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
@@ -1417,7 +1428,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:282
+#: apps/history/views.py:19 apps/library/views.py:316
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1585,152 +1596,152 @@ msgstr "Válido"
 msgid "ROM files discovered in the library"
 msgstr "Archivos ROM encontrados en la biblioteca"
 
-#: apps/library/views.py:57
-msgid "Delete selected file records?"
-msgstr "¿Eliminar los registros de archivo seleccionados?"
+#: apps/library/views.py:54 apps/library/views.py:61 apps/library/views.py:223
+#: apps/library/views.py:225
+msgid "Delete from disk"
+msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:59
-msgid "Remove the selected files from the catalogue. ROM files on disk are not deleted."
-msgstr "Quita los archivos seleccionados del catálogo. Los archivos ROM no se eliminan del disco."
+#: apps/library/views.py:55 templates/games/detail.html:199
+msgid "Delete file from disk?"
+msgstr "¿Eliminar archivo del disco?"
 
-#: apps/library/views.py:62
+#: apps/library/views.py:57 apps/library/views.py:110
+msgid "The ROM file will be permanently deleted from disk."
+msgstr "El archivo ROM se eliminará permanentemente del disco."
+
+#: apps/library/views.py:62 apps/library/views.py:226
+msgid "Delete selected files from disk?"
+msgstr "¿Eliminar los archivos seleccionados del disco?"
+
+#: apps/library/views.py:64 apps/library/views.py:228
+msgid "The ROM files will be permanently deleted from disk."
+msgstr "Los archivos ROM se eliminarán permanentemente del disco."
+
+#: apps/library/views.py:68 apps/library/views.py:232
+msgid "Remove selected file records?"
+msgstr "¿Quitar los registros de archivo seleccionados?"
+
+#: apps/library/views.py:70 apps/library/views.py:234
+msgid "Only the catalogue records are removed. Files stay on disk."
+msgstr "Solo se eliminan los registros del catálogo. Los archivos permanecen en el disco."
+
+#: apps/library/views.py:72
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:64 apps/library/views.py:183
+#: apps/library/views.py:74 apps/library/views.py:239
 #: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:66 apps/library/views.py:188
+#: apps/library/views.py:76 apps/library/views.py:244
 #: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:68 apps/library/views.py:197
+#: apps/library/views.py:78 apps/library/views.py:253
 #: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:69 apps/library/views.py:202
+#: apps/library/views.py:79 apps/library/views.py:258
 #: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
 
-#: apps/library/views.py:76
-msgid "Delete file record"
+#: apps/library/views.py:86 apps/library/views.py:275
+#: templates/library/file_list.html:12
+#: templates/library/unmatched_files.html:12
+msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:78 apps/library/views.py:222
+#: apps/library/views.py:89 apps/library/views.py:278
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
-#: apps/library/views.py:101
+#: apps/library/views.py:95 apps/library/views.py:287
+#: templates/library/file_list.html:12
+#: templates/library/unmatched_files.html:12
+msgid "Only the catalogue record is removed. The file stays on disk."
+msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
+
+#: apps/library/views.py:103
+msgid "Delete file from disk"
+msgstr "Eliminar archivo del disco"
+
+#: apps/library/views.py:105
+msgid "File deleted from disk."
+msgstr "Archivo eliminado del disco."
+
+#: apps/library/views.py:147
+#, python-format
 msgid "%(count)s file record deleted."
 msgid_plural "%(count)s file records deleted."
 msgstr[0] "%(count)s registro de archivo eliminado."
 msgstr[1] "%(count)s registros de archivo eliminados."
 
-#: apps/library/views.py:138
+#: apps/library/views.py:189
+#, python-format
 msgid "%(count)s file deleted from disk."
 msgid_plural "%(count)s files deleted from disk."
 msgstr[0] "%(count)s archivo eliminado del disco."
 msgstr[1] "%(count)s archivos eliminados del disco."
 
-#: apps/library/views.py:148
+#: apps/library/views.py:199
+#, python-format
 msgid "%(count)s file could not be deleted."
 msgid_plural "%(count)s files could not be deleted."
 msgstr[0] "No se pudo eliminar %(count)s archivo."
 msgstr[1] "No se pudieron eliminar %(count)s archivos."
 
-#: apps/library/views.py:162 templates/base.html:38
+#: apps/library/views.py:218 templates/base.html:38
 #: templates/library/file_list.html:6
 msgid "Unmatched files"
 msgstr "Archivos sin coincidencia"
 
-#: apps/library/views.py:164
+#: apps/library/views.py:220
 msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
-#: apps/library/views.py:167 apps/library/views.py:169
-msgid "Delete from disk"
-msgstr "Eliminar archivo del disco"
-
-#: apps/library/views.py:170
-msgid "Delete selected files from disk?"
-msgstr "¿Eliminar los archivos seleccionados del disco?"
-
-#: apps/library/views.py:172
-msgid "The ROM files will be permanently deleted from disk."
-msgstr "Los archivos ROM se eliminarán permanentemente del disco."
-
-#: apps/library/views.py:176
-msgid "Remove selected file records?"
-msgstr "¿Quitar los registros de archivo seleccionados?"
-
-#: apps/library/views.py:178
-msgid "Only the catalogue records are removed. Files stay on disk."
-msgstr "Solo se eliminan los registros del catálogo. Los archivos permanecen en el disco."
-
-#: apps/library/views.py:180
+#: apps/library/views.py:236
 msgid "No unmatched files. Everything is linked."
 msgstr "No hay archivos sin coincidencia. Todo está enlazado."
 
-#: apps/library/views.py:207
+#: apps/library/views.py:263
 msgid "Reason"
 msgstr "Motivo"
 
-#: apps/library/views.py:219
-msgid "Remove file record"
-msgstr "Eliminar registro de archivo"
-
-#: apps/library/views.py:231
-msgid "Only the catalogue record is removed. The file stays on disk."
-msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
-
-#: apps/library/views.py:239
-msgid "Delete file from disk"
-msgstr "Eliminar archivo del disco"
-
-#: apps/library/views.py:241
-msgid "File deleted from disk."
-msgstr "Archivo eliminado del disco."
-
-#: apps/library/views.py:249
-msgid "The ROM file will be permanently deleted from disk."
-msgstr "El archivo ROM se eliminará permanentemente del disco."
-
-#: apps/library/views.py:269 templates/base.html:41 templates/dashboard.html:6
+#: apps/library/views.py:303 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:270
+#: apps/library/views.py:304
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:274
+#: apps/library/views.py:308
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:276 templates/games/detail.html:114
+#: apps/library/views.py:310 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:278 templates/indexers/folder_import.html:122
+#: apps/library/views.py:312 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:279
+#: apps/library/views.py:313
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:280 templates/dashboard.html:165
+#: apps/library/views.py:314 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:281
+#: apps/library/views.py:315
 msgid "New"
 msgstr "Nuevos"
 
@@ -1974,11 +1985,11 @@ msgid "Save changes"
 msgstr "Guardar cambios"
 
 #: templates/core/profile.html:27 templates/crud/confirm_delete.html:15
-#: templates/crud/form.html:15 templates/crud/list.html:133
-#: templates/downloads/queue.html:135 templates/downloads/queue.html:161
-#: templates/downloads/queue.html:185 templates/games/detail.html:186
-#: templates/games/detail.html:210 templates/games/detail.html:235
-#: templates/games/platform_games.html:316
+#: templates/crud/form.html:15 templates/crud/list.html:132
+#: templates/crud/list.html:159 templates/downloads/queue.html:135
+#: templates/downloads/queue.html:161 templates/downloads/queue.html:185
+#: templates/games/detail.html:186 templates/games/detail.html:210
+#: templates/games/detail.html:235 templates/games/platform_games.html:316
 #: templates/games/platform_games.html:358
 #: templates/includes/active_jobs.html:20
 #: templates/indexers/folder_import.html:197
@@ -1990,14 +2001,6 @@ msgstr "Cancelar"
 #: templates/crud/_cell.html:6
 msgid "Yes"
 msgstr "Sí"
-
-#: templates/crud/confirm_delete.html:6
-msgid "Delete this entry?"
-msgstr "¿Suprimir esta entrada?"
-
-#: templates/crud/confirm_delete.html:7
-msgid "This action cannot be undone. Related data may be removed as well."
-msgstr "Esta acción no se puede deshacer. También se pueden eliminar los datos relacionados."
 
 #: templates/crud/form.html:17
 msgid "Fields marked"
@@ -2086,10 +2089,11 @@ msgstr "Anterior"
 msgid "Next"
 msgstr "Siguiente"
 
-#: templates/crud/list.html:126 templates/downloads/queue.html:128
-#: templates/downloads/queue.html:154 templates/downloads/queue.html:178
-#: templates/games/detail.html:179 templates/games/detail.html:203
-#: templates/games/detail.html:226 templates/games/platform_games.html:309
+#: templates/crud/list.html:125 templates/crud/list.html:152
+#: templates/downloads/queue.html:128 templates/downloads/queue.html:154
+#: templates/downloads/queue.html:178 templates/games/detail.html:179
+#: templates/games/detail.html:203 templates/games/detail.html:226
+#: templates/games/platform_games.html:309
 #: templates/games/platform_games.html:330
 #: templates/includes/release_search_modal.html:10
 #: templates/indexers/folder_import.html:166
@@ -2454,10 +2458,6 @@ msgstr "¿Eliminar este juego del catálogo?"
 #: templates/games/detail.html:182
 msgid "This removes the game from Preservarr. ROM files on disk are not deleted."
 msgstr "Esto elimina el juego de Preservarr. Los archivos ROM del disco no se borran."
-
-#: templates/games/detail.html:199
-msgid "Delete file from disk?"
-msgstr "¿Eliminar archivo del disco?"
 
 #: templates/games/detail.html:200
 msgid "Remove this file from disk?"
@@ -2989,6 +2989,7 @@ msgstr "Preservarr leerá los indexadores configurados en Prowlarr y los creará
 msgid "Import indexers"
 msgstr "Importar indexadores"
 
+#: templates/library/file_list.html:12
 #: templates/library/unmatched_files.html:12
 msgid "Remove from catalogue"
 msgstr "Quitar del catálogo"
@@ -3376,6 +3377,15 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:162
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+
+#~ msgid "Delete selected file records?"
+#~ msgstr "¿Eliminar los registros de archivo seleccionados?"
+
+#~ msgid "Remove the selected files from the catalogue. ROM files on disk are not deleted."
+#~ msgstr "Quita los archivos seleccionados del catálogo. Los archivos ROM no se eliminan del disco."
+
+#~ msgid "Delete file record"
+#~ msgstr "Eliminar registro de archivo"
 
 #~ msgid "Preview how the ROM files on disk will be renamed from their game titles"
 #~ msgstr "Previsualiza cómo se cambiará el nombre de los archivos ROM del disco a partir de los títulos de los juegos"

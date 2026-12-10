@@ -68,9 +68,9 @@
               {% if edit_url_name %}<a href="{% url edit_url_name obj.pk %}">{% trans "Edit" %}</a>{% endif %}
               {% if delete_url_name %}
                 {% if delete_as_icon %}
-                <a class="icon-btn icon-action danger" href="{% url delete_url_name obj.pk %}" data-tooltip="{{ delete_label }}" aria-label="{{ delete_label }}">{% include "includes/icon.html" with name="trash" %}</a>
+                <a class="icon-btn icon-action danger" href="{% url delete_url_name obj.pk %}" data-tooltip="{{ delete_label }}" aria-label="{{ delete_label }}" data-delete-modal-open data-delete-url="{% url delete_url_name obj.pk %}" data-delete-name="{{ obj }}" data-delete-title="{{ delete_modal_title }}" data-delete-warning="{{ delete_modal_warning }}" data-delete-confirm="{{ delete_label }}">{% include "includes/icon.html" with name="trash" %}</a>
                 {% else %}
-                <a class="danger" href="{% url delete_url_name obj.pk %}">{% trans "Delete" %}</a>
+                <a class="danger" href="{% url delete_url_name obj.pk %}" data-delete-modal-open data-delete-url="{% url delete_url_name obj.pk %}" data-delete-name="{{ obj }}" data-delete-title="{{ delete_modal_title }}" data-delete-warning="{{ delete_modal_warning }}" data-delete-confirm="{{ delete_label }}">{% trans "Delete" %}</a>
                 {% endif %}
               {% endif %}
               {% block extra_row_actions %}{% endblock %}
@@ -109,6 +109,32 @@
   </div>
   {% endif %}
 </section>
+
+{% if delete_url_name %}
+<div class="modal" data-delete-modal hidden>
+  <div class="modal-backdrop" data-delete-modal-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <form method="post" data-delete-modal-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <header class="modal-header">
+        <div>
+          <h2 id="delete-modal-title" data-delete-modal-title>{% trans "Delete this entry?" %}</h2>
+          <p class="modal-subtitle"><strong data-delete-modal-name></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-delete-modal-close aria-label="{% trans "Close" %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted" data-delete-modal-warning>{% trans "This action cannot be undone." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit" data-delete-modal-confirm>{% trans "Delete" %}</button>
+        <button class="btn btn-ghost" type="button" data-delete-modal-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
+{% endif %}
 
 {% if bulk_actions %}
 <div class="modal" data-bulk-modal hidden>

@@ -5,12 +5,40 @@ from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
-from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy, ngettext
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
 
 from apps.core.mixins import PreservarrDeleteView, SearchListView
 from apps.library.models import GameFile, LibraryScan
+
+
+def _remove_file_from_disk(game_file) -> None:
+    """Delete one indexed file, refusing paths outside its root folder."""
+    root = Path(game_file.root.path).resolve()
+    target = game_file.full_path.resolve()
+    if target != root and root not in target.parents:
+        raise ValueError("The file is outside its root folder.")
+    target.unlink(missing_ok=True)
+
+
+def _bulk_redirect(request, fallback):
+    target = request.POST.get("next")
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect(fallback)
+
+
+def _bulk_ids(request):
+    return [
+        int(value)
+        for value in request.POST.getlist("ids")
+        if str(value).isdigit()
+    ]
 
 
 class GameFileListView(SearchListView):
@@ -23,6 +51,14 @@ class GameFileListView(SearchListView):
     select_related = ["root", "game", "game__platform"]
     delete_url_name = "library:file_delete"
     delete_as_icon = True
+    bulk_actions = True
+    bulk_primary_url_name = "library:files_bulk_delete"
+    bulk_primary_label = gettext_lazy("Delete selected")
+    bulk_primary_title = gettext_lazy("Delete selected file records?")
+    bulk_primary_warning = gettext_lazy(
+        "Remove the selected files from the catalogue. ROM files on disk "
+        "are not deleted."
+    )
     empty_message = gettext_lazy("No files indexed yet. Run a library scan.")
     columns = [
         {"label": gettext_lazy("File"), "field": "file_name", "subfield": "relative_path"},
@@ -42,6 +78,82 @@ class GameFileDeleteView(PreservarrDeleteView):
     success_message = gettext_lazy("File record deleted. The ROM on disk was left untouched.")
 
 
+class FileBulkDeleteView(View):
+    """Delete selected GameFile records without touching the ROM files."""
+
+    http_method_names = ["post"]
+    unmatched_only = False
+    success_url_name = "library:files"
+
+    def get_queryset(self):
+        queryset = GameFile.objects.all()
+        if self.unmatched_only:
+            queryset = queryset.filter(game__isnull=True)
+        return queryset
+
+    def post(self, request):
+        count, _details = self.get_queryset().filter(
+            pk__in=_bulk_ids(request)
+        ).delete()
+        messages.success(
+            request,
+            ngettext(
+                "%(count)s file record deleted.",
+                "%(count)s file records deleted.",
+                count,
+            )
+            % {"count": count},
+        )
+        return _bulk_redirect(request, self.success_url_name)
+
+
+class UnmatchedFileBulkRecordDeleteView(FileBulkDeleteView):
+    unmatched_only = True
+    success_url_name = "library:unmatched"
+
+
+class UnmatchedFileBulkDiskDeleteView(View):
+    """Delete selected unmatched files from disk and their records."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        files = GameFile.objects.filter(
+            pk__in=_bulk_ids(request), game__isnull=True
+        ).select_related("root")
+        deleted = 0
+        failed = 0
+        for game_file in files:
+            try:
+                _remove_file_from_disk(game_file)
+            except (OSError, ValueError):
+                failed += 1
+                continue
+            game_file.delete()
+            deleted += 1
+        if deleted:
+            messages.success(
+                request,
+                ngettext(
+                    "%(count)s file deleted from disk.",
+                    "%(count)s files deleted from disk.",
+                    deleted,
+                )
+                % {"count": deleted},
+            )
+        if failed:
+            messages.warning(
+                request,
+                ngettext(
+                    "%(count)s file could not be deleted.",
+                    "%(count)s files could not be deleted.",
+                    failed,
+                )
+                % {"count": failed},
+            )
+        return _bulk_redirect(request, "library:unmatched")
+
+
 class UnmatchedFileListView(GameFileListView):
     """Indexed files that could not be linked to a catalogue game."""
 
@@ -53,6 +165,18 @@ class UnmatchedFileListView(GameFileListView):
     )
     delete_url_name = "library:unmatched_disk_delete"
     delete_label = gettext_lazy("Delete from disk")
+    bulk_primary_url_name = "library:unmatched_bulk_disk_delete"
+    bulk_primary_label = gettext_lazy("Delete from disk")
+    bulk_primary_title = gettext_lazy("Delete selected files from disk?")
+    bulk_primary_warning = gettext_lazy(
+        "The ROM files will be permanently deleted from disk."
+    )
+    bulk_secondary_url_name = "library:unmatched_bulk_record_delete"
+    bulk_secondary_label = gettext_lazy("Remove records")
+    bulk_secondary_title = gettext_lazy("Remove selected file records?")
+    bulk_secondary_warning = gettext_lazy(
+        "Only the catalogue records are removed. Files stay on disk."
+    )
     empty_message = gettext_lazy("No unmatched files. Everything is linked.")
     columns = [
         {
@@ -127,13 +251,8 @@ class UnmatchedFileDiskDeleteView(PreservarrDeleteView):
         return context
 
     def form_valid(self, form):
-        target = self.object.full_path
         try:
-            root = Path(self.object.root.path).resolve()
-            resolved = target.resolve()
-            if resolved != root and root not in resolved.parents:
-                raise ValueError("The file is outside its root folder.")
-            resolved.unlink(missing_ok=True)
+            _remove_file_from_disk(self.object)
         except (OSError, ValueError) as exc:
             messages.error(
                 self.request,

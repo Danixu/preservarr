@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:09+0000\n"
+"POT-Creation-Date: 2026-12-10 22:38+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -22,31 +22,53 @@ msgid "Add"
 msgstr "Añadir"
 
 #: apps/core/mixins.py:37 apps/core/tests.py:130
-#: templates/crud/confirm_delete.html:14 templates/crud/list.html:52
+#: templates/crud/confirm_delete.html:14 templates/crud/list.html:73
 #: templates/downloads/queue.html:90 templates/downloads/queue.html:134
 #: templates/downloads/queue.html:160 templates/games/detail.html:209
 msgid "Delete"
 msgstr "Eliminar"
 
-#: apps/core/mixins.py:38
+#: apps/core/mixins.py:40 apps/library/views.py:56 templates/crud/list.html:132
+#: templates/downloads/queue.html:40 templates/games/platform_games.html:144
+#: templates/games/platform_games.html:315
+msgid "Delete selected"
+msgstr "Eliminar seleccionados"
+
+#: apps/core/mixins.py:41 templates/crud/list.html:123
+msgid "Delete selected entries?"
+msgstr "¿Eliminar las entradas seleccionadas?"
+
+#: apps/core/mixins.py:42 apps/core/mixins.py:46 templates/crud/list.html:129
+msgid "This action cannot be undone."
+msgstr "Esta acción no se puede deshacer."
+
+#: apps/core/mixins.py:44 apps/library/views.py:175
+msgid "Remove records"
+msgstr "Quitar registros"
+
+#: apps/core/mixins.py:45
+msgid "Remove selected records?"
+msgstr "¿Quitar los registros seleccionados?"
+
+#: apps/core/mixins.py:47
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:76 apps/platforms/views.py:152
+#: apps/core/mixins.py:102 apps/platforms/views.py:152
 msgid "Save"
 msgstr "Guardar"
 
-#: apps/core/mixins.py:97
+#: apps/core/mixins.py:123
 #, python-format
 msgid "%(name)s created."
 msgstr "%(name)s creado."
 
-#: apps/core/mixins.py:107
+#: apps/core/mixins.py:133
 #, python-format
 msgid "%(name)s updated."
 msgstr "%(name)s actualizado."
 
-#: apps/core/mixins.py:114
+#: apps/core/mixins.py:140
 msgid "Entry deleted."
 msgstr "Entrada eliminada."
 
@@ -693,6 +715,7 @@ msgid "DAT update finished"
 msgstr "Actualización de DAT finalizada"
 
 #: apps/core/tasks.py:2455
+#, python-format
 msgid "DAT update failed: %(error)s"
 msgstr "Error al actualizar DAT: %(error)s"
 
@@ -935,7 +958,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:326
-#: apps/library/views.py:158 templates/downloads/queue.html:50
+#: apps/library/views.py:277 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:154
 #: templates/games/platform_games.html:342
 #: templates/indexers/folder_import.html:64
@@ -950,7 +973,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:328
-#: apps/library/views.py:31 apps/library/views.py:68
+#: apps/library/views.py:67 apps/library/views.py:192
 #: templates/downloads/queue.html:52 templates/games/detail.html:114
 #: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
@@ -1130,7 +1153,7 @@ msgstr "Resultados de todas las plataformas"
 msgid "Search for a game by title, platform, developer or publisher."
 msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
-#: apps/games/views.py:323 apps/history/views.py:17 apps/library/views.py:29
+#: apps/games/views.py:323 apps/history/views.py:17 apps/library/views.py:65
 #: templates/games/platform_games.html:151
 #: templates/indexers/folder_import.html:82 templates/platforms/detail.html:38
 msgid "Game"
@@ -1146,7 +1169,7 @@ msgstr "Región"
 msgid "Year"
 msgstr "Año"
 
-#: apps/games/views.py:327 apps/library/views.py:20 templates/base.html:35
+#: apps/games/views.py:327 apps/library/views.py:48 templates/base.html:35
 #: templates/games/platform_games.html:156 templates/platforms/detail.html:38
 msgid "Files"
 msgstr "Archivos"
@@ -1160,7 +1183,7 @@ msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:412 apps/library/views.py:140
+#: apps/games/views.py:412 apps/library/views.py:259
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
@@ -1394,7 +1417,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:163
+#: apps/history/views.py:19 apps/library/views.py:282
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1558,114 +1581,156 @@ msgstr "Es un descriptor de disco; sus pistas se verifican por separado."
 msgid "Valid"
 msgstr "Válido"
 
-#: apps/library/views.py:21
+#: apps/library/views.py:49
 msgid "ROM files discovered in the library"
 msgstr "Archivos ROM encontrados en la biblioteca"
 
-#: apps/library/views.py:26
+#: apps/library/views.py:57
+msgid "Delete selected file records?"
+msgstr "¿Eliminar los registros de archivo seleccionados?"
+
+#: apps/library/views.py:59
+msgid "Remove the selected files from the catalogue. ROM files on disk are not deleted."
+msgstr "Quita los archivos seleccionados del catálogo. Los archivos ROM no se eliminan del disco."
+
+#: apps/library/views.py:62
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:28 apps/library/views.py:59
+#: apps/library/views.py:64 apps/library/views.py:183
 #: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:30 apps/library/views.py:64
+#: apps/library/views.py:66 apps/library/views.py:188
 #: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:32 apps/library/views.py:73
+#: apps/library/views.py:68 apps/library/views.py:197
 #: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:33 apps/library/views.py:78
+#: apps/library/views.py:69 apps/library/views.py:202
 #: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
 
-#: apps/library/views.py:40
+#: apps/library/views.py:76
 msgid "Delete file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:42 apps/library/views.py:98
+#: apps/library/views.py:78 apps/library/views.py:222
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
-#: apps/library/views.py:50 templates/base.html:38
+#: apps/library/views.py:101
+msgid "%(count)s file record deleted."
+msgid_plural "%(count)s file records deleted."
+msgstr[0] "%(count)s registro de archivo eliminado."
+msgstr[1] "%(count)s registros de archivo eliminados."
+
+#: apps/library/views.py:138
+msgid "%(count)s file deleted from disk."
+msgid_plural "%(count)s files deleted from disk."
+msgstr[0] "%(count)s archivo eliminado del disco."
+msgstr[1] "%(count)s archivos eliminados del disco."
+
+#: apps/library/views.py:148
+msgid "%(count)s file could not be deleted."
+msgid_plural "%(count)s files could not be deleted."
+msgstr[0] "No se pudo eliminar %(count)s archivo."
+msgstr[1] "No se pudieron eliminar %(count)s archivos."
+
+#: apps/library/views.py:162 templates/base.html:38
 #: templates/library/file_list.html:6
 msgid "Unmatched files"
 msgstr "Archivos sin coincidencia"
 
-#: apps/library/views.py:52
+#: apps/library/views.py:164
 msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
-#: apps/library/views.py:55
+#: apps/library/views.py:167 apps/library/views.py:169
 msgid "Delete from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:56
+#: apps/library/views.py:170
+msgid "Delete selected files from disk?"
+msgstr "¿Eliminar los archivos seleccionados del disco?"
+
+#: apps/library/views.py:172
+msgid "The ROM files will be permanently deleted from disk."
+msgstr "Los archivos ROM se eliminarán permanentemente del disco."
+
+#: apps/library/views.py:176
+msgid "Remove selected file records?"
+msgstr "¿Quitar los registros de archivo seleccionados?"
+
+#: apps/library/views.py:178
+msgid "Only the catalogue records are removed. Files stay on disk."
+msgstr "Solo se eliminan los registros del catálogo. Los archivos permanecen en el disco."
+
+#: apps/library/views.py:180
 msgid "No unmatched files. Everything is linked."
 msgstr "No hay archivos sin coincidencia. Todo está enlazado."
 
-#: apps/library/views.py:83
+#: apps/library/views.py:207
 msgid "Reason"
 msgstr "Motivo"
 
-#: apps/library/views.py:95
+#: apps/library/views.py:219
 msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:107
+#: apps/library/views.py:231
 msgid "Only the catalogue record is removed. The file stays on disk."
 msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
 
-#: apps/library/views.py:115
+#: apps/library/views.py:239
 msgid "Delete file from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:117
+#: apps/library/views.py:241
 msgid "File deleted from disk."
 msgstr "Archivo eliminado del disco."
 
-#: apps/library/views.py:125
+#: apps/library/views.py:249
 msgid "The ROM file will be permanently deleted from disk."
 msgstr "El archivo ROM se eliminará permanentemente del disco."
 
-#: apps/library/views.py:150 templates/base.html:41 templates/dashboard.html:6
+#: apps/library/views.py:269 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:151
+#: apps/library/views.py:270
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:155
+#: apps/library/views.py:274
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:157 templates/games/detail.html:114
+#: apps/library/views.py:276 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:159 templates/indexers/folder_import.html:122
+#: apps/library/views.py:278 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:160
+#: apps/library/views.py:279
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:161 templates/dashboard.html:165
+#: apps/library/views.py:280 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:162
+#: apps/library/views.py:281
 msgid "New"
 msgstr "Nuevos"
 
@@ -1909,10 +1974,11 @@ msgid "Save changes"
 msgstr "Guardar cambios"
 
 #: templates/core/profile.html:27 templates/crud/confirm_delete.html:15
-#: templates/crud/form.html:15 templates/downloads/queue.html:135
-#: templates/downloads/queue.html:161 templates/downloads/queue.html:185
-#: templates/games/detail.html:186 templates/games/detail.html:210
-#: templates/games/detail.html:235 templates/games/platform_games.html:316
+#: templates/crud/form.html:15 templates/crud/list.html:133
+#: templates/downloads/queue.html:135 templates/downloads/queue.html:161
+#: templates/downloads/queue.html:185 templates/games/detail.html:186
+#: templates/games/detail.html:210 templates/games/detail.html:235
+#: templates/games/platform_games.html:316
 #: templates/games/platform_games.html:358
 #: templates/includes/active_jobs.html:20
 #: templates/indexers/folder_import.html:197
@@ -1962,25 +2028,39 @@ msgid_plural "%(counter)s results"
 msgstr[0] "%(counter)s resultado"
 msgstr[1] "%(counter)s resultados"
 
-#: templates/crud/list.html:29 templates/downloads/queue.html:55
+#: templates/crud/list.html:27 templates/downloads/queue.html:39
+#: templates/games/platform_games.html:135
+msgid "selected"
+msgstr "seleccionados"
+
+#: templates/crud/list.html:47 templates/downloads/queue.html:47
+#: templates/games/platform_games.html:150
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+#: templates/crud/list.html:49 templates/downloads/queue.html:55
 #: templates/games/detail.html:114 templates/games/releases.html:58
 #: templates/includes/release_search_modal.html:32
 #: templates/indexers/folder_import.html:129
 msgid "Actions"
 msgstr "Acciones"
 
-#: templates/crud/list.html:47 templates/games/detail.html:58
+#: templates/crud/list.html:55
+msgid "Select entry"
+msgstr "Seleccionar entrada"
+
+#: templates/crud/list.html:68 templates/games/detail.html:58
 #: templates/platforms/detail.html:8 templates/platforms/detail.html:83
 #: templates/platforms/list.html:50
 msgid "Edit"
 msgstr "Editar"
 
-#: templates/crud/list.html:75
+#: templates/crud/list.html:96
 #, python-format
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s entries"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s entradas"
 
-#: templates/crud/list.html:78 templates/crud/list.html:80
+#: templates/crud/list.html:99 templates/crud/list.html:101
 #: templates/dashboard.html:61 templates/dashboard.html:63
 #: templates/downloads/queue.html:110 templates/games/platform_games.html:256
 #: templates/games/platform_games.html:258
@@ -1993,7 +2073,7 @@ msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.co
 msgid "Previous"
 msgstr "Anterior"
 
-#: templates/crud/list.html:83 templates/crud/list.html:85
+#: templates/crud/list.html:104 templates/crud/list.html:106
 #: templates/dashboard.html:67 templates/dashboard.html:69
 #: templates/downloads/queue.html:111 templates/games/platform_games.html:261
 #: templates/games/platform_games.html:263
@@ -2005,6 +2085,17 @@ msgstr "Anterior"
 #: templates/platforms/list.html:70
 msgid "Next"
 msgstr "Siguiente"
+
+#: templates/crud/list.html:126 templates/downloads/queue.html:128
+#: templates/downloads/queue.html:154 templates/downloads/queue.html:178
+#: templates/games/detail.html:179 templates/games/detail.html:203
+#: templates/games/detail.html:226 templates/games/platform_games.html:309
+#: templates/games/platform_games.html:330
+#: templates/includes/release_search_modal.html:10
+#: templates/indexers/folder_import.html:166
+#: templates/platforms/_form_modal.html:7
+msgid "Close"
+msgstr "Cerrar"
 
 #: templates/dashboard.html:15
 #, python-format
@@ -2182,19 +2273,6 @@ msgid_plural "%(counter)s items"
 msgstr[0] "%(counter)s elemento"
 msgstr[1] "%(counter)s elementos"
 
-#: templates/downloads/queue.html:39 templates/games/platform_games.html:135
-msgid "selected"
-msgstr "seleccionados"
-
-#: templates/downloads/queue.html:40 templates/games/platform_games.html:144
-#: templates/games/platform_games.html:315
-msgid "Delete selected"
-msgstr "Eliminar seleccionados"
-
-#: templates/downloads/queue.html:47 templates/games/platform_games.html:150
-msgid "Select all"
-msgstr "Seleccionar todo"
-
 #: templates/downloads/queue.html:85 templates/downloads/queue.html:184
 msgid "Retry"
 msgstr "Reintentar"
@@ -2213,17 +2291,6 @@ msgstr "Eliminar elemento de la cola"
 #: templates/downloads/queue.html:125
 msgid "Remove this item from the queue?"
 msgstr "¿Eliminar este elemento de la cola?"
-
-#: templates/downloads/queue.html:128 templates/downloads/queue.html:154
-#: templates/downloads/queue.html:178 templates/games/detail.html:179
-#: templates/games/detail.html:203 templates/games/detail.html:226
-#: templates/games/platform_games.html:309
-#: templates/games/platform_games.html:330
-#: templates/includes/release_search_modal.html:10
-#: templates/indexers/folder_import.html:166
-#: templates/platforms/_form_modal.html:7
-msgid "Close"
-msgstr "Cerrar"
 
 #: templates/downloads/queue.html:131
 msgid "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted."

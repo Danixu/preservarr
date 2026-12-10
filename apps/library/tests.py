@@ -1175,7 +1175,7 @@ class FileListViewTests(TestCase):
         root = RootFolder.objects.create(
             path="/tmp/files-list-tests", platform=self.platform
         )
-        GameFile.objects.create(
+        self.game_file = GameFile.objects.create(
             root=root,
             game=self.game,
             relative_path="Files Game.sfc",
@@ -1192,6 +1192,19 @@ class FileListViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Delete"')
         self.assertNotContains(response, 'title="Delete"')
         self.assertNotContains(response, ">Delete</a>")
+        self.assertContains(response, "data-bulk-bar")
+        self.assertContains(response, "data-bulk-select")
+
+    def test_bulk_delete_removes_records(self):
+        response = self.client.post(
+            reverse("library:files_bulk_delete"),
+            {"ids": [self.game_file.pk]},
+        )
+
+        self.assertRedirects(response, reverse("library:files"))
+        self.assertFalse(
+            GameFile.objects.filter(pk=self.game_file.pk).exists()
+        )
 
 
 class UnmatchedFileViewTests(TestCase):
@@ -1261,3 +1274,36 @@ class UnmatchedFileViewTests(TestCase):
         self.assertRedirects(response, reverse("library:unmatched"))
         self.assertTrue(self.unmatched_path.exists())
         self.assertFalse(GameFile.objects.filter(pk=self.unmatched.pk).exists())
+
+    def test_bulk_delete_from_disk_removes_files_and_records(self):
+        second_path = Path(self.tmp.name) / "Other Lost Game.nes"
+        second_path.write_bytes(b"lost too")
+        second = GameFile.objects.create(
+            root=self.root,
+            relative_path="Other Lost Game.nes",
+            file_name="Other Lost Game.nes",
+        )
+
+        response = self.client.post(
+            reverse("library:unmatched_bulk_disk_delete"),
+            {"ids": [self.unmatched.pk, second.pk]},
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.assertFalse(self.unmatched_path.exists())
+        self.assertFalse(second_path.exists())
+        self.assertFalse(
+            GameFile.objects.filter(pk__in=[self.unmatched.pk, second.pk]).exists()
+        )
+        self.assertTrue(self.matched_path.exists())
+
+    def test_bulk_remove_records_keeps_files_on_disk(self):
+        response = self.client.post(
+            reverse("library:unmatched_bulk_record_delete"),
+            {"ids": [self.unmatched.pk]},
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.assertTrue(self.unmatched_path.exists())
+        self.assertFalse(GameFile.objects.filter(pk=self.unmatched.pk).exists())
+        self.assertTrue(GameFile.objects.filter(root=self.root).exists())

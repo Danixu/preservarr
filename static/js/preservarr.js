@@ -2786,3 +2786,128 @@ window.PreservarrReleaseSearchView = function (root, config) {
     });
   }
 })();
+
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-bulk-root]");
+  if (!root) return;
+
+  const bar = root.querySelector("[data-bulk-bar]");
+  const countLabel = root.querySelector("[data-bulk-count]");
+  const selectAll = root.querySelector("[data-bulk-select-all]");
+  const modal = document.querySelector("[data-bulk-modal]");
+  const form = modal ? modal.querySelector("[data-bulk-form]") : null;
+  const idsBox = modal ? modal.querySelector("[data-bulk-ids]") : null;
+  const modalCount = modal
+    ? modal.querySelector("[data-bulk-modal-count]")
+    : null;
+  const modalTitle = modal
+    ? modal.querySelector("[data-bulk-title]")
+    : null;
+  const modalWarning = modal
+    ? modal.querySelector("[data-bulk-warning]")
+    : null;
+  const modalConfirm = modal
+    ? modal.querySelector("[data-bulk-confirm]")
+    : null;
+  const modalNext = modal
+    ? modal.querySelector("[data-bulk-next]")
+    : null;
+  const selected = new Set();
+
+  function boxes() {
+    return Array.from(root.querySelectorAll("[data-bulk-select]"));
+  }
+
+  function sync() {
+    if (bar) bar.hidden = selected.size === 0;
+    if (countLabel) countLabel.textContent = String(selected.size);
+    if (selectAll) {
+      const all = boxes();
+      selectAll.checked =
+        all.length > 0 &&
+        all.every(function (box) {
+          return box.checked;
+        });
+      selectAll.indeterminate =
+        all.some(function (box) {
+          return box.checked;
+        }) && !selectAll.checked;
+    }
+  }
+
+  function closeModal() {
+    if (modal) modal.hidden = true;
+  }
+
+  function openModal(trigger) {
+    if (!modal || !form || !idsBox || !selected.size) return;
+    form.action = trigger.getAttribute("data-bulk-action") || "";
+    idsBox.replaceChildren();
+    selected.forEach(function (id) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "ids";
+      input.value = id;
+      idsBox.appendChild(input);
+    });
+    if (modalTitle) {
+      modalTitle.textContent =
+        trigger.getAttribute("data-bulk-title") ||
+        window.PreservarrT("Delete selected entries?");
+    }
+    if (modalWarning) {
+      modalWarning.textContent =
+        trigger.getAttribute("data-bulk-warning") ||
+        window.PreservarrT("This action cannot be undone.");
+    }
+    if (modalConfirm) {
+      modalConfirm.textContent =
+        trigger.getAttribute("data-bulk-confirm") ||
+        window.PreservarrT("Delete selected");
+    }
+    if (modalCount) {
+      modalCount.textContent =
+        selected.size + " " + window.PreservarrT("selected");
+    }
+    if (modalNext) {
+      modalNext.value = window.location.pathname + window.location.search;
+    }
+    modal.hidden = false;
+  }
+
+  root.addEventListener("change", function (event) {
+    const box = event.target;
+    if (box === selectAll) {
+      boxes().forEach(function (item) {
+        item.checked = selectAll.checked;
+        if (selectAll.checked) selected.add(String(item.value));
+        else selected.delete(String(item.value));
+      });
+      sync();
+      return;
+    }
+    if (box.matches("[data-bulk-select]")) {
+      if (box.checked) selected.add(String(box.value));
+      else selected.delete(String(box.value));
+      sync();
+    }
+  });
+
+  root.addEventListener("click", function (event) {
+    const trigger = event.target.closest("[data-bulk-open]");
+    if (trigger) openModal(trigger);
+  });
+
+  if (modal) {
+    modal.addEventListener("click", function (event) {
+      if (event.target.closest("[data-bulk-close]")) closeModal();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !modal.hidden) closeModal();
+    });
+  }
+
+  sync();
+})();

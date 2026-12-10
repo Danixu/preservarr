@@ -21,10 +21,30 @@
   {% endif %}
 
   {% if object_list %}
-  <div class="table-wrap">
+  <div class="table-wrap" data-bulk-root>
+    {% if bulk_actions %}
+    <div class="queue-bulk-bar" data-bulk-bar hidden>
+      <span><strong data-bulk-count>0</strong> {% trans "selected" %}</span>
+      <div class="table-actions" style="margin-left:auto;">
+        {% if bulk_secondary_url %}
+        <button class="btn btn-ghost btn-sm" type="button" data-bulk-open
+          data-bulk-action="{{ bulk_secondary_url }}"
+          data-bulk-title="{{ bulk_secondary_title }}"
+          data-bulk-warning="{{ bulk_secondary_warning }}"
+          data-bulk-confirm="{{ bulk_secondary_label }}">{{ bulk_secondary_label }}</button>
+        {% endif %}
+        <button class="btn btn-danger btn-sm" type="button" data-bulk-open
+          data-bulk-action="{{ bulk_primary_url }}"
+          data-bulk-title="{{ bulk_primary_title }}"
+          data-bulk-warning="{{ bulk_primary_warning }}"
+          data-bulk-confirm="{{ bulk_primary_label }}">{{ bulk_primary_label }}</button>
+      </div>
+    </div>
+    {% endif %}
     <table class="data-table">
       <thead>
         <tr>
+          {% if bulk_actions %}<th class="select-col"><input type="checkbox" data-bulk-select-all aria-label="{% trans "Select all" %}"></th>{% endif %}
           {% for col in columns %}<th>{{ col.label }}</th>{% endfor %}
           {% if edit_url_name or delete_url_name %}<th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
         </tr>
@@ -32,6 +52,7 @@
       <tbody>
         {% for obj in object_list %}
         <tr>
+          {% if bulk_actions %}<td class="select-col"><input type="checkbox" data-bulk-select value="{{ obj.pk }}" aria-label="{% trans "Select entry" %}"></td>{% endif %}
           {% for col in columns %}
           <td>
             {% if row_url_name %}
@@ -88,4 +109,31 @@
   </div>
   {% endif %}
 </section>
+
+{% if bulk_actions %}
+<div class="modal" data-bulk-modal hidden>
+  <div class="modal-backdrop" data-bulk-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title">
+    <form method="post" data-bulk-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" data-bulk-next>
+      <div data-bulk-ids></div>
+      <header class="modal-header">
+        <div>
+          <h2 id="bulk-delete-title" data-bulk-title>{% trans "Delete selected entries?" %}</h2>
+          <p class="modal-subtitle"><strong data-bulk-modal-count></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-bulk-close aria-label="{% trans "Close" %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted" data-bulk-warning>{% trans "This action cannot be undone." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit" data-bulk-confirm>{% trans "Delete selected" %}</button>
+        <button class="btn btn-ghost" type="button" data-bulk-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

@@ -35,6 +35,15 @@ class SearchListView(PageMixin, ListView):
     delete_url_name: str | None = None
     delete_as_icon = False
     delete_label = gettext_lazy("Delete")
+    bulk_actions = False
+    bulk_primary_url_name: str | None = None
+    bulk_primary_label = gettext_lazy("Delete selected")
+    bulk_primary_title = gettext_lazy("Delete selected entries?")
+    bulk_primary_warning = gettext_lazy("This action cannot be undone.")
+    bulk_secondary_url_name: str | None = None
+    bulk_secondary_label = gettext_lazy("Remove records")
+    bulk_secondary_title = gettext_lazy("Remove selected records?")
+    bulk_secondary_warning = gettext_lazy("This action cannot be undone.")
     empty_message = gettext_lazy("Nothing here yet.")
     select_related: list[str] = []
 
@@ -64,6 +73,23 @@ class SearchListView(PageMixin, ListView):
                 "delete_url_name": self.delete_url_name,
                 "delete_as_icon": self.delete_as_icon,
                 "delete_label": self.delete_label,
+                "bulk_actions": self.bulk_actions,
+                "bulk_primary_url": (
+                    reverse(self.bulk_primary_url_name)
+                    if self.bulk_primary_url_name
+                    else None
+                ),
+                "bulk_primary_label": self.bulk_primary_label,
+                "bulk_primary_title": self.bulk_primary_title,
+                "bulk_primary_warning": self.bulk_primary_warning,
+                "bulk_secondary_url": (
+                    reverse(self.bulk_secondary_url_name)
+                    if self.bulk_secondary_url_name
+                    else None
+                ),
+                "bulk_secondary_label": self.bulk_secondary_label,
+                "bulk_secondary_title": self.bulk_secondary_title,
+                "bulk_secondary_warning": self.bulk_secondary_warning,
                 "empty_message": self.empty_message,
                 "total_count": self.get_queryset().count(),
             }

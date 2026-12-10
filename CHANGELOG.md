@@ -17,6 +17,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Bulk selection and deletion on the Files and Unmatched files pages, with the
+  same selection bar and confirmation modal used by the game catalogue.
 - Unmatched files page listing indexed ROMs that could not be linked to a
   catalogue game, with actions to remove only the record or delete the file
   from disk.

@@ -7,9 +7,24 @@ app_name = "library"
 urlpatterns = [
     path("files/", views.GameFileListView.as_view(), name="files"),
     path(
+        "files/bulk-delete/",
+        views.FileBulkDeleteView.as_view(),
+        name="files_bulk_delete",
+    ),
+    path(
         "files/unmatched/",
         views.UnmatchedFileListView.as_view(),
         name="unmatched",
+    ),
+    path(
+        "files/unmatched/bulk-delete-record/",
+        views.UnmatchedFileBulkRecordDeleteView.as_view(),
+        name="unmatched_bulk_record_delete",
+    ),
+    path(
+        "files/unmatched/bulk-delete-disk/",
+        views.UnmatchedFileBulkDiskDeleteView.as_view(),
+        name="unmatched_bulk_disk_delete",
     ),
     path(
         "files/unmatched/<int:pk>/delete-record/",

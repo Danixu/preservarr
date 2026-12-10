@@ -1,0 +1,75 @@
+# Changelog
+
+All notable changes to Preservarr are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Unmatched files page listing indexed ROMs that could not be linked to a
+  catalogue game, with actions to remove only the record or delete the file
+  from disk.
+- Per-platform **Group game versions** option for prototypes, betas, demos,
+  revisions and alternate builds (`Proto 1`, `Rev 1`, etc.).
+- Keep-me-signed-in option on the login page.
+- Automatic DAT download when a platform is added from the platform catalogue.
+- Background DAT update task with progress and completion notifications.
+- Platform editor and add-platform modal with the complete platform form.
+- Floating tooltips that are not clipped by scrollable tables.
+- Spanish translations for the new pages, platform options and messages.
+
+### Changed
+
+- The platform game listing now applies 1G1R and version grouping before
+  displaying games, so excluded regions and duplicate builds are hidden even
+  when their files are kept on disk.
+- 1G1R once again excludes regions outside the configured priority list and
+  selects one release per regional group.
+- Scans only fetch covers for newly indexed files and can be cancelled.
+- Platform catalogue header actions use compact icon buttons and a More
+  actions menu.
+- Page header actions now share the same alignment, spacing and responsive
+  layout.
+- Docker Hub installation instructions and published image documentation.
+
+### Fixed
+
+- Jobs no longer remain stuck in the running state after their runner returns.
+- Scanned files are matched to their exact DAT release instead of a normalised
+  title shared by several editions.
+- Games left as owned without files are reset to missing.
+- `chdman` calls now time out instead of hanging a scan or import.
+- The platform form modal scrolls correctly and locks the background page.
+- The platform form modal initialiser no longer depends on the folder picker.
+- Corrected fuzzy Spanish translations that were falling back to English.
+- Corrected the Docker run example to persist `/data` and document the
+  required host and CSRF settings.
+
+## [0.1.0] - 2026-12-10
+
+First public release.
+
+### Added
+
+- RomM-compatible platform catalogue with 454 predefined platforms.
+- DAT-driven game catalogue with 1G1R region priority.
+- Library scanner with CRC32 verification for regular files, ZIP, 7z, CSO, ZSO
+  and CHD images.
+- DAT downloading, caching and Retool clone-list support.
+- Cover art lookup from Libretro thumbnails, stored locally as WebP.
+- Metadata providers: ScreenScraper, RomM and offline demo metadata.
+- Selective monitoring and automatic or interactive release search.
+- Internet Archive direct downloads, MiNERVA torrents and Prowlarr import.
+- qBittorrent download client with queue synchronisation and retries.
+- Mixed-folder importer that identifies ROMs by CRC.
+- File renaming preview and verified rename actions.
+- Background job queue with progress, notifications and cancellation.
+- Activity history, dashboard and versioned REST API.
+- Login, user profiles, Spanish interface and per-user language preference.
+- Docker and Docker Compose deployment, including the development compose
+  setup with qBittorrent.
+- GitHub Actions workflow that publishes Docker Hub images on tag pushes.
+- MIT licence.

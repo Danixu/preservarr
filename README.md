@@ -6,6 +6,8 @@
 
 > It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent integration, a REST API and Docker deployment.
 
+See [CHANGELOG.md](CHANGELOG.md) for the version history.
+
 ---
 
 ## Features

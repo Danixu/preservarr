@@ -1,9 +1,11 @@
 import tempfile
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import Client, RequestFactory, TestCase
+from django.core.management import call_command
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -1037,3 +1039,56 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(self.item.status, DownloadItem.Status.SKIPPED)
         self.assertIsNotNone(self.item.imported_at)
         rescan_platforms.assert_called_once_with({self.platform.pk})
+
+
+class SyncDownloadsCommandTests(TestCase):
+    def _run(self, result, *, debug):
+        stdout = StringIO()
+        stderr = StringIO()
+        with override_settings(DEBUG=debug), patch(
+            "apps.downloadclients.management.commands.sync_downloads.sync_all",
+            return_value=result,
+        ):
+            call_command("sync_downloads", stdout=stdout, stderr=stderr)
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_debug_always_prints_the_summary(self):
+        stdout, _ = self._run(
+            {"tracked": 110, "updated": 0, "imported": 0, "failed": 0},
+            debug=True,
+        )
+
+        self.assertIn("Tracked 110 items", stdout)
+
+    def test_production_stays_quiet_without_changes(self):
+        stdout, stderr = self._run(
+            {"tracked": 110, "updated": 0, "imported": 0, "failed": 0},
+            debug=False,
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+
+    def test_production_prints_when_something_changes(self):
+        stdout, _ = self._run(
+            {"tracked": 110, "updated": 2, "imported": 1, "failed": 0},
+            debug=False,
+        )
+
+        self.assertIn("Tracked 110 items", stdout)
+        self.assertIn("2 updated, 1 imported", stdout)
+
+    def test_production_still_reports_errors(self):
+        stdout, stderr = self._run(
+            {
+                "tracked": 110,
+                "updated": 0,
+                "imported": 0,
+                "failed": 0,
+                "errors": ["qBittorrent: down"],
+            },
+            debug=False,
+        )
+
+        self.assertIn("Tracked 110 items", stdout)
+        self.assertIn("qBittorrent: down", stderr)

@@ -324,6 +324,45 @@ class BackgroundJobRecoveryTests(TestCase):
         self.assertIsNone(job.started_at)
         self.assertIn("Resuming", job.message)
 
+    def test_stale_queued_job_is_closed_instead_of_blocking(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import recover_orphaned_jobs
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+        )
+        BackgroundJob.objects.filter(pk=job.pk).update(
+            created_at=timezone.now() - timezone.timedelta(hours=8)
+        )
+
+        recover_orphaned_jobs()
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.ERROR)
+        self.assertIn("interrupted", job.message)
+
+    def test_resume_starts_the_queue_and_recovers_orphans(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import resume_background_workers
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.RUNNING,
+            started_at=timezone.now() - timezone.timedelta(hours=1),
+        )
+
+        with patch("apps.core.tasks.ensure_cover_worker") as ensure, patch(
+            "apps.core.tasks._worker_wakeup.set"
+        ) as wakeup:
+            requeued = resume_background_workers()
+
+        ensure.assert_called_once_with()
+        wakeup.assert_called_once_with()
+        self.assertEqual(requeued, 1)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+
 
 class TorrentBatchTests(TestCase):
     def setUp(self):

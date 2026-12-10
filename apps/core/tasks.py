@@ -431,13 +431,33 @@ def _release_slot_lock(descriptor) -> None:
 
 
 def recover_orphaned_jobs() -> int:
-    """Requeue jobs whose worker stopped sending heartbeats."""
+    """Requeue jobs whose worker stopped sending heartbeats.
+
+    Jobs older than ``STALE_JOB_HOURS`` are never claimed by the queue, so an
+    interrupted one would stay "active" forever and block new work (for
+    example a folder import). Close those instead of requeueing them.
+    """
+    now = timezone.now()
     timeout = max(
         30, int(getattr(settings, "PRESERVARR_WORKER_HEARTBEAT_SECONDS", 30))
     )
-    cutoff = timezone.now() - timedelta(seconds=timeout * 2)
+    stale_cutoff = now - timedelta(hours=STALE_JOB_HOURS)
+    BackgroundJob.objects.filter(
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__lt=stale_cutoff,
+    ).update(
+        status=BackgroundJob.Status.ERROR,
+        message=_("The job was interrupted or timed out."),
+        finished_at=now,
+        heartbeat_at=None,
+    )
+    cutoff = now - timedelta(seconds=timeout * 2)
     orphaned = BackgroundJob.objects.filter(
-        status=BackgroundJob.Status.RUNNING
+        status=BackgroundJob.Status.RUNNING,
+        created_at__gte=stale_cutoff,
     ).filter(
         Q(heartbeat_at__isnull=True)
         | Q(heartbeat_at__lt=cutoff)
@@ -594,6 +614,21 @@ def ensure_cover_worker() -> None:
             )
             thread.start()
             _worker_threads.append(thread)
+
+
+def resume_background_workers() -> int:
+    """Start the queue and requeue jobs left behind by a restart.
+
+    Workers are created lazily when a job is enqueued, so a process that
+    restarts while jobs are queued or running would otherwise leave them
+    stuck forever. The WSGI/ASGI entry points call this on startup, and the
+    importer calls it before refusing a new import so a stale "running" job
+    cannot block the queue after a restart or a long suspend.
+    """
+    ensure_cover_worker()
+    requeued = recover_orphaned_jobs()
+    _worker_wakeup.set()
+    return requeued
 
 
 def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
@@ -873,7 +908,9 @@ def _run_folder_import(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
-        data.setdefault("items", [])
+        # A requeued import restarts from scratch, so drop the partial items
+        # from the interrupted run instead of appending duplicates.
+        data["items"] = []
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
         job.message = _("Importing files from %(path)s…") % {

@@ -1,66 +1,66 @@
 # Preservarr
 
-**Preservarr** es un gestor de ROMs y biblioteca de juegos con la misma filosofía que la familia *arr* (Sonarr, Radarr, Lidarr): una aplicación web autoalojada que centraliza el catálogo, las fuentes, las descargas y el estado de tu colección.
+**Preservarr** is a ROM manager and game library built with the same philosophy as the *arr* family (Sonarr, Radarr, Lidarr): a self-hosted web application that centralises your catalogue, sources, downloads and collection status.
 
-> Incluye catálogo desde DAT, escáner y verificación de biblioteca, descargas directas desde Internet Archive, integración con qBittorrent, API REST y despliegue con Docker.
+> It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent integration, a REST API and Docker deployment.
 
 ---
 
-## Características
+## Features
 
-- **Navegación por plataformas**: la sección *Games* muestra un mosaico de consolas con el progreso de cada colección y su imagen.
-- **Catálogo por plataforma** con filtros por **All / Owned / Missing / Downloading** y búsqueda dentro de la plataforma.
-- **Catálogo prefijado compatible con RomM**: las 454 plataformas soportadas por RomM están disponibles con su nombre, slug y carpeta oficial; solo se gestionan las que tú elijas y no se pueden crear plataformas personalizadas.
-- **Imágenes de plataforma**: iconos de consola incluidos para las plataformas más habituales, con inicial generada como respaldo.
-- **Catálogo de juegos desde DAT**: cada plataforma muestra todos sus juegos, marcando como *Missing* los que no están en disco, con vista de tabla por defecto y un conmutador Posters/Table que recuerda tu elección en todas las plataformas.
-- **1G1R como filtro duro**: solo se guarda una variante por juego según la prioridad de regiones (global o por plataforma); al cambiarla, el catálogo se recalcula automáticamente.
-- **Monitorización selectiva**: al añadir una plataforma eliges si monitorizar todos sus juegos y si usarlos como objetivos de búsqueda; en la vista de tabla puedes activar o desactivar cada juego con un icono junto al nombre. Los juegos monitorizados que faltan se muestran como **Monitored**.
-- **Búsqueda automática**: por juego o por plataforma, busca en los indexadores y elige la mejor release según título, región, consola/ruta y tamaño. La búsqueda interactiva sigue disponible para elegir manualmente.
-- **Carátulas automáticas locales**: se descargan a `data/media/covers/` y se convierten a WebP al añadir un juego, al escanear la biblioteca o con **Update covers**; se validan las imágenes rotas y se pueden forzar desde la ficha del juego.
-- **Metadatos desde ScreenScraper o RomM**: descripción, desarrollador, editor, género y año; al cambiar el idioma o el proveedor se refresca el catálogo automáticamente.
-- **Cola de tareas y notificaciones**: las actualizaciones de carátulas se procesan de una plataforma en una, con barra de progreso en la campana y aviso al terminar.
-- **Catálogos DAT locales**: CRC/MD5/SHA1 por plataforma, grupos parent/clone y actualización diaria opcional solo para plataformas gestionadas.
-- **Plataformas** configurables (NES, SNES, Mega Drive, PS1, GBA, NDS…), con extensiones de ROM y requisitos de BIOS.
-- **Carpeta de destino configurable** en *Settings*: cada plataforma gestionada usa automáticamente su subcarpeta oficial de RomM.
-- **Formato de importación por plataforma**: ZIP, 7z, CSO, ZSO o CHD según compatibilidad, con nivel de compresión y renombrado según el DAT.
-- **Escáner de archivos** (`scan_library`) y botón **Refresh** por plataforma: indexa ROMs, calcula CRC32, añade las nuevas y elimina los registros de archivos que ya no están en disco. Se ejecuta a diario de forma automática.
-- **Descargas directas** desde Internet Archive, gestionadas por la propia aplicación: se guardan en la carpeta de la plataforma y se indexan automáticamente.
-- **MiNERVA** para torrents y **Prowlarr** para importar y reutilizar tus indexers/scrapers existentes.
-- **qBittorrent** como cliente de descarga, con prueba de conexión desde su configuración.
-- **Historial** de actividad y dashboard con estadísticas.
-- **Autenticación obligatoria** en toda la interfaz web (login/logout).
-- **API REST versionada** (`/api/v1/`) protegida con API keys.
-- **Admin de Django** en `/admin/` para gestión avanzada.
-- Interfaz oscura inspirada en las aplicaciones *arr*.
-- Docker y Docker Compose listos para usar.
+- **Platform browsing**: the *Games* section shows a grid of consoles with the progress of each collection and its artwork.
+- **Per-platform catalogue** with **All / Owned / Missing / Downloading** filters and search within the platform.
+- **Predefined RomM-compatible catalogue**: all 454 platforms supported by RomM are available with their official name, slug and folder. Only the platforms you choose are managed, and custom platforms cannot be created.
+- **Platform artwork**: console icons are included for the most common platforms, with a generated initial as a fallback.
+- **Game catalogue from DAT files**: each platform shows all of its games, marking those not present on disk as *Missing*, with a table view by default and a Posters/Table toggle that remembers your choice across platforms.
+- **1G1R as a hard filter**: only one variant per game is stored according to the region priority (global or per platform); changing it recalculates the catalogue automatically.
+- **Selective monitoring**: when adding a platform, you choose whether to monitor all of its games and whether to use them as search targets. In the table view you can enable or disable each game with an icon next to its name. Monitored games that are missing are shown as **Monitored**.
+- **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Interactive search remains available for manual selection.
+- **Automatic local cover art**: covers are downloaded to `data/media/covers/` and converted to WebP when a game is added, when the library is scanned or through **Update covers**. Broken images are validated and covers can be forced from the game page.
+- **Metadata from ScreenScraper or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
+- **Task queue and notifications**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished.
+- **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
+- **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
+- **Configurable destination folder** in *Settings*: each managed platform automatically uses its official RomM subfolder.
+- **Per-platform import format**: ZIP, 7z, CSO, ZSO or CHD depending on compatibility, with a compression level and DAT-based renaming.
+- **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. It runs automatically every day.
+- **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
+- **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
+- **qBittorrent** as the download client, with a connection test from its settings.
+- **Activity history** and a dashboard with statistics.
+- **Mandatory authentication** across the entire web interface (login/logout).
+- **Versioned REST API** (`/api/v1/`) protected with API keys.
+- **Django admin** at `/admin/` for advanced management.
+- Dark interface inspired by the *arr* applications.
+- Docker and Docker Compose ready to use.
 
 ## Stack
 
-| Componente | Versión |
+| Component | Version |
 |---|---|
-| Python | 3.11+ (probado con 3.14) |
+| Python | 3.11+ (tested with 3.14) |
 | Django | 5.2 |
 | Django REST Framework | 3.15+ |
-| Base de datos | SQLite (por defecto) |
-| Servidor WSGI | Gunicorn + WhiteNoise |
+| Database | SQLite (default) |
+| WSGI server | Gunicorn + WhiteNoise |
 
-## Estructura del proyecto
+## Project structure
 
 ```
 preservarr/
 ├── apps/
-│   ├── api/              # API REST (serializers, viewsets, router)
-│   ├── core/             # Ajustes de instancia, API keys, dashboard, health
-│   ├── downloadclients/  # Clientes y cola de descargas
-│   ├── games/            # Juegos y metadatos
-│   ├── history/          # Auditoría de actividad
-│   ├── indexers/         # Fuentes de ROMs
-│   ├── library/          # Destinos, archivos y escáner
-│   ├── platforms/        # Consolas y sistemas
-├── preservarr/           # Configuración del proyecto Django
-├── templates/            # Plantillas (base, dashboard, CRUD, detalles)
-├── static/               # CSS, JS y favicon
-├── data/                 # SQLite, biblioteca y carátulas locales (ignorado por git)
+│   ├── api/              # REST API (serializers, viewsets, router)
+│   ├── core/             # Instance settings, API keys, dashboard, health
+│   ├── downloadclients/  # Download clients and queue
+│   ├── games/            # Games and metadata
+│   ├── history/          # Activity audit
+│   ├── indexers/         # ROM sources
+│   ├── library/          # Destinations, files and scanner
+│   ├── platforms/        # Consoles and systems
+├── preservarr/           # Django project configuration
+├── templates/            # Templates (base, dashboard, CRUD, details)
+├── static/               # CSS, JS and favicon
+├── data/                 # SQLite, library and local covers (git-ignored)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── Makefile
@@ -68,9 +68,9 @@ preservarr/
 └── requirements.txt
 ```
 
-## Inicio rápido
+## Quick start
 
-### 1. Entorno local
+### 1. Local environment
 
 ```bash
 python3 -m venv .venv
@@ -78,22 +78,22 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 python manage.py migrate
-python manage.py seed_demo          # datos de ejemplo (opcional)
+python manage.py seed_demo          # sample data (optional)
 python manage.py runserver 0.0.0.0:8787
 ```
 
-Abre <http://localhost:8787>. La interfaz redirige a `/login/` y requiere un usuario autenticado.
+Open <http://localhost:8787>. The interface redirects to `/login/` and requires an authenticated user.
 
-Las migraciones crean automáticamente un administrador inicial:
+Migrations automatically create an initial administrator:
 
 ```text
-usuario: admin
-contraseña: preservarr
+username: admin
+password: preservarr
 ```
 
-Cámbialo en producción con `PRESERVARR_ADMIN_USERNAME`, `PRESERVARR_ADMIN_PASSWORD` y `PRESERVARR_ADMIN_EMAIL`, o después desde `/admin/`. Si prefieres otro usuario, ejecuta `python manage.py createsuperuser`.
+Change it in production with `PRESERVARR_ADMIN_USERNAME`, `PRESERVARR_ADMIN_PASSWORD` and `PRESERVARR_ADMIN_EMAIL`, or later from `/admin/`. If you prefer another user, run `python manage.py createsuperuser`.
 
-También puedes usar el Makefile:
+You can also use the Makefile:
 
 ```bash
 make install
@@ -106,102 +106,102 @@ make run
 
 ```bash
 cp .env.example .env
-# Edita DJANGO_SECRET_KEY antes de exponer la instancia
+# Edit DJANGO_SECRET_KEY before exposing the instance
 docker compose up -d --build
 ```
 
-El contenedor aplica las migraciones al arrancar y guarda la base de datos y la biblioteca en `./data`.
+The container applies migrations on startup and stores the database and library in `./data`.
 
-### Desarrollo con Docker
+### Docker development
 
-Para desarrollar sin reconstruir la imagen en cada cambio:
+To develop without rebuilding the image on every change:
 
 ```bash
 make docker-dev
-# equivalente a:
+# equivalent to:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-Ese compose de desarrollo:
+The development compose file:
 
-- monta el proyecto completo en `/app`;
-- ejecuta `runserver` con autorecarga;
-- activa `DJANGO_DEBUG`;
-- desactiva los bucles diarios de DAT y escaneo.
+- mounts the entire project at `/app`;
+- runs `runserver` with autoreload;
+- enables `DJANGO_DEBUG`;
+- disables the daily DAT and library scan loops.
 
-Los cambios en Python, plantillas, CSS y JS se ven al guardar. Los datos siguen
-en `./data`. El servidor de desarrollo escucha en **<http://localhost:8788>**
-por defecto para no chocar con una instancia de producción o un `runserver`
-antiguo en el 8787. Puedes cambiar el puerto publicado en el host con
-`PRESERVARR_DEV_PORT` (el puerto interno del contenedor sigue siendo 8787). Si
-cambias `requirements.txt` o el `Dockerfile`, vuelve a ejecutar el comando con
+Changes to Python, templates, CSS and JS are picked up on save. Data remains
+in `./data`. The development server listens on **<http://localhost:8788>**
+by default to avoid clashing with a production instance or an old `runserver`
+on port 8787. You can change the published host port with
+`PRESERVARR_DEV_PORT` (the container's internal port remains 8787). If you
+change `requirements.txt` or the `Dockerfile`, run the command again with
 `--build`.
 
-Si ves errores raros de tablas o código que ya no existe, comprueba que estás
-abriendo el 8788 y no un proceso antiguo en el 8787:
+If you see strange errors about tables or code that no longer exists, check
+that you are opening port 8788 and not an old process on port 8787:
 `ss -ltnp | grep -E '8787|8788'`.
 
-El compose de desarrollo incluye también **qBittorrent**:
+The development compose file also includes **qBittorrent**:
 
-- Web UI: <http://localhost:8080> (cambiable con `QBITTORRENT_WEBUI_PORT`).
-- En Preservarr, configura el cliente con host `qbittorrent` y puerto `8080`.
-- La contraseña temporal de `admin` aparece en los logs:
+- Web UI: <http://localhost:8080> (configurable with `QBITTORRENT_WEBUI_PORT`).
+- In Preservarr, configure the client with host `qbittorrent` and port `8080`.
+- The temporary password for `admin` appears in the logs:
   `docker compose -f docker-compose.yml -f docker-compose.dev.yml logs qbittorrent`.
-- Sus descargas van a `/downloads`, montado sobre `./data/downloads`, separado
-  de la biblioteca. Cuando quieras importar algo, muévelo o cópialo a la
-  carpeta de la plataforma dentro de `./data/library` y lanza un escaneo.
+- Its downloads go to `/downloads`, mounted at `./data/downloads`, separate
+  from the library. When you want to import something, move or copy it to the
+  platform folder inside `./data/library` and run a scan.
 
-## Configuración
+## Configuration
 
-La configuración se lee de variables de entorno (ver `.env.example`):
+Configuration is read from environment variables (see `.env.example`):
 
-| Variable | Por defecto | Descripción |
+| Variable | Default | Description |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | clave insegura de desarrollo | Cámbiala en producción |
-| `DJANGO_DEBUG` | `true` | Desactívala en producción |
-| `DJANGO_ALLOWED_HOSTS` | `*` si DEBUG | Hosts permitidos, separados por comas |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | vacío | Orígenes de confianza para CSRF |
-| `PRESERVARR_DATA_DIR` | `./data` | Base de datos y biblioteca |
-| `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Ruta alternativa de SQLite |
-| `PRESERVARR_SQLITE_TIMEOUT` | `30` | Segundos de espera antes de dar `database is locked` |
-| `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout de búsquedas y conexión con indexers |
-| `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout de las llamadas a la Web API de qBittorrent |
-| `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Segundos que se reutiliza el listado de torrents antes de volver a consultarlo |
-| `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Tiempo máximo que un lote espera los metadatos de los magnets |
-| `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Timeout máximo de una descarga directa |
-| `PRESERVARR_DOWNLOAD_SYNC` | `true` | Sincronizar la cola de qBittorrent en Docker |
-| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Segundos entre consultas a qBittorrent |
-| `PRESERVARR_LIBRARY_PATH` | vacío | Sobrescribe la carpeta de biblioteca (útil en Docker) |
-| `PRESERVARR_IMPORT_PATH` | `/data/import` | Carpeta por defecto del importador global (`DATA_DIR/import`) |
-| `PRESERVARR_PORT` | `8787` | Puerto de referencia |
-| `PRESERVARR_TIME_ZONE` | `UTC` | Zona horaria |
-| `PRESERVARR_LANGUAGE` | `en-us` | Idioma de Django |
-| `PRESERVARR_LOG_LEVEL` | `INFO` | Nivel de logging |
-| `PRESERVARR_FETCH_COVERS` | `true` | Descargar carátulas desde Libretro thumbnails |
-| `PRESERVARR_VALIDATE_COVERS` | `true` | Comprobar que las carátulas devuelven una imagen real |
-| `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout en segundos para la búsqueda de carátulas |
-| `PRESERVARR_LIBRARY_SCAN` | `true` | Escaneo diario de la biblioteca en Docker |
-| `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Horas entre escaneos automáticos de una carpeta |
-| `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Días de historial de escaneos visibles en la interfaz |
-| `PRESERVARR_WORKERS` | `2` | Número de tareas de fondo que pueden ejecutarse en paralelo |
-| `PRESERVARR_SEARCH_WORKERS` | `4` | Búsquedas de juegos simultáneas dentro de una búsqueda de plataforma |
-| `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Frecuencia del latido de los workers y base para recuperar tareas huérfanas |
-| `PRESERVARR_DAT_SYNC` | `true` | Sincronización diaria de catálogos DAT |
-| `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Horas entre comprobaciones de un mismo catálogo |
-| `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout en segundos para descargar un DAT |
-| `PRESERVARR_ADMIN_USERNAME` | `admin` | Usuario administrador creado por las migraciones |
-| `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Contraseña inicial; cámbiala en producción |
-| `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Email del administrador inicial |
-| `SCREENSCRAPER_DEVID` | vacío | Dev ID de la aplicación en ScreenScraper |
-| `SCREENSCRAPER_DEVPASSWORD` | vacío | Contraseña de desarrollo de la aplicación |
-| `SCREENSCRAPER_SOFTNAME` | `preservarr` | Nombre de software registrado en ScreenScraper |
+| `DJANGO_SECRET_KEY` | insecure development key | Change it in production |
+| `DJANGO_DEBUG` | `true` | Disable it in production |
+| `DJANGO_ALLOWED_HOSTS` | `*` when DEBUG | Allowed hosts, comma-separated |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
+| `PRESERVARR_DATA_DIR` | `./data` | Database and library |
+| `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
+| `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
+| `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
+| `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout for qBittorrent Web API calls |
+| `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Seconds the torrent listing is reused before being queried again |
+| `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Maximum time a batch waits for magnet metadata |
+| `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Maximum timeout for a direct download |
+| `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the qBittorrent queue in Docker |
+| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Seconds between qBittorrent polls |
+| `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
+| `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
+| `PRESERVARR_PORT` | `8787` | Reference port |
+| `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
+| `PRESERVARR_LANGUAGE` | `en-us` | Django language |
+| `PRESERVARR_LOG_LEVEL` | `INFO` | Logging level |
+| `PRESERVARR_FETCH_COVERS` | `true` | Download covers from Libretro thumbnails |
+| `PRESERVARR_VALIDATE_COVERS` | `true` | Verify that covers return a real image |
+| `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout in seconds for cover lookup |
+| `PRESERVARR_LIBRARY_SCAN` | `true` | Daily library scan in Docker |
+| `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Hours between automatic scans of a folder |
+| `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Days of scan history shown in the interface |
+| `PRESERVARR_WORKERS` | `2` | Number of background tasks that can run in parallel |
+| `PRESERVARR_SEARCH_WORKERS` | `4` | Concurrent game searches within a platform search |
+| `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Worker heartbeat frequency and basis for recovering orphaned tasks |
+| `PRESERVARR_DAT_SYNC` | `true` | Daily DAT catalogue synchronisation |
+| `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Hours between checks of the same catalogue |
+| `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout in seconds for downloading a DAT |
+| `PRESERVARR_ADMIN_USERNAME` | `admin` | Administrator user created by migrations |
+| `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Initial password; change it in production |
+| `PRESERVARR_ADMIN_EMAIL` | `admin@localhost` | Initial administrator email |
+| `SCREENSCRAPER_DEVID` | empty | Application dev ID for ScreenScraper |
+| `SCREENSCRAPER_DEVPASSWORD` | empty | Application development password |
+| `SCREENSCRAPER_SOFTNAME` | `preservarr` | Software name registered with ScreenScraper |
 
-Los ajustes de instancia (nombre, tema, idioma, renombrado, etc.) se editan desde **Settings** en la interfaz.
+Instance settings (name, theme, language, renaming, etc.) are edited from **Settings** in the interface.
 
-### Idioma
+### Language
 
-El idioma de origen de la interfaz es **inglés**. Las traducciones usan el
-sistema estándar de Django/gettext:
+The source language of the interface is **English**. Translations use the
+standard Django/gettext system:
 
 ```text
 locale/es/LC_MESSAGES/django.po
@@ -210,11 +210,11 @@ locale/es/LC_MESSAGES/djangojs.po
 locale/es/LC_MESSAGES/djangojs.mo
 ```
 
-Las plantillas usan `{% trans %}` y `{% blocktrans %}`, los mensajes de Python
-usan `gettext`/`ngettext`, y JavaScript usa el catálogo estándar
-`JavaScriptCatalog` de Django.
+Templates use `{% trans %}` and `{% blocktrans %}`, Python messages use
+`gettext`/`ngettext`, and JavaScript uses Django's standard
+`JavaScriptCatalog`.
 
-Para actualizar las cadenas:
+To update the strings:
 
 ```bash
 python manage.py makemessages -l es --no-wrap
@@ -222,548 +222,534 @@ python manage.py makemessages -d djangojs -l es --no-wrap
 python manage.py compilemessages -l es
 ```
 
-El catálogo `.mo` compilado se guarda en el repositorio para que el contenedor
-no necesite herramientas de compilación en tiempo de ejecución.
+The compiled `.mo` catalogue is committed to the repository so the container
+does not need build tools at runtime.
 
-La prioridad de idioma es:
+The language priority is:
 
-1. preferencia del usuario guardada en su perfil;
-2. idioma seleccionado en la cabecera durante la sesión;
-3. idioma predeterminado del servidor en **Settings**;
-4. `PRESERVARR_LANGUAGE` como último respaldo.
+1. the user preference stored in their profile;
+2. the language selected in the header for the session;
+3. the server default language in **Settings**;
+4. `PRESERVARR_LANGUAGE` as the final fallback.
 
-Solo se traducen las cadenas de interfaz: los nombres de plataformas, títulos
-de juegos, descripciones y metadatos se muestran siempre tal cual están en la
-base de datos.
+Only interface strings are translated: platform names, game titles,
+descriptions and metadata are always shown exactly as they are stored in the
+database.
 
-Cada usuario puede cambiarlo desde el selector de la cabecera o desde
-**Profile**. Para añadir otro idioma, añade su código a `LANGUAGES` en
-`preservarr/settings.py`, crea `locale/<código>/LC_MESSAGES/django.po` con
-`makemessages` y compílalo con `compilemessages`.
+Each user can change it from the header selector or from **Profile**. To add
+another language, add its code to `LANGUAGES` in `preservarr/settings.py`, create
+`locale/<code>/LC_MESSAGES/django.po` with `makemessages` and compile it with
+`compilemessages`.
 
-### SQLite y concurrencia
+### SQLite and concurrency
 
-Preservarr usa SQLite por defecto y aplica automáticamente una configuración
-pensada para que las peticiones web y los trabajos en segundo plano no choquen:
+Preservarr uses SQLite by default and automatically applies a configuration
+designed to keep web requests and background jobs from colliding:
 
-- **WAL**: permite leer mientras otro proceso escribe.
-- **`busy_timeout`**: una escritura espera hasta `PRESERVARR_SQLITE_TIMEOUT`
-  segundos (30 por defecto) antes de devolver `database is locked`.
-- **Transacciones `IMMEDIATE`**: las escrituras reservan el bloqueo al empezar,
-  evitando los interbloqueos por actualización de transacciones de lectura.
+- **WAL**: allows reads while another process is writing.
+- **`busy_timeout`**: a write waits up to `PRESERVARR_SQLITE_TIMEOUT`
+  seconds (30 by default) before returning `database is locked`.
+- **`IMMEDIATE` transactions**: writes reserve the lock at the start,
+  avoiding deadlocks caused by read-transaction upgrades.
 
-Si aun así aparece el error en un servidor con mucha actividad, sube
-`PRESERVARR_SQLITE_TIMEOUT` (por ejemplo a `60`). Los trabajos de fondo se ejecutan con un número limitado de workers en paralelo
-(`PRESERVARR_WORKERS`), así que este margen cubre la competencia normal entre
-esos trabajos y las peticiones web.
+If the error still appears on a busy server, increase
+`PRESERVARR_SQLITE_TIMEOUT` (for example to `60`). Background jobs run with a
+limited number of parallel workers (`PRESERVARR_WORKERS`), so this margin
+covers normal competition between those jobs and web requests.
 
-## Autenticación
+## Authentication
 
-- Toda la interfaz web (dashboard, juegos, biblioteca, ajustes) requiere sesión iniciada.
-- Crea el primer usuario con `python manage.py createsuperuser` o desde Docker:
+- The entire web interface (dashboard, games, library, settings) requires a logged-in session.
+- Create the first user with `python manage.py createsuperuser` or from Docker:
 
   ```bash
   docker compose exec preservarr python manage.py createsuperuser
   ```
 
-- `/login/`, `/logout/` y `/health/` son públicos; `/api/` queda fuera del login web y usa `X-Api-Key`.
-- Las migraciones aseguran que el administrador inicial exista. Configúralo con las variables `PRESERVARR_ADMIN_*`.
-- El comando `seed_demo` no crea usuarios: no sobrescribe la autenticación.
+- `/login/`, `/logout/` and `/health/` are public; `/api/` is outside the web login and uses `X-Api-Key`.
+- Migrations ensure the initial administrator exists. Configure it with the `PRESERVARR_ADMIN_*` variables.
+- The `seed_demo` command does not create users and does not overwrite authentication.
 
-## Sección Games
+## Games section
 
-La sección *Games* funciona como navegador de catálogo generado desde los DAT:
+The *Games* section works as a catalogue browser generated from the DAT files:
 
-1. La portada lista las plataformas gestionadas con juegos totales, poseídos, faltantes y descargando.
-2. Al entrar en una plataforma aparecen **todos los juegos de su DAT**, no solo los que ya están en disco. Los que no tienen archivos se muestran como **Missing**.
-3. Los filtros **Owned / Missing / Downloading** afectan al listado y muestran contadores en tiempo real.
-4. El listado se puede ver como **Posters** o como **tabla**.
-5. La búsqueda global del encabezado busca en todas las plataformas.
+1. The home page lists managed platforms with total, owned, missing and downloading games.
+2. Entering a platform shows **all games from its DAT**, not only those already on disk. Games without files are shown as **Missing**.
+3. The **Owned / Missing / Downloading** filters affect the listing and show real-time counters.
+4. The listing can be viewed as **Posters** or as a **table**.
+5. The global header search searches across all platforms.
 
-Ya no existe la opción **Add game**: el catálogo se alimenta de los DAT y los
-juegos nuevos aparecen al sincronizar la plataforma. Los juegos existentes
-conservan su estado, archivos y metadatos.
+The **Add game** option no longer exists: the catalogue is fed by the DAT files
+and new games appear when the platform is synchronised. Existing games keep
+their status, files and metadata.
 
-### 1G1R y prioridad de regiones
+### 1G1R and region priority
 
-En **Settings** hay una lista ordenable de regiones para 1G1R. Se pueden añadir
-regiones y ordenarlas arrastrando; la primera tiene prioridad. Las plataformas
-usan esa lista global por defecto.
+**Settings** contains a sortable list of regions for 1G1R. Regions can be added
+and reordered by dragging; the first one has priority. Platforms use that
+global list by default.
 
-En el **Edit** de cada plataforma se puede desmarcar
-**Use global 1G1R regions** y definir un orden propio para esa plataforma.
+In each platform's **Edit** screen you can clear
+**Use global 1G1R regions** and define a custom order for that platform.
 
-1G1R es un **filtro duro**: cuando está activo, la base de datos solo guarda
-la variante ganadora de cada grupo parent/clone según la prioridad configurada;
-no se almacenan todas las variantes. Al cambiar la prioridad de regiones
-(global o de una plataforma), el catálogo se recalcula: se añaden las variantes
-que ahora ganan y se eliminan las que dejan de superar el filtro. Los juegos
-que tienen archivos en disco nunca se eliminan.
+1G1R is a **hard filter**: when enabled, the database only stores the winning
+variant of each parent/clone group according to the configured priority; not
+all variants are stored. Changing the region priority (global or per platform)
+recalculates the catalogue: variants that now win are added and those that no
+longer pass the filter are removed. Games that have files on disk are never
+deleted.
 
-El filtro se activa o desactiva con **Enforce 1G1R (hard filter)** en
-**Settings**. Al desactivarlo, la siguiente sincronización vuelve a guardar
-todas las variantes del DAT. La agrupación usa `variant_group` de Retool y, como
-respaldo, el título normalizado.
+The filter is enabled or disabled with **Enforce 1G1R (hard filter)** in
+**Settings**. When disabled, the next synchronisation stores all DAT variants
+again. Grouping uses Retool's `variant_group` and, as a fallback, the normalised
+title.
 
-### Monitorización selectiva
+### Selective monitoring
 
-Al añadir una plataforma desde **Platform catalog**, la pantalla de
-confirmación ofrece dos opciones:
+When adding a platform from **Platform catalog**, the confirmation screen
+offers two options:
 
-- **Monitor all games**: marca todos los juegos de la plataforma como
-  monitorizados y hace que los juegos nuevos del DAT también nazcan
-  monitorizados.
-- **Search them when accepting**: usa los juegos no poseídos como objetivos de
-  búsqueda. No hay un estado *Wanted* aparte: cualquier juego monitorizado que
-  falte se muestra como **Monitored** y es el que deben buscar los indexers.
-  Requiere tener indexers y clientes de descarga configurados.
+- **Monitor all games**: marks all games on the platform as monitored and
+  makes new DAT games monitored when they appear.
+- **Search them when accepting**: uses unowned games as search targets. There is
+  no separate *Wanted* status: any monitored game that is missing is shown as
+  **Monitored** and is what the indexers should search for. It requires
+  configured indexers and download clients.
 
-El estado *Wanted* se ha eliminado: **Monitored** lo sustituye en la interfaz.
-Un juego monitorizado sin archivos aparece como *Monitored*; uno no monitorizado
-aparece como *Missing*, y el que tiene archivos se muestra como **Owned**.
+The *Wanted* status has been removed: **Monitored** replaces it in the
+interface. A monitored game without files appears as *Monitored*; an unmonitored
+one appears as *Missing*, and one with files is shown as **Owned**.
 
-El estado es interno y lo gestiona el programa (escáner, descargas y
-monitorización): no se puede editar desde la ficha del juego ni desde la API.
+The status is internal and managed by the application (scanner, downloads and
+monitoring): it cannot be edited from the game page or the API.
 
-En el catálogo de una plataforma, la **vista de tabla** muestra un icono de ojo
-a la izquierda del nombre de cada juego: naranja si está monitorizado y gris
-tachado si no. Pulsarlo activa o desactiva la monitorización al instante, sin
-recargar la página.
+In a platform's catalogue, the **table view** shows an eye icon to the left of
+each game name: orange when monitored and greyed out with a strike-through when
+not. Clicking it enables or disables monitoring instantly, without reloading
+the page.
 
-### Descargas directas e indexers
+### Direct downloads and indexers
 
-**Interactive search** abre un modal sobre la página actual (también desde los
-iconos del listado de ROMs), lanza la búsqueda en segundo plano y va añadiendo
-los releases en cuanto cada fuente responde. Al pulsar **Download**, la
-descarga se encola mediante AJAX sin navegar fuera de la página. Preservarr la
-importa con el formato configurado para la plataforma, vuelve a escanearla y
-avisa por notificación al terminar.
+**Interactive search** opens a modal over the current page (also from the ROM
+list icons), starts the search in the background and appends releases as each
+source responds. Clicking **Download** queues the download via AJAX without
+leaving the page. Preservarr imports it using the platform's configured format,
+rescans it and sends a notification when finished.
 
-**Automatic search** busca y elige la mejor release sin intervención. Puntúa
-título, región, ruta/consola del torrent y tamaño esperado según el DAT,
-penalizando protos, hacks, betas y variantes no deseadas. Está disponible en la
-ficha del juego y en el listado de la plataforma. Desde la plataforma también
-puedes lanzar **Auto search** para buscar todos los juegos monitorizados que
-faltan.
+**Automatic search** finds and chooses the best release without intervention.
+It scores title, region, torrent path/console and expected size according to
+the DAT, penalising protos, hacks, betas and unwanted variants. It is available
+on the game page and in the platform listing. From the platform you can also
+run **Auto search** to search for all monitored games that are missing.
 
-- **Internet Archive** es el proveedor directo principal: busca por título y
-  variantes regionales del DAT, y solo acepta archivos cuyo nombre normalizado
-  coincide exactamente para evitar romhacks o secuelas.
-- **MiNERVA** busca en su API y devuelve magnet links. Los torrents se envían a
-  qBittorrent y aparecen en **Download queue**.
-- **Prowlarr**: desde la lista de indexers, **Import from Prowlarr** lee su API
-  y crea un indexador local por cada indexer de Prowlarr. Las búsquedas se
-  delegan a Prowlarr (`/api/v1/search`) y los resultados torrent se envían a
-  qBittorrent. Así puedes reutilizar los módulos/scrapers que ya tengas en
-  Prowlarr sin reimplementarlos.
-- **Importer**: desde la lista de indexers, **Importer** recorre una carpeta
-  mixta y calcula el CRC de cada ROM, archivo comprimido o imagen de disco.
-  Busca ese CRC en los DAT de todas las plataformas gestionadas y lo importa en
-  la carpeta de la plataforma correspondiente, sin tener que separar los
-  ficheros por consola.
-- **Torznab y RSS** se consultan directamente: Torznab usa su endpoint
-  `/api`, y RSS lee el feed configurado. Los magnet/enlaces torrent se envían
-  a qBittorrent.
-- Newznab y los scrapers HTML genéricos se retiraron porque no tenían soporte
-  real; para esos casos se usa Prowlarr como puente.
+- **Internet Archive** is the main direct provider: it searches by title and
+  DAT regional variants, and only accepts files whose normalised name matches
+  exactly to avoid romhacks or sequels.
+- **MiNERVA** searches its API and returns magnet links. Torrents are sent to
+  qBittorrent and appear in **Download queue**.
+- **Prowlarr**: from the indexer list, **Import from Prowlarr** reads its API
+  and creates a local indexer for each Prowlarr indexer. Searches are delegated
+  to Prowlarr (`/api/v1/search`) and torrent results are sent to qBittorrent.
+  This lets you reuse the modules/scrapers you already have in Prowlarr
+  without reimplementing them.
+- **Importer**: from the indexer list, **Importer** walks a mixed folder and
+  calculates the CRC of each ROM, archive or disc image. It looks up that CRC
+  in the DAT files of all managed platforms and imports it into the matching
+  platform folder, without having to separate files by console.
+- **Torznab and RSS** are queried directly: Torznab uses its `/api` endpoint,
+  and RSS reads the configured feed. Magnet/torrent links are sent to
+  qBittorrent.
+- Newznab and generic HTML scrapers were removed because they had no real
+  support; for those cases, use Prowlarr as a bridge.
 
-En **Download clients** solo está disponible **qBittorrent**. Configura host,
-puerto, SSL, credenciales, categoría y las rutas de descarga. Puedes usar
-usuario y contraseña, o una **API Key** de qBittorrent 5.2 o superior; si
-indicas una API Key, Preservarr la envía como `Authorization: Bearer` y se
-salta el login por cookies:
+Only **qBittorrent** is available in **Download clients**. Configure host,
+port, SSL, credentials, category and download paths. You can use a username
+and password, or a **qBittorrent 5.2+ API Key**; if you provide an API Key,
+Preservarr sends it as `Authorization: Bearer` and skips the cookie login:
 
-- **qBittorrent path**: ruta tal y como la ve qBittorrent, por ejemplo
+- **qBittorrent path**: the path as qBittorrent sees it, for example
   `/downloads`.
-- **Preservarr path**: la misma carpeta tal y como la ve Preservarr, por
-  ejemplo `/data/downloads` en Docker o `./data/downloads` en local.
+- **Preservarr path**: the same folder as Preservarr sees it, for example
+  `/data/downloads` in Docker or `./data/downloads` locally.
 
-Ambos campos forman el mapeo y deben rellenarse juntos. Si qBittorrent y
-Preservarr ven exactamente la misma ruta, déjalos vacíos.
+Both fields form the mapping and must be filled in together. If qBittorrent and
+Preservarr see exactly the same path, leave them empty.
 
-Usa **Test connection** para comprobar el acceso a su Web API.
+Use **Test connection** to check access to its Web API.
 
-qBittorrent no ofrece callbacks, así que Preservarr consulta su API
-periódicamente (`sync_downloads`, cada 5 s en Docker). La cola pasa de
-*Queued* a *Downloading* y luego a *Completed*. Al terminar, el contenido se
-copia a la carpeta de la plataforma y se escanea automáticamente.
+qBittorrent does not offer callbacks, so Preservarr polls its API periodically
+(`sync_downloads`, every 5 s in Docker). The queue moves from *Queued* to
+*Downloading* and then to *Completed*. When finished, the content is copied to
+the platform folder and scanned automatically.
 
-Para no saturar su Web API, la sincronización mantiene un listado local
-cacheado y, cuando todos los elementos tienen infohash, pide solo esos torrents
-en lugar del listado completo. La sesión autenticada también se reutiliza entre
-llamadas. La caché se refresca cada
-`PRESERVARR_QBITTORRENT_CACHE_SECONDS` segundos; **Refresh queue** la salta y
-reconcilia la cola inmediatamente. Además, una búsqueda automática de plataforma
-agrupa todas las descargas y torrents encontrados en un único trabajo con
-progreso por ROM y una sola notificación al terminar. Los magnets nuevos se
-añaden en pausa, se esperan sus metadatos en conjunto y solo entonces se
-selecciona el fichero y se reanuda la descarga; así no se abren archivos
-incompletos ni se bloquea el lote entero por un magnet lento. Los fallos de
-conexión se reintentan y no marcan la ROM como fallida. En el panel de
-notificaciones, las tareas activas del mismo tipo y plataforma también se
-muestran como una sola entrada (`Game download: <plataforma>`), con el progreso
-agregado.
+To avoid overloading its Web API, the sync keeps a cached local listing and,
+when every item has an infohash, requests only those torrents instead of the
+full listing. The authenticated session is also reused between calls. The cache
+is refreshed every `PRESERVARR_QBITTORRENT_CACHE_SECONDS` seconds;
+**Refresh queue** bypasses it and reconciles the queue immediately. In addition,
+a platform automatic search groups all found downloads and torrents into a
+single job with per-ROM progress and a single notification when finished. New
+magnets are added paused, their metadata is awaited together and only then is
+the file selected and the download resumed; this avoids opening incomplete
+files and prevents a slow magnet from blocking the whole batch. Connection
+failures are retried and do not mark the ROM as failed. In the notification
+panel, active tasks of the same type and platform are also shown as a single
+entry (`Game download: <platform>`), with aggregated progress.
 
-En la cola, los elementos en estado **Failed** tienen un botón **Retry**
-individual y el botón **Retry failed (N)** reintenta todos los fallidos a la
-vez, sin tener que volver a buscarlos. Además, los fallos se reintentan
-automáticamente con espera progresiva (1 min, 5 min, 15 min, 1 h y luego cada
-6 h), de modo que un error temporal de qBittorrent o de red no deja la descarga
-bloqueada para siempre.
+In the queue, items in the **Failed** state have an individual **Retry** button
+and the **Retry failed (N)** button retries all failed items at once, without
+having to search for them again. Failures are also retried automatically with
+progressive backoff (1 min, 5 min, 15 min, 1 h and then every 6 h), so a
+temporary qBittorrent or network error does not leave a download blocked
+forever.
 
-También puedes forzar la sincronización con:
+You can also force a synchronisation with:
 
 ```bash
 make sync-downloads
 ```
 
-Las páginas dinámicas usan **SSE**, no polling del navegador:
+Dynamic pages use **SSE**, not browser polling:
 
-- cola de descargas: `/downloads/queue/events/`;
-- notificaciones y progreso de trabajos: `/notifications/events/`;
-- tabla y contadores de una plataforma: `/games/platform/<id>/events/`;
-- contadores de la portada de plataformas: `/games/events/`;
-- búsqueda de indexers: `/games/<id>/releases/<job>/events/`.
+- download queue: `/downloads/queue/events/`;
+- notifications and job progress: `/notifications/events/`;
+- platform table and counters: `/games/platform/<id>/events/`;
+- platform home counters: `/games/events/`;
+- indexer search: `/games/<id>/releases/<job>/events/`.
 
-Solo se envían eventos cuando cambia el snapshot. El frontend cierra todos los
-`EventSource` al navegar, recargar o salir de la página y los suspende cuando la
-pestaña pasa a segundo plano, reabriéndolos al volver a estar activa. Además,
-cada stream tiene una vida máxima de 30 s y el navegador lo reconecta
-automáticamente. Así no quedan conexiones huérfanas acumuladas tras muchos F5
-ni se consumen hilos por pestañas inactivas. El servidor de
-producción usa Gunicorn con workers `gthread` (3×16 hilos) para mantener varias
-conexiones SSE abiertas sin bloquear las peticiones normales. Los endpoints JSON
-antiguos se conservan como fallback para navegadores sin `EventSource`.
+Events are only sent when the snapshot changes. The frontend closes all
+`EventSource` connections when navigating, reloading or leaving the page and
+suspends them when the tab goes to the background, reopening them when it
+becomes active again. In addition, each stream has a maximum lifetime of 30 s
+and the browser reconnects automatically. This prevents orphaned connections
+from piling up after many F5 presses and avoids consuming threads for inactive
+tabs. The production server uses Gunicorn with `gthread` workers (3×16 threads)
+to keep several SSE connections open without blocking normal requests. The old
+JSON endpoints are kept as a fallback for browsers without `EventSource`.
 
-### Renombrado de archivos
+### File renaming
 
-El listado de una plataforma incluye el botón **Preview renaming**. Abre un
-modal con la lista de ROMs enlazados a juegos y muestra el nombre actual, el
-nombre propuesto (a partir del título del juego en el catálogo, conservando la
-carpeta y la extensión) y el estado de cada archivo. Los archivos que ya tienen
-el nombre correcto se marcan como *Already correct*; los que chocarían con otro
-archivo o cuyo original ya no existe se marcan como conflicto o ausente y no se
-tocan.
+A platform's listing includes the **Preview renaming** button. It opens a modal
+with the list of ROMs linked to games and shows the current name, the proposed
+name (based on the game title in the catalogue, preserving the folder and
+extension) and the status of each file. Files that already have the correct
+name are marked as *Already correct*; files that would collide with another
+file or whose original no longer exists are marked as conflicted or missing and
+are not touched.
 
-El botón **Do it** aplica los renombrados listos para cambiar, actualiza las
-rutas indexadas en la biblioteca y deja un evento en el historial.
+The **Do it** button applies the renames that are ready to change, updates the
+indexed library paths and records a history event.
 
-## Plataformas prefijadas
+## Predefined platforms
 
-Preservarr no permite crear plataformas personalizadas. El catálogo se carga
-desde la lista oficial de RomM (454 entradas) mediante las migraciones y se
-mantiene sincronizado en cada `migrate`.
+Preservarr does not allow creating custom platforms. The catalogue is loaded
+from the official RomM list (454 entries) through migrations and kept in sync
+on every `migrate`.
 
-- **Platforms** muestra solo las plataformas que has decidido gestionar.
-- **Platform catalog** muestra todo el catálogo con búsqueda y filtros
-  *All / Managed / Available*.
-- **Add** abre una confirmación que pregunta si monitorizar todos los juegos y
-  si buscarlos al aceptar; al confirmar, la plataforma pasa a gestionada.
-  **Remove** deja de gestionarla sin borrar juegos ni archivos.
-- El `slug` y la carpeta de cada plataforma coinciden con los de RomM, lo que
-  facilita reutilizar la misma estructura de biblioteca.
-- La **carpeta de destino** se configura una sola vez en *Settings*. Cada
-  plataforma gestionada crea automáticamente su subcarpeta con el nombre que
-  RomM usa para esa plataforma.
-- La subcarpeta se puede cambiar desde **Edit** en la plataforma; el resto de
-  datos (nombre, slug) siguen viniendo del catálogo.
-- Puedes ajustar extensiones de ROM, requisito de BIOS y monitorización desde
-  la edición de la plataforma.
-- Cada plataforma tiene un **formato de importación** (ZIP por defecto) y un
-  **nivel de compresión** de 0 a 9. Los formatos disponibles dependen de las
-  extensiones: ZIP/7z siempre; CHD para plataformas de disco; CSO/ZSO para
-  plataformas que aceptan ISO.
+- **Platforms** shows only the platforms you have chosen to manage.
+- **Platform catalog** shows the entire catalogue with search and
+  *All / Managed / Available* filters.
+- **Add** opens a confirmation asking whether to monitor all games and whether
+  to search for them on acceptance; when confirmed, the platform becomes
+  managed. **Remove** stops managing it without deleting games or files.
+- Each platform's `slug` and folder match RomM's, making it easy to reuse the
+  same library structure.
+- The **destination folder** is configured once in *Settings*. Each managed
+  platform automatically creates its subfolder using the name RomM uses for
+  that platform.
+- The subfolder can be changed from the platform's **Edit** screen; the rest of
+  the data (name, slug) still comes from the catalogue.
+- You can adjust ROM extensions, BIOS requirements and monitoring from the
+  platform editor.
+- Each platform has an **import format** (ZIP by default) and a **compression
+  level** from 0 to 9. Available formats depend on the extensions: ZIP/7z
+  always; CHD for disc platforms; CSO/ZSO for platforms that accept ISO.
 
-### Importación y conversión
+### Import and conversion
 
-Al importar una descarga, Preservarr:
+When importing a download, Preservarr:
 
-1. Descomprime ZIP, 7z, CSO, ZSO o CHD si hace falta.
-2. Identifica el ROM por nombre o CRC contra el DAT.
-3. Lo comprime al formato configurado para la plataforma.
-4. Lo guarda **directamente** en la carpeta de la biblioteca de la plataforma,
-   con el nombre del DAT, sin conservar subcarpetas del torrent.
+1. Extracts ZIP, 7z, CSO, ZSO or CHD if needed.
+2. Identifies the ROM by name or CRC against the DAT.
+3. Compresses it into the platform's configured format.
+4. Stores it **directly** in the platform's library folder, using the DAT name,
+   without preserving torrent subfolders.
 
-Los archivos ya existentes no se sobrescriben.
-- Los iconos de plataforma proceden del proyecto
-  [RomM](https://github.com/rommapp/romm) y de Libretro/RetroArch. La
-  atribución completa está en
+Existing files are not overwritten.
+- Platform icons come from the
+  [RomM](https://github.com/rommapp/romm) project and Libretro/RetroArch. Full
+  attribution is available in
   [`static/platforms/icons/ATTRIBUTIONS.md`](static/platforms/icons/ATTRIBUTIONS.md).
 
-El catálogo vive en `apps/platforms/data/romm_platforms.json`. Si RomM añade
-plataformas nuevas, basta con ampliar ese archivo y ejecutar `migrate` para que
-aparezcan como disponibles.
+The catalogue lives in `apps/platforms/data/romm_platforms.json`. If RomM adds
+new platforms, simply extend that file and run `migrate` so they appear as
+available.
 
-## Escanear la biblioteca
+## Scanning the library
 
-1. Indica la **carpeta de destino** en *Settings* y activa las plataformas que
-   quieras gestionar desde *Platform catalog*.
-2. Ejecuta el escáner:
+1. Set the **destination folder** in *Settings* and enable the platforms you
+   want to manage from *Platform catalog*.
+2. Run the scanner:
 
 ```bash
 python manage.py scan_library
-# solo una carpeta interna concreta (id de RootFolder)
+# only one specific internal folder (RootFolder id)
 python manage.py scan_library --root 3
-# sin calcular CRC32 (más rápido)
+# without calculating CRC32 (faster)
 python manage.py scan_library --no-hash
-# sin buscar carátulas durante el escaneo
+# without looking for covers during the scan
 python manage.py scan_library --no-covers
-# solo carpetas sin un escaneo reciente
+# only folders without a recent scan
 python manage.py scan_library --due
 ```
 
-También puedes lanzar el escaneo de una plataforma desde su listado de juegos
-con el botón **Refresh**. El trabajo se ejecuta en segundo plano y avisa en la
-campana de notificaciones al terminar.
+You can also start a platform scan from its game listing with the **Refresh**
+button. The job runs in the background and notifies you through the
+notification bell when finished.
 
-Preservarr crea una subcarpeta por plataforma dentro del destino, usando el
-nombre de carpeta de RomM. Si cambias el destino o la subcarpeta, las rutas se
-actualizan sin perder los registros de archivos ni el historial de escaneos.
+Preservarr creates one subfolder per platform inside the destination, using
+RomM's folder name. If you change the destination or the subfolder, paths are
+updated without losing file records or scan history.
 
-El escáner:
+The scanner:
 
-- Recorre la carpeta respetando las extensiones configuradas en la plataforma.
-  Además se aceptan automáticamente formatos comprimidos:
-  - **ZIP** y **7z** en cualquier plataforma con extensiones definidas.
-  - **CHD** en plataformas que usan imágenes de disco (ISO, CUE, GDI, CDI…).
-  - **ZSO** en plataformas que soportan ISO (por ejemplo PSP o PS2).
+- Walks the folder respecting the extensions configured for the platform.
+  Compressed formats are also accepted automatically:
+  - **ZIP** and **7z** on any platform with defined extensions.
+  - **CHD** on platforms that use disc images (ISO, CUE, GDI, CDI…).
+  - **ZSO** on platforms that support ISO (for example PSP or PS2).
 
-  Una NES, por ejemplo, acepta `.zip` y `.7z` pero no `.chd` ni `.zso`, porque
-  no trabaja con imágenes ISO.
-- Registra cada archivo como `GameFile` con tamaño y CRC32.
-- Verifica el **CRC real del ROM** contra el DAT de la plataforma:
-  - En ficheros normales (incluidos ISO) calcula el CRC del propio ROM.
-  - En ZIP y 7z usa el CRC del miembro descomprimido, no el del contenedor.
-  - En **CSO y ZSO** descomprime bloque a bloque en memoria y calcula el CRC
-    del ISO resultante, descartando cada bloque ya procesado.
-  - En **CHD** extrae bloques acotados con `chdman`, los procesa en memoria y
-    los libera. En CHD de CD compara cada pista (incluido el pregap de
-    Redump) con las entradas del DAT; en CHD de DVD compara el ISO completo.
-  - Marca cada archivo como **Valid**, **Invalid**, **Unverified** o **Can't verify**.
-  - Los ficheros de descriptor (`.cue`, `.gdi`, `.m3u`) se marcan como
-    **Unverified**: sus pistas se verifican por separado.
+  A NES, for example, accepts `.zip` and `.7z` but not `.chd` or `.zso`, because
+  it does not work with ISO images.
+- Records each file as a `GameFile` with its size and CRC32.
+- Verifies the **actual ROM CRC** against the platform DAT:
+  - For normal files (including ISO) it calculates the CRC of the ROM itself.
+  - For ZIP and 7z it uses the CRC of the extracted member, not the container.
+  - For **CSO and ZSO** it decompresses block by block in memory and calculates
+    the CRC of the resulting ISO, discarding each block after processing it.
+  - For **CHD** it extracts bounded blocks with `chdman`, processes them in
+    memory and releases them. For CD CHDs it compares each track (including the
+    Redump pregap) with the DAT entries; for DVD CHDs it compares the complete
+    ISO.
+  - Marks each file as **Valid**, **Invalid**, **Unverified** or **Can't verify**.
+  - Descriptor files (`.cue`, `.gdi`, `.m3u`) are marked as
+    **Unverified**: their tracks are verified separately.
 
-  La verificación de CHD requiere `chdman` (paquete `mame-tools` en Debian y
-  derivados). La imagen Docker ya lo incluye.
-- Intenta asociarlo a un juego por título normalizado (ignora etiquetas como `(USA)` o `[Rev 1]`).
-  Si el título no coincide pero el CRC sí, usa la entrada del DAT para enlazar el juego.
-- Marca el juego como `Owned` cuando encuentra una coincidencia.
-- Elimina los `GameFile` cuyo archivo ya no está en disco. Si el juego se queda
-  sin archivos vuelve a `Missing` y, con **Unmonitor deleted** activo, se
-  desmonitoriza.
-- Guarda un registro en `LibraryScan` y otro en `History`.
-- Si encuentra un juego sin carátula, la busca automáticamente.
+  CHD verification requires `chdman` (the `mame-tools` package on Debian and
+  derivatives). The Docker image already includes it.
+- Tries to associate it with a game by normalised title (ignoring tags such as `(USA)` or `[Rev 1]`).
+  If the title does not match but the CRC does, it uses the DAT entry to link the game.
+- Marks the game as `Owned` when it finds a match.
+- Removes `GameFile` records whose file is no longer on disk. If the game is
+  left without files it returns to `Missing` and, with **Unmonitor deleted**
+  enabled, it is unmonitored.
+- Stores a record in `LibraryScan` and another in `History`.
+- If it finds a game without a cover, it looks one up automatically.
 
-En Docker, el contenedor ejecuta `scan_library --due` cada hora y solo escanea
-carpetas cuyo último escaneo correcto sea más antiguo que el intervalo
-configurado. Fuera de Docker puedes usar cron:
+In Docker, the container runs `scan_library --due` every hour and only scans
+folders whose last successful scan is older than the configured interval.
+Outside Docker you can use cron:
 
 ```cron
-30 3 * * * cd /ruta/preservarr && .venv/bin/python manage.py scan_library --due
+30 3 * * * cd /path/to/preservarr && .venv/bin/python manage.py scan_library --due
 ```
 
-## Carátulas
+## Covers
 
-Las carátulas se obtienen de la colección
-[Libretro thumbnails](https://github.com/libretro-thumbnails), que usa nombres
-No-Intro compatibles con RomM. Cada imagen se **descarga y se guarda dentro de
-`data/media/covers/<plataforma>/` en formato WebP**; la base de datos solo
-guarda la ruta relativa y la web sirve la imagen local desde `/media/`. No se
-enlaza al exterior en ningún listado. Cada carátula se descarga, se convierte y
-se registra en la base de datos de inmediato, así que una interrupción no
-pierde las que ya estaban listas.
+Covers are fetched from the
+[Libretro thumbnails](https://github.com/libretro-thumbnails) collection, which
+uses No-Intro names compatible with RomM. Each image is **downloaded and stored
+inside `data/media/covers/<platform>/` in WebP format**; the database only
+stores the relative path and the web app serves the local image from `/media/`.
+No external links are used in any listing. Each cover is downloaded, converted
+and registered in the database immediately, so an interruption does not lose
+the ones that were already ready.
 
-La misma función se usa en todos los flujos:
+The same function is used in every flow:
 
-- Al **añadir o editar** un juego, si no tiene carátula se busca una.
-- Durante `scan_library`, para los juegos que encuentren archivos.
-- Con el botón **Update covers** de cada plataforma, que actualiza **toda la
-  plataforma**, no solo la página visible: rellena las que faltan y comprueba
-  las existentes, eliminando imágenes rotas o punteros de Git LFS y
-  sustituyéndolos por otra variante válida cuando es posible. El trabajo se
-  encola y se ejecuta en segundo plano, mostrando el aviso **Covers queued…** o
-  **Updating covers…** mientras está en marcha. Varias plataformas pueden
-  procesarse en paralelo según `PRESERVARR_WORKERS`. Las
-  URLs externas de versiones anteriores se descargan y se convierten en
-  archivos locales automáticamente.
-- Desde la ficha del juego con **Update cover** (solo si falta o está rota) y
-  **Force cover** (ignora la URL actual y vuelve a buscar).
-- Desde la línea de comandos para todas las plataformas:
+- When **adding or editing** a game, if it has no cover, one is looked up.
+- During `scan_library`, for games whose files are found.
+- With each platform's **Update covers** button, which updates **the entire
+  platform**, not just the visible page: it fills in missing covers and checks
+  existing ones, removing broken images or Git LFS pointers and replacing them
+  with another valid variant when possible. The job is queued and runs in the
+  background, showing **Covers queued…** or **Updating covers…** while it is
+  running. Several platforms can be processed in parallel according to
+  `PRESERVARR_WORKERS`. External URLs from older versions are downloaded and
+  converted to local files automatically.
+- From the game page with **Update cover** (only if missing or broken) and
+  **Force cover** (ignores the current URL and looks up again).
+- From the command line for all platforms:
 
 ```bash
 python manage.py update_covers
-# solo una plataforma
+# only one platform
 python manage.py update_covers --platform snes
-# refrescar también las que ya tienen carátula
+# also refresh covers that already exist
 python manage.py update_covers --all
-# convertir URLs externas antiguas en archivos locales, sin buscar nuevas
+# convert old external URLs into local files, without looking for new ones
 python manage.py localize_covers
-# recomprimir las carátulas locales existentes a WebP
+# recompress existing local covers to WebP
 python manage.py optimize_covers
-# recalcular el catálogo guardado según el filtro 1G1R actual
+# recalculate the stored catalogue according to the current 1G1R filter
 python manage.py apply_one_game_one_rom
 ```
 
-El botón de una plataforma solo modifica los juegos de esa plataforma y no
-permite encolar dos trabajos para la misma plataforma. El comando
-`update_covers` sin `--platform` sí recorre todas las plataformas gestionadas;
-usa `--platform <slug>` para limitarlo. Las tareas de varias plataformas se
-procesan en cola, con hasta `PRESERVARR_WORKERS` en paralelo.
+A platform's button only modifies games on that platform and does not allow
+queueing two jobs for the same platform. The `update_covers` command without
+`--platform` does walk every managed platform; use `--platform <slug>` to limit
+it. Multi-platform tasks are processed as a queue, with up to
+`PRESERVARR_WORKERS` in parallel.
 
-Mientras hay tareas activas, la campana de notificaciones muestra una barra de
-progreso con los juegos procesados. Al terminar, la tarea crea una notificación
-con el resultado y enlaza de vuelta a la plataforma. La campana muestra el
-número de notificaciones sin leer, permite marcarlas todas como leídas y
-comprueba periódicamente si hay novedades, así que también avisa con un toast
-si terminas navegando en otra sección.
+While tasks are active, the notification bell shows a progress bar with the
+number of games processed. When finished, the task creates a notification with
+the result and links back to the platform. The bell shows the number of unread
+notifications, allows marking them all as read and periodically checks for
+updates, so it also shows a toast if you end up browsing another section.
 
-## Metadatos
+## Metadata
 
-Los metadatos textuales (descripción, desarrollador, editor, género y año) se
-pueden obtener de [ScreenScraper](https://www.screenscraper.fr/) o reutilizar
-los que ya tenga una instancia de [RomM](https://romm.app/). Para ScreenScraper,
-la API se autoriza con credenciales de **aplicación** (`devid`, `devpassword`
-y nombre del software), que pertenecen a la cuenta de desarrollador registrada
-para Preservarr y **no aparecen en la página de miembro normal**. Normalmente
-las proporciona la propia instalación mediante las variables
-`SCREENSCRAPER_DEVID`, `SCREENSCRAPER_DEVPASSWORD` y
-`SCREENSCRAPER_SOFTNAME`, así que no tienes que rellenarlas. En **Settings**
-solo necesitas, si quieres ampliar la cuota, tu usuario y contraseña de
-miembro de ScreenScraper; son opcionales.
+Text metadata (description, developer, publisher, genre and year) can be
+fetched from [ScreenScraper](https://www.screenscraper.fr/) or reused from an
+existing [RomM](https://romm.app/) instance. For ScreenScraper, the API is
+authorised with **application** credentials (`devid`, `devpassword` and software
+name), which belong to the developer account registered for Preservarr and
+**do not appear on the normal member page**. They are usually provided by the
+installation itself through the `SCREENSCRAPER_DEVID`, `SCREENSCRAPER_DEVPASSWORD`
+and `SCREENSCRAPER_SOFTNAME` variables, so you do not have to fill them in. In
+**Settings** you only need your ScreenScraper member username and password if
+you want to increase the quota; they are optional.
 
-- **Metadata provider** permite elegir **ScreenScraper**, **RomM** o
+- **Metadata provider** lets you choose **ScreenScraper**, **RomM** or
   **Demo metadata**.
-- Con **RomM** solo hay que indicar la URL base (`http://romm:8080`) y una API
-  Key con permiso de lectura. Preservarr busca la plataforma en RomM, descarga
-  el listado de ROMs una vez y reutiliza descripción, desarrollador, editor,
-  género y año. Si el ROM no está emparejado en RomM, no se inventa nada: el
-  valor local existente se conserva.
-- Si RomM usa un certificado autofirmado, activa **Ignore RomM SSL
-  certificate**. Está pensado solo para servidores de confianza.
-- El botón **Test metadata API** guarda la configuración y prueba el proveedor
-  seleccionado (ScreenScraper o RomM), mostrando un aviso con el resultado.
-- El modo demo genera descripciones y datos locales, sin red ni credenciales,
-  para probar la cola, el progreso y la interfaz durante el desarrollo. No debe
-  usarse en producción.
-- **Metadata language** elige el idioma de las sinopsis y géneros. Si un juego
-  no tiene traducción se usa inglés y, si tampoco existe, el único texto
-  disponible.
-- El botón **Update metadata** de cada plataforma refresca todos sus juegos en
-  segundo plano, con barra de progreso y notificación al terminar.
-- Al cambiar el idioma en *Settings* se encolan automáticamente las
-  plataformas gestionadas para volver a descargar los textos en el nuevo
-  idioma.
-- Solo se sobrescriben los campos que ScreenScraper devuelve; si un juego no
-  aparece o no tiene un dato, el valor local se conserva.
+- With **RomM** you only need to provide the base URL (`http://romm:8080`) and
+  an API Key with read permission. Preservarr finds the platform in RomM,
+  downloads the ROM listing once and reuses the description, developer,
+  publisher, genre and year. If the ROM is not matched in RomM, nothing is
+  invented: the existing local value is preserved.
+- If RomM uses a self-signed certificate, enable **Ignore RomM SSL
+  certificate**. This is intended only for trusted servers.
+- The **Test metadata API** button saves the configuration and tests the
+  selected provider (ScreenScraper or RomM), showing a message with the result.
+- Demo mode generates descriptions and local data, without network access or
+  credentials, to test the queue, progress and interface during development. It
+  must not be used in production.
+- **Metadata language** selects the language for synopses and genres. If a game
+  has no translation, English is used and, if that is also missing, the only
+  available text.
+- Each platform's **Update metadata** button refreshes all of its games in the
+  background, with a progress bar and a notification when finished.
+- Changing the language in *Settings* automatically queues the managed
+  platforms to download the texts again in the new language.
+- Only the fields returned by ScreenScraper are overwritten; if a game is not
+  found or does not have a value, the local value is preserved.
 
 ```bash
-# actualizar metadatos de todas las plataformas gestionadas
+# update metadata for all managed platforms
 python manage.py update_metadata
-# solo una plataforma
+# only one platform
 python manage.py update_metadata --platform snes
 ```
 
-Con ScreenScraper las peticiones son secuenciales para respetar sus límites y
-una plataforma grande puede tardar bastante. Con RomM se descarga una sola vez
-el listado de ROMs de la plataforma y el emparejamiento se hace localmente.
-En ambos casos el trabajo queda en segundo plano.
+With ScreenScraper requests are sequential to respect its limits, and a large
+platform can take a while. With RomM the platform's ROM listing is downloaded
+once and matching is done locally. In both cases the job runs in the background.
 
-La lista de archivos de cada plataforma se cachea en memoria durante una hora,
-así que actualizar una colección completa descarga el índice una sola vez. Si
-la instancia no tiene salida a internet, desactiva la función con
-`PRESERVARR_FETCH_COVERS=false`; los juegos mantienen sus iniciales como
-respaldo.
+Each platform's file list is cached in memory for one hour, so updating a whole
+collection downloads the index only once. If the instance has no internet
+access, disable the feature with `PRESERVARR_FETCH_COVERS=false`; games keep
+their initials as a fallback.
 
-## Catálogos DAT
+## DAT catalogues
 
-Preservarr puede cachear localmente los listados verificados de ROMs (CRC,
-MD5, SHA1, región, serial y relaciones parent/clone). Solo se descargan las
-plataformas que estén marcadas como gestionadas.
+Preservarr can cache verified ROM listings locally (CRC, MD5, SHA1, region,
+serial and parent/clone relationships). Only platforms marked as managed are
+downloaded.
 
-### Fuentes legales
+### Legal sources
 
-- **Libretro Database** (`libretro/libretro-database`, licencia CC BY-SA 4.0):
-  espejo público de los DAT de No-Intro y Redump. Es la fuente automática por
-  defecto y se descarga desde `raw.githubusercontent.com`, sin cuentas ni
-  scraping.
-- **No-Intro DAT-o-MATIC** (<https://datomatic.no-intro.org/>): fuente oficial.
-  Sus paquetes **P/C XML** incluyen `cloneof`/`romof`. La descarga automática
-  masiva no se realiza para respetar sus términos; puedes descargar el P/C XML
-  y ejecutar `import_dat` para incorporarlo.
-- **Redump** (<http://redump.org/dats/>): DAT oficiales de sistemas en disco.
-  También se pueden importar manualmente con `import_dat`.
+- **Libretro Database** (`libretro/libretro-database`, CC BY-SA 4.0 licence): a
+  public mirror of the No-Intro and Redump DAT files. It is the default
+  automatic source and is downloaded from `raw.githubusercontent.com`, without
+  accounts or scraping.
+- **No-Intro DAT-o-MATIC** (<https://datomatic.no-intro.org/>): official source.
+  Its **P/C XML** packages include `cloneof`/`romof`. Automatic bulk download is
+  not performed in order to respect its terms; you can download the P/C XML and
+  run `import_dat` to add it.
+- **Redump** (<http://redump.org/dats/>): official DAT files for disc-based
+  systems. They can also be imported manually with `import_dat`.
 - **Retool clone lists**
-  (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): grupos de
-  variantes regionales parent/clone que se descargan junto al DAT y se guardan
-  en `DatGame.variant_group`. Es la base para aplicar 1G1R con prioridad de
-  región.
+  (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): parent/clone
+  regional variant groups that are downloaded alongside the DAT and stored in
+  `DatGame.variant_group`. This is the basis for applying 1G1R with region
+  priority.
 
-No se descarga ni distribuye ningún ROM: solo metadatos y hashes.
+No ROM is downloaded or distributed: only metadata and hashes.
 
-### Caché y actualizaciones
+### Cache and updates
 
-Los archivos se guardan en `data/dats/<plataforma>.dat` y
-`data/dats/<plataforma>.clones.json`. Cada comprobación usa `ETag` y
-`If-Modified-Since`, de modo que si el listado no ha cambiado el servidor
-responde `304` y no se vuelve a descargar.
+Files are stored in `data/dats/<platform>.dat` and
+`data/dats/<platform>.clones.json`. Each check uses `ETag` and
+`If-Modified-Since`, so if the listing has not changed the server responds with
+`304` and the file is not downloaded again.
 
-También puedes lanzarlo manualmente con el botón **Update DATs** de la sección
-*Platforms* (afecta solo a las plataformas gestionadas).
+You can also run it manually with the **Update DATs** button in the
+*Platforms* section (it only affects managed platforms).
 
 ```bash
-# comprobar y actualizar solo las plataformas gestionadas
+# check and update managed platforms only
 python manage.py sync_dats
 
-# solo las que llevan más de PRESERVARR_DAT_SYNC_INTERVAL_HOURS sin revisar
+# only those that have gone more than PRESERVARR_DAT_SYNC_INTERVAL_HOURS without a check
 python manage.py sync_dats --due
 
-# una plataforma concreta, forzando la descarga
+# a specific platform, forcing the download
 python manage.py sync_dats --platform snes --force
 
-# importar un P/C XML oficial descargado a mano
+# import an official P/C XML downloaded manually
 python manage.py import_dat --platform snes --file "Nintendo - SNES (P/C).xml"
 
-# importar también una lista de clones de Retool
+# also import a Retool clone list
 python manage.py import_dat --platform psx --file "Sony - PlayStation.dat" \
   --clone-list "Sony - PlayStation (Redump).json"
 ```
 
-En Docker, el contenedor arranca un comprobador cada hora que ejecuta
-`sync_dats --due` cuando `PRESERVARR_DAT_SYNC=true`. Fuera de Docker puedes
-usar cron:
+In Docker, the container starts an hourly checker that runs `sync_dats --due`
+when `PRESERVARR_DAT_SYNC=true`. Outside Docker you can use cron:
 
 ```cron
-0 3 * * * cd /ruta/preservarr && .venv/bin/python manage.py sync_dats --due
+0 3 * * * cd /path/to/preservarr && .venv/bin/python manage.py sync_dats --due
 ```
 
-Los modelos `DatFile` y `DatGame` quedan disponibles para la futura selección
-1G1R: agrupa por `variant_group`, elige la región preferida y conserva una sola
-copia por grupo.
+The `DatFile` and `DatGame` models remain available for future 1G1R selection:
+it groups by `variant_group`, chooses the preferred region and keeps a single
+copy per group.
 
-Un DAT importado manualmente se conserva: `sync_dats` no lo sobrescribe salvo
-que se ejecute con `--force`. Así puedes usar un P/C XML oficial con
-`cloneof`/`romof` y seguir actualizando el resto de plataformas automáticamente.
+A manually imported DAT is preserved: `sync_dats` does not overwrite it unless
+run with `--force`. This lets you use an official P/C XML with `cloneof`/`romof`
+while continuing to update the other platforms automatically.
 
-## API REST
+## REST API
 
-Crea una API key:
+Create an API key:
 
 ```bash
-python manage.py create_api_key "Mi script" --user admin
+python manage.py create_api_key "My script" --user admin
 ```
 
-La clave se muestra una sola vez en la salida del comando (también puedes crearla desde `/admin/core/apikey/`).
+The key is shown only once in the command output (you can also create it from `/admin/core/apikey/`).
 
 ```bash
-curl -H "X-Api-Key: TU_CLAVE" http://localhost:8787/api/v1/status/
-curl -H "X-Api-Key: TU_CLAVE" http://localhost:8787/api/v1/games/?search=mario
+curl -H "X-Api-Key: YOUR_KEY" http://localhost:8787/api/v1/status/
+curl -H "X-Api-Key: YOUR_KEY" http://localhost:8787/api/v1/games/?search=mario
 ```
 
-Recursos disponibles en `/api/v1/`:
+Resources available at `/api/v1/`:
 
 `platforms`, `games`, `rootfolders`, `files`, `scans`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
 
-La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=missing`, `?monitored=true`) y ordenación (`?ordering=title`). Las peticiones requieren una API key válida o una sesión de staff.
+The API supports pagination (`?page=`), search (`?search=`), filters (`?status=missing`, `?monitored=true`) and ordering (`?ordering=title`). Requests require a valid API key or a staff session.
 
 ## Tests
 
@@ -771,21 +757,25 @@ La API admite paginación (`?page=`), búsqueda (`?search=`), filtros (`?status=
 python manage.py test
 ```
 
-Cubren autenticación, administrador inicial, catálogo RomM, altas/bajas de plataformas, sincronización de DAT, población del catálogo de juegos, dashboard, ajustes, navegación por plataformas, vistas posters/tabla, búsqueda y descarga directa, qBittorrent, API, escaneo y verificación de biblioteca, notificaciones, tareas en segundo plano y normalización de títulos.
+They cover authentication, the initial administrator, the RomM catalogue,
+adding/removing platforms, DAT synchronisation, catalogue game population,
+dashboard, settings, platform browsing, poster/table views, search and direct
+downloads, qBittorrent, the API, library scanning and verification,
+notifications, background tasks and title normalisation.
 
 ## Roadmap
 
-Ideas naturales para continuar el proyecto:
+Natural ideas for continuing the project:
 
-1. **Más proveedores de metadatos**: IGDB, TheGamesDB y MobyGames además de ScreenScraper.
-2. **Newznab y scrapers HTML**: integración genérica o mediante Prowlarr.
-3. **Importación automática**: hardlinks y detección avanzada de sets.
-4. **Cola persistente de tareas**: Celery + Redis para escaneos, búsquedas y trabajos que sobrevivan a un reinicio del servidor.
-5. **Webhooks** y notificaciones externas (Discord, Telegram, etc.).
-6. **Roles y permisos** (administrador, invitado) y API keys por usuario.
-7. **Catálogo remoto**: importar listados No-Intro/Redump para marcar automáticamente qué juegos faltan por plataforma.
-8. **Sincronización con RomM**: importar plataformas, juegos y archivos desde una instancia RomM existente.
+1. **More metadata providers**: IGDB, TheGamesDB and MobyGames in addition to ScreenScraper.
+2. **Newznab and HTML scrapers**: generic integration or through Prowlarr.
+3. **Automatic imports**: hardlinks and advanced set detection.
+4. **Persistent task queue**: Celery + Redis for scans, searches and jobs that survive a server restart.
+5. **Webhooks** and external notifications (Discord, Telegram, etc.).
+6. **Roles and permissions** (administrator, guest) and per-user API keys.
+7. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
+8. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
 
-## Aviso
+## Notice
 
-Preservarr no incluye ni distribuye ROMs. Úsalo únicamente con contenido que tengas derecho a conservar y respeta la legislación de tu país.
+Preservarr does not include or distribute ROMs. Use it only with content you have the right to preserve, and respect the laws of your country.

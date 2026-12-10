@@ -528,12 +528,22 @@ a.icon-btn {
   opacity: 0.8;
 }
 
+.btn.btn-icon {
+  width: 38px;
+  padding: 0;
+}
+
+.btn.btn-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
 .action-menu-panel {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
   z-index: 80;
-  width: 260px;
+  width: min(260px, calc(100vw - 32px));
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 10px;

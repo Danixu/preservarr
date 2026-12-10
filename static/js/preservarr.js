@@ -1929,11 +1929,43 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const menus = Array.from(document.querySelectorAll("[data-action-menu]"));
   if (!menus.length) return;
 
+  function resetPanel(panel) {
+    if (!panel) return;
+    panel.style.position = "";
+    panel.style.left = "";
+    panel.style.top = "";
+    panel.style.right = "";
+  }
+
   function close(menu) {
     const panel = menu.querySelector("[data-action-menu-panel]");
     const toggle = menu.querySelector("[data-action-menu-toggle]");
-    if (panel) panel.hidden = true;
+    if (panel) {
+      panel.hidden = true;
+      resetPanel(panel);
+    }
     if (toggle) toggle.setAttribute("aria-expanded", "false");
+  }
+
+  function positionPanel(toggle, panel) {
+    const toggleRect = toggle.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const margin = 8;
+    if (
+      panelRect.left >= margin &&
+      panelRect.right <= window.innerWidth - margin
+    ) {
+      return;
+    }
+    panel.style.position = "fixed";
+    panel.style.right = "auto";
+    panel.style.top = toggleRect.bottom + 6 + "px";
+    let left = toggleRect.left;
+    if (left + panelRect.width > window.innerWidth - margin) {
+      left = window.innerWidth - panelRect.width - margin;
+    }
+    if (left < margin) left = margin;
+    panel.style.left = left + "px";
   }
 
   menus.forEach(function (menu) {
@@ -1946,6 +1978,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
       menus.forEach(close);
       panel.hidden = !willOpen;
       toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (willOpen) positionPanel(toggle, panel);
     });
     menu.querySelectorAll(".action-menu-item").forEach(function (item) {
       item.addEventListener("click", function () {
@@ -1961,6 +1994,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
   });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") menus.forEach(close);
+  });
+  window.addEventListener("scroll", function () {
+    menus.forEach(close);
+  }, true);
+  window.addEventListener("resize", function () {
+    menus.forEach(close);
   });
 })();
 

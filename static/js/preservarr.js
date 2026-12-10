@@ -20,6 +20,78 @@
     return count === 1 ? singular : plural;
   };
 
+  // Tooltips live outside scrollable tables, so they are never clipped by
+  // their parent container. A single fixed element is positioned above the
+  // target (or below it when there is no room at the top).
+  (function setupFloatingTooltip() {
+    const tooltip = document.createElement("div");
+    tooltip.className = "floating-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    document.body.appendChild(tooltip);
+    let current = null;
+
+    function place(target) {
+      const text = target.getAttribute("data-tooltip");
+      if (!text) return;
+      current = target;
+      tooltip.textContent = text;
+      tooltip.classList.remove("is-visible", "is-below");
+      tooltip.style.left = "0px";
+      tooltip.style.top = "0px";
+      const targetRect = target.getBoundingClientRect();
+      const tipRect = tooltip.getBoundingClientRect();
+      const margin = 8;
+      let left = targetRect.left + targetRect.width / 2;
+      left = Math.min(
+        Math.max(left, tipRect.width / 2 + margin),
+        window.innerWidth - tipRect.width / 2 - margin
+      );
+      let top = targetRect.top - 6;
+      let below = false;
+      if (top - tipRect.height < margin) {
+        top = targetRect.bottom + 6;
+        below = true;
+      }
+      tooltip.style.left = left + "px";
+      tooltip.style.top = top + "px";
+      tooltip.classList.toggle("is-below", below);
+      tooltip.classList.add("is-visible");
+    }
+
+    function hide(target) {
+      if (target && current && target !== current) return;
+      current = null;
+      tooltip.classList.remove("is-visible");
+    }
+
+    document.addEventListener("mouseover", function (event) {
+      const target = event.target.closest
+        ? event.target.closest("[data-tooltip]")
+        : null;
+      if (target && target !== current) place(target);
+    });
+    document.addEventListener("mouseout", function (event) {
+      const target = event.target.closest
+        ? event.target.closest("[data-tooltip]")
+        : null;
+      if (target && !target.contains(event.relatedTarget)) hide(target);
+    });
+    document.addEventListener("focusin", function (event) {
+      const target = event.target.closest
+        ? event.target.closest("[data-tooltip]")
+        : null;
+      if (target) place(target);
+    });
+    document.addEventListener("focusout", function (event) {
+      const target = event.target.closest
+        ? event.target.closest("[data-tooltip]")
+        : null;
+      if (target) hide(target);
+    });
+    window.addEventListener("scroll", function () { hide(); }, true);
+    window.addEventListener("resize", function () { hide(); });
+  })();
+
   window.PreservarrDisableGameActions = function (gameId, disabled) {
     const actions = document.querySelector(
       '[data-game-actions="' + gameId + '"]'

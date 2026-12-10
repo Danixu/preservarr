@@ -340,13 +340,12 @@ a.icon-btn {
   color: var(--danger);
 }
 
-.icon-action[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  z-index: 40;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+.floating-tooltip {
+  position: fixed;
+  z-index: 9999;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
   padding: 4px 7px;
   border-radius: 5px;
   background: var(--bg);
@@ -360,8 +359,11 @@ a.icon-btn {
   transition: opacity 0.12s ease;
 }
 
-.icon-action[data-tooltip]:hover::after,
-.icon-action[data-tooltip]:focus-visible::after {
+.floating-tooltip.is-below {
+  transform: translate(-50%, 0);
+}
+
+.floating-tooltip.is-visible {
   opacity: 1;
 }
 

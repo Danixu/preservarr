@@ -141,7 +141,7 @@ class DatImportTests(TestCase):
             ).exists()
         )
 
-    def test_distinct_releases_are_never_merged(self):
+    def test_regional_variants_group_but_editions_stay_separate(self):
         dat = """clrmamepro (
     name "Nintendo - Super Nintendo Entertainment System"
     version "2026.12.08"
@@ -175,17 +175,13 @@ game (
             )
         )
         self.assertIn("Ms. Pac-Man (USA) (Namco)", titles)
-        self.assertIn("Ms. Pac-Man (Europe) (Namco)", titles)
         self.assertIn("Ms. Pac-Man (USA) (Tengen)", titles)
         self.assertEqual(
             {title for title in titles if "Namco" in title},
-            {
-                "Ms. Pac-Man (Europe) (Namco)",
-                "Ms. Pac-Man (USA) (Namco)",
-            },
+            {"Ms. Pac-Man (USA) (Namco)"},
         )
 
-    def test_releases_without_clone_info_stay_separate(self):
+    def _ten_yard_dat(self):
         dat = """clrmamepro (
     name "Nintendo - Nintendo Entertainment System"
     version "2026.12.08"
@@ -215,9 +211,36 @@ game (
     rom ( name "10-Yard Fight (USA, Europe).nes" size 128 crc 44444444 )
 )
 """
-        dat_path = self._write("ten-yard.dat", dat)
+        return self._write("ten-yard.dat", dat)
 
-        import_dat_file(self.platform, dat_path)
+    def test_1g1r_groups_regional_releases_but_keeps_editions(self):
+        import_dat_file(self.platform, self._ten_yard_dat())
+
+        titles = set(
+            Game.objects.filter(platform=self.platform).values_list(
+                "title", flat=True
+            )
+        )
+        self.assertEqual(
+            titles,
+            {
+                "10-Yard Fight (USA) (Retro-Bit Generations)",
+                "10-Yard Fight (USA, Europe)",
+            },
+        )
+
+        result = sync_games_from_dat(self.platform)
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["removed"], 0)
+        self.assertEqual(
+            Game.objects.filter(platform=self.platform).count(), 2
+        )
+
+    def test_platform_can_disable_grouping_for_every_release(self):
+        self.platform.group_variants = False
+        self.platform.save(update_fields=["group_variants"])
+
+        import_dat_file(self.platform, self._ten_yard_dat())
 
         titles = set(
             Game.objects.filter(platform=self.platform).values_list(
@@ -234,7 +257,6 @@ game (
             },
         )
 
-        # A second sync must not create duplicates or merge the releases.
         result = sync_games_from_dat(self.platform)
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["removed"], 0)
@@ -280,9 +302,9 @@ game (
         self.assertEqual(result["created"], 0)
         game.refresh_from_db()
         self.assertEqual(game.status, Game.Status.OWNED)
-        # Without a clone list there is no proof that the Japan release is a
-        # variant, so it stays as its own catalogue entry.
-        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
+        # The Japan release is a regional variant of the USA game even
+        # without a clone list, so 1G1R keeps only one of them.
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
 
 
     def test_new_games_follow_platform_monitoring_policy(self):
@@ -295,10 +317,10 @@ game (
         import_dat_file(self.platform, dat_path)
 
         games = Game.objects.filter(platform=self.platform)
-        self.assertEqual(games.count(), 3)
+        self.assertEqual(games.count(), 2)
         self.assertFalse(games.filter(monitored=True).exists())
         self.assertEqual(
-            games.filter(status=Game.Status.MISSING).count(), 3
+            games.filter(status=Game.Status.MISSING).count(), 2
         )
 
     def test_changing_priority_updates_stored_games(self):

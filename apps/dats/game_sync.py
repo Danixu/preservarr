@@ -10,7 +10,7 @@ from __future__ import annotations
 from django.utils.text import slugify
 
 from apps.games.models import Game
-from apps.games.titles import normalize_dat_title
+from apps.games.titles import normalize_dat_title, variant_group_key
 from apps.games.regions import (
     apply_one_game_one_rom,
     effective_region_priority,
@@ -64,22 +64,16 @@ def _unique_slug(title: str, used: set[str]) -> str:
 def _selected_dat_entry_names(entries, priority) -> set[str]:
     """Entry names that win 1G1R for their variant group.
 
-    Only entries that share an explicit Retool ``variant_group`` are treated
-    as regional variants of the same game. Releases without clone information
-    are always kept as separate catalogue games, even when their normalised
-    titles match: a ``(Retro-Bit Generations)`` release, a ``(Japan)`` dump and
-    a ``(USA, Europe)`` dump are distinct files that must not be merged.
+    Entries are grouped by Retool's ``variant_group`` plus the normalised
+    title, or by the normalised title alone when there is no clone list.
+    Region, language and revision tags are ignored by that key; edition
+    qualifiers are kept, so ``(USA)`` and ``(Europe)`` collapse but
+    ``(Retro-Bit Generations)`` stays separate.
     """
-    selected: set[str] = set()
     best: dict[str, tuple] = {}
     group_members: dict[str, list[str]] = {}
     for entry in entries:
-        # Each release without clone information is standalone: keep it even
-        # when its region is not in the priority list.
-        group = entry.variant_group
-        if not group:
-            selected.add(entry.name)
-            continue
+        group = variant_group_key(entry.variant_group, entry.name)
         group_members.setdefault(group, []).append(entry.name)
         region = map_region(entry.region)
         if region not in priority:
@@ -90,7 +84,9 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
         if current is None or key < current[0]:
             best[group] = (key, entry.name)
 
-    selected.update(value[1] for value in best.values())
+    selected = {value[1] for value in best.values()}
+    # A group with no region in the priority list has no winner: keep all of
+    # its members instead of silently deleting them.
     for group, names in group_members.items():
         if group not in best:
             selected.update(names)

@@ -348,21 +348,19 @@ In each platform's **Edit** screen you can clear
 **Use global 1G1R regions** and define a custom order for that platform.
 
 1G1R is a **hard filter**: when enabled, the database only stores the winning
-variant of each parent/clone group according to the configured priority; not
-all variants are stored. Releases that do not belong to a clone group are
-always kept, even when their region is not in the priority list: they are
-separate catalogue games, not regional variants. Changing the region priority
-(global or per platform) recalculates the catalogue: variants that now win are
-added and those that no longer pass the filter are removed. Games that have
-files on disk are never deleted.
+variant of each regional group according to the configured priority; not all
+regional variants are stored. Region, language and revision tags are ignored
+when grouping, but edition qualifiers are kept, so `(USA)` and `(Europe)`
+collapse while `(Retro-Bit Generations)`, `(Namco)` or `(Tengen)` remain
+separate games. When Retool provides a `variant_group`, it is used as the
+group; otherwise the normalised title is the fallback. Changing the region
+priority (global or per platform) recalculates the catalogue: variants that
+now win are added and those that no longer pass the filter are removed. Games
+that have files on disk are never deleted.
 
 The filter is enabled or disabled with **Enforce 1G1R (hard filter)** in
 **Settings**. When disabled, the next synchronisation stores all DAT variants
-again. Grouping relies exclusively on Retool's `variant_group`: only entries
-that the clone list explicitly marks as variants of the same game are
-collapsed. Releases without clone information are always stored separately,
-even when their titles only differ in region or edition tags (for example
-`(Japan)`, `(USA, Europe)` or `(USA) (Retro-Bit Generations)`).
+again.
 
 Each platform also has a **Group game versions (1G1R)** checkbox in its
 **Edit** screen. Uncheck it to keep every distinct DAT release as its own
@@ -372,15 +370,15 @@ immediately.
 
 ### Selective monitoring
 
-When adding a platform from **Platform catalog**, the confirmation screen
-offers two options:
+When adding a platform from **Platform catalog**, the configuration form
+offers, among others, these monitoring options:
 
 - **Monitor all games**: marks all games on the platform as monitored and
   makes new DAT games monitored when they appear.
-- **Search them when accepting**: uses unowned games as search targets. There is
-  no separate *Wanted* status: any monitored game that is missing is shown as
-  **Monitored** and is what the indexers should search for. It requires
-  configured indexers and download clients.
+- **Use unowned games as search targets**: uses unowned games as search
+  targets. There is no separate *Wanted* status: any monitored game that is
+  missing is shown as **Monitored** and is what the indexers should search
+  for. It requires configured indexers and download clients.
 
 The *Wanted* status has been removed: **Monitored** replaces it in the
 interface. A monitored game without files appears as *Monitored*; an unmonitored

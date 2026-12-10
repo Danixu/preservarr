@@ -110,6 +110,7 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
         return None
 
     from apps.games.models import Game
+    from apps.games.titles import variant_group_key
 
     rows = Game.objects.filter(platform=platform).values(
         "id", "variant_group", "region", "sort_title", "title", "status"
@@ -118,13 +119,9 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     group_members: dict[str, list[int]] = {}
     keep: list[int] = []
     for row in rows:
-        # Only an explicit Retool variant group means two releases are the
-        # same game. Without clone information the release is standalone and
-        # is always kept, whatever its region is.
-        group = row["variant_group"]
-        if not group:
-            keep.append(row["id"])
-            continue
+        # Group regional revisions of the same release. Edition qualifiers
+        # stay in the key, so distinct editions remain separate games.
+        group = variant_group_key(row["variant_group"], row["title"])
         group_members.setdefault(group, []).append(row["id"])
         region = (row["region"] or "").lower()
         if region not in priority:

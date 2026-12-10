@@ -152,20 +152,24 @@ def _decompress_disc(source: Path, workspace: Path, platform):
         target = workspace / f"{_safe_name(source.stem)}.iso"
         import subprocess
 
-        result = subprocess.run(
-            [
-                "chdman",
-                "extractdvd",
-                "-i",
-                str(source),
-                "-o",
-                str(target),
-                "-f",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                [
+                    "chdman",
+                    "extractdvd",
+                    "-i",
+                    str(source),
+                    "-o",
+                    str(target),
+                    "-f",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=1800,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise PackingError("chdman timed out while extracting the CHD.") from exc
         if result.returncode != 0 or not target.exists():
             message = (result.stderr or result.stdout).strip()
             raise PackingError(f"Could not extract CHD: {message}")

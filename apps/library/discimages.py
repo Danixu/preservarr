@@ -27,6 +27,9 @@ except ImportError:  # pragma: no cover - exercised only on broken installs
 
 CHUNK_SIZE = 1024 * 1024
 CHD_BLOCK_BYTES = 16 * 1024 * 1024
+# A single chdman call should never block a library scan forever. The limit
+# is generous for a 16 MiB block and for reading the image metadata.
+CHDMAN_TIMEOUT = 300
 CSO_MAGIC = b"CISO"
 ZSO_MAGIC = b"ZISO"
 CD_FRAME_SIZE = 2448
@@ -224,12 +227,16 @@ def _chd_info(path: Path) -> tuple[str, dict[str, int]]:
         raise DiscImageError(
             "chdman is not installed (install MAME tools to verify CHD)."
         )
-    result = subprocess.run(
-        [executable, "info", "-v", "-i", str(path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            [executable, "info", "-v", "-i", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHDMAN_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise DiscImageError("chdman timed out while reading the image.") from exc
     if result.returncode != 0:
         message = (result.stderr or result.stdout).strip()
         raise DiscImageError(f"chdman info failed: {message}")
@@ -280,25 +287,31 @@ def _read_block(
 ) -> bytes:
     descriptor = os.memfd_create("preservarr-chd")
     try:
-        result = subprocess.run(
-            [
-                executable,
-                command,
-                "-i",
-                str(path),
-                "-o",
-                f"/proc/self/fd/{descriptor}",
-                "-isb",
-                str(start),
-                "-ib",
-                str(length),
-                "-f",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            pass_fds=(descriptor,),
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                [
+                    executable,
+                    command,
+                    "-i",
+                    str(path),
+                    "-o",
+                    f"/proc/self/fd/{descriptor}",
+                    "-isb",
+                    str(start),
+                    "-ib",
+                    str(length),
+                    "-f",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                pass_fds=(descriptor,),
+                check=False,
+                timeout=CHDMAN_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise DiscImageError(
+                f"chdman {command} timed out."
+            ) from exc
         if result.returncode != 0:
             message = result.stderr.decode("utf-8", "replace").strip()
             raise DiscImageError(

@@ -64,30 +64,37 @@ def _unique_slug(title: str, used: set[str]) -> str:
 def _selected_dat_entry_names(entries, priority) -> set[str]:
     """Entry names that win 1G1R for their variant group.
 
-    Only one entry per normalised title is kept, even when the DAT puts the
-    regional variants in different clone groups (or in none at all).
+    Only entries that share an explicit Retool ``variant_group`` are treated
+    as regional variants of the same game. Releases without clone information
+    are always kept as separate catalogue games, even when their normalised
+    titles match: a ``(Retro-Bit Generations)`` release, a ``(Japan)`` dump and
+    a ``(USA, Europe)`` dump are distinct files that must not be merged.
     """
+    selected: set[str] = set()
     best: dict[str, tuple] = {}
+    group_members: dict[str, list[str]] = {}
     for entry in entries:
+        # Each release without clone information is standalone: keep it even
+        # when its region is not in the priority list.
+        group = entry.variant_group
+        if not group:
+            selected.add(entry.name)
+            continue
+        group_members.setdefault(group, []).append(entry.name)
         region = map_region(entry.region)
         if region not in priority:
             continue
-        normalized = normalize_dat_title(entry.name)
-        group = entry.variant_group or (
-            f"title:{normalized}" if normalized else entry.name
-        )
         rank = priority.index(region)
         key = (rank, _sort_title(entry.name), entry.name)
         current = best.get(group)
         if current is None or key < current[0]:
-            best[group] = (key, entry.name, normalized)
+            best[group] = (key, entry.name)
 
-    winners: dict[str, tuple] = {}
-    for key, name, normalized in best.values():
-        current = winners.get(normalized)
-        if current is None or key < current[0]:
-            winners[normalized] = (key, name)
-    return {value[1] for value in winners.values()}
+    selected.update(value[1] for value in best.values())
+    for group, names in group_members.items():
+        if group not in best:
+            selected.update(names)
+    return selected
 
 
 def sync_games_from_dat(platform, dat_file=None) -> dict:
@@ -112,10 +119,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         _selected_dat_entry_names(entries, priority) if priority else None
     )
 
-    existing_by_title: dict[tuple[str, str], list[Game]] = {}
+    existing_by_title: dict[str, list[Game]] = {}
+    existing_by_key: dict[tuple[str, str], list[Game]] = {}
     for game in Game.objects.filter(platform=platform):
+        existing_by_title.setdefault(game.title, []).append(game)
         key = (normalize_dat_title(game.title), game.region)
-        existing_by_title.setdefault(key, []).append(game)
+        existing_by_key.setdefault(key, []).append(game)
     used_slugs = set(Game.objects.values_list("slug", flat=True))
 
     # Pair selected entries first so an out-of-priority regional variant does
@@ -125,6 +134,26 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
             entry for entry in entries if entry.name in selected_names
         ] + [entry for entry in entries if entry.name not in selected_names]
 
+    # Count how many distinct releases share a normalised title and region.
+    # The fallback match is only unambiguous when both sides have exactly one.
+    key_counts: dict[tuple[str, str], int] = {}
+    unique_entries = {}
+    for entry in entries:
+        unique_entries.setdefault(entry.name, entry)
+    for entry in unique_entries.values():
+        key = (normalize_dat_title(entry.name), map_region(entry.region))
+        key_counts[key] = key_counts.get(key, 0) + 1
+
+    used_games: set[int] = set()
+
+    def take_game(candidates) -> Game | None:
+        while candidates:
+            game = candidates.pop(0)
+            if game.pk not in used_games:
+                used_games.add(game.pk)
+                return game
+        return None
+
     seen: set[str] = set()
     to_create = []
     to_update = []
@@ -132,13 +161,18 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         if entry.name in seen:
             continue
         seen.add(entry.name)
-        key = (normalize_dat_title(entry.name), map_region(entry.region))
-        matches = existing_by_title.get(key)
-        if matches:
+        # Prefer an exact title match so revisions and editions keep their own
+        # game. Only reuse a region/title match when it is unambiguous.
+        game = take_game(existing_by_title.get(entry.name, []))
+        if game is None:
+            key = (normalize_dat_title(entry.name), map_region(entry.region))
+            candidates = existing_by_key.get(key, [])
+            if key_counts.get(key) == 1 and len(candidates) == 1:
+                game = take_game(candidates)
+        if game is not None:
             # Pair the DAT entry with an existing game (for example a demo
             # game or one imported before the DAT was available) instead of
             # creating a duplicate.
-            game = matches.pop()
             if entry.variant_group and game.variant_group != entry.variant_group:
                 game.variant_group = entry.variant_group
                 to_update.append(game)

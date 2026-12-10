@@ -106,26 +106,26 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
         return None
 
     from apps.games.models import Game
-    from apps.games.titles import normalize_dat_title
 
     rows = Game.objects.filter(platform=platform).values(
         "id", "variant_group", "region", "sort_title", "title", "status"
     )
     best_by_group: dict[str, tuple] = {}
+    group_members: dict[str, list[int]] = {}
     keep: list[int] = []
     for row in rows:
-        region = (row["region"] or "").lower()
-        if region not in priority:
-            # The configured list defines the regions we want to keep.
-            continue
-        # Retool groups cover most variants; the normalised title is a safe
-        # fallback for DAT entries that do not appear in a clone list.
-        normalized = normalize_dat_title(row["title"])
-        group = row["variant_group"] or (
-            f"title:{normalized}" if normalized else ""
-        )
+        # Only an explicit Retool variant group means two releases are the
+        # same game. Without clone information the release is standalone and
+        # is always kept, whatever its region is.
+        group = row["variant_group"]
         if not group:
             keep.append(row["id"])
+            continue
+        group_members.setdefault(group, []).append(row["id"])
+        region = (row["region"] or "").lower()
+        if region not in priority:
+            # It can still be removed when another member of the same group
+            # matches the priority list.
             continue
         rank = priority.index(region)
         key = (
@@ -139,4 +139,9 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
             best_by_group[group] = (key, row["id"])
 
     keep.extend(value[1] for value in best_by_group.values())
+    # A group with no region in the priority list has no winner: keep all of
+    # its members instead of silently deleting them.
+    for group, ids in group_members.items():
+        if group not in best_by_group:
+            keep.extend(ids)
     return keep

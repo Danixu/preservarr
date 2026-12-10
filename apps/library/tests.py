@@ -60,6 +60,18 @@ class ScanServiceTests(TestCase):
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
 
+    def test_cancelled_scan_does_not_remove_indexed_files(self):
+        rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
+        rom.write_bytes(b"demo-rom-data" * 100)
+        scan_root(self.root)
+        self.assertEqual(GameFile.objects.count(), 1)
+
+        scan = scan_root(self.root, cancel_check=lambda: True)
+
+        self.assertEqual(scan.status, LibraryScan.Status.CANCELLED)
+        self.assertEqual(scan.files_found, 0)
+        self.assertEqual(GameFile.objects.count(), 1)
+
     def test_scan_removes_files_that_disappeared(self):
         rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
         rom.write_bytes(b"demo-rom-data" * 100)

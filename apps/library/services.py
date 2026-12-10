@@ -134,6 +134,7 @@ def scan_root(
     compute_hashes: bool = True,
     fetch_covers: bool = True,
     progress=None,
+    cancel_check=None,
 ) -> LibraryScan:
     """Walk ``root.path`` and keep the indexed ROM files in sync with disk."""
     from apps.core.models import AppSetting
@@ -144,7 +145,11 @@ def scan_root(
     files_found = 0
     files_imported = 0
     files_removed = 0
-    matched_games: dict[int, Game] = {}
+    cancelled = False
+    # Only new files are worth fetching covers for. Existing games already had
+    # their chance, and looking up the whole platform on every scan can take
+    # hours on a large collection.
+    cover_games: dict[int, Game] = {}
     validation_counts = {
         "valid": 0,
         "invalid": 0,
@@ -178,6 +183,9 @@ def scan_root(
         verifier = DatVerifier(root.platform) if compute_hashes else None
         seen_ids = []
         for file_path in file_paths:
+            if cancel_check is not None and cancel_check():
+                cancelled = True
+                break
             relative = file_path.relative_to(path)
             verification = None
             if verifier is not None:
@@ -231,7 +239,8 @@ def scan_root(
             if created:
                 files_imported += 1
             if game:
-                matched_games[game.pk] = game
+                if created:
+                    cover_games[game.pk] = game
                 if game.status != Game.Status.OWNED:
                     Game.objects.filter(pk=game.pk).update(
                         status=Game.Status.OWNED
@@ -239,29 +248,33 @@ def scan_root(
             if progress is not None:
                 progress.advance()
 
-        removable = GameFile.objects.filter(root=root)
-        if seen_ids:
-            removable = removable.exclude(pk__in=seen_ids)
-        removed_game_ids = set(
-            removable.exclude(game__isnull=True).values_list(
-                "game_id", flat=True
+        if not cancelled:
+            removable = GameFile.objects.filter(root=root)
+            if seen_ids:
+                removable = removable.exclude(pk__in=seen_ids)
+            removed_game_ids = set(
+                removable.exclude(game__isnull=True).values_list(
+                    "game_id", flat=True
+                )
             )
-        )
-        files_removed = removable.count()
-        removable.delete()
+            files_removed = removable.count()
+            removable.delete()
 
-        unmonitor = AppSetting.get_solo().unmonitor_deleted
-        for game_id in removed_game_ids:
-            game = Game.objects.filter(pk=game_id).first()
-            if game is None or game.files.exists():
-                continue
-            fields = {"status": Game.Status.MISSING}
-            if unmonitor:
-                fields["monitored"] = False
-            Game.objects.filter(pk=game_id).update(**fields)
+            unmonitor = AppSetting.get_solo().unmonitor_deleted
+            for game_id in removed_game_ids:
+                game = Game.objects.filter(pk=game_id).first()
+                if game is None or game.files.exists():
+                    continue
+                fields = {"status": Game.Status.MISSING}
+                if unmonitor:
+                    fields["monitored"] = False
+                Game.objects.filter(pk=game_id).update(**fields)
 
-        if fetch_covers:
-            for game in matched_games.values():
+        if fetch_covers and not cancelled:
+            for game in cover_games.values():
+                if cancel_check is not None and cancel_check():
+                    cancelled = True
+                    break
                 if not game.cover_url:
                     fetch_cover_for_game(game)
 
@@ -284,12 +297,19 @@ def scan_root(
             if validation_counts["unverified"]:
                 parts.append(f"{validation_counts['unverified']} unverified")
             validation_message = ", " + ", ".join(parts)
-        scan.status = LibraryScan.Status.COMPLETED
-        scan.message = (
-            f"Indexed {files_found} files "
-            f"({files_imported} new, {files_removed} removed"
-            f"{validation_message})."
-        )
+        if cancelled:
+            scan.status = LibraryScan.Status.CANCELLED
+            scan.message = (
+                f"Cancelled after {files_found} files "
+                f"({files_imported} new)."
+            )
+        else:
+            scan.status = LibraryScan.Status.COMPLETED
+            scan.message = (
+                f"Indexed {files_found} files "
+                f"({files_imported} new, {files_removed} removed"
+                f"{validation_message})."
+            )
     except Exception as exc:
         scan.status = LibraryScan.Status.FAILED
         scan.message = str(exc)
@@ -305,7 +325,11 @@ def scan_root(
         event_type=(
             HistoryEvent.EventType.SCANNED
             if scan.status == LibraryScan.Status.COMPLETED
-            else HistoryEvent.EventType.FAILED
+            else (
+                HistoryEvent.EventType.OTHER
+                if scan.status == LibraryScan.Status.CANCELLED
+                else HistoryEvent.EventType.FAILED
+            )
         ),
         source="library",
         message=f"Scan of {root.path}: {scan.message}",
@@ -319,6 +343,7 @@ def scan_platform(
     compute_hashes: bool = True,
     fetch_covers: bool = True,
     progress=None,
+    cancel_check=None,
 ) -> dict:
     """Refresh every root folder of a platform."""
     result = {
@@ -327,6 +352,7 @@ def scan_platform(
         "files_imported": 0,
         "files_removed": 0,
         "failed": 0,
+        "cancelled": False,
     }
     for root in RootFolder.objects.filter(platform=platform).order_by("pk"):
         scan = scan_root(
@@ -334,11 +360,15 @@ def scan_platform(
             compute_hashes=compute_hashes,
             fetch_covers=fetch_covers,
             progress=progress,
+            cancel_check=cancel_check,
         )
         result["roots"] += 1
         result["files_found"] += scan.files_found
         result["files_imported"] += scan.files_imported
         result["files_removed"] += scan.files_removed
+        if scan.status == LibraryScan.Status.CANCELLED:
+            result["cancelled"] = True
+            break
         if scan.status != LibraryScan.Status.COMPLETED:
             result["failed"] += 1
     return result

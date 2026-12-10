@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 23:42+0000\n"
+"POT-Creation-Date: 2026-12-10 19:47+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -185,7 +185,7 @@ msgstr "En ejecución"
 msgid "Success"
 msgstr "Éxito"
 
-#: apps/core/models.py:233
+#: apps/core/models.py:233 apps/library/models.py:39
 msgid "Cancelled"
 msgstr "Cancelado"
 
@@ -214,8 +214,8 @@ msgstr[1] "%(count)s carátulas no se pudieron descargar"
 msgid "No missing or broken covers were found."
 msgstr "No se encontraron carátulas ausentes ni rotas."
 
-#: apps/core/tasks.py:159 apps/core/tasks.py:655 apps/core/tasks.py:789
-#: apps/core/tasks.py:2039
+#: apps/core/tasks.py:159 apps/core/tasks.py:713 apps/core/tasks.py:847
+#: apps/core/tasks.py:2105
 msgid "The platform no longer exists."
 msgstr "La plataforma ya no existe."
 
@@ -243,7 +243,7 @@ msgstr "No se pudieron descargar carátulas para %(platform)s: %(error)s"
 msgid "Cover update finished: %(platform)s"
 msgstr "Actualización de carátulas finalizada: %(platform)s"
 
-#: apps/core/tasks.py:234 apps/core/tasks.py:729 apps/core/tasks.py:844
+#: apps/core/tasks.py:234 apps/core/tasks.py:787 apps/core/tasks.py:908
 #, python-format
 msgid "Unexpected error: %(error)s"
 msgstr "Error inesperado: %(error)s"
@@ -252,7 +252,7 @@ msgstr "Error inesperado: %(error)s"
 msgid "Cover update failed"
 msgstr "Error al actualizar carátulas"
 
-#: apps/core/tasks.py:391
+#: apps/core/tasks.py:391 apps/core/tasks.py:453
 msgid "The job was interrupted or timed out."
 msgstr "El trabajo se interrumpió o agotó el tiempo."
 
@@ -261,383 +261,387 @@ msgstr "El trabajo se interrumpió o agotó el tiempo."
 msgid "%(label)s stopped: %(platform)s"
 msgstr "%(label)s detenido: %(platform)s"
 
-#: apps/core/tasks.py:615
+#: apps/core/tasks.py:588
+msgid "The task stopped unexpectedly."
+msgstr "La tarea se detuvo inesperadamente."
+
+#: apps/core/tasks.py:673
 #, python-format
 msgid "Waiting to update covers for %(platform)s…"
 msgstr "Esperando para actualizar carátulas de %(platform)s…"
 
-#: apps/core/tasks.py:629
+#: apps/core/tasks.py:687
 #, python-format
 msgid "%(count)s game updated"
 msgid_plural "%(count)s games updated"
 msgstr[0] "%(count)s juego actualizado"
 msgstr[1] "%(count)s juegos actualizados"
 
-#: apps/core/tasks.py:637
+#: apps/core/tasks.py:695
 #, python-format
 msgid "%(count)s could not be updated"
 msgstr "%(count)s no se pudieron actualizar"
 
-#: apps/core/tasks.py:640
+#: apps/core/tasks.py:698
 msgid "Metadata is already up to date."
 msgstr "Los metadatos ya están actualizados."
 
-#: apps/core/tasks.py:663
+#: apps/core/tasks.py:721
 #, python-format
 msgid "Updating metadata for %(platform)s…"
 msgstr "Actualizando metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:678
+#: apps/core/tasks.py:736
 msgid "The selected metadata provider is not configured. Check Settings."
 msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
 
-#: apps/core/tasks.py:685
+#: apps/core/tasks.py:743
 #, python-format
 msgid "The metadata provider has no system matching %(platform)s."
 msgstr "El proveedor de metadatos no tiene un sistema que coincida con %(platform)s."
 
-#: apps/core/tasks.py:691
+#: apps/core/tasks.py:749
 #, python-format
 msgid "Could not update metadata for %(platform)s: %(error)s"
 msgstr "No se pudieron actualizar los metadatos de %(platform)s: %(error)s"
 
-#: apps/core/tasks.py:715
+#: apps/core/tasks.py:773
 #, python-format
 msgid "Metadata update finished: %(platform)s"
 msgstr "Actualización de metadatos finalizada: %(platform)s"
 
-#: apps/core/tasks.py:734
+#: apps/core/tasks.py:792
 msgid "Metadata update failed"
 msgstr "Error al actualizar metadatos"
 
-#: apps/core/tasks.py:756
+#: apps/core/tasks.py:814
 #, python-format
 msgid "Waiting to update metadata for %(platform)s…"
 msgstr "Esperando para actualizar metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:767
+#: apps/core/tasks.py:825
 #, python-format
 msgid "%(count)s files indexed"
 msgstr "%(count)s archivos indexados"
 
-#: apps/core/tasks.py:768
+#: apps/core/tasks.py:826
 #, python-format
 msgid "%(count)s new"
 msgstr "%(count)s nuevos"
 
-#: apps/core/tasks.py:769
+#: apps/core/tasks.py:827
 #, python-format
 msgid "%(count)s removed"
 msgstr "%(count)s eliminados"
 
-#: apps/core/tasks.py:773
+#: apps/core/tasks.py:831
 #, python-format
 msgid "%(count)s root(s) failed"
 msgstr "%(count)s raíz(ces) fallidas"
 
-#: apps/core/tasks.py:797
+#: apps/core/tasks.py:855
 #, python-format
 msgid "Scanning library for %(platform)s…"
 msgstr "Escaneando la biblioteca de %(platform)s…"
 
-#: apps/core/tasks.py:811
+#: apps/core/tasks.py:875
 #, python-format
 msgid "Could not scan %(platform)s. Check that its folder exists."
 msgstr "No se pudo escanear %(platform)s. Comprueba que su carpeta exista."
 
-#: apps/core/tasks.py:830
+#: apps/core/tasks.py:894
 #, python-format
 msgid "Library scan finished: %(platform)s"
 msgstr "Escaneo de biblioteca finalizado: %(platform)s"
 
-#: apps/core/tasks.py:849
+#: apps/core/tasks.py:913
 msgid "Library scan failed"
 msgstr "Error en el escaneo de biblioteca"
 
-#: apps/core/tasks.py:871 apps/core/tasks.py:907
+#: apps/core/tasks.py:935 apps/core/tasks.py:973
 msgid "The import folder does not exist."
 msgstr "La carpeta de importación no existe."
 
-#: apps/core/tasks.py:879
+#: apps/core/tasks.py:945
 #, python-format
 msgid "Importing files from %(path)s…"
 msgstr "Importando archivos desde %(path)s…"
 
-#: apps/core/tasks.py:888
+#: apps/core/tasks.py:954
 #, python-format
 msgid "Importing %(file)s…"
 msgstr "Importando %(file)s…"
 
-#: apps/core/tasks.py:910
+#: apps/core/tasks.py:976
 msgid "No managed platforms are configured."
 msgstr "No hay plataformas gestionadas configuradas."
 
-#: apps/core/tasks.py:913
+#: apps/core/tasks.py:979
 msgid "No platform DAT hashes are available."
 msgstr "No hay hashes DAT de plataformas disponibles."
 
-#: apps/core/tasks.py:917
+#: apps/core/tasks.py:983
 #, python-format
 msgid "Imported %(imported)s files, skipped %(skipped)s, unmatched %(unmatched)s, failed %(failed)s."
 msgstr "Importados %(imported)s archivos, %(skipped)s omitidos, %(unmatched)s sin coincidencia, %(failed)s fallidos."
 
-#: apps/core/tasks.py:941
+#: apps/core/tasks.py:1007
 msgid "Folder import finished"
 msgstr "Importación de carpeta finalizada"
 
-#: apps/core/tasks.py:959
+#: apps/core/tasks.py:1025
 #, python-format
 msgid "Folder import failed: %(error)s"
 msgstr "Error en la importación de carpeta: %(error)s"
 
-#: apps/core/tasks.py:966
+#: apps/core/tasks.py:1032
 msgid "Folder import failed"
 msgstr "Error en la importación de carpeta"
 
-#: apps/core/tasks.py:981
+#: apps/core/tasks.py:1047
 #, python-format
 msgid "Waiting to import files from %(path)s…"
 msgstr "Esperando para importar archivos desde %(path)s…"
 
-#: apps/core/tasks.py:1140
+#: apps/core/tasks.py:1206
 #, python-format
 msgid "Adding another file from the existing torrent for %(game)s…"
 msgstr "Añadiendo otro archivo del torrent existente para %(game)s…"
 
-#: apps/core/tasks.py:1143
+#: apps/core/tasks.py:1209
 #, python-format
 msgid "Preparing torrent for %(game)s…"
 msgstr "Preparando el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1150
+#: apps/core/tasks.py:1216
 #, python-format
 msgid "Added another file to the existing torrent for %(game)s."
 msgstr "Añadido otro archivo al torrent existente para %(game)s."
 
-#: apps/core/tasks.py:1154
+#: apps/core/tasks.py:1220
 #, python-format
 msgid "Torrent added for %(game)s; only the selected file will download."
 msgstr "Torrent añadido para %(game)s; solo se descargará el archivo seleccionado."
 
-#: apps/core/tasks.py:1163
+#: apps/core/tasks.py:1229
 #, python-format
 msgid "Torrent queued: %(game)s"
 msgstr "Torrent en cola: %(game)s"
 
-#: apps/core/tasks.py:1173
+#: apps/core/tasks.py:1239
 #, python-format
 msgid "Torrent preparation failed: %(error)s"
 msgstr "Error al preparar el torrent: %(error)s"
 
-#: apps/core/tasks.py:1180
+#: apps/core/tasks.py:1246
 msgid "Torrent preparation failed"
 msgstr "Error al preparar el torrent"
 
-#: apps/core/tasks.py:1236
+#: apps/core/tasks.py:1302
 #, python-format
 msgid "Processing %(count)s download…"
 msgid_plural "Processing %(count)s downloads…"
 msgstr[0] "Procesando %(count)s descarga…"
 msgstr[1] "Procesando %(count)s descargas…"
 
-#: apps/core/tasks.py:1292 apps/core/tests.py:130
+#: apps/core/tasks.py:1358 apps/core/tests.py:130
 #, python-format
 msgid "Processing downloads… %(index)s/%(total)s"
 msgstr "Procesando descargas… %(index)s/%(total)s"
 
-#: apps/core/tasks.py:1304
+#: apps/core/tasks.py:1370
 msgid "Downloads finished"
 msgstr "Descargas finalizadas"
 
-#: apps/core/tasks.py:1306
+#: apps/core/tasks.py:1372
 msgid "Downloads queued"
 msgstr "Descargas en cola"
 
-#: apps/core/tasks.py:1308
+#: apps/core/tasks.py:1374
 msgid "Downloads started"
 msgstr "Descargas iniciadas"
 
-#: apps/core/tasks.py:1312 apps/core/tasks.py:1485
+#: apps/core/tasks.py:1378 apps/core/tasks.py:1551
 #, python-format
 msgid "%(count)s downloaded"
 msgstr "%(count)s descargadas"
 
-#: apps/core/tasks.py:1317 apps/core/tasks.py:1490
+#: apps/core/tasks.py:1383 apps/core/tasks.py:1556
 #, python-format
 msgid "%(count)s torrent queued"
 msgid_plural "%(count)s torrents queued"
 msgstr[0] "%(count)s torrent en cola"
 msgstr[1] "%(count)s torrents en cola"
 
-#: apps/core/tasks.py:1324 apps/core/tasks.py:1501
+#: apps/core/tasks.py:1390 apps/core/tasks.py:1567
 #, python-format
 msgid "%(count)s failed"
 msgstr "%(count)s fallidas"
 
-#: apps/core/tasks.py:1327
+#: apps/core/tasks.py:1393
 #, python-format
 msgid "%(action)s: %(platform)s"
 msgstr "%(action)s: %(platform)s"
 
-#: apps/core/tasks.py:1331 apps/core/tasks.py:1502
+#: apps/core/tasks.py:1397 apps/core/tasks.py:1568
 #, python-format
 msgid "%(details)s."
 msgstr "%(details)s."
 
-#: apps/core/tasks.py:1332 apps/core/tasks.py:1503
+#: apps/core/tasks.py:1398 apps/core/tasks.py:1569
 msgid "Nothing to process"
 msgstr "No hay nada que procesar"
 
-#: apps/core/tasks.py:1454
+#: apps/core/tasks.py:1520
 #, python-format
 msgid "Waiting for torrent metadata… %(done)s/%(total)s"
 msgstr "Esperando metadatos del torrent… %(done)s/%(total)s"
 
-#: apps/core/tasks.py:1498
+#: apps/core/tasks.py:1564
 #, python-format
 msgid "%(count)s waiting for metadata"
 msgstr "%(count)s esperando metadatos"
 
-#: apps/core/tasks.py:1523
+#: apps/core/tasks.py:1589
 #, python-format
 msgid "Download batch failed: %(error)s"
 msgstr "Error en el lote de descargas: %(error)s"
 
-#: apps/core/tasks.py:1530
+#: apps/core/tasks.py:1596
 msgid "Download batch failed"
 msgstr "Error en el lote de descargas"
 
-#: apps/core/tasks.py:1570 apps/core/tasks.py:1778
+#: apps/core/tasks.py:1636 apps/core/tasks.py:1844
 msgid "The game no longer exists."
 msgstr "El juego ya no existe."
 
-#: apps/core/tasks.py:1579
+#: apps/core/tasks.py:1645
 #, python-format
 msgid "Downloading %(title)s…"
 msgstr "Descargando %(title)s…"
 
-#: apps/core/tasks.py:1595
+#: apps/core/tasks.py:1661
 #, python-format
 msgid "Downloaded and imported %(files)s into %(platform)s."
 msgstr "Descargado e importado %(files)s en %(platform)s."
 
-#: apps/core/tasks.py:1601
+#: apps/core/tasks.py:1667
 #, python-format
 msgid "Download finished: %(game)s"
 msgstr "Descarga finalizada: %(game)s"
 
-#: apps/core/tasks.py:1620
+#: apps/core/tasks.py:1686
 #, python-format
 msgid "Download failed: %(error)s"
 msgstr "Descarga fallida: %(error)s"
 
-#: apps/core/tasks.py:1628
+#: apps/core/tasks.py:1694
 msgid "Game download failed"
 msgstr "Error en la descarga del juego"
 
-#: apps/core/tasks.py:1664
+#: apps/core/tasks.py:1730
 #, python-format
 msgid "Waiting to download %(game)s…"
 msgstr "Esperando para descargar %(game)s…"
 
-#: apps/core/tasks.py:1710
+#: apps/core/tasks.py:1776
 #, python-format
 msgid "Waiting to reuse torrent for %(game)s…"
 msgstr "Esperando para reutilizar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1712
+#: apps/core/tasks.py:1778
 #, python-format
 msgid "Waiting to prepare torrent for %(game)s…"
 msgstr "Esperando para preparar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1738
+#: apps/core/tasks.py:1804
 #, python-format
 msgid "Waiting to process %(count)s download…"
 msgid_plural "Waiting to process %(count)s downloads…"
 msgstr[0] "Esperando para procesar %(count)s descarga…"
 msgstr[1] "Esperando para procesar %(count)s descargas…"
 
-#: apps/core/tasks.py:1800
+#: apps/core/tasks.py:1866
 #, python-format
 msgid "Searching indexers for %(game)s…"
 msgstr "Buscando en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:1923
+#: apps/core/tasks.py:1989
 #, python-format
 msgid "Automatic search queued the best match for %(game)s: %(release)s"
 msgstr "La búsqueda automática encoló la mejor coincidencia para %(game)s: %(release)s"
 
-#: apps/core/tasks.py:1928
+#: apps/core/tasks.py:1994
 #, python-format
 msgid "No suitable release was found for %(game)s."
 msgstr "No se encontró una release adecuada para %(game)s."
 
-#: apps/core/tasks.py:1932
+#: apps/core/tasks.py:1998
 #, python-format
 msgid "Found %(count)s release for %(game)s."
 msgid_plural "Found %(count)s releases for %(game)s."
 msgstr[0] "Encontrada %(count)s release para %(game)s."
 msgstr[1] "Encontradas %(count)s releases para %(game)s."
 
-#: apps/core/tasks.py:1940
+#: apps/core/tasks.py:2006
 #, python-format
 msgid "Indexer search finished: %(game)s"
 msgstr "Búsqueda en indexadores finalizada: %(game)s"
 
-#: apps/core/tasks.py:1950
+#: apps/core/tasks.py:2016
 #, python-format
 msgid "Search failed: %(error)s"
 msgstr "Búsqueda fallida: %(error)s"
 
-#: apps/core/tasks.py:1955
+#: apps/core/tasks.py:2021
 msgid "Indexer search failed"
 msgstr "Error en la búsqueda de indexadores"
 
-#: apps/core/tasks.py:2002
+#: apps/core/tasks.py:2068
 #, python-format
 msgid "Waiting for automatic search of %(game)s…"
 msgstr "Esperando la búsqueda automática de %(game)s…"
 
-#: apps/core/tasks.py:2005
+#: apps/core/tasks.py:2071
 #, python-format
 msgid "Waiting to search indexers for %(game)s…"
 msgstr "Esperando para buscar en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:2061
+#: apps/core/tasks.py:2127
 #, python-format
 msgid "Searching %(count)s missing games…"
 msgstr "Buscando %(count)s juegos faltantes…"
 
-#: apps/core/tasks.py:2130 apps/core/tests.py:93
+#: apps/core/tasks.py:2196 apps/core/tests.py:93
 #, python-format
 msgid "Searching %(game)s…"
 msgstr "Buscando %(game)s…"
 
-#: apps/core/tasks.py:2194 apps/core/tests.py:114
+#: apps/core/tasks.py:2260 apps/core/tests.py:114
 #, python-format
 msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
 msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
 
-#: apps/core/tasks.py:2210 apps/core/tests.py:111
+#: apps/core/tasks.py:2276 apps/core/tests.py:111
 #, python-format
 msgid "Automatic search finished: %(platform)s"
 msgstr "Búsqueda automática finalizada: %(platform)s"
 
-#: apps/core/tasks.py:2226
+#: apps/core/tasks.py:2292
 #, python-format
 msgid "Automatic search failed: %(error)s"
 msgstr "Búsqueda automática fallida: %(error)s"
 
-#: apps/core/tasks.py:2233
+#: apps/core/tasks.py:2299
 msgid "Automatic search failed"
 msgstr "Error en la búsqueda automática"
 
-#: apps/core/tasks.py:2253
+#: apps/core/tasks.py:2319
 #, python-format
 msgid "Waiting to search missing games for %(platform)s…"
 msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
 
-#: apps/core/tasks.py:2274
+#: apps/core/tasks.py:2340
 #, python-format
 msgid "Waiting to scan %(platform)s…"
 msgstr "Esperando para escanear %(platform)s…"
@@ -776,12 +780,14 @@ msgstr "qBittorrent"
 msgid "Completed"
 msgstr "Completado"
 
-#: apps/downloadclients/models.py:90 templates/indexers/folder_import.html:97
+#: apps/downloadclients/models.py:90 apps/indexers/views.py:196
+#: templates/indexers/folder_import.html:126
 msgid "Skipped"
 msgstr "Omitido"
 
 #: apps/downloadclients/models.py:91 apps/history/models.py:11
-#: apps/library/models.py:39 templates/indexers/folder_import.html:99
+#: apps/indexers/views.py:198 apps/library/models.py:40
+#: templates/indexers/folder_import.html:128
 msgid "Failed"
 msgstr "Fallido"
 
@@ -806,11 +812,11 @@ msgstr "Aún no hay clientes de descarga configurados."
 msgid "Client"
 msgstr "Cliente"
 
-#: apps/downloadclients/views.py:47 apps/indexers/views.py:43
+#: apps/downloadclients/views.py:47 apps/indexers/views.py:44
 msgid "Protocol"
 msgstr "Protocolo"
 
-#: apps/downloadclients/views.py:48 apps/indexers/views.py:44
+#: apps/downloadclients/views.py:48 apps/indexers/views.py:45
 msgid "Implementation"
 msgstr "Implementación"
 
@@ -819,11 +825,11 @@ msgstr "Implementación"
 msgid "Queue"
 msgstr "Cola"
 
-#: apps/downloadclients/views.py:50 apps/indexers/views.py:45
+#: apps/downloadclients/views.py:50 apps/indexers/views.py:46
 msgid "Priority"
 msgstr "Prioridad"
 
-#: apps/downloadclients/views.py:51 apps/indexers/views.py:46
+#: apps/downloadclients/views.py:51 apps/indexers/views.py:47
 #: templates/settings.html:130
 msgid "Enabled"
 msgstr "Activado"
@@ -881,8 +887,9 @@ msgstr "Lanzamiento"
 #: apps/library/views.py:51 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:139
 #: templates/games/platform_games.html:327
-#: templates/indexers/folder_import.html:55
-#: templates/indexers/folder_import.html:95 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:64
+#: templates/indexers/folder_import.html:84
+#: templates/indexers/folder_import.html:124 templates/platforms/detail.html:38
 #: templates/platforms/detail.html:94
 msgid "Status"
 msgstr "Estado"
@@ -899,7 +906,8 @@ msgid "Size"
 msgstr "Tamaño"
 
 #: apps/downloadclients/views.py:218 apps/history/models.py:10
-#: templates/downloads/queue.html:53 templates/indexers/folder_import.html:96
+#: apps/indexers/views.py:195 templates/downloads/queue.html:53
+#: templates/indexers/folder_import.html:125
 msgid "Imported"
 msgstr "Importado"
 
@@ -1024,7 +1032,7 @@ msgstr "Otro"
 msgid "Verified"
 msgstr "Verificado"
 
-#: apps/games/models.py:165 apps/library/models.py:68
+#: apps/games/models.py:165 apps/library/models.py:69
 msgid "Invalid"
 msgstr "Inválido"
 
@@ -1032,12 +1040,12 @@ msgstr "Inválido"
 msgid "Partial"
 msgstr "Parcial"
 
-#: apps/games/models.py:167 apps/library/models.py:69
+#: apps/games/models.py:167 apps/library/models.py:70
 #: templates/games/platform_games.html:81
 msgid "Unverified"
 msgstr "Sin verificar"
 
-#: apps/games/models.py:168 apps/library/models.py:70
+#: apps/games/models.py:168 apps/library/models.py:71
 msgid "Can't verify"
 msgstr "No verificable"
 
@@ -1072,7 +1080,7 @@ msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
 #: apps/games/views.py:316 apps/history/views.py:17 apps/library/views.py:24
 #: templates/games/platform_games.html:136
-#: templates/indexers/folder_import.html:53 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:82 templates/platforms/detail.html:38
 msgid "Game"
 msgstr "Juego"
 
@@ -1335,11 +1343,32 @@ msgid "Source"
 msgstr "Origen"
 
 #: apps/history/views.py:19 apps/library/views.py:56
-#: templates/indexers/folder_import.html:56
+#: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
 
-#: apps/indexers/forms.py:57
+#: apps/indexers/browser.py:88
+msgid "No folders are available to browse."
+msgstr "No hay carpetas disponibles para explorar."
+
+#: apps/indexers/browser.py:94 apps/indexers/browser.py:100
+#: apps/indexers/forms.py:77
+msgid "That folder does not exist."
+msgstr "Esa carpeta no existe."
+
+#: apps/indexers/browser.py:97
+msgid "That folder is outside the allowed locations."
+msgstr "Esa carpeta está fuera de las ubicaciones permitidas."
+
+#: apps/indexers/browser.py:125
+msgid "Permission denied."
+msgstr "Permiso denegado."
+
+#: apps/indexers/browser.py:127
+msgid "That folder could not be read."
+msgstr "No se pudo leer esa carpeta."
+
+#: apps/indexers/forms.py:57 templates/indexers/folder_import.html:173
 msgid "Folder path"
 msgstr "Ruta de la carpeta"
 
@@ -1350,10 +1379,6 @@ msgstr "Carpeta visible para Preservarr con ROMs, archivos o imágenes de disco 
 #: apps/indexers/forms.py:74
 msgid "Enter a folder path."
 msgstr "Introduce una ruta de carpeta."
-
-#: apps/indexers/forms.py:77
-msgid "That folder does not exist."
-msgstr "Esa carpeta no existe."
 
 #: apps/indexers/models.py:11
 msgid "Usenet"
@@ -1383,73 +1408,77 @@ msgstr "Torznab"
 msgid "RSS feed"
 msgstr "Feed RSS"
 
-#: apps/indexers/views.py:33 templates/base.html:43
+#: apps/indexers/views.py:34 templates/base.html:43
 msgid "Indexers"
 msgstr "Indexadores"
 
-#: apps/indexers/views.py:34
+#: apps/indexers/views.py:35
 msgid "Sources searched when a game is monitored"
 msgstr "Fuentes que se buscan cuando se monitoriza un juego"
 
-#: apps/indexers/views.py:37 apps/indexers/views.py:253
+#: apps/indexers/views.py:38 apps/indexers/views.py:376
 msgid "Add indexer"
 msgstr "Añadir indexador"
 
-#: apps/indexers/views.py:40
+#: apps/indexers/views.py:41
 msgid "No indexers configured yet."
 msgstr "Aún no hay indexadores configurados."
 
-#: apps/indexers/views.py:42 templates/games/releases.html:55
+#: apps/indexers/views.py:43 templates/games/releases.html:55
 #: templates/includes/release_search_modal.html:29
 msgid "Indexer"
 msgstr "Indexador"
 
-#: apps/indexers/views.py:53 templates/indexers/list.html:6
+#: apps/indexers/views.py:54 templates/indexers/list.html:6
 msgid "Import from Prowlarr"
 msgstr "Importar desde Prowlarr"
 
-#: apps/indexers/views.py:54
+#: apps/indexers/views.py:55
 msgid "Create Preservarr indexers from your Prowlarr instance"
 msgstr "Crea indexadores de Preservarr desde tu instancia de Prowlarr"
 
-#: apps/indexers/views.py:75
+#: apps/indexers/views.py:76
 #, python-format
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
 
-#: apps/indexers/views.py:90 templates/base.html:46
+#: apps/indexers/views.py:91 templates/base.html:46
 msgid "Importer"
 msgstr "Importador"
 
-#: apps/indexers/views.py:91
+#: apps/indexers/views.py:92
 msgid "Import a mixed folder into its matching platforms"
 msgstr "Importa una carpeta mixta a sus plataformas correspondientes"
 
-#: apps/indexers/views.py:140 templates/indexers/folder_import.html:24
+#: apps/indexers/views.py:167 templates/indexers/folder_import.html:30
 msgid "An import is already running."
 msgstr "Ya hay una importación en curso."
 
-#: apps/indexers/views.py:153
+#: apps/indexers/views.py:180
 msgid "Import queued. You will be notified when it finishes."
 msgstr "Importación en cola. Se te avisará al terminar."
 
-#: apps/indexers/views.py:254
+#: apps/indexers/views.py:197 templates/indexers/folder_import.html:127
+msgid "Unmatched"
+msgstr "Sin coincidencia"
+
+#: apps/indexers/views.py:377
 msgid "Register a ROM source"
 msgstr "Registra una fuente de ROMs"
 
-#: apps/indexers/views.py:263
+#: apps/indexers/views.py:386
 msgid "Edit indexer"
 msgstr "Editar indexador"
 
-#: apps/indexers/views.py:271
+#: apps/indexers/views.py:394
 msgid "Delete indexer"
 msgstr "Eliminar indexador"
 
-#: apps/indexers/views.py:273
+#: apps/indexers/views.py:396
 msgid "Indexer deleted."
 msgstr "Indexador eliminado."
 
-#: apps/library/models.py:67
+#: apps/library/models.py:68
 msgid "Valid"
 msgstr "Válido"
 
@@ -1462,12 +1491,13 @@ msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
 #: apps/library/views.py:23 templates/games/detail.html:114
-#: templates/indexers/folder_import.html:52
+#: templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
 #: apps/library/views.py:25 templates/games/detail.html:92
-#: templates/indexers/folder_import.html:54
+#: templates/indexers/folder_import.html:70
+#: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
@@ -1504,7 +1534,7 @@ msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:52 templates/indexers/folder_import.html:93
+#: apps/library/views.py:52 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
@@ -1653,6 +1683,7 @@ msgstr "Guardar cambios"
 #: templates/games/detail.html:235 templates/games/platform_games.html:301
 #: templates/games/platform_games.html:343
 #: templates/includes/active_jobs.html:20
+#: templates/indexers/folder_import.html:197
 #: templates/indexers/prowlarr_import.html:30 templates/platforms/add.html:36
 msgid "Cancel"
 msgstr "Cancelar"
@@ -1701,7 +1732,7 @@ msgstr[1] "%(counter)s resultados"
 #: templates/crud/list.html:29 templates/downloads/queue.html:55
 #: templates/games/detail.html:114 templates/games/releases.html:58
 #: templates/includes/release_search_modal.html:32
-#: templates/indexers/folder_import.html:100
+#: templates/indexers/folder_import.html:129
 msgid "Actions"
 msgstr "Acciones"
 
@@ -1722,7 +1753,7 @@ msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.co
 #: templates/games/platform_games.html:243
 #: templates/games/platform_index.html:56
 #: templates/games/platform_index.html:58
-#: templates/indexers/folder_import.html:77
+#: templates/indexers/folder_import.html:106
 #: templates/notifications/list.html:37 templates/platforms/catalog.html:78
 #: templates/platforms/catalog.html:79 templates/platforms/list.html:66
 #: templates/platforms/list.html:67
@@ -1735,7 +1766,7 @@ msgstr "Anterior"
 #: templates/games/platform_games.html:248
 #: templates/games/platform_index.html:61
 #: templates/games/platform_index.html:63
-#: templates/indexers/folder_import.html:78
+#: templates/indexers/folder_import.html:107
 #: templates/notifications/list.html:39 templates/platforms/catalog.html:81
 #: templates/platforms/catalog.html:82 templates/platforms/list.html:69
 #: templates/platforms/list.html:70
@@ -1899,7 +1930,7 @@ msgstr "Búsqueda por Cola"
 msgid "Filter by status"
 msgstr "Filtrar por estado"
 
-#: templates/downloads/queue.html:27
+#: templates/downloads/queue.html:27 templates/indexers/folder_import.html:65
 msgid "All statuses"
 msgstr "Todos los estados"
 
@@ -1956,6 +1987,7 @@ msgstr "¿Eliminar este elemento de la cola?"
 #: templates/games/platform_games.html:294
 #: templates/games/platform_games.html:315
 #: templates/includes/release_search_modal.html:10
+#: templates/indexers/folder_import.html:166
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2148,6 +2180,7 @@ msgid "Back to the platform list"
 msgstr "Volver al listado de plataformas"
 
 #: templates/games/platform_games.html:8
+#: templates/indexers/folder_import.html:71
 msgid "All platforms"
 msgstr "Todas las plataformas"
 
@@ -2549,33 +2582,83 @@ msgid "Search enabled indexers and choose a release."
 msgstr "Busca en los indexadores activos y elige una descarga."
 
 #: templates/indexers/folder_import.html:21
+msgid "Browse…"
+msgstr "Examinar…"
+
+#: templates/indexers/folder_import.html:27
 msgid "Import folder"
 msgstr "Importar carpeta"
 
-#: templates/indexers/folder_import.html:38
+#: templates/indexers/folder_import.html:44
 msgid "Import progress"
 msgstr "Progreso de importación"
 
-#: templates/indexers/folder_import.html:74
+#: templates/indexers/folder_import.html:60
+#: templates/indexers/folder_import.html:61
+msgid "Search by file, game or platform…"
+msgstr "Buscar por archivo, juego o plataforma…"
+
+#: templates/indexers/folder_import.html:103
 #, python-format
 msgid "Page %(page)s of %(pages)s · %(count)s results"
 msgstr "Página %(page)s de %(pages)s · %(count)s resultados"
 
-#: templates/indexers/folder_import.html:87
+#: templates/indexers/folder_import.html:116
 msgid "Import history"
 msgstr "Historial de importaciones"
 
-#: templates/indexers/folder_import.html:94 templates/platforms/detail.html:69
+#: templates/indexers/folder_import.html:123 templates/platforms/detail.html:69
 msgid "Folder"
 msgstr "Carpeta"
 
-#: templates/indexers/folder_import.html:98
-msgid "Unmatched"
-msgstr "Sin coincidencia"
-
-#: templates/indexers/folder_import.html:113
+#: templates/indexers/folder_import.html:142
 msgid "View"
 msgstr "Ver"
+
+#: templates/indexers/folder_import.html:155
+msgid "Could not open that folder."
+msgstr "No se pudo abrir esa carpeta."
+
+#: templates/indexers/folder_import.html:156
+msgid "Could not reach the server."
+msgstr "No se pudo conectar con el servidor."
+
+#: templates/indexers/folder_import.html:163
+msgid "Choose a folder"
+msgstr "Elegir una carpeta"
+
+#: templates/indexers/folder_import.html:170
+msgid "Quick access"
+msgstr "Acceso rápido"
+
+#: templates/indexers/folder_import.html:175
+msgid "Up one level"
+msgstr "Subir un nivel"
+
+#: templates/indexers/folder_import.html:180
+#: templates/indexers/folder_import.html:181
+msgid "Filter subfolders…"
+msgstr "Filtrar subcarpetas…"
+
+#: templates/indexers/folder_import.html:185
+msgid "Click a folder to open it, then choose “Select this folder”."
+msgstr "Pulsa una carpeta para abrirla y luego elige «Seleccionar esta carpeta»."
+
+#: templates/indexers/folder_import.html:187
+msgid "No subfolders here."
+msgstr "No hay subcarpetas."
+
+#: templates/indexers/folder_import.html:188
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: templates/indexers/folder_import.html:193
+msgid "Selected folder:"
+msgstr "Carpeta seleccionada:"
+
+#: templates/indexers/folder_import.html:198
+msgid "Select this folder"
+msgstr "Seleccionar esta carpeta"
 
 #: templates/indexers/prowlarr_import.html:5
 msgid "Back to indexers"
@@ -3003,71 +3086,3 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:162
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
-
-#: templates/indexers/folder_import.html
-msgid "Browse…"
-msgstr "Examinar…"
-
-#: templates/indexers/folder_import.html
-msgid "Choose a folder"
-msgstr "Elegir una carpeta"
-
-#: templates/indexers/folder_import.html
-msgid "Up one level"
-msgstr "Subir un nivel"
-
-#: templates/indexers/folder_import.html
-msgid "No subfolders here."
-msgstr "No hay subcarpetas."
-
-#: templates/indexers/folder_import.html
-msgid "Loading…"
-msgstr "Cargando…"
-
-#: templates/indexers/folder_import.html
-msgid "Select this folder"
-msgstr "Seleccionar esta carpeta"
-
-#: templates/indexers/folder_import.html
-msgid "Could not open that folder."
-msgstr "No se pudo abrir esa carpeta."
-
-#: templates/indexers/folder_import.html
-msgid "Could not reach the server."
-msgstr "No se pudo conectar con el servidor."
-
-#: apps/indexers/browser.py
-msgid "No folders are available to browse."
-msgstr "No hay carpetas disponibles para explorar."
-
-#: apps/indexers/browser.py
-msgid "That folder is outside the allowed locations."
-msgstr "Esa carpeta está fuera de las ubicaciones permitidas."
-
-#: apps/indexers/browser.py
-msgid "Permission denied."
-msgstr "Permiso denegado."
-
-#: apps/indexers/browser.py
-msgid "That folder could not be read."
-msgstr "No se pudo leer esa carpeta."
-
-#: templates/indexers/folder_import.html
-msgid "Quick access"
-msgstr "Acceso rápido"
-
-#: templates/indexers/folder_import.html
-msgid "Filter subfolders…"
-msgstr "Filtrar subcarpetas…"
-
-#: templates/indexers/folder_import.html
-msgid "Selected folder:"
-msgstr "Carpeta seleccionada:"
-
-#: templates/indexers/folder_import.html
-msgid "Click a folder to open it, then choose “Select this folder”."
-msgstr "Pulsa una carpeta para abrirla y luego elige «Seleccionar esta carpeta»."
-
-#: templates/indexers/folder_import.html
-msgid "Search by file, game or platform…"
-msgstr "Buscar por archivo, juego o plataforma…"

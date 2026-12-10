@@ -1456,15 +1456,16 @@ class GameCoverViewTests(TestCase):
 
         removed = apply_one_game_one_rom(self.platform)
 
-        # self.game uses the World region, which is outside the priority list.
-        self.assertEqual(removed, 3)
+        # Only the real variant group is pruned. The World demo game has no
+        # clone information, so it is a standalone release and is kept.
+        self.assertEqual(removed, 2)
         self.assertEqual(
-            list(
+            set(
                 Game.objects.filter(platform=self.platform).values_list(
                     "title", flat=True
                 )
             ),
-            ["Same Game (Spain)"],
+            {"Super Mario World", "Same Game (Spain)"},
         )
 
     def test_platform_region_override_prunes_stored_games(self):
@@ -1497,12 +1498,12 @@ class GameCoverViewTests(TestCase):
         apply_one_game_one_rom(self.platform)
 
         self.assertEqual(
-            list(
+            set(
                 Game.objects.filter(platform=self.platform).values_list(
                     "title", flat=True
                 )
             ),
-            ["Override Game (USA)"],
+            {"Super Mario World", "Override Game (USA)"},
         )
 
     def test_games_with_files_are_never_pruned(self):
@@ -1534,7 +1535,9 @@ class GameCoverViewTests(TestCase):
 
         removed = apply_one_game_one_rom(self.platform)
 
-        self.assertEqual(removed, 1)  # only the World demo game
+        # The standalone World demo game is kept and the owned variant group
+        # winner is kept too.
+        self.assertEqual(removed, 0)
         self.assertTrue(Game.objects.filter(pk=owned.pk).exists())
 
     def test_disabling_hard_filter_keeps_every_game(self):

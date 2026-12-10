@@ -569,6 +569,29 @@ def _run_job(job_id: int) -> None:
     finally:
         stop.set()
         heartbeat.join(timeout=2)
+        _close_unfinished_job(job_id)
+
+
+def _close_unfinished_job(job_id: int) -> None:
+    """Never leave a job stuck in ``running`` after its runner returns.
+
+    A runner that raises before recording its result, or one that is stopped
+    without updating the row, would otherwise keep the task visible in the UI
+    forever.
+    """
+    close_old_connections()
+    try:
+        BackgroundJob.objects.filter(
+            pk=job_id, status=BackgroundJob.Status.RUNNING
+        ).update(
+            status=BackgroundJob.Status.ERROR,
+            message=_("The task stopped unexpectedly."),
+            finished_at=timezone.now(),
+        )
+    except Exception:  # pragma: no cover - database shutting down
+        logger.exception("Could not close unfinished job %s", job_id)
+    finally:
+        close_old_connections()
 
 
 def _queue_loop() -> None:
@@ -837,8 +860,14 @@ def _run_library_scan(job_id: int) -> None:
         tracker.start()
         from apps.library.services import scan_platform
 
-        result = scan_platform(platform, progress=tracker)
+        result = scan_platform(
+            platform,
+            progress=tracker,
+            cancel_check=lambda: _job_cancelled(job_id),
+        )
         tracker.stop()
+        if _job_cancelled(job_id) or result.get("cancelled"):
+            return
 
         if result["roots"] and result["failed"] == result["roots"]:
             job.status = BackgroundJob.Status.ERROR

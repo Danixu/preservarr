@@ -349,15 +349,20 @@ In each platform's **Edit** screen you can clear
 
 1G1R is a **hard filter**: when enabled, the database only stores the winning
 variant of each parent/clone group according to the configured priority; not
-all variants are stored. Changing the region priority (global or per platform)
-recalculates the catalogue: variants that now win are added and those that no
-longer pass the filter are removed. Games that have files on disk are never
-deleted.
+all variants are stored. Releases that do not belong to a clone group are
+always kept, even when their region is not in the priority list: they are
+separate catalogue games, not regional variants. Changing the region priority
+(global or per platform) recalculates the catalogue: variants that now win are
+added and those that no longer pass the filter are removed. Games that have
+files on disk are never deleted.
 
 The filter is enabled or disabled with **Enforce 1G1R (hard filter)** in
 **Settings**. When disabled, the next synchronisation stores all DAT variants
-again. Grouping uses Retool's `variant_group` and, as a fallback, the normalised
-title.
+again. Grouping relies exclusively on Retool's `variant_group`: only entries
+that the clone list explicitly marks as variants of the same game are
+collapsed. Releases without clone information are always stored separately,
+even when their titles only differ in region or edition tags (for example
+`(Japan)`, `(USA, Europe)` or `(USA) (Retro-Bit Generations)`).
 
 ### Selective monitoring
 
@@ -599,7 +604,9 @@ The scanner:
   left without files it returns to `Missing` and, with **Unmonitor deleted**
   enabled, it is unmonitored.
 - Stores a record in `LibraryScan` and another in `History`.
-- If it finds a game without a cover, it looks one up automatically.
+- If it imports a new file for a game without a cover, it looks one up
+  automatically. Existing games are not looked up again on every scan; use
+  **Update covers** for that.
 
 In Docker, the container runs `scan_library --due` every hour and only scans
 folders whose last successful scan is older than the configured interval.
@@ -623,7 +630,7 @@ the ones that were already ready.
 The same function is used in every flow:
 
 - When **adding or editing** a game, if it has no cover, one is looked up.
-- During `scan_library`, for games whose files are found.
+- During `scan_library`, for games that receive a new file.
 - With each platform's **Update covers** button, which updates **the entire
   platform**, not just the visible page: it fills in missing covers and checks
   existing ones, removing broken images or Git LFS pointers and replacing them

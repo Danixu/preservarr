@@ -36,6 +36,7 @@ class LibraryScan(models.Model):
         QUEUED = "queued", _("Queued")
         RUNNING = "running", _("Running")
         COMPLETED = "completed", _("Completed")
+        CANCELLED = "cancelled", _("Cancelled")
         FAILED = "failed", _("Failed")
 
     root = models.ForeignKey(

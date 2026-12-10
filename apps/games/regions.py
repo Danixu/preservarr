@@ -111,17 +111,24 @@ def version_group_ids(platform, allowed_ids=None) -> list[int] | None:
     if not getattr(platform, "group_game_versions", False):
         return None
 
+    from django.db.models import Count
+
     from apps.games.models import Game
     from apps.games.titles import version_group_key, version_rank
 
     queryset = Game.objects.filter(platform=platform)
     if allowed_ids is not None:
         queryset = queryset.filter(pk__in=allowed_ids)
-    rows = queryset.values("id", "title", "sort_title")
+    rows = queryset.annotate(file_count=Count("files")).values(
+        "id", "title", "sort_title", "file_count"
+    )
     best_by_group: dict[str, tuple] = {}
     for row in rows:
         group = version_group_key(row["title"])
+        # A version that already has files on disk must be the representative:
+        # deleting it would orphan the ROM even when a "better" build exists.
         key = (
+            0 if row["file_count"] else 1,
             version_rank(row["title"]),
             row["sort_title"] or row["title"],
             row["id"],

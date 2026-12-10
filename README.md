@@ -370,7 +370,8 @@ Each platform also has two independent checkboxes in its **Edit** screen:
 - **Group game versions**: keep a single catalogue entry for releases that
   only differ by prototype, beta, demo, revision or alternate-build tags
   (`Proto 1`, `Proto 2`, `Rev 1`, etc.). The final release is preferred over
-  a revision, and a revision over a prototype. Regions and editions stay
+  a revision, and a revision over a prototype. A build that already has files
+  on disk always wins so the ROM is never orphaned. Regions and editions stay
   separate. Uncheck it to list every build as its own game.
 
 Saving the platform rebuilds its catalogue immediately.

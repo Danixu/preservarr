@@ -520,9 +520,9 @@ on every `migrate`.
 - **Platforms** shows only the platforms you have chosen to manage.
 - **Platform catalog** shows the entire catalogue with search and
   *All / Managed / Available* filters.
-- **Add** opens a confirmation asking whether to monitor all games and whether
-  to search for them on acceptance; when confirmed, the platform becomes
-  managed. **Remove** stops managing it without deleting games or files.
+- **Add** opens the full platform configuration form. When confirmed, the
+  platform becomes managed and its DAT is downloaded automatically. **Remove**
+  stops managing it without deleting games or files.
 - Each platform's `slug` and folder match RomM's, making it easy to reuse the
   same library structure.
 - The **destination folder** is configured once in *Settings*. Each managed
@@ -767,8 +767,9 @@ Files are stored in `data/dats/<platform>.dat` and
 `If-Modified-Since`, so if the listing has not changed the server responds with
 `304` and the file is not downloaded again.
 
-You can also run it manually with the **Update DATs** button in the
-*Platforms* section (it only affects managed platforms).
+Adding a platform from the catalogue downloads its DAT automatically. You can
+also refresh every managed platform with the **Update DATs** button in the
+*Platforms* section.
 
 ```bash
 # check and update managed platforms only

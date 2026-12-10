@@ -66,7 +66,13 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "data-platform-form")
         self.assertNotContains(response, "<aside")
 
-    def test_add_platform_form_saves_all_options(self):
+    @patch("apps.platforms.views.sync_platform_dat")
+    def test_add_platform_form_saves_all_options(self, sync_dat):
+        sync_dat.return_value = {
+            "status": "updated",
+            "entries": 42,
+            "error": None,
+        }
         platform = Platform.objects.get(slug="arcade")
         response = self.client.post(
             reverse("platforms:add_confirm", args=[platform.pk]),
@@ -90,8 +96,15 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(platform.compression_level, 7)
         self.assertTrue(platform.group_variants)
         self.assertTrue(platform.search_missing)
+        sync_dat.assert_called_once_with(platform)
 
-    def test_add_platform_ajax_returns_json(self):
+    @patch("apps.platforms.views.sync_platform_dat")
+    def test_add_platform_ajax_returns_json(self, sync_dat):
+        sync_dat.return_value = {
+            "status": "unsupported",
+            "entries": 0,
+            "error": None,
+        }
         platform = Platform.objects.get(slug="arcade")
         response = self.client.post(
             reverse("platforms:add_confirm", args=[platform.pk]),

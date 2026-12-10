@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 21:55+0000\n"
+"POT-Creation-Date: 2026-12-10 22:06+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1755,12 +1755,37 @@ msgstr "Añadir plataforma"
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:332
+#: apps/platforms/views.py:336
+msgid "DAT downloaded: %(count)s entries."
+msgstr "DAT descargado: %(count)s entradas."
+
+#: apps/platforms/views.py:342
+msgid "DAT is already up to date: %(count)s entries."
+msgstr "El DAT ya está actualizado: %(count)s entradas."
+
+#: apps/platforms/views.py:348
+#, python-format
+msgid "Using the manually imported DAT: %(count)s entries."
+msgstr "Usando el DAT importado manualmente: %(count)s entradas."
+
+#: apps/platforms/views.py:355
+msgid "No automatic DAT source is available for %(platform)s. You can import one manually."
+msgstr "No hay una fuente automática de DAT para %(platform)s. Puedes importar uno manualmente."
+
+#: apps/platforms/views.py:363
+msgid "The DAT could not be downloaded: %(error)s"
+msgstr "No se pudo descargar el DAT: %(error)s"
+
+#: apps/platforms/views.py:364
+msgid "unknown error"
+msgstr "error desconocido"
+
+#: apps/platforms/views.py:376
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:395
+#: apps/platforms/views.py:439
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."

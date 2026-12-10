@@ -324,9 +324,53 @@ class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
             platform.games.update(monitored=True)
         else:
             platform.games.update(monitored=False)
-        from apps.dats.game_sync import reapply_one_game_one_rom
 
-        reapply_one_game_one_rom(platform)
+        try:
+            result = sync_platform_dat(platform)
+        except Exception as exc:  # the platform is already added
+            result = {"status": "error", "error": str(exc), "entries": 0}
+        status = result.get("status")
+        if status == "updated":
+            messages.info(
+                self.request,
+                _("DAT downloaded: %(count)s entries.")
+                % {"count": result.get("entries", 0)},
+            )
+        elif status == "unchanged":
+            messages.info(
+                self.request,
+                _("DAT is already up to date: %(count)s entries.")
+                % {"count": result.get("entries", 0)},
+            )
+        elif status == "manual":
+            messages.info(
+                self.request,
+                _("Using the manually imported DAT: %(count)s entries.")
+                % {"count": result.get("entries", 0)},
+            )
+        elif status == "unsupported":
+            messages.warning(
+                self.request,
+                _(
+                    "No automatic DAT source is available for %(platform)s. "
+                    "You can import one manually."
+                )
+                % {"platform": platform.name},
+            )
+        elif status == "error":
+            messages.warning(
+                self.request,
+                _("The DAT could not be downloaded: %(error)s")
+                % {"error": result.get("error") or _("unknown error")},
+            )
+
+        if status not in {"updated", "unchanged"}:
+            # Use a cached or manually imported DAT when the download did not
+            # run, and apply the platform's catalogue filters.
+            from apps.dats.game_sync import reapply_one_game_one_rom
+
+            reapply_one_game_one_rom(platform)
+
         messages.success(
             self.request,
             _("%(platform)s added to managed platforms.")

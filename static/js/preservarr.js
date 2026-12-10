@@ -2673,6 +2673,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     function close() {
       platformFormModal.hidden = true;
       content.replaceChildren();
+      document.body.classList.remove("modal-open");
       if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
       lastFocus = null;
     }
@@ -2680,6 +2681,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     async function open(url) {
       lastFocus = document.activeElement;
       platformFormModal.hidden = false;
+      document.body.classList.add("modal-open");
       content.replaceChildren();
       try {
         const response = await fetch(

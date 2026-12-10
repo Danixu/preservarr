@@ -3926,6 +3926,14 @@ a.list-row:hover {
 .modal-body {
   padding: 18px 24px;
   overflow: auto;
+  overscroll-behavior: contain;
+}
+
+[data-platform-form-content] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .modal-form {
@@ -3933,6 +3941,10 @@ a.list-row:hover {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+body.modal-open {
+  overflow: hidden;
 }
 
 .modal-footer {

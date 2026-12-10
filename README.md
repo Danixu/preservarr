@@ -129,8 +129,10 @@ Each release is also available under its version tag:
 docker pull danixu86/preservarr:v0.1.0
 ```
 
-The image listens on port **8787** and keeps its state in `/data`. A minimal
-run:
+The image listens on port **8787**. Its working directory is `/app`, so by
+default the state is written to `/app/data`; mounting a volume at `/data`
+without also setting `PRESERVARR_DATA_DIR=/data` would not persist anything.
+A minimal run:
 
 ```bash
 docker run -d \
@@ -138,10 +140,19 @@ docker run -d \
   --restart unless-stopped \
   -p 8787:8787 \
   -v "$PWD/data:/data" \
+  -e PRESERVARR_DATA_DIR=/data \
   -e DJANGO_SECRET_KEY=change-me-to-a-long-random-string \
   -e DJANGO_DEBUG=false \
+  -e DJANGO_ALLOWED_HOSTS=preservarr.example.com \
+  -e DJANGO_CSRF_TRUSTED_ORIGINS=https://preservarr.example.com \
   danixu86/preservarr:latest
 ```
+
+`DJANGO_ALLOWED_HOSTS` must contain every hostname or IP used to reach the
+instance (comma-separated). `DJANGO_CSRF_TRUSTED_ORIGINS` must contain the full
+origin, including the scheme, when the instance is served over HTTPS or behind
+a reverse proxy. For local access only, use
+`DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1` and omit the CSRF variable.
 
 To use the published image with Compose, replace `build: .` in
 `docker-compose.yml` with the image reference:

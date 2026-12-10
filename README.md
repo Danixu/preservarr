@@ -769,7 +769,8 @@ Files are stored in `data/dats/<platform>.dat` and
 
 Adding a platform from the catalogue downloads its DAT automatically. You can
 also refresh every managed platform with the **Update DATs** button in the
-*Platforms* section.
+*Platforms* section; it queues a background task and shows its progress in the
+notification panel.
 
 ```bash
 # check and update managed platforms only

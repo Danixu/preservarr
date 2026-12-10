@@ -385,6 +385,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.SEARCH: "Indexer search",
         BackgroundJob.Kind.AUTO_SEARCH: "Automatic search",
         BackgroundJob.Kind.IMPORT: "Folder import",
+        BackgroundJob.Kind.DAT_SYNC: "DAT update",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -564,6 +565,8 @@ def _run_job(job_id: int) -> None:
                 _run_platform_auto_search(job_id)
             elif job.kind == BackgroundJob.Kind.IMPORT:
                 _run_folder_import(job_id)
+            elif job.kind == BackgroundJob.Kind.DAT_SYNC:
+                _run_dat_sync(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -2338,6 +2341,142 @@ def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to scan %(platform)s…") % {"platform": platform.name},
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_dat_sync(job_id: int) -> None:
+    """Refresh the DAT catalogue of every managed platform."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = _("Updating DAT catalogues…")
+        job.save(update_fields=["status", "started_at", "message"])
+
+        from apps.dats.sync import sync_platform_dat
+        from apps.platforms.models import Platform
+
+        platforms = list(
+            Platform.objects.filter(managed=True).order_by(
+                "sort_order", "name"
+            )
+        )
+        counts = {
+            "updated": 0,
+            "unchanged": 0,
+            "unsupported": 0,
+            "manual": 0,
+            "error": 0,
+        }
+        tracker.set_total(len(platforms))
+        tracker.start()
+        for index, platform in enumerate(platforms, 1):
+            if _job_cancelled(job_id):
+                tracker.stop()
+                return
+            job.message = _(
+                "Updating DATs: %(platform)s (%(current)s/%(total)s)…"
+            ) % {
+                "platform": platform.name,
+                "current": index,
+                "total": len(platforms),
+            }
+            job.save(update_fields=["message"])
+            result = sync_platform_dat(platform)
+            status = result.get("status", "error")
+            counts[status] = counts.get(status, 0) + 1
+            tracker.advance()
+        tracker.stop()
+        if _job_cancelled(job_id):
+            return
+
+        job.progress_current = len(platforms)
+        job.progress_total = len(platforms)
+        job.data = {"counts": counts}
+        if not platforms:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _("No managed platforms to update.")
+            level = Notification.Level.INFO
+        elif counts["error"]:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _(
+                "DAT sync finished with %(errors)s error(s): "
+                "%(updated)s updated, %(unchanged)s unchanged."
+            ) % {
+                "errors": counts["error"],
+                "updated": counts["updated"],
+                "unchanged": counts["unchanged"],
+            }
+            level = Notification.Level.WARNING
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _(
+                "DAT sync finished: %(updated)s updated, "
+                "%(unchanged)s unchanged, %(unsupported)s without source."
+            ) % {
+                "updated": counts["updated"],
+                "unchanged": counts["unchanged"],
+                "unsupported": counts["unsupported"],
+            }
+            level = Notification.Level.SUCCESS
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("DAT update finished"),
+            job.message,
+            level=level,
+            url=reverse("platforms:list"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("DAT sync job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("DAT update failed: %(error)s") % {"error": exc}
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("DAT update failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed DAT sync %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_dat_sync(user) -> tuple[BackgroundJob, bool]:
+    """Queue one DAT refresh for every managed platform."""
+    active = active_job(None, BackgroundJob.Kind.DAT_SYNC)
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.DAT_SYNC,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to update DAT catalogues…"),
     )
     ensure_cover_worker()
     _worker_wakeup.set()

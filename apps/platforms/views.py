@@ -242,40 +242,21 @@ class PlatformDatSyncView(View):
     http_method_names = ["post"]
 
     def post(self, request):
-        platforms = Platform.objects.filter(managed=True).order_by(
-            "sort_order", "name"
-        )
-        counts = {"updated": 0, "unchanged": 0, "unsupported": 0, "error": 0, "manual": 0}
-        for platform in platforms:
-            result = sync_platform_dat(platform)
-            status = result["status"]
-            counts[status] = counts.get(status, 0) + 1
+        from apps.core.tasks import start_dat_sync
 
-        if counts["error"]:
-            messages.error(
-                request,
-                _(
-                    "DAT sync finished with %(errors)s error(s): "
-                    "%(updated)s updated, %(unchanged)s unchanged."
-                )
-                % {
-                    "errors": counts["error"],
-                    "updated": counts["updated"],
-                    "unchanged": counts["unchanged"],
-                },
-            )
-        else:
+        _job, started = start_dat_sync(request.user)
+        if started:
             messages.success(
                 request,
                 _(
-                    "DAT sync finished: %(updated)s updated, "
-                    "%(unchanged)s unchanged, %(unsupported)s without source."
-                )
-                % {
-                    "updated": counts["updated"],
-                    "unchanged": counts["unchanged"],
-                    "unsupported": counts["unsupported"],
-                },
+                    "Updating DAT catalogues in the background. You will be "
+                    "notified when it finishes."
+                ),
+            )
+        else:
+            messages.info(
+                request,
+                _("A DAT update is already running."),
             )
 
         target = request.POST.get("next")

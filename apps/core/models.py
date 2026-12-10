@@ -225,6 +225,7 @@ class BackgroundJob(models.Model):
         SEARCH = "indexer_search", _("Indexer search")
         AUTO_SEARCH = "auto_search", _("Automatic search")
         IMPORT = "import", _("Folder import")
+        DAT_SYNC = "dat_sync", _("DAT update")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")

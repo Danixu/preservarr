@@ -1168,15 +1168,19 @@ class FileListViewTests(TestCase):
             username="files-user", password="secret"
         )
         self.client.force_login(self.user)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
         self.platform = Platform.objects.create(name="Files SNES")
         self.game = Game.objects.create(
             title="Files Game", platform=self.platform
         )
-        root = RootFolder.objects.create(
-            path="/tmp/files-list-tests", platform=self.platform
+        self.root = RootFolder.objects.create(
+            path=self.tmp.name, platform=self.platform
         )
+        self.file_path = Path(self.tmp.name) / "Files Game.sfc"
+        self.file_path.write_bytes(b"rom")
         self.game_file = GameFile.objects.create(
-            root=root,
+            root=self.root,
             game=self.game,
             relative_path="Files Game.sfc",
             file_name="Files Game.sfc",
@@ -1189,11 +1193,27 @@ class FileListViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "<th>Primary</th>")
         self.assertContains(response, "icon-action danger")
-        self.assertContains(response, 'data-tooltip="Delete"')
+        self.assertContains(response, 'data-tooltip="Delete from disk"')
+        self.assertContains(
+            response,
+            f'href="/library/files/{self.game_file.pk}/delete-disk/"',
+        )
+        self.assertContains(response, 'data-tooltip="Remove from catalogue"')
         self.assertNotContains(response, 'title="Delete"')
         self.assertNotContains(response, ">Delete</a>")
         self.assertContains(response, "data-bulk-bar")
         self.assertContains(response, "data-bulk-select")
+
+    def test_delete_disk_removes_file_and_record(self):
+        response = self.client.post(
+            reverse("library:file_disk_delete", args=[self.game_file.pk])
+        )
+
+        self.assertRedirects(response, reverse("library:files"))
+        self.assertFalse(self.file_path.exists())
+        self.assertFalse(
+            GameFile.objects.filter(pk=self.game_file.pk).exists()
+        )
 
     def test_bulk_delete_removes_records(self):
         response = self.client.post(
@@ -1202,6 +1222,19 @@ class FileListViewTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("library:files"))
+        self.assertTrue(self.file_path.exists())
+        self.assertFalse(
+            GameFile.objects.filter(pk=self.game_file.pk).exists()
+        )
+
+    def test_bulk_delete_disk_removes_files_and_records(self):
+        response = self.client.post(
+            reverse("library:files_bulk_disk_delete"),
+            {"ids": [self.game_file.pk]},
+        )
+
+        self.assertRedirects(response, reverse("library:files"))
+        self.assertFalse(self.file_path.exists())
         self.assertFalse(
             GameFile.objects.filter(pk=self.game_file.pk).exists()
         )

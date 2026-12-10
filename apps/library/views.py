@@ -49,15 +49,21 @@ class GameFileListView(SearchListView):
     page_subtitle = gettext_lazy("ROM files discovered in the library")
     search_fields = ["file_name", "relative_path", "game__title", "root__path"]
     select_related = ["root", "game", "game__platform"]
-    delete_url_name = "library:file_delete"
+    delete_url_name = "library:file_disk_delete"
     delete_as_icon = True
+    delete_label = gettext_lazy("Delete from disk")
     bulk_actions = True
-    bulk_primary_url_name = "library:files_bulk_delete"
-    bulk_primary_label = gettext_lazy("Delete selected")
-    bulk_primary_title = gettext_lazy("Delete selected file records?")
+    bulk_primary_url_name = "library:files_bulk_disk_delete"
+    bulk_primary_label = gettext_lazy("Delete from disk")
+    bulk_primary_title = gettext_lazy("Delete selected files from disk?")
     bulk_primary_warning = gettext_lazy(
-        "Remove the selected files from the catalogue. ROM files on disk "
-        "are not deleted."
+        "The ROM files will be permanently deleted from disk."
+    )
+    bulk_secondary_url_name = "library:files_bulk_delete"
+    bulk_secondary_label = gettext_lazy("Remove records")
+    bulk_secondary_title = gettext_lazy("Remove selected file records?")
+    bulk_secondary_warning = gettext_lazy(
+        "Only the catalogue records are removed. Files stay on disk."
     )
     empty_message = gettext_lazy("No files indexed yet. Run a library scan.")
     columns = [
@@ -73,9 +79,45 @@ class GameFileListView(SearchListView):
 class GameFileDeleteView(PreservarrDeleteView):
     model = GameFile
     nav = "files"
-    page_title = gettext_lazy("Delete file record")
+    page_title = gettext_lazy("Remove file record")
     success_url = reverse_lazy("library:files")
-    success_message = gettext_lazy("File record deleted. The ROM on disk was left untouched.")
+    success_message = gettext_lazy(
+        "File record deleted. The ROM on disk was left untouched."
+    )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["delete_warning"] = _(
+            "Only the catalogue record is removed. The file stays on disk."
+        )
+        return context
+
+
+class GameFileDiskDeleteView(PreservarrDeleteView):
+    model = GameFile
+    nav = "files"
+    page_title = gettext_lazy("Delete file from disk")
+    success_url = reverse_lazy("library:files")
+    success_message = gettext_lazy("File deleted from disk.")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["delete_warning"] = _(
+            "The ROM file will be permanently deleted from disk."
+        )
+        return context
+
+    def form_valid(self, form):
+        try:
+            _remove_file_from_disk(self.object)
+        except (OSError, ValueError) as exc:
+            messages.error(
+                self.request,
+                _("Could not delete %(file)s: %(error)s")
+                % {"file": self.object.file_name, "error": exc},
+            )
+            return redirect(self.success_url)
+        return super().form_valid(form)
 
 
 class FileBulkDeleteView(View):
@@ -112,15 +154,20 @@ class UnmatchedFileBulkRecordDeleteView(FileBulkDeleteView):
     success_url_name = "library:unmatched"
 
 
-class UnmatchedFileBulkDiskDeleteView(View):
-    """Delete selected unmatched files from disk and their records."""
+class FileBulkDiskDeleteView(View):
+    """Delete selected files from disk and their records."""
 
     http_method_names = ["post"]
+    unmatched_only = False
+    success_url_name = "library:files"
 
     def post(self, request):
         files = GameFile.objects.filter(
-            pk__in=_bulk_ids(request), game__isnull=True
-        ).select_related("root")
+            pk__in=_bulk_ids(request)
+        )
+        if self.unmatched_only:
+            files = files.filter(game__isnull=True)
+        files = files.select_related("root")
         deleted = 0
         failed = 0
         for game_file in files:
@@ -151,7 +198,12 @@ class UnmatchedFileBulkDiskDeleteView(View):
                 )
                 % {"count": failed},
             )
-        return _bulk_redirect(request, "library:unmatched")
+        return _bulk_redirect(request, self.success_url_name)
+
+
+class UnmatchedFileBulkDiskDeleteView(FileBulkDiskDeleteView):
+    unmatched_only = True
+    success_url_name = "library:unmatched"
 
 
 class UnmatchedFileListView(GameFileListView):
@@ -233,34 +285,12 @@ class UnmatchedFileRecordDeleteView(PreservarrDeleteView):
         return context
 
 
-class UnmatchedFileDiskDeleteView(PreservarrDeleteView):
-    model = GameFile
+class UnmatchedFileDiskDeleteView(GameFileDiskDeleteView):
     nav = "unmatched"
-    page_title = gettext_lazy("Delete file from disk")
     success_url = reverse_lazy("library:unmatched")
-    success_message = gettext_lazy("File deleted from disk.")
 
     def get_queryset(self):
         return GameFile.objects.filter(game__isnull=True)
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["delete_warning"] = _(
-            "The ROM file will be permanently deleted from disk."
-        )
-        return context
-
-    def form_valid(self, form):
-        try:
-            _remove_file_from_disk(self.object)
-        except (OSError, ValueError) as exc:
-            messages.error(
-                self.request,
-                _("Could not delete %(file)s: %(error)s")
-                % {"file": self.object.file_name, "error": exc},
-            )
-            return redirect("library:unmatched")
-        return super().form_valid(form)
 
 
 class LibraryScanListView(SearchListView):

@@ -7,3 +7,7 @@
   </a>
   {{ block.super }}
 {% endblock %}
+
+{% block extra_row_actions %}
+  <a class="icon-btn icon-action" href="{% url 'library:file_delete' obj.pk %}" data-tooltip="{% trans "Remove from catalogue" %}" aria-label="{% trans "Remove from catalogue" %}">{% include "includes/icon.html" with name="cancel" %}</a>
+{% endblock %}

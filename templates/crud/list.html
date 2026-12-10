@@ -47,7 +47,7 @@
               {% if edit_url_name %}<a href="{% url edit_url_name obj.pk %}">{% trans "Edit" %}</a>{% endif %}
               {% if delete_url_name %}
                 {% if delete_as_icon %}
-                <a class="icon-btn icon-action danger" href="{% url delete_url_name obj.pk %}" data-tooltip="{% trans "Delete" %}" aria-label="{% trans "Delete" %}">{% include "includes/icon.html" with name="trash" %}</a>
+                <a class="icon-btn icon-action danger" href="{% url delete_url_name obj.pk %}" data-tooltip="{{ delete_label }}" aria-label="{{ delete_label }}">{% include "includes/icon.html" with name="trash" %}</a>
                 {% else %}
                 <a class="danger" href="{% url delete_url_name obj.pk %}">{% trans "Delete" %}</a>
                 {% endif %}

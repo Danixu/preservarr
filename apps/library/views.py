@@ -52,6 +52,7 @@ class UnmatchedFileListView(GameFileListView):
         "Files found on disk that do not belong to any catalogue game"
     )
     delete_url_name = "library:unmatched_disk_delete"
+    delete_label = gettext_lazy("Delete from disk")
     empty_message = gettext_lazy("No unmatched files. Everything is linked.")
     columns = [
         {

@@ -1233,6 +1233,9 @@ class UnmatchedFileViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Lost Game.nes")
         self.assertNotContains(response, "Matched Game.nes")
+        self.assertContains(response, 'data-tooltip="Delete from disk"')
+        self.assertContains(response, 'data-tooltip="Remove from catalogue"')
+        self.assertNotContains(response, "Keep file, remove record")
 
     def test_delete_disk_removes_file_and_record(self):
         response = self.client.post(

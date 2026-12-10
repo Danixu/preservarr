@@ -386,6 +386,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.AUTO_SEARCH: "Automatic search",
         BackgroundJob.Kind.IMPORT: "Folder import",
         BackgroundJob.Kind.DAT_SYNC: "DAT update",
+        BackgroundJob.Kind.CATALOGUE_RESET: "Catalogue reset",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -567,6 +568,8 @@ def _run_job(job_id: int) -> None:
                 _run_folder_import(job_id)
             elif job.kind == BackgroundJob.Kind.DAT_SYNC:
                 _run_dat_sync(job_id)
+            elif job.kind == BackgroundJob.Kind.CATALOGUE_RESET:
+                _run_catalogue_reset(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -2477,6 +2480,160 @@ def start_dat_sync(user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to update DAT catalogues…"),
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_catalogue_reset(job_id: int) -> None:
+    """Rebuild the managed catalogue from DATs and rescan the library."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = _("Resetting the game catalogue…")
+        job.save(update_fields=["status", "started_at", "message"])
+
+        from apps.dats.sync import sync_platform_dat
+        from apps.games.models import Game
+        from apps.library.services import scan_platform
+        from apps.platforms.models import Platform
+
+        platforms = list(
+            Platform.objects.filter(managed=True).order_by(
+                "sort_order", "name"
+            )
+        )
+        platform_ids = [platform.pk for platform in platforms]
+        # Keep cover files and restore them by title after the rebuild.
+        covers = {
+            (game.platform_id, game.title): game.cover_path
+            for game in Game.objects.filter(
+                platform_id__in=platform_ids
+            ).exclude(cover_path="")
+        }
+        Game.objects.filter(platform_id__in=platform_ids).delete()
+
+        tracker.set_total(len(platforms))
+        tracker.start()
+        for index, platform in enumerate(platforms, 1):
+            if _job_cancelled(job_id):
+                tracker.stop()
+                return
+            job.message = _(
+                "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
+            ) % {
+                "platform": platform.name,
+                "current": index,
+                "total": len(platforms),
+            }
+            job.save(update_fields=["message"])
+            sync_platform_dat(platform, force=True)
+            scan_platform(
+                platform,
+                compute_hashes=True,
+                fetch_covers=False,
+            )
+            tracker.advance()
+        tracker.stop()
+        if _job_cancelled(job_id):
+            return
+
+        restored = []
+        for platform in platforms:
+            for game in platform.games.all():
+                cover_path = covers.get((platform.pk, game.title))
+                if (
+                    cover_path
+                    and not game.cover_path
+                    and (Path(settings.MEDIA_ROOT) / cover_path).exists()
+                ):
+                    game.cover_path = cover_path
+                    restored.append(game)
+        if restored:
+            Game.objects.bulk_update(
+                restored, ["cover_path"], batch_size=1000
+            )
+
+        total_games = Game.objects.filter(
+            platform_id__in=platform_ids
+        ).count()
+        job.progress_current = len(platforms)
+        job.progress_total = len(platforms)
+        job.data = {
+            "platforms": len(platforms),
+            "games": total_games,
+            "covers_restored": len(restored),
+        }
+        if not platforms:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _("No managed platforms to reset.")
+            level = Notification.Level.INFO
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _(
+                "Catalogue reset finished: %(platforms)s platforms, "
+                "%(games)s games."
+            ) % {"platforms": len(platforms), "games": total_games}
+            level = Notification.Level.SUCCESS
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("Catalogue reset finished"),
+            job.message,
+            level=level,
+            url=reverse("platforms:list"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Catalogue reset job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Catalogue reset failed: %(error)s") % {
+                "error": exc
+            }
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("Catalogue reset failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed reset %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_catalogue_reset(user) -> tuple[BackgroundJob, bool]:
+    """Queue a full catalogue rebuild from DATs plus a library scan."""
+    active = active_job(None, BackgroundJob.Kind.CATALOGUE_RESET)
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.CATALOGUE_RESET,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to reset the game catalogue…"),
     )
     ensure_cover_worker()
     _worker_wakeup.set()

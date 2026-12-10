@@ -7,6 +7,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A **Reset catalogue** action that deletes the managed game catalogue,
+  re-downloads the DATs and rescans the library in a background task.
+
+### Changed
+
+- The DAT is now the source of truth: games whose title is no longer present
+  in the DAT are removed from the database. Their files become unmatched and
+  can be relinked by a later scan.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added

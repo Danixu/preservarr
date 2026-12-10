@@ -12,6 +12,11 @@ urlpatterns = [
         views.PlatformDatSyncView.as_view(),
         name="sync_dats",
     ),
+    path(
+        "reset-catalogue/",
+        views.PlatformCatalogueResetView.as_view(),
+        name="reset_catalogue",
+    ),
     path("<int:pk>/", views.PlatformDetailView.as_view(), name="detail"),
     path(
         "<int:pk>/add/",

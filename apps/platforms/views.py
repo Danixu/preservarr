@@ -267,6 +267,36 @@ class PlatformDatSyncView(View):
         return redirect("platforms:list")
 
 
+class PlatformCatalogueResetView(View):
+    """Delete the managed game catalogue, re-import DATs and rescan."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.tasks import start_catalogue_reset
+
+        _job, started = start_catalogue_reset(request.user)
+        if started:
+            messages.success(
+                request,
+                _(
+                    "Rebuilding the game catalogue in the background. You "
+                    "will be notified when it finishes."
+                ),
+            )
+        else:
+            messages.info(
+                request,
+                _("A catalogue reset is already running."),
+            )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(target)
+        return redirect("platforms:list")
+
+
 class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
     """Configure and add an available platform to the library."""
 

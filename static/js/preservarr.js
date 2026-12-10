@@ -2971,3 +2971,27 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (event.key === "Escape" && !modal.hidden) close();
   });
 })();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-reset-modal]");
+  if (!modal) return;
+  const openButton = document.querySelector("[data-reset-open]");
+
+  function close() {
+    modal.hidden = true;
+  }
+
+  if (openButton) {
+    openButton.addEventListener("click", function () {
+      modal.hidden = false;
+    });
+  }
+  modal.addEventListener("click", function (event) {
+    if (event.target.closest("[data-reset-close]")) close();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();

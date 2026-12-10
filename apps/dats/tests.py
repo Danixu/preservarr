@@ -397,6 +397,31 @@ game (
             games.filter(status=Game.Status.MISSING).count(), 2
         )
 
+    def test_sync_removes_games_missing_from_dat(self):
+        from apps.library.models import GameFile, RootFolder
+
+        dat_path = self._write("test.dat", TEXT_DAT)
+        manual = Game.objects.create(
+            title="Manual Only Game", platform=self.platform
+        )
+        root = RootFolder.objects.create(
+            path=self.tmp.name, platform=self.platform
+        )
+        game_file = GameFile.objects.create(
+            root=root,
+            game=manual,
+            relative_path="Manual Only Game.sfc",
+            file_name="Manual Only Game.sfc",
+        )
+
+        import_dat_file(self.platform, dat_path)
+
+        self.assertFalse(
+            Game.objects.filter(pk=manual.pk).exists()
+        )
+        game_file.refresh_from_db()
+        self.assertIsNone(game_file.game)
+
     def test_changing_priority_updates_stored_games(self):
         from apps.core.models import AppSetting
 

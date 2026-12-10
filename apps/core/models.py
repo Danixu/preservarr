@@ -226,6 +226,7 @@ class BackgroundJob(models.Model):
         AUTO_SEARCH = "auto_search", _("Automatic search")
         IMPORT = "import", _("Folder import")
         DAT_SYNC = "dat_sync", _("DAT update")
+        CATALOGUE_RESET = "catalogue_reset", _("Catalogue reset")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")

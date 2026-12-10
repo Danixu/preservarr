@@ -90,6 +90,39 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
     return {value[1] for value in best.values()}
 
 
+def _prune_games_not_in_dat(platform, dat_names: set[str]) -> int:
+    """Delete games whose title is no longer present in the DAT.
+
+    The DAT is the catalogue source of truth. Linked files are kept and
+    become unmatched (the foreign key is ``SET_NULL``) so a later scan can
+    relink them when the DAT contains the corresponding entry.
+    """
+    if not dat_names:
+        return 0
+    from apps.games.covers import delete_cover_file
+
+    stale = [
+        (game_id, cover_path)
+        for game_id, title, cover_path in Game.objects.filter(
+            platform=platform
+        ).values_list("id", "title", "cover_path")
+        if title not in dat_names
+    ]
+    if not stale:
+        return 0
+    removed = 0
+    for start in range(0, len(stale), 500):
+        chunk = stale[start : start + 500]
+        count, _details = Game.objects.filter(
+            pk__in=[game_id for game_id, _cover in chunk]
+        ).delete()
+        removed += count
+    for _game_id, cover_path in stale:
+        if cover_path:
+            delete_cover_file(cover_path)
+    return removed
+
+
 def _selected_version_entry_names(entries, allowed_names) -> set[str]:
     """Keep one entry per prototype/revision family."""
     best: dict[str, tuple] = {}
@@ -216,6 +249,9 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
 
     removed = (
         apply_game_filters(platform) if selected_names is not None else 0
+    )
+    removed += _prune_games_not_in_dat(
+        platform, {entry.name for entry in entries}
     )
     return {
         "created": len(to_create),

@@ -3,6 +3,9 @@
 {% load preservarr %}
 
 {% block page_actions %}
+  <button class="btn btn-ghost" type="button" data-reset-open title="{% trans "Delete the game catalogue, download the DATs again and rescan the library" %}">
+    {% include "includes/icon.html" with name="retry" %}{% trans "Reset catalogue" %}
+  </button>
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
@@ -87,4 +90,28 @@
   </div>
 </section>
 {% endif %}
+
+<div class="modal" data-reset-modal hidden>
+  <div class="modal-backdrop" data-reset-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-catalogue-title">
+    <form method="post" action="{% url 'platforms:reset_catalogue' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+      <header class="modal-header">
+        <div>
+          <h2 id="reset-catalogue-title">{% trans "Reset the game catalogue?" %}</h2>
+          <p class="modal-subtitle">{% blocktrans %}{{ managed_count }} managed platforms{% endblocktrans %}</p>
+        </div>
+        <button class="modal-close" type="button" data-reset-close aria-label="{% trans "Close" %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% trans "This deletes all games for managed platforms, downloads their DATs again and rescans the library. Metadata and manual catalogue entries will be lost. ROM files on disk are not deleted." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Reset catalogue" %}</button>
+        <button class="btn btn-ghost" type="button" data-reset-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
 {% endblock %}

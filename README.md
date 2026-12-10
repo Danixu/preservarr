@@ -774,6 +774,15 @@ also refresh every managed platform with the **Update DATs** button in the
 *Platforms* section; it queues a background task and shows its progress in the
 notification panel.
 
+The DAT is the source of truth for the catalogue: games whose title is no
+longer present in the DAT are removed from the database. Their ROM files are
+kept, become unmatched and can be relinked by a later scan. The **Reset
+catalogue** button rebuilds every managed platform from scratch: it deletes
+the game catalogue, downloads the DATs again and scans the library.
+
+> A catalogue reset removes game metadata and manual catalogue entries. ROM
+> files on disk are never deleted by the reset.
+
 ```bash
 # check and update managed platforms only
 python manage.py sync_dats

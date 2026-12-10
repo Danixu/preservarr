@@ -2,6 +2,6 @@
 {% load i18n %}
 
 {% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'indexers:prowlarr_import' %}">{% include "includes/icon.html" with name="plus" %}{% trans "Import from Prowlarr" %}</a>
   {{ block.super }}
-  <a class="btn btn-ghost" href="{% url 'indexers:prowlarr_import' %}">{% trans "Import from Prowlarr" %}</a>
 {% endblock %}

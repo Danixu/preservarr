@@ -3,13 +3,13 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% trans "Back to platforms" %}</a>
-  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% trans "Browse games" %}</a>
-  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% trans "Edit" %}</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platforms" %}</a>
+  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% include "includes/icon.html" with name="gamepad" %}{% trans "Browse games" %}</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="settings" %}{% trans "Edit" %}</a>
   <form method="post" action="{% url 'platforms:disable' object.pk %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-    <button class="btn btn-danger" type="submit">{% trans "Stop managing" %}</button>
+    <button class="btn btn-danger" type="submit">{% include "includes/icon.html" with name="cancel" %}{% trans "Stop managing" %}</button>
   </form>
 {% endblock %}
 

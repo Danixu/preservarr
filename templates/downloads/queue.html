@@ -2,14 +2,14 @@
 {% load i18n preservarr %}
 
 {% block page_actions %}
-  {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{{ add_label }}</a>{% endif %}
+  {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
   {% if failed_count %}
-  <button class="btn btn-ghost" type="button" data-queue-retry-all-open>{% trans "Retry failed" %} <span>({{ failed_count }})</span></button>
+  <button class="btn btn-ghost" type="button" data-queue-retry-all-open>{% include "includes/icon.html" with name="retry" %}{% trans "Retry failed" %} <span>({{ failed_count }})</span></button>
   {% endif %}
   <form method="post" action="{% url 'downloads:queue_sync' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button class="btn btn-ghost" type="submit">{% trans "Refresh queue" %}</button>
+    <button class="btn btn-ghost" type="submit">{% include "includes/icon.html" with name="scans" %}{% trans "Refresh queue" %}</button>
   </form>
 {% endblock %}
 

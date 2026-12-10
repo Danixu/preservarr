@@ -10,7 +10,7 @@
       {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
     </button>
   </form>
-  <a class="btn btn-ghost" href="{{ list_url }}">{% trans "Managed platforms" %}</a>
+  <a class="btn btn-ghost" href="{{ list_url }}">{% include "includes/icon.html" with name="platforms" %}{% trans "Managed platforms" %}</a>
 {% endblock %}
 
 {% block content %}

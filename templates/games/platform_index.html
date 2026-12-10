@@ -3,7 +3,7 @@
 {% load static preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{{ manage_platforms_url }}">{% trans "Manage platforms" %}</a>
+  <a class="btn btn-ghost" href="{{ manage_platforms_url }}">{% include "includes/icon.html" with name="platforms" %}{% trans "Manage platforms" %}</a>
 {% endblock %}
 
 {% block content %}

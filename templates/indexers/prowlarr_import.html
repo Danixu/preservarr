@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% trans "Back to indexers" %}</a>
+  <a class="btn btn-ghost" href="{% url 'indexers:list' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to indexers" %}</a>
 {% endblock %}
 
 {% block content %}

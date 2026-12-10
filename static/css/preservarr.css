@@ -501,12 +501,35 @@ a.icon-btn {
 .page-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
 }
 
+.page-actions > * {
+  flex: 0 0 auto;
+}
+
 .page-actions form {
+  display: inline-flex;
   margin: 0;
+}
+
+.page-actions .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .action-menu {

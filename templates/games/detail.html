@@ -12,7 +12,7 @@
 {% block page_actions %}
   <div class="action-menu" data-action-menu aria-label="{% trans "Search actions" %}">
     <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="{% trans "This game already has files in the library" %}"{% endif %}>
-      {% trans "Search" %} <span class="action-menu-caret" aria-hidden="true">▾</span>
+      {% include "includes/icon.html" with name="search" %}{% trans "Search" %} <span class="action-menu-caret" aria-hidden="true">▾</span>
     </button>
     {% if not files %}
     <div class="action-menu-panel" data-action-menu-panel hidden>
@@ -55,8 +55,8 @@
       </form>
     </div>
   </div>
-  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>{% trans "Edit" %}</a>
-  <button class="btn btn-danger" type="button" data-game-delete-open>{% trans "Delete game" %}</button>
+  <a class="btn btn-ghost" href="{% url 'games:edit' object.pk %}" data-game-edit-open>{% include "includes/icon.html" with name="settings" %}{% trans "Edit" %}</a>
+  <button class="btn btn-danger" type="button" data-game-delete-open>{% include "includes/icon.html" with name="trash" %}{% trans "Delete game" %}</button>
 {% endblock %}
 
 {% block content %}

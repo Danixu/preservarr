@@ -3,7 +3,7 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{{ game.get_absolute_url }}">{% trans "Back to game" %}</a>
+  <a class="btn btn-ghost" href="{{ game.get_absolute_url }}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to game" %}</a>
 {% endblock %}
 
 {% block content %}

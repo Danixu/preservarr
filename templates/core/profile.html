@@ -2,7 +2,7 @@
 {% load i18n %}
 
 {% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'core:home' %}">{% trans "Back to dashboard" %}</a>
+  <a class="btn btn-ghost" href="{% url 'core:home' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to dashboard" %}</a>
 {% endblock %}
 
 {% block content %}

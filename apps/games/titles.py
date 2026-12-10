@@ -196,6 +196,102 @@ def normalize_variant_title(value: str) -> str:
     return " ".join(value.split())
 
 
+_VERSION_FLAGS = {
+    "proto",
+    "prototype",
+    "beta",
+    "demo",
+    "sample",
+    "alt",
+    "fixed",
+    "hack",
+    "kiosk",
+}
+_VERSION_RE = re.compile(
+    r"^(rev|revision|version|proto|prototype|beta|demo|sample|alt|fixed|hack|kiosk)\b"
+)
+
+
+def is_version_tag(value: str) -> bool:
+    """Whether a tag identifies a build of the same release."""
+    part = value.strip().casefold()
+    if not part:
+        return False
+    if part in _VERSION_FLAGS:
+        return True
+    if _VERSION_RE.match(part):
+        return True
+    if re.match(r"^v\d+[a-z0-9.]*$", part):
+        return True
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", part):
+        return True
+    return False
+
+
+def _strip_version_tags(match: re.Match) -> str:
+    inner = match.group(0)[1:-1]
+    parts = inner.split(",")
+    if parts and all(is_version_tag(part) for part in parts):
+        return " "
+    return f" {inner} "
+
+
+def normalize_version_title(value: str) -> str:
+    """Title key for grouping prototypes, revisions and alternate builds.
+
+    Region, language, publisher and edition tags are kept so a European
+    prototype never groups with an American retail release or with a
+    different publisher's build.
+    """
+    value = TAG_RE.sub(_strip_version_tags, value)
+    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
+    return " ".join(value.split())
+
+
+def version_group_key(title: str) -> str:
+    return normalize_version_title(title) or title.casefold()
+
+
+def version_rank(title: str) -> tuple[int, float, str]:
+    """Preference order inside a version group.
+
+    A final release wins over a revision, a revision over a prototype and a
+    prototype over an alternate/hacked build. Within the same kind the highest
+    number wins, so ``Proto 3`` is preferred over ``Proto 1``.
+    """
+    lowered = title.casefold()
+    tags = [
+        match.group(0)[1:-1]
+        for match in TAG_RE.finditer(title)
+    ]
+    kind = 0
+    for tag in tags:
+        for part in tag.split(","):
+            part = part.strip().casefold()
+            if not part:
+                continue
+            if part in {"proto", "prototype", "beta", "demo", "sample"} or re.match(
+                r"^(proto|prototype|beta|demo|sample)\b", part
+            ):
+                kind = max(kind, 2)
+            elif part in {"alt", "fixed", "hack", "kiosk"} or re.match(
+                r"^(alt|fixed|hack|kiosk)\b", part
+            ):
+                kind = max(kind, 3)
+            elif _VERSION_RE.match(part) or re.match(
+                r"^v\d+[a-z0-9.]*$", part
+            ):
+                kind = max(kind, 1)
+    numbers = []
+    for tag in tags:
+        for number in re.findall(r"\d+(?:\.\d+)?", tag):
+            try:
+                numbers.append(float(number))
+            except ValueError:
+                pass
+    return (kind, -max(numbers) if numbers else 0, lowered)
+
+
 def variant_group_key(variant_group: str, title: str) -> str:
     """Group key used by 1G1R for regional variants of the same release.
 
@@ -216,7 +312,11 @@ __all__ = [
     "TAG_RE",
     "is_flag_tag",
     "is_variant_flag",
+    "is_version_tag",
     "normalize_dat_title",
     "normalize_variant_title",
+    "normalize_version_title",
     "variant_group_key",
+    "version_group_key",
+    "version_rank",
 ]

@@ -264,6 +264,77 @@ game (
             Game.objects.filter(platform=self.platform).count(), 4
         )
 
+    def _version_dat(self):
+        dat = """clrmamepro (
+    name "Nintendo - Super Nintendo Entertainment System"
+    version "2026.12.08"
+)
+
+game (
+    name "Version Game (USA)"
+    region "USA"
+    rom ( name "Version Game (USA).sfc" size 128 crc 11111111 )
+)
+
+game (
+    name "Version Game (USA) (Proto 1)"
+    region "USA"
+    rom ( name "Version Game (USA) (Proto 1).sfc" size 128 crc 22222222 )
+)
+
+game (
+    name "Version Game (USA) (Proto 2)"
+    region "USA"
+    rom ( name "Version Game (USA) (Proto 2).sfc" size 128 crc 33333333 )
+)
+
+game (
+    name "Version Game (Europe) (Proto 1)"
+    region "Europe"
+    rom ( name "Version Game (Europe) (Proto 1).sfc" size 128 crc 44444444 )
+)
+
+game (
+    name "Version Game (USA) (Retro-Bit Generations)"
+    region "USA"
+    rom ( name "Version Game (USA) (Retro-Bit Generations).sfc" size 128 crc 55555555 )
+)
+"""
+        return self._write("version-game.dat", dat)
+
+    def test_version_grouping_keeps_one_prototype_family(self):
+        self.platform.group_variants = False
+        self.platform.group_game_versions = True
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
+
+        import_dat_file(self.platform, self._version_dat())
+
+        titles = set(
+            Game.objects.filter(platform=self.platform).values_list(
+                "title", flat=True
+            )
+        )
+        self.assertEqual(
+            titles,
+            {
+                "Version Game (USA)",
+                "Version Game (Europe) (Proto 1)",
+                "Version Game (USA) (Retro-Bit Generations)",
+            },
+        )
+
+    def test_version_grouping_can_be_disabled(self):
+        self.platform.group_variants = False
+        self.platform.save(update_fields=["group_variants"])
+
+        import_dat_file(self.platform, self._version_dat())
+
+        self.assertEqual(
+            Game.objects.filter(platform=self.platform).count(), 5
+        )
+
     def test_platform_can_keep_every_release_without_grouping(self):
         self.platform.group_variants = False
         self.platform.save(update_fields=["group_variants"])

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:09+0000\n"
+"POT-Creation-Date: 2026-12-10 20:28+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -884,7 +884,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:319
-#: apps/library/views.py:157 templates/downloads/queue.html:50
+#: apps/library/views.py:158 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:139
 #: templates/games/platform_games.html:327
 #: templates/indexers/folder_import.html:64
@@ -899,7 +899,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:321
-#: apps/library/views.py:31 apps/library/views.py:67
+#: apps/library/views.py:31 apps/library/views.py:68
 #: templates/downloads/queue.html:52 templates/games/detail.html:114
 #: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
@@ -1109,7 +1109,7 @@ msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:405 apps/library/views.py:139
+#: apps/games/views.py:405 apps/library/views.py:140
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
@@ -1343,7 +1343,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:162
+#: apps/history/views.py:19 apps/library/views.py:163
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1515,23 +1515,23 @@ msgstr "Archivos ROM encontrados en la biblioteca"
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:28 apps/library/views.py:58
+#: apps/library/views.py:28 apps/library/views.py:59
 #: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:30 apps/library/views.py:63
+#: apps/library/views.py:30 apps/library/views.py:64
 #: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:32 apps/library/views.py:72
+#: apps/library/views.py:32 apps/library/views.py:73
 #: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:33 apps/library/views.py:77
+#: apps/library/views.py:33 apps/library/views.py:78
 #: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
@@ -1540,7 +1540,7 @@ msgstr "CRC32 de ROM"
 msgid "Delete file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:42 apps/library/views.py:97
+#: apps/library/views.py:42 apps/library/views.py:98
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
@@ -1553,133 +1553,141 @@ msgstr "Archivos sin coincidencia"
 msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
-#: apps/library/views.py:54
+#: apps/library/views.py:55
 msgid "Delete from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:55
+#: apps/library/views.py:56
 msgid "No unmatched files. Everything is linked."
 msgstr "No hay archivos sin coincidencia. Todo está enlazado."
 
-#: apps/library/views.py:82
+#: apps/library/views.py:83
 msgid "Reason"
 msgstr "Motivo"
 
-#: apps/library/views.py:94
+#: apps/library/views.py:95
 msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:106
+#: apps/library/views.py:107
 msgid "Only the catalogue record is removed. The file stays on disk."
 msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
 
-#: apps/library/views.py:114
+#: apps/library/views.py:115
 msgid "Delete file from disk"
 msgstr "Eliminar archivo del disco"
 
-#: apps/library/views.py:116
+#: apps/library/views.py:117
 msgid "File deleted from disk."
 msgstr "Archivo eliminado del disco."
 
-#: apps/library/views.py:124
+#: apps/library/views.py:125
 msgid "The ROM file will be permanently deleted from disk."
 msgstr "El archivo ROM se eliminará permanentemente del disco."
 
-#: apps/library/views.py:149 templates/base.html:41 templates/dashboard.html:6
+#: apps/library/views.py:150 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:150
+#: apps/library/views.py:151
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:154
+#: apps/library/views.py:155
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:156 templates/games/detail.html:114
+#: apps/library/views.py:157 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:158 templates/indexers/folder_import.html:122
+#: apps/library/views.py:159 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:159
+#: apps/library/views.py:160
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:160 templates/dashboard.html:165
+#: apps/library/views.py:161 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:161
+#: apps/library/views.py:162
 msgid "New"
 msgstr "Nuevos"
 
-#: apps/platforms/forms.py:38 templates/platforms/detail.html:86
+#: apps/platforms/forms.py:39 templates/platforms/detail.html:86
 msgid "Subfolder"
 msgstr "Subcarpeta"
 
-#: apps/platforms/forms.py:39
+#: apps/platforms/forms.py:40
 msgid "ROM extensions"
 msgstr "Extensiones de ROM"
 
-#: apps/platforms/forms.py:40 templates/platforms/detail.html:71
+#: apps/platforms/forms.py:41 templates/platforms/detail.html:71
 msgid "Import format"
 msgstr "Formato de importación"
 
-#: apps/platforms/forms.py:41
+#: apps/platforms/forms.py:42
 msgid "Compression level"
 msgstr "Nivel de compresión"
 
-#: apps/platforms/forms.py:42 templates/platforms/detail.html:24
+#: apps/platforms/forms.py:43 templates/platforms/detail.html:24
 #: templates/platforms/detail.html:72
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
-#: apps/platforms/forms.py:43
+#: apps/platforms/forms.py:44
 msgid "Monitor all games"
 msgstr "Monitorizar todos los juegos"
 
-#: apps/platforms/forms.py:44
+#: apps/platforms/forms.py:45
 msgid "Use unowned games as search targets"
 msgstr "Usar juegos no poseídos como objetivos de búsqueda"
 
-#: apps/platforms/forms.py:45
-msgid "Group game versions (1G1R)"
-msgstr "Agrupar versiones de juegos (1G1R)"
+#: apps/platforms/forms.py:46
+msgid "Group regional variants (1G1R)"
+msgstr "Agrupar variantes regionales (1G1R)"
 
-#: apps/platforms/forms.py:46 templates/platforms/_form_extra.html:6
+#: apps/platforms/forms.py:47
+msgid "Group game versions"
+msgstr "Agrupar versiones del juego"
+
+#: apps/platforms/forms.py:48 templates/platforms/_form_extra.html:6
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
-#: apps/platforms/forms.py:50
+#: apps/platforms/forms.py:52
 msgid "Defaults to the folder RomM uses for this platform."
 msgstr "Por defecto usa la carpeta que RomM emplea para esta plataforma."
 
-#: apps/platforms/forms.py:53
+#: apps/platforms/forms.py:55
 msgid "Comma separated ROM extensions. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
 msgstr "Extensiones de ROM separadas por comas. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden en plataformas basadas en disco."
 
-#: apps/platforms/forms.py:57
+#: apps/platforms/forms.py:59
 msgid "Format used when importing downloads. Only formats compatible with this platform's extensions are offered."
 msgstr "Formato usado al importar descargas. Solo se ofrecen formatos compatibles con las extensiones de esta plataforma."
 
-#: apps/platforms/forms.py:61
+#: apps/platforms/forms.py:63
 msgid "0 is fastest and 9 produces the smallest files. Disc formats may use their own encoder defaults."
 msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Los formatos de disco pueden usar sus propios valores del codificador."
 
-#: apps/platforms/forms.py:65
+#: apps/platforms/forms.py:67
 msgid "Treat unowned games as search targets for indexers."
 msgstr "Trata los juegos no poseídos como objetivos de búsqueda para los indexadores."
 
-#: apps/platforms/forms.py:68
-msgid "Merge entries that share a Retool variant group into one game using the region priority. Disable it to keep every DAT release as a separate game."
-msgstr "Agrupa las entradas que comparten un grupo de variantes de Retool en un solo juego según la prioridad regional. Desactívalo para mantener cada lanzamiento del DAT como un juego separado."
+#: apps/platforms/forms.py:70
+msgid "Merge regional releases of the same game using the region priority. Disable it to keep every regional variant as a separate game."
+msgstr "Fusiona los lanzamientos regionales del mismo juego según la prioridad regional. Desactívalo para mantener cada variante regional como un juego separado."
 
-#: apps/platforms/forms.py:73
+#: apps/platforms/forms.py:75
+msgid "Keep a single catalogue entry for releases that differ only by prototype, beta, demo, revision or alternate-build tags, such as Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
+msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo difieren en etiquetas de prototipo, beta, demo, revisión o build alternativo, como Proto 1, Proto 2 y Proto 3. Las regiones y ediciones permanecen separadas."
+
+#: apps/platforms/forms.py:81
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 

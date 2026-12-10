@@ -63,11 +63,20 @@ class Platform(models.Model):
     )
     group_variants = models.BooleanField(
         default=True,
-        verbose_name="Group game versions (1G1R)",
+        verbose_name="Group regional variants (1G1R)",
         help_text=(
-            "Merge entries that share a Retool variant group into one game "
-            "using the region priority. Disable it to keep every DAT release "
-            "as a separate game."
+            "Merge regional releases of the same game using the region "
+            "priority. Disable it to keep every regional variant as a "
+            "separate game."
+        ),
+    )
+    group_game_versions = models.BooleanField(
+        default=False,
+        verbose_name="Group game versions",
+        help_text=(
+            "Keep a single catalogue entry for releases that differ only by "
+            "prototype, beta, demo, revision or alternate-build tags, such as "
+            "Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
         ),
     )
     use_global_one_game_one_rom = models.BooleanField(

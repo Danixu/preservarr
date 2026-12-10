@@ -32,6 +32,7 @@ class PlatformForm(StyledModelForm):
             "monitored",
             "search_missing",
             "group_variants",
+            "group_game_versions",
             "use_global_one_game_one_rom",
         ]
         labels = {
@@ -42,7 +43,8 @@ class PlatformForm(StyledModelForm):
             "bios_required": _("BIOS required"),
             "monitored": _("Monitor all games"),
             "search_missing": _("Use unowned games as search targets"),
-            "group_variants": _("Group game versions (1G1R)"),
+            "group_variants": _("Group regional variants (1G1R)"),
+            "group_game_versions": _("Group game versions"),
             "use_global_one_game_one_rom": _("Use global 1G1R regions"),
         }
         help_texts = {
@@ -65,9 +67,15 @@ class PlatformForm(StyledModelForm):
                 "Treat unowned games as search targets for indexers."
             ),
             "group_variants": _(
-                "Merge entries that share a Retool variant group into one game "
-                "using the region priority. Disable it to keep every DAT "
-                "release as a separate game."
+                "Merge regional releases of the same game using the region "
+                "priority. Disable it to keep every regional variant as a "
+                "separate game."
+            ),
+            "group_game_versions": _(
+                "Keep a single catalogue entry for releases that differ only "
+                "by prototype, beta, demo, revision or alternate-build tags, "
+                "such as Proto 1, Proto 2 and Proto 3. Regions and editions "
+                "stay separate."
             ),
             "use_global_one_game_one_rom": _(
                 "Uncheck to configure a different region order for this platform."

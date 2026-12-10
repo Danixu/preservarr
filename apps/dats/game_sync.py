@@ -10,9 +10,14 @@ from __future__ import annotations
 from django.utils.text import slugify
 
 from apps.games.models import Game
-from apps.games.titles import normalize_dat_title, variant_group_key
+from apps.games.titles import (
+    normalize_dat_title,
+    variant_group_key,
+    version_group_key,
+    version_rank,
+)
 from apps.games.regions import (
-    apply_one_game_one_rom,
+    apply_game_filters,
     effective_region_priority,
     one_game_one_rom_enabled,
 )
@@ -93,6 +98,20 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
     return selected
 
 
+def _selected_version_entry_names(entries, allowed_names) -> set[str]:
+    """Keep one entry per prototype/revision family."""
+    best: dict[str, tuple] = {}
+    for entry in entries:
+        if entry.name not in allowed_names:
+            continue
+        group = version_group_key(entry.name)
+        key = (version_rank(entry.name), _sort_title(entry.name), entry.name)
+        current = best.get(group)
+        if current is None or key < current[0]:
+            best[group] = (key, entry.name)
+    return {value[1] for value in best.values()}
+
+
 def sync_games_from_dat(platform, dat_file=None) -> dict:
     """Create missing Game rows for the platform's DAT entries.
 
@@ -106,6 +125,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     if dat_file is None:
         return {"created": 0, "dat_entries": 0, "removed": 0}
 
+    group_versions = getattr(platform, "group_game_versions", False)
     priority = (
         effective_region_priority(platform)
         if one_game_one_rom_enabled()
@@ -113,9 +133,16 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         else []
     )
     entries = list(dat_file.entries.all().order_by("pk"))
-    selected_names = (
-        _selected_dat_entry_names(entries, priority) if priority else None
-    )
+    if priority:
+        selected_names = _selected_dat_entry_names(entries, priority)
+    elif group_versions:
+        selected_names = {entry.name for entry in entries}
+    else:
+        selected_names = None
+    if group_versions and selected_names is not None:
+        selected_names = _selected_version_entry_names(
+            entries, selected_names
+        )
 
     existing_by_title: dict[str, list[Game]] = {}
     existing_by_key: dict[tuple[str, str], list[Game]] = {}
@@ -195,7 +222,9 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     if to_update:
         Game.objects.bulk_update(to_update, ["variant_group"], batch_size=1000)
 
-    removed = apply_one_game_one_rom(platform) if priority else 0
+    removed = (
+        apply_game_filters(platform) if selected_names is not None else 0
+    )
     return {
         "created": len(to_create),
         "dat_entries": len(seen),
@@ -210,7 +239,7 @@ def reapply_one_game_one_rom(platform) -> dict:
         return {
             "created": 0,
             "dat_entries": 0,
-            "removed": apply_one_game_one_rom(platform),
+            "removed": apply_game_filters(platform),
         }
     return sync_games_from_dat(platform, dat_file)
 

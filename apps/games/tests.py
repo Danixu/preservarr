@@ -1540,6 +1540,39 @@ class GameCoverViewTests(TestCase):
         self.assertEqual(removed, 0)
         self.assertTrue(Game.objects.filter(pk=owned.pk).exists())
 
+    def test_version_grouping_prunes_prototypes_without_1g1r(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import apply_game_filters
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = False
+        app_settings.save(update_fields=["one_game_one_rom_enabled"])
+        self.platform.group_game_versions = True
+        self.platform.save(update_fields=["group_game_versions"])
+        for title in (
+            "Same Game (USA) (Proto 1)",
+            "Same Game (USA) (Proto 2)",
+            "Same Game (USA) (Proto 3)",
+            "Same Game (Europe) (Proto 1)",
+        ):
+            Game.objects.create(title=title, platform=self.platform)
+
+        removed = apply_game_filters(self.platform)
+
+        self.assertEqual(removed, 2)
+        self.assertEqual(
+            set(
+                Game.objects.filter(platform=self.platform).values_list(
+                    "title", flat=True
+                )
+            ),
+            {
+                "Super Mario World",
+                "Same Game (USA) (Proto 3)",
+                "Same Game (Europe) (Proto 1)",
+            },
+        )
+
     def test_disabling_platform_grouping_keeps_every_game(self):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom

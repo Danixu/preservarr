@@ -362,11 +362,18 @@ The filter is enabled or disabled with **Enforce 1G1R (hard filter)** in
 **Settings**. When disabled, the next synchronisation stores all DAT variants
 again.
 
-Each platform also has a **Group game versions (1G1R)** checkbox in its
-**Edit** screen. Uncheck it to keep every distinct DAT release as its own
-catalogue game on that platform, even when Retool marks several entries as
-variants of the same game. Saving the platform rebuilds its catalogue
-immediately.
+Each platform also has two independent checkboxes in its **Edit** screen:
+
+- **Group regional variants (1G1R)**: uncheck it to keep every regional
+  release as its own catalogue game, even when Retool marks them as variants
+  of the same game.
+- **Group game versions**: keep a single catalogue entry for releases that
+  only differ by prototype, beta, demo, revision or alternate-build tags
+  (`Proto 1`, `Proto 2`, `Rev 1`, etc.). The final release is preferred over
+  a revision, and a revision over a prototype. Regions and editions stay
+  separate. Uncheck it to list every build as its own game.
+
+Saving the platform rebuilds its catalogue immediately.
 
 ### Selective monitoring
 
@@ -524,7 +531,8 @@ on every `migrate`.
 - The subfolder can be changed from the platform's **Edit** screen; the rest of
   the data (name, slug) still comes from the catalogue.
 - You can adjust ROM extensions, BIOS requirements, monitoring and the
-  **Group game versions (1G1R)** option from the platform editor.
+  **Group regional variants (1G1R)** and **Group game versions** options from
+  the platform editor.
 - Each platform has an **import format** (ZIP by default) and a **compression
   level** from 0 to 9. Available formats depend on the extensions: ZIP/7z
   always; CHD for disc platforms; CSO/ZSO for platforms that accept ISO.

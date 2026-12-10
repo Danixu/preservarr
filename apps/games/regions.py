@@ -82,6 +82,11 @@ def apply_one_game_one_rom(platform) -> int:
     if keep is None:
         return 0
 
+    return _delete_excluded(platform, keep)
+
+
+def _delete_excluded(platform, keep) -> int:
+    """Delete games outside ``keep`` that have no files on disk."""
     from apps.games.covers import delete_cover_file
     from apps.games.models import Game
 
@@ -99,6 +104,53 @@ def apply_one_game_one_rom(platform) -> int:
     for path in cover_paths:
         delete_cover_file(path)
     return removed
+
+
+def version_group_ids(platform, allowed_ids=None) -> list[int] | None:
+    """Return the Game IDs kept by the per-platform version grouping."""
+    if not getattr(platform, "group_game_versions", False):
+        return None
+
+    from apps.games.models import Game
+    from apps.games.titles import version_group_key, version_rank
+
+    queryset = Game.objects.filter(platform=platform)
+    if allowed_ids is not None:
+        queryset = queryset.filter(pk__in=allowed_ids)
+    rows = queryset.values("id", "title", "sort_title")
+    best_by_group: dict[str, tuple] = {}
+    for row in rows:
+        group = version_group_key(row["title"])
+        key = (
+            version_rank(row["title"]),
+            row["sort_title"] or row["title"],
+            row["id"],
+        )
+        current = best_by_group.get(group)
+        if current is None or key < current[0]:
+            best_by_group[group] = (key, row["id"])
+    return [value[1] for value in best_by_group.values()]
+
+
+def filtered_game_ids(platform) -> list[int] | None:
+    """Apply the enabled 1G1R and version filters together."""
+    regional = (
+        one_game_one_rom_ids(
+            platform, effective_region_priority(platform)
+        )
+        if one_game_one_rom_enabled()
+        else None
+    )
+    versions = version_group_ids(platform, allowed_ids=regional)
+    return versions if versions is not None else regional
+
+
+def apply_game_filters(platform) -> int:
+    """Delete games excluded by the platform's active catalogue filters."""
+    keep = filtered_game_ids(platform)
+    if keep is None:
+        return 0
+    return _delete_excluded(platform, keep)
 
 
 def one_game_one_rom_ids(platform, priority) -> list[int] | None:

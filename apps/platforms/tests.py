@@ -53,7 +53,8 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "Use unowned games as search targets")
         self.assertContains(response, "Subfolder")
         self.assertContains(response, "ROM extensions")
-        self.assertContains(response, "Group game versions (1G1R)")
+        self.assertContains(response, "Group regional variants (1G1R)")
+        self.assertContains(response, "Group game versions")
         self.assertContains(response, "Use global 1G1R regions")
 
     def test_add_platform_modal_returns_partial(self):

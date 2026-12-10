@@ -5,6 +5,7 @@
 <div class="panel danger-panel">
   <h2>{% trans "Delete this entry?" %}</h2>
   <p>{% trans "This action cannot be undone. Related data may be removed as well." %}</p>
+  {% if delete_warning %}<p class="danger-text">{{ delete_warning }}</p>{% endif %}
   <div class="object-name">{{ object }}</div>
   <form method="post">
     {% csrf_token %}

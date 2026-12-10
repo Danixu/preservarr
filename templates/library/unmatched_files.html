@@ -1,0 +1,15 @@
+{% extends "crud/list.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'library:files' %}">
+    {% include "includes/icon.html" with name="files" %}{% trans "All files" %}
+  </a>
+  {{ block.super }}
+{% endblock %}
+
+{% block extra_row_actions %}
+  <a href="{% url 'library:unmatched_record_delete' obj.pk %}">
+    {% trans "Keep file, remove record" %}
+  </a>
+{% endblock %}

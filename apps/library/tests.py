@@ -1192,3 +1192,65 @@ class FileListViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Delete"')
         self.assertNotContains(response, 'title="Delete"')
         self.assertNotContains(response, ">Delete</a>")
+
+
+class UnmatchedFileViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="unmatched-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.platform = Platform.objects.create(name="Unmatched NES")
+        self.game = Game.objects.create(
+            title="Matched Game", platform=self.platform
+        )
+        self.root = RootFolder.objects.create(
+            path=self.tmp.name, platform=self.platform
+        )
+        self.matched_path = Path(self.tmp.name) / "Matched Game.nes"
+        self.matched_path.write_bytes(b"matched")
+        self.unmatched_path = Path(self.tmp.name) / "Lost Game.nes"
+        self.unmatched_path.write_bytes(b"lost")
+        GameFile.objects.create(
+            root=self.root,
+            game=self.game,
+            relative_path="Matched Game.nes",
+            file_name="Matched Game.nes",
+        )
+        self.unmatched = GameFile.objects.create(
+            root=self.root,
+            relative_path="Lost Game.nes",
+            file_name="Lost Game.nes",
+            validation=GameFile.Validation.INVALID,
+            validation_note="CRC does not match any DAT entry.",
+        )
+
+    def test_unmatched_page_lists_only_unlinked_files(self):
+        response = self.client.get(reverse("library:unmatched"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Lost Game.nes")
+        self.assertNotContains(response, "Matched Game.nes")
+
+    def test_delete_disk_removes_file_and_record(self):
+        response = self.client.post(
+            reverse("library:unmatched_disk_delete", args=[self.unmatched.pk])
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.assertFalse(self.unmatched_path.exists())
+        self.assertFalse(GameFile.objects.filter(pk=self.unmatched.pk).exists())
+        self.assertTrue(self.matched_path.exists())
+
+    def test_remove_record_keeps_file_on_disk(self):
+        response = self.client.post(
+            reverse(
+                "library:unmatched_record_delete", args=[self.unmatched.pk]
+            )
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.assertTrue(self.unmatched_path.exists())
+        self.assertFalse(GameFile.objects.filter(pk=self.unmatched.pk).exists())

@@ -52,6 +52,7 @@
                 <a class="danger" href="{% url delete_url_name obj.pk %}">{% trans "Delete" %}</a>
                 {% endif %}
               {% endif %}
+              {% block extra_row_actions %}{% endblock %}
             </span>
           </td>
           {% endif %}

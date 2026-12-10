@@ -17,6 +17,7 @@ def preservarr(request):
     recent_notifications = []
     latest_notification_id = 0
     active_jobs = []
+    unmatched_files_count = 0
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         try:
@@ -37,9 +38,18 @@ def preservarr(request):
                 ensure_cover_worker()
         except Exception:  # database not migrated yet
             pass
+        try:
+            from apps.library.models import GameFile
+
+            unmatched_files_count = GameFile.objects.filter(
+                game__isnull=True
+            ).count()
+        except Exception:  # database not migrated yet
+            pass
 
     return {
         "app_settings": app_settings,
+        "unmatched_files_count": unmatched_files_count,
         "preservarr_version": settings.PRESERVARR_VERSION,
         "notifications_unread_count": unread_count,
         "recent_notifications": recent_notifications,

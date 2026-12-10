@@ -6,6 +6,21 @@ app_name = "library"
 
 urlpatterns = [
     path("files/", views.GameFileListView.as_view(), name="files"),
+    path(
+        "files/unmatched/",
+        views.UnmatchedFileListView.as_view(),
+        name="unmatched",
+    ),
+    path(
+        "files/unmatched/<int:pk>/delete-record/",
+        views.UnmatchedFileRecordDeleteView.as_view(),
+        name="unmatched_record_delete",
+    ),
+    path(
+        "files/unmatched/<int:pk>/delete-disk/",
+        views.UnmatchedFileDiskDeleteView.as_view(),
+        name="unmatched_disk_delete",
+    ),
     path("files/<int:pk>/delete/", views.GameFileDeleteView.as_view(), name="file_delete"),
     path("scans/", views.LibraryScanListView.as_view(), name="scans"),
 ]

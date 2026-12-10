@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:47+0000\n"
+"POT-Creation-Date: 2026-12-10 19:57+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -646,7 +646,7 @@ msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
 msgid "Waiting to scan %(platform)s…"
 msgstr "Esperando para escanear %(platform)s…"
 
-#: apps/core/tests.py:91 templates/crud/confirm_delete.html:13
+#: apps/core/tests.py:91 templates/crud/confirm_delete.html:14
 #: templates/crud/list.html:50 templates/crud/list.html:52
 #: templates/downloads/queue.html:90 templates/downloads/queue.html:134
 #: templates/downloads/queue.html:160 templates/games/detail.html:209
@@ -685,7 +685,7 @@ msgstr "En biblioteca"
 msgid "Ignored"
 msgstr "Ignorado"
 
-#: apps/core/views.py:139 templates/base.html:60
+#: apps/core/views.py:139 templates/base.html:63
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -791,7 +791,7 @@ msgstr "Omitido"
 msgid "Failed"
 msgstr "Fallido"
 
-#: apps/downloadclients/views.py:37 templates/base.html:49
+#: apps/downloadclients/views.py:37 templates/base.html:52
 msgid "Download clients"
 msgstr "Clientes de descarga"
 
@@ -821,7 +821,7 @@ msgid "Implementation"
 msgstr "Implementación"
 
 #: apps/downloadclients/views.py:49 apps/downloadclients/views.py:206
-#: templates/base.html:52
+#: templates/base.html:55
 msgid "Queue"
 msgstr "Cola"
 
@@ -884,7 +884,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:319
-#: apps/library/views.py:51 templates/downloads/queue.html:50
+#: apps/library/views.py:157 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:139
 #: templates/games/platform_games.html:327
 #: templates/indexers/folder_import.html:64
@@ -899,8 +899,9 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:321
-#: apps/library/views.py:26 templates/downloads/queue.html:52
-#: templates/games/detail.html:114 templates/games/releases.html:56
+#: apps/library/views.py:31 apps/library/views.py:67
+#: templates/downloads/queue.html:52 templates/games/detail.html:114
+#: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
 msgid "Size"
 msgstr "Tamaño"
@@ -1066,7 +1067,7 @@ msgstr "#"
 msgid "Browse the platform catalogue"
 msgstr "Explorar el catálogo de la plataforma"
 
-#: apps/games/views.py:310 templates/base.html:79
+#: apps/games/views.py:310 templates/base.html:82
 msgid "Search games"
 msgstr "Buscar juegos"
 
@@ -1078,7 +1079,7 @@ msgstr "Resultados de todas las plataformas"
 msgid "Search for a game by title, platform, developer or publisher."
 msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
-#: apps/games/views.py:316 apps/history/views.py:17 apps/library/views.py:24
+#: apps/games/views.py:316 apps/history/views.py:17 apps/library/views.py:29
 #: templates/games/platform_games.html:136
 #: templates/indexers/folder_import.html:82 templates/platforms/detail.html:38
 msgid "Game"
@@ -1094,7 +1095,7 @@ msgstr "Región"
 msgid "Year"
 msgstr "Año"
 
-#: apps/games/views.py:320 apps/library/views.py:15 templates/base.html:35
+#: apps/games/views.py:320 apps/library/views.py:20 templates/base.html:35
 #: templates/games/platform_games.html:141 templates/platforms/detail.html:38
 msgid "Files"
 msgstr "Archivos"
@@ -1108,7 +1109,7 @@ msgstr "El archivo está fuera de la carpeta raíz de la biblioteca."
 msgid "%(file)s was already missing from disk."
 msgstr "%(file)s ya faltaba en el disco."
 
-#: apps/games/views.py:405
+#: apps/games/views.py:405 apps/library/views.py:139
 #, python-format
 msgid "Could not delete %(file)s: %(error)s"
 msgstr "No se pudo eliminar %(file)s: %(error)s"
@@ -1318,7 +1319,7 @@ msgstr "Escaneado"
 msgid "Settings changed"
 msgstr "Ajustes cambiados"
 
-#: apps/history/views.py:9 templates/base.html:57 templates/dashboard.html:155
+#: apps/history/views.py:9 templates/base.html:60 templates/dashboard.html:155
 msgid "History"
 msgstr "Historial"
 
@@ -1342,7 +1343,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:56
+#: apps/history/views.py:19 apps/library/views.py:162
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1408,7 +1409,7 @@ msgstr "Torznab"
 msgid "RSS feed"
 msgstr "Feed RSS"
 
-#: apps/indexers/views.py:34 templates/base.html:43
+#: apps/indexers/views.py:34 templates/base.html:46
 msgid "Indexers"
 msgstr "Indexadores"
 
@@ -1442,7 +1443,7 @@ msgstr "Crea indexadores de Preservarr desde tu instancia de Prowlarr"
 msgid "Imported %(created)s new and updated %(updated)s Prowlarr indexers."
 msgstr "Importados %(created)s nuevos y actualizados %(updated)s indexadores de Prowlarr."
 
-#: apps/indexers/views.py:91 templates/base.html:46
+#: apps/indexers/views.py:91 templates/base.html:49
 msgid "Importer"
 msgstr "Importador"
 
@@ -1482,71 +1483,118 @@ msgstr "Indexador eliminado."
 msgid "Valid"
 msgstr "Válido"
 
-#: apps/library/views.py:16
+#: apps/library/views.py:21
 msgid "ROM files discovered in the library"
 msgstr "Archivos ROM encontrados en la biblioteca"
 
-#: apps/library/views.py:21
+#: apps/library/views.py:26
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:23 templates/games/detail.html:114
-#: templates/indexers/folder_import.html:81
+#: apps/library/views.py:28 apps/library/views.py:58
+#: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:25 templates/games/detail.html:92
-#: templates/indexers/folder_import.html:70
+#: apps/library/views.py:30 apps/library/views.py:63
+#: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:27 templates/games/detail.html:114
+#: apps/library/views.py:32 apps/library/views.py:72
+#: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:28 templates/games/detail.html:114
+#: apps/library/views.py:33 apps/library/views.py:77
+#: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
 
-#: apps/library/views.py:35
+#: apps/library/views.py:40
 msgid "Delete file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:37
+#: apps/library/views.py:42 apps/library/views.py:97
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
-#: apps/library/views.py:43 templates/base.html:38 templates/dashboard.html:6
+#: apps/library/views.py:50 templates/base.html:38
+#: templates/library/file_list.html:6
+#, fuzzy
+#| msgid "Unmatched"
+msgid "Unmatched files"
+msgstr "Archivos sin coincidencia"
+
+#: apps/library/views.py:52
+msgid "Files found on disk that do not belong to any catalogue game"
+msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
+
+#: apps/library/views.py:55
+msgid "No unmatched files. Everything is linked."
+msgstr "No hay archivos sin coincidencia. Todo está enlazado."
+
+#: apps/library/views.py:82
+msgid "Reason"
+msgstr "Motivo"
+
+#: apps/library/views.py:94
+#, fuzzy
+#| msgid "Delete file record"
+msgid "Remove file record"
+msgstr "Eliminar registro de archivo"
+
+#: apps/library/views.py:106
+msgid "Only the catalogue record is removed. The file stays on disk."
+msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
+
+#: apps/library/views.py:114
+#, fuzzy
+#| msgid "Delete file from disk?"
+msgid "Delete file from disk"
+msgstr "Eliminar archivo del disco"
+
+#: apps/library/views.py:116
+#, fuzzy
+#| msgid "Delete file from disk?"
+msgid "File deleted from disk."
+msgstr "Archivo eliminado del disco."
+
+#: apps/library/views.py:124
+msgid "The ROM file will be permanently deleted from disk."
+msgstr "El archivo ROM se eliminará permanentemente del disco."
+
+#: apps/library/views.py:149 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:44
+#: apps/library/views.py:150
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:48
+#: apps/library/views.py:154
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:50 templates/games/detail.html:114
+#: apps/library/views.py:156 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:52 templates/indexers/folder_import.html:122
+#: apps/library/views.py:158 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:53
+#: apps/library/views.py:159
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:54 templates/dashboard.html:165
+#: apps/library/views.py:160 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:55
+#: apps/library/views.py:161
 msgid "New"
 msgstr "Nuevos"
 
@@ -1635,31 +1683,31 @@ msgstr "Biblioteca ROM"
 msgid "Collection"
 msgstr "Colección"
 
-#: templates/base.html:41
+#: templates/base.html:44
 msgid "Sources"
 msgstr "Fuentes"
 
-#: templates/base.html:55
+#: templates/base.html:58
 msgid "System"
 msgstr "Sistema"
 
-#: templates/base.html:74
+#: templates/base.html:77
 msgid "Toggle navigation"
 msgstr "Alternar navegación"
 
-#: templates/base.html:79
+#: templates/base.html:82
 msgid "Search games…"
 msgstr "Buscar juegos…"
 
-#: templates/base.html:90 templates/core/profile.html:16
+#: templates/base.html:93 templates/core/profile.html:16
 msgid "Language"
 msgstr "Idioma"
 
-#: templates/base.html:101
+#: templates/base.html:104
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
-#: templates/base.html:121
+#: templates/base.html:124
 msgid "Dismiss"
 msgstr "Descartar"
 
@@ -1676,7 +1724,7 @@ msgstr "El inglés es el idioma de origen; los demás catálogos son traduccione
 msgid "Save changes"
 msgstr "Guardar cambios"
 
-#: templates/core/profile.html:27 templates/crud/confirm_delete.html:14
+#: templates/core/profile.html:27 templates/crud/confirm_delete.html:15
 #: templates/crud/form.html:14 templates/downloads/queue.html:135
 #: templates/downloads/queue.html:161 templates/downloads/queue.html:185
 #: templates/games/detail.html:186 templates/games/detail.html:210
@@ -1742,12 +1790,12 @@ msgstr "Acciones"
 msgid "Edit"
 msgstr "Editar"
 
-#: templates/crud/list.html:74
+#: templates/crud/list.html:75
 #, python-format
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s · %(paginator.count)s entries"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.count)s entradas"
 
-#: templates/crud/list.html:77 templates/crud/list.html:79
+#: templates/crud/list.html:78 templates/crud/list.html:80
 #: templates/dashboard.html:61 templates/dashboard.html:63
 #: templates/downloads/queue.html:110 templates/games/platform_games.html:241
 #: templates/games/platform_games.html:243
@@ -1760,7 +1808,7 @@ msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s · %(paginator.co
 msgid "Previous"
 msgstr "Anterior"
 
-#: templates/crud/list.html:82 templates/crud/list.html:84
+#: templates/crud/list.html:83 templates/crud/list.html:85
 #: templates/dashboard.html:67 templates/dashboard.html:69
 #: templates/downloads/queue.html:111 templates/games/platform_games.html:246
 #: templates/games/platform_games.html:248
@@ -2112,7 +2160,7 @@ msgstr "No se ha agregado ninguna descripción."
 msgid "ROM files"
 msgstr "Archivos ROM"
 
-#: templates/games/detail.html:109
+#: templates/games/detail.html:109 templates/library/unmatched_files.html:6
 msgid "All files"
 msgstr "Todos los archivos"
 
@@ -2671,6 +2719,12 @@ msgstr "Preservarr leerá los indexadores configurados en Prowlarr y los creará
 #: templates/indexers/prowlarr_import.html:29
 msgid "Import indexers"
 msgstr "Importar indexadores"
+
+#: templates/library/unmatched_files.html:13
+#, fuzzy
+#| msgid "Delete file record"
+msgid "Keep file, remove record"
+msgstr "Conservar archivo, eliminar registro"
 
 #: templates/notifications/list.html:7
 #, python-format

@@ -1,6 +1,10 @@
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
+from django.contrib import messages
+from django.shortcuts import redirect
+from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -12,6 +16,7 @@ from apps.library.models import GameFile, LibraryScan
 class GameFileListView(SearchListView):
     model = GameFile
     nav = "files"
+    template_name = "library/file_list.html"
     page_title = gettext_lazy("Files")
     page_subtitle = gettext_lazy("ROM files discovered in the library")
     search_fields = ["file_name", "relative_path", "game__title", "root__path"]
@@ -35,6 +40,107 @@ class GameFileDeleteView(PreservarrDeleteView):
     page_title = gettext_lazy("Delete file record")
     success_url = reverse_lazy("library:files")
     success_message = gettext_lazy("File record deleted. The ROM on disk was left untouched.")
+
+
+class UnmatchedFileListView(GameFileListView):
+    """Indexed files that could not be linked to a catalogue game."""
+
+    template_name = "library/unmatched_files.html"
+    nav = "unmatched"
+    page_title = gettext_lazy("Unmatched files")
+    page_subtitle = gettext_lazy(
+        "Files found on disk that do not belong to any catalogue game"
+    )
+    delete_url_name = "library:unmatched_disk_delete"
+    empty_message = gettext_lazy("No unmatched files. Everything is linked.")
+    columns = [
+        {
+            "label": gettext_lazy("File"),
+            "field": "file_name",
+            "subfield": "relative_path",
+        },
+        {
+            "label": gettext_lazy("Platform"),
+            "field": "root.platform.name",
+        },
+        {
+            "label": gettext_lazy("Size"),
+            "field": "size_bytes",
+            "kind": "bytes",
+        },
+        {
+            "label": gettext_lazy("Validation"),
+            "field": "validation",
+            "kind": "badge",
+        },
+        {
+            "label": gettext_lazy("ROM CRC32"),
+            "field": "crc32",
+            "kind": "mono",
+        },
+        {
+            "label": gettext_lazy("Reason"),
+            "field": "validation_note",
+        },
+    ]
+
+    def get_queryset(self):
+        return super().get_queryset().filter(game__isnull=True)
+
+
+class UnmatchedFileRecordDeleteView(PreservarrDeleteView):
+    model = GameFile
+    nav = "unmatched"
+    page_title = gettext_lazy("Remove file record")
+    success_url = reverse_lazy("library:unmatched")
+    success_message = gettext_lazy(
+        "File record deleted. The ROM on disk was left untouched."
+    )
+
+    def get_queryset(self):
+        return GameFile.objects.filter(game__isnull=True)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["delete_warning"] = _(
+            "Only the catalogue record is removed. The file stays on disk."
+        )
+        return context
+
+
+class UnmatchedFileDiskDeleteView(PreservarrDeleteView):
+    model = GameFile
+    nav = "unmatched"
+    page_title = gettext_lazy("Delete file from disk")
+    success_url = reverse_lazy("library:unmatched")
+    success_message = gettext_lazy("File deleted from disk.")
+
+    def get_queryset(self):
+        return GameFile.objects.filter(game__isnull=True)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["delete_warning"] = _(
+            "The ROM file will be permanently deleted from disk."
+        )
+        return context
+
+    def form_valid(self, form):
+        target = self.object.full_path
+        try:
+            root = Path(self.object.root.path).resolve()
+            resolved = target.resolve()
+            if resolved != root and root not in resolved.parents:
+                raise ValueError("The file is outside its root folder.")
+            resolved.unlink(missing_ok=True)
+        except (OSError, ValueError) as exc:
+            messages.error(
+                self.request,
+                _("Could not delete %(file)s: %(error)s")
+                % {"file": self.object.file_name, "error": exc},
+            )
+            return redirect("library:unmatched")
+        return super().form_valid(form)
 
 
 class LibraryScanListView(SearchListView):

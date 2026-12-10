@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Updated GitHub Actions to Node.js 24-compatible releases: `actions/checkout@v7`,
+  `docker/setup-buildx-action@v4`, `docker/login-action@v4`,
+  `docker/metadata-action@v6` and `docker/build-push-action@v7`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

@@ -2651,6 +2651,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !modal.hidden) close();
   });
+})();
+
+(function () {
+  "use strict";
+
   const platformFormModal = document.querySelector("[data-platform-form-modal]");
   if (platformFormModal) {
     const content = platformFormModal.querySelector("[data-platform-form-content]");
@@ -2739,5 +2744,4 @@ window.PreservarrReleaseSearchView = function (root, config) {
       }
     });
   }
-
 })();

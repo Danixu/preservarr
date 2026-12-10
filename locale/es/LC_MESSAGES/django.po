@@ -3003,3 +3003,71 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:162
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+
+#: templates/indexers/folder_import.html
+msgid "Browse…"
+msgstr "Examinar…"
+
+#: templates/indexers/folder_import.html
+msgid "Choose a folder"
+msgstr "Elegir una carpeta"
+
+#: templates/indexers/folder_import.html
+msgid "Up one level"
+msgstr "Subir un nivel"
+
+#: templates/indexers/folder_import.html
+msgid "No subfolders here."
+msgstr "No hay subcarpetas."
+
+#: templates/indexers/folder_import.html
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: templates/indexers/folder_import.html
+msgid "Select this folder"
+msgstr "Seleccionar esta carpeta"
+
+#: templates/indexers/folder_import.html
+msgid "Could not open that folder."
+msgstr "No se pudo abrir esa carpeta."
+
+#: templates/indexers/folder_import.html
+msgid "Could not reach the server."
+msgstr "No se pudo conectar con el servidor."
+
+#: apps/indexers/browser.py
+msgid "No folders are available to browse."
+msgstr "No hay carpetas disponibles para explorar."
+
+#: apps/indexers/browser.py
+msgid "That folder is outside the allowed locations."
+msgstr "Esa carpeta está fuera de las ubicaciones permitidas."
+
+#: apps/indexers/browser.py
+msgid "Permission denied."
+msgstr "Permiso denegado."
+
+#: apps/indexers/browser.py
+msgid "That folder could not be read."
+msgstr "No se pudo leer esa carpeta."
+
+#: templates/indexers/folder_import.html
+msgid "Quick access"
+msgstr "Acceso rápido"
+
+#: templates/indexers/folder_import.html
+msgid "Filter subfolders…"
+msgstr "Filtrar subcarpetas…"
+
+#: templates/indexers/folder_import.html
+msgid "Selected folder:"
+msgstr "Carpeta seleccionada:"
+
+#: templates/indexers/folder_import.html
+msgid "Click a folder to open it, then choose “Select this folder”."
+msgstr "Pulsa una carpeta para abrirla y luego elige «Seleccionar esta carpeta»."
+
+#: templates/indexers/folder_import.html
+msgid "Search by file, game or platform…"
+msgstr "Buscar por archivo, juego o plataforma…"

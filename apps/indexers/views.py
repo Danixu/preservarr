@@ -16,7 +16,8 @@ from apps.core.mixins import (
 )
 from apps.core.models import BackgroundJob
 from apps.core.sse import snapshot_stream, sse_response
-from apps.core.tasks import start_folder_import
+from apps.core.tasks import resume_background_workers, start_folder_import
+from apps.indexers.browser import BrowseError, allowed_roots, browse
 from apps.indexers.forms import (
     FolderImportForm,
     IndexerForm,
@@ -100,19 +101,36 @@ class FolderImportView(PageMixin, View):
         jobs = self._jobs(request)
         job_id = request.GET.get("job")
         if str(job_id or "").isdigit():
+            # An explicit job link always shows that run, even when finished.
             return jobs.filter(pk=int(job_id)).first()
-        return jobs.first()
+        # Otherwise only show live progress; completed runs stay in history
+        # until the user opens them with "View".
+        return jobs.filter(
+            status__in=[
+                BackgroundJob.Status.QUEUED,
+                BackgroundJob.Status.RUNNING,
+            ]
+        ).first()
 
     def get(self, request):
         job = self._job(request)
         item_page = _page_number(request.GET.get("item_page"))
+        query, status_filter, platform_filter = _import_filters(
+            request.GET
+        )
         items = []
         item_pages = 1
         item_count = 0
+        platforms = []
         if job is not None:
             items, item_page, item_pages, item_count = _import_items(
-                job, item_page
+                job,
+                item_page,
+                query,
+                status_filter,
+                platform_filter,
             )
+            platforms = _import_platforms(job)
         return render(
             request,
             self.template_name,
@@ -124,10 +142,19 @@ class FolderImportView(PageMixin, View):
                 "item_page": item_page,
                 "item_pages": item_pages,
                 "item_count": item_count,
+                "import_q": query,
+                "import_status": status_filter,
+                "import_platform": platform_filter,
+                "import_status_choices": IMPORT_STATUS_CHOICES,
+                "import_platforms": platforms,
             },
         )
 
     def post(self, request):
+        # Revive the queue and requeue interrupted jobs first: after a restart
+        # or a long suspend an old "running" import used to block this view
+        # forever because no worker thread was alive to recover it.
+        resume_background_workers()
         active = BackgroundJob.objects.filter(
             kind=BackgroundJob.Kind.IMPORT,
             user=request.user,
@@ -164,6 +191,13 @@ class FolderImportView(PageMixin, View):
 
 
 IMPORT_ITEMS_PER_PAGE = 100
+IMPORT_STATUS_CHOICES = [
+    ("imported", gettext_lazy("Imported")),
+    ("skipped", gettext_lazy("Skipped")),
+    ("unmatched", gettext_lazy("Unmatched")),
+    ("failed", gettext_lazy("Failed")),
+]
+IMPORT_STATUS_VALUES = {value for value, _label in IMPORT_STATUS_CHOICES}
 
 
 def _page_number(value) -> int:
@@ -173,17 +207,76 @@ def _page_number(value) -> int:
         return 1
 
 
-def _import_items(job: BackgroundJob, page: int = 1):
-    data = job.data or {}
-    items = [
+def _import_filters(params) -> tuple[str, str, str]:
+    query = (params.get("q") or "").strip()[:200]
+    status = (params.get("status") or "").strip()
+    if status not in IMPORT_STATUS_VALUES:
+        status = ""
+    platform = (params.get("platform") or "").strip()[:200]
+    return query, status, platform
+
+
+def _visible_import_items(job: BackgroundJob) -> list[dict]:
+    return [
         item
-        for item in data.get("items", [])
+        for item in (job.data or {}).get("items", [])
         if not (
             item.get("status") == "unmatched"
             and item.get("message") == "No DAT match"
         )
     ]
-    pages = max(1, (len(items) + IMPORT_ITEMS_PER_PAGE - 1) // IMPORT_ITEMS_PER_PAGE)
+
+
+def _import_platforms(job: BackgroundJob) -> list[str]:
+    return sorted(
+        {
+            str(item.get("platform") or "").strip()
+            for item in _visible_import_items(job)
+            if str(item.get("platform") or "").strip()
+        },
+        key=str.casefold,
+    )
+
+
+def _filter_import_items(
+    items: list[dict], query: str, status: str, platform: str
+) -> list[dict]:
+    if status:
+        items = [item for item in items if item.get("status") == status]
+    if platform:
+        wanted = platform.casefold()
+        items = [
+            item
+            for item in items
+            if str(item.get("platform") or "").strip().casefold() == wanted
+        ]
+    if query:
+        needle = query.casefold()
+        items = [
+            item
+            for item in items
+            if any(
+                needle in str(item.get(field) or "").casefold()
+                for field in ("file", "path", "game", "platform", "message")
+            )
+        ]
+    return items
+
+
+def _import_items(
+    job: BackgroundJob,
+    page: int = 1,
+    query: str = "",
+    status: str = "",
+    platform: str = "",
+):
+    items = _filter_import_items(
+        _visible_import_items(job), query, status, platform
+    )
+    pages = max(
+        1,
+        (len(items) + IMPORT_ITEMS_PER_PAGE - 1) // IMPORT_ITEMS_PER_PAGE,
+    )
     page = min(max(1, page), pages)
     start = (page - 1) * IMPORT_ITEMS_PER_PAGE
     return (
@@ -194,8 +287,16 @@ def _import_items(job: BackgroundJob, page: int = 1):
     )
 
 
-def _import_job_payload(job: BackgroundJob, page: int = 1) -> dict:
-    items, page, pages, count = _import_items(job, page)
+def _import_job_payload(
+    job: BackgroundJob,
+    page: int = 1,
+    query: str = "",
+    status: str = "",
+    platform: str = "",
+) -> dict:
+    items, page, pages, count = _import_items(
+        job, page, query, status, platform
+    )
     return {
         "id": job.pk,
         "status": job.status,
@@ -224,11 +325,30 @@ class FolderImportStatusView(View):
         job = get_object_or_404(
             BackgroundJob, pk=pk, kind=BackgroundJob.Kind.IMPORT
         )
+        query, status_filter, platform_filter = _import_filters(
+            request.GET
+        )
         return JsonResponse(
             _import_job_payload(
-                job, _page_number(request.GET.get("item_page"))
+                job,
+                _page_number(request.GET.get("item_page")),
+                query,
+                status_filter,
+                platform_filter,
             )
         )
+
+
+@login_required
+def folder_browse(request):
+    """List subfolders for the import path picker."""
+    try:
+        payload = browse(request.GET.get("path"))
+    except BrowseError as exc:
+        return JsonResponse(
+            {"error": str(exc), "roots": allowed_roots()}, status=400
+        )
+    return JsonResponse(payload)
 
 
 @login_required
@@ -238,10 +358,13 @@ def folder_import_events(request, pk):
     )
 
     page = _page_number(request.GET.get("item_page"))
+    query, status_filter, platform_filter = _import_filters(request.GET)
 
     def snapshot():
         job.refresh_from_db()
-        return _import_job_payload(job, page)
+        return _import_job_payload(
+            job, page, query, status_filter, platform_filter
+        )
 
     return sse_response(snapshot_stream(snapshot, interval=1.0))
 

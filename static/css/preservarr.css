@@ -1197,6 +1197,227 @@ tr:hover .row-actions {
   margin-top: 24px;
 }
 
+.import-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+
+.import-filters [data-import-filter-q] {
+  flex: 1;
+  min-width: 220px;
+}
+
+.import-filters select {
+  flex: none;
+  width: auto;
+  min-width: 170px;
+}
+
+.folder-browser-dialog {
+  width: min(760px, 100%);
+}
+
+.folder-browser-roots-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.folder-browser-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.folder-browser-roots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.folder-browser-roots:empty {
+  display: none;
+}
+
+.folder-browser-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 32px;
+  padding: 4px 8px;
+  margin-bottom: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+}
+
+.folder-browser-breadcrumbs:empty {
+  display: none;
+}
+
+.folder-browser-crumb {
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.folder-browser-crumb:hover,
+.folder-browser-crumb:focus-visible {
+  background: var(--panel);
+  outline: none;
+}
+
+.folder-browser-crumb.is-current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.folder-browser-separator {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.folder-browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.folder-browser-filter {
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-browser-current {
+  margin: 0 0 4px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-browser-hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+
+.folder-browser-list {
+  max-height: 42vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+}
+
+.folder-browser-list:empty {
+  display: none;
+}
+
+.folder-browser-list li + li {
+  border-top: 1px solid var(--border-soft);
+}
+
+.folder-browser-list li[hidden] {
+  display: none;
+}
+
+.folder-browser-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.folder-browser-entry:hover,
+.folder-browser-entry:focus-visible {
+  background: var(--panel);
+  outline: none;
+}
+
+.folder-browser-icon {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
+.folder-browser-icon::before {
+  position: absolute;
+  top: -5px;
+  left: -1.5px;
+  width: 7px;
+  height: 5px;
+  content: "";
+  border: 1.5px solid currentColor;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+}
+
+.folder-browser-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-browser-chevron {
+  flex: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.folder-browser-footer {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.folder-browser-selection {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-browser-selection strong {
+  font-weight: 600;
+}
+
+.folder-browser-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
 .form-panel {
   padding: 22px;
 }
@@ -3814,5 +4035,28 @@ a.list-row:hover {
   .import-folder-row .btn {
     width: 100%;
     margin-top: 0;
+  }
+
+  .folder-browser-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .folder-browser-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .folder-browser-actions {
+    justify-content: flex-end;
+  }
+
+  .import-filters {
+    flex-direction: column;
+  }
+
+  .import-filters [data-import-filter-q],
+  .import-filters select {
+    width: 100%;
+    min-width: 0;
   }
 }

@@ -2000,6 +2000,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const pageSummary = root.querySelector("[data-import-page-summary]");
   const previousPage = root.querySelector("[data-import-prev]");
   const nextPage = root.querySelector("[data-import-next]");
+  const filterQuery = root.querySelector("[data-import-filter-q]");
+  const filterStatus = root.querySelector("[data-import-filter-status]");
+  const filterPlatform = root.querySelector("[data-import-filter-platform]");
   const BADGES = {
     imported: "badge-success",
     skipped: "badge-warning",
@@ -2007,6 +2010,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
     failed: "badge-danger",
   };
   let source = null;
+  let currentPage = 1;
+  let pollTimer = null;
 
   function label(value) {
     const text = String(value || "");
@@ -2021,10 +2026,31 @@ window.PreservarrReleaseSearchView = function (root, config) {
     return td;
   }
 
-  function pageUrl(page) {
-    const url = new URL(jobUrl, window.location.href);
+  function filterParams() {
+    const params = new URLSearchParams();
+    if (filterQuery && filterQuery.value.trim()) {
+      params.set("q", filterQuery.value.trim());
+    }
+    if (filterStatus && filterStatus.value) {
+      params.set("status", filterStatus.value);
+    }
+    if (filterPlatform && filterPlatform.value) {
+      params.set("platform", filterPlatform.value);
+    }
+    return params;
+  }
+
+  function endpointUrl(base, page) {
+    const url = new URL(base, window.location.href);
     url.searchParams.set("item_page", String(page));
+    filterParams().forEach(function (value, key) {
+      url.searchParams.set(key, value);
+    });
     return url.pathname + url.search;
+  }
+
+  function pageUrl(page) {
+    return endpointUrl(jobUrl, page);
   }
 
   function updatePagination(data) {
@@ -2055,6 +2081,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   }
 
   function render(data) {
+    currentPage = Number(data.item_page || 1);
     const percent = Number(data.percent || 0);
     if (bar) bar.style.width = percent + "%";
     if (message) message.textContent = data.message || "";
@@ -2086,37 +2113,74 @@ window.PreservarrReleaseSearchView = function (root, config) {
     }
     if (submit) submit.disabled = !data.finished;
     updatePagination(data);
+    if (window.history && window.history.replaceState && jobUrl) {
+      window.history.replaceState(null, "", pageUrl(currentPage));
+    }
     if (data.finished && source) {
       window.PreservarrEvents.close(source);
       source = null;
     }
   }
 
-  if (eventsUrl && window.EventSource && window.PreservarrEvents) {
-    source = window.PreservarrEvents.create(eventsUrl);
-    source.addEventListener("snapshot", function (event) {
-      try {
-        render(JSON.parse(event.data));
-      } catch (error) {
-        /* Keep the last good state. */
-      }
-    });
-  } else if (statusUrl) {
-    async function poll() {
-      try {
-        const response = await fetch(statusUrl);
-        if (response.ok) {
-          const data = await response.json();
-          render(data);
-          if (!data.finished) window.setTimeout(poll, 1500);
-          return;
-        }
-      } catch (error) {
-        /* Retry below. */
-      }
-      window.setTimeout(poll, 3000);
+  function handleSnapshot(event) {
+    try {
+      render(JSON.parse(event.data));
+    } catch (error) {
+      /* Keep the last good state. */
     }
-    poll();
+  }
+
+  function connect() {
+    if (source) {
+      window.PreservarrEvents.close(source);
+      source = null;
+    }
+    if (!eventsUrl || !window.EventSource || !window.PreservarrEvents) {
+      return false;
+    }
+    source = window.PreservarrEvents.create(
+      endpointUrl(eventsUrl, currentPage)
+    );
+    source.addEventListener("snapshot", handleSnapshot);
+    return true;
+  }
+
+  async function poll() {
+    if (pollTimer) window.clearTimeout(pollTimer);
+    let delay = 1500;
+    try {
+      const response = await fetch(endpointUrl(statusUrl, currentPage));
+      if (response.ok) {
+        const data = await response.json();
+        render(data);
+        if (data.finished) return;
+      } else {
+        delay = 3000;
+      }
+    } catch (error) {
+      delay = 3000;
+    }
+    pollTimer = window.setTimeout(poll, delay);
+  }
+
+  function refreshFilters() {
+    currentPage = 1;
+    if (connect()) return;
+    if (statusUrl) poll();
+  }
+
+  connect();
+  if (!source && statusUrl) poll();
+
+  let filterTimer = null;
+  function scheduleFilterRefresh() {
+    if (filterTimer) window.clearTimeout(filterTimer);
+    filterTimer = window.setTimeout(refreshFilters, 250);
+  }
+  if (filterQuery) filterQuery.addEventListener("input", scheduleFilterRefresh);
+  if (filterStatus) filterStatus.addEventListener("change", refreshFilters);
+  if (filterPlatform) {
+    filterPlatform.addEventListener("change", refreshFilters);
   }
 })();
 
@@ -2292,6 +2356,212 @@ window.PreservarrReleaseSearchView = function (root, config) {
   modal.querySelectorAll("[data-file-delete-close]").forEach(function (button) {
     button.addEventListener("click", close);
   });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();
+
+(function () {
+  "use strict";
+
+  const modal = document.querySelector("[data-folder-modal]");
+  const trigger = document.querySelector("[data-folder-browse]");
+  if (!modal || !trigger) return;
+
+  const input = document.querySelector('input[name="path"]');
+  const endpoint = trigger.getAttribute("data-browse-url");
+  const fallbackError = modal.getAttribute("data-error-fallback") || "";
+  const networkError = modal.getAttribute("data-error-network") || "";
+  const current = modal.querySelector("[data-folder-current]");
+  const rootsBox = modal.querySelector("[data-folder-roots]");
+  const list = modal.querySelector("[data-folder-list]");
+  const empty = modal.querySelector("[data-folder-empty]");
+  const loading = modal.querySelector("[data-folder-loading]");
+  const error = modal.querySelector("[data-folder-error]");
+  const up = modal.querySelector("[data-folder-up]");
+  const select = modal.querySelector("[data-folder-select]");
+  const breadcrumbs = modal.querySelector("[data-folder-breadcrumbs]");
+  const selection = modal.querySelector("[data-folder-selection]");
+  const filter = modal.querySelector("[data-folder-filter]");
+
+  let currentPath = "";
+  let currentParent = "";
+
+  function clear(element) {
+    if (element) element.replaceChildren();
+  }
+
+  function showError(message) {
+    if (!error) return;
+    error.textContent = message || "";
+    error.hidden = !message;
+  }
+
+  function renderRoots(roots) {
+    clear(rootsBox);
+    (roots || []).forEach(function (root) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-ghost btn-sm";
+      button.textContent = root.name;
+      button.title = root.path;
+      button.addEventListener("click", function () {
+        load(root.path);
+      });
+      rootsBox.appendChild(button);
+    });
+  }
+
+  function renderBreadcrumbs(crumbs) {
+    clear(breadcrumbs);
+    (crumbs || []).forEach(function (crumb, index) {
+      if (index) {
+        const separator = document.createElement("span");
+        separator.className = "folder-browser-separator";
+        separator.textContent = "/";
+        breadcrumbs.appendChild(separator);
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "folder-browser-crumb";
+      button.textContent = crumb.name;
+      button.title = crumb.path;
+      if (index === crumbs.length - 1) {
+        button.classList.add("is-current");
+        button.setAttribute("aria-current", "true");
+      }
+      button.addEventListener("click", function () {
+        load(crumb.path);
+      });
+      breadcrumbs.appendChild(button);
+    });
+  }
+
+  function applyFilter() {
+    const term = filter ? filter.value.trim().toLowerCase() : "";
+    let visible = 0;
+    Array.from(list ? list.children : []).forEach(function (item) {
+      const matches = !term || (item.dataset.name || "").includes(term);
+      item.hidden = !matches;
+      if (matches) visible += 1;
+    });
+    if (empty) empty.hidden = visible > 0;
+  }
+
+  function render(data) {
+    currentPath = data.path || "";
+    currentParent = data.parent || "";
+    if (current) current.textContent = currentPath;
+    if (selection) selection.textContent = currentPath || "—";
+    if (up) up.disabled = !currentParent;
+    if (select) select.disabled = !currentPath;
+    renderRoots(data.roots);
+    renderBreadcrumbs(data.breadcrumbs);
+    showError("");
+
+    clear(list);
+    const directories = data.directories || [];
+    directories.forEach(function (directory) {
+      const item = document.createElement("li");
+      item.dataset.name = directory.name.toLowerCase();
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "folder-browser-entry";
+      button.title = directory.path;
+      const icon = document.createElement("span");
+      icon.className = "folder-browser-icon";
+      icon.setAttribute("aria-hidden", "true");
+      const name = document.createElement("span");
+      name.className = "folder-browser-name";
+      name.textContent = directory.name;
+      const chevron = document.createElement("span");
+      chevron.className = "folder-browser-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.textContent = "›";
+      button.append(icon, name, chevron);
+      button.addEventListener("click", function () {
+        load(directory.path);
+      });
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+    if (filter) filter.value = "";
+    applyFilter();
+  }
+
+  async function load(path) {
+    if (loading) loading.hidden = false;
+    if (empty) empty.hidden = true;
+    showError("");
+    try {
+      const url = new URL(endpoint, window.location.href);
+      if (path) url.searchParams.set("path", path);
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+      });
+      const data = await response.json().catch(function () {
+        return {};
+      });
+      if (!response.ok) {
+        currentPath = "";
+        currentParent = "";
+        if (current) current.textContent = "";
+        if (selection) selection.textContent = "—";
+        if (up) up.disabled = true;
+        if (select) select.disabled = true;
+        renderRoots(data.roots || []);
+        renderBreadcrumbs([]);
+        showError(data.error || fallbackError);
+        return false;
+      }
+      render(data);
+      return true;
+    } catch (exception) {
+      currentPath = "";
+      currentParent = "";
+      if (current) current.textContent = "";
+      if (selection) selection.textContent = "—";
+      if (up) up.disabled = true;
+      if (select) select.disabled = true;
+      renderBreadcrumbs([]);
+      showError(networkError);
+      return false;
+    } finally {
+      if (loading) loading.hidden = true;
+    }
+  }
+
+  function close() {
+    modal.hidden = true;
+  }
+
+  async function open() {
+    modal.hidden = false;
+    const requested = input ? input.value.trim() : "";
+    const loaded = await load(requested);
+    if (!loaded && requested) await load("");
+  }
+
+  trigger.addEventListener("click", open);
+  modal.querySelectorAll("[data-folder-close]").forEach(function (button) {
+    button.addEventListener("click", close);
+  });
+  if (up) {
+    up.addEventListener("click", function () {
+      if (currentParent) load(currentParent);
+    });
+  }
+  if (filter) {
+    filter.addEventListener("input", applyFilter);
+  }
+  if (select) {
+    select.addEventListener("click", function () {
+      if (!currentPath || !input) return;
+      input.value = currentPath;
+      close();
+      input.focus();
+    });
+  }
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !modal.hidden) close();
   });

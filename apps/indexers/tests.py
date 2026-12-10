@@ -44,8 +44,9 @@ class FolderImportViewTests(TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    @patch("apps.indexers.views.resume_background_workers")
     @patch("apps.indexers.views.start_folder_import")
-    def test_import_view_queues_and_shows_progress(self, start):
+    def test_import_view_queues_and_shows_progress(self, start, resume):
         from apps.core.models import BackgroundJob
 
         job = BackgroundJob.objects.create(
@@ -68,11 +69,241 @@ class FolderImportViewTests(TestCase):
             fetch_redirect_response=False,
         )
         start.assert_called_once_with(self.tmp.name, self.user)
+        resume.assert_called_once_with()
         page = self.client.get(
             reverse("importer:index"), {"job": job.pk}
         )
         self.assertContains(page, "data-import-live")
         self.assertContains(page, "data-import-submit")
+
+    @patch("apps.indexers.views.resume_background_workers")
+    @patch("apps.indexers.views.start_folder_import")
+    def test_running_import_recovers_the_queue_before_refusing(
+        self, start, resume
+    ):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            data={"items": []},
+        )
+
+        response = self.client.post(
+            reverse("importer:index"),
+            {"path": self.tmp.name},
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('importer:index')}?job={job.pk}",
+            fetch_redirect_response=False,
+        )
+        resume.assert_called_once_with()
+        start.assert_not_called()
+
+    def test_completed_import_progress_is_only_shown_from_history(self):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            message="Finished.",
+            data={"items": []},
+        )
+
+        response = self.client.get(reverse("importer:index"))
+
+        self.assertNotContains(response, "Import progress")
+        self.assertContains(response, f"?job={job.pk}")
+
+        response = self.client.get(
+            reverse("importer:index"), {"job": job.pk}
+        )
+
+        self.assertContains(response, "Import progress")
+
+    def test_active_import_progress_is_shown_without_a_job_link(self):
+        from apps.core.models import BackgroundJob
+
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Importing…",
+            data={"items": []},
+        )
+
+        response = self.client.get(reverse("importer:index"))
+
+        self.assertContains(response, "Import progress")
+
+    def _filter_job(self):
+        from apps.core.models import BackgroundJob
+
+        return BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            message="Finished.",
+            data={
+                "items": [
+                    {
+                        "file": "mario.zip",
+                        "game": "Super Mario World",
+                        "platform": "snes",
+                        "status": "imported",
+                        "message": "",
+                    },
+                    {
+                        "file": "sonic.zip",
+                        "game": "Sonic the Hedgehog",
+                        "platform": "genesis",
+                        "status": "failed",
+                        "message": "CRC mismatch",
+                    },
+                    {
+                        "file": "zelda.zip",
+                        "game": "The Legend of Zelda",
+                        "platform": "snes",
+                        "status": "skipped",
+                        "message": "",
+                    },
+                ]
+            },
+        )
+
+    def test_filters_import_results_by_name(self):
+        job = self._filter_job()
+
+        response = self.client.get(
+            reverse("importer:index"), {"job": job.pk, "q": "mario"}
+        )
+
+        self.assertContains(response, "mario.zip")
+        self.assertNotContains(response, "sonic.zip")
+        self.assertNotContains(response, "zelda.zip")
+
+    def test_filters_import_results_by_status_and_platform(self):
+        job = self._filter_job()
+
+        response = self.client.get(
+            reverse("importer:index"),
+            {"job": job.pk, "status": "failed"},
+        )
+        self.assertContains(response, "sonic.zip")
+        self.assertNotContains(response, "mario.zip")
+
+        response = self.client.get(
+            reverse("importer:index"),
+            {"job": job.pk, "platform": "snes"},
+        )
+        self.assertContains(response, "mario.zip")
+        self.assertContains(response, "zelda.zip")
+        self.assertNotContains(response, "sonic.zip")
+
+    def test_status_endpoint_applies_the_same_filters(self):
+        job = self._filter_job()
+
+        response = self.client.get(
+            reverse("importer:status", args=[job.pk]),
+            {"q": "zelda", "status": "skipped", "platform": "snes"},
+        )
+
+        data = response.json()
+        self.assertEqual(data["item_count"], 1)
+        self.assertEqual(data["items"][0]["file"], "zelda.zip")
+
+
+class FolderBrowseViewTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="browse-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "roms").mkdir()
+        (self.root / "manuals").mkdir()
+        (self.root / "game.zip").write_bytes(b"rom")
+        self.settings = override_settings(
+            PRESERVARR_IMPORT_PATH=str(self.root),
+            PRESERVARR_LIBRARY_PATH="",
+        )
+        self.settings.enable()
+        self.addCleanup(self.settings.disable)
+
+    def test_lists_only_subdirectories_inside_the_allowed_root(self):
+        response = self.client.get(
+            reverse("importer:browse"), {"path": str(self.root)}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        names = [entry["name"] for entry in data["directories"]]
+        self.assertEqual(names, ["manuals", "roms"])
+        self.assertNotIn("game.zip", names)
+        self.assertEqual(data["path"], str(self.root.resolve()))
+        self.assertIsNone(data["parent"])
+
+    def test_uses_the_import_folder_when_no_path_is_given(self):
+        response = self.client.get(reverse("importer:browse"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["path"], str(self.root.resolve())
+        )
+
+    def test_returns_the_parent_for_a_subfolder(self):
+        child = self.root / "roms"
+
+        response = self.client.get(
+            reverse("importer:browse"), {"path": str(child)}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["parent"], str(self.root.resolve()))
+        self.assertEqual(
+            [crumb["name"] for crumb in data["breadcrumbs"]],
+            [self.root.name, "roms"],
+        )
+
+    def test_rejects_a_folder_outside_the_allowed_roots(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+
+        response = self.client.get(
+            reverse("importer:browse"), {"path": outside.name}
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+    def test_does_not_follow_a_symlink_outside_the_allowed_roots(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        link = self.root / "escaping-link"
+        try:
+            link.symlink_to(outside.name, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symlinks are not available on this platform")
+
+        response = self.client.get(
+            reverse("importer:browse"), {"path": str(self.root)}
+        )
+
+        names = [entry["name"] for entry in response.json()["directories"]]
+        self.assertNotIn("escaping-link", names)
+
+    def test_importer_page_renders_the_folder_picker(self):
+        response = self.client.get(reverse("importer:index"))
+
+        self.assertContains(response, "data-folder-browse")
+        self.assertContains(response, "data-folder-modal")
 
 
 class IndexerSearchTests(TestCase):

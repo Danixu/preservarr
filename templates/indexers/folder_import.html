@@ -14,6 +14,12 @@
           {% for error in form.path.errors %}<p class="error">{{ error }}</p>{% endfor %}
         </div>
         <button
+          class="btn"
+          type="button"
+          data-folder-browse
+          data-browse-url="{% url 'importer:browse' %}"
+        >{% trans "Browse…" %}</button>
+        <button
           class="btn btn-primary"
           type="submit"
           data-import-submit
@@ -30,8 +36,8 @@
   <section
     class="panel"
     data-import-live
-    data-events-url="{% url 'importer:events' import_job.pk %}?item_page={{ item_page }}"
-    data-status-url="{% url 'importer:status' import_job.pk %}?item_page={{ item_page }}"
+    data-events-url="{% url 'importer:events' import_job.pk %}"
+    data-status-url="{% url 'importer:status' import_job.pk %}"
     data-job-url="?job={{ import_job.pk }}"
   >
     <div class="section-title">
@@ -44,6 +50,29 @@
       <p class="muted" data-import-count>
         {% if import_job.progress_total %}{{ import_job.progress_current }} / {{ import_job.progress_total }}{% endif %}
       </p>
+    </div>
+    <div class="import-filters" data-import-filters>
+      <input
+        class="input"
+        type="search"
+        name="q"
+        value="{{ import_q }}"
+        placeholder="{% trans "Search by file, game or platform…" %}"
+        aria-label="{% trans "Search by file, game or platform…" %}"
+        data-import-filter-q
+      >
+      <select class="input" name="status" aria-label="{% trans "Status" %}" data-import-filter-status>
+        <option value="">{% trans "All statuses" %}</option>
+        {% for value, label in import_status_choices %}
+        <option value="{{ value }}"{% if value == import_status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select class="input" name="platform" aria-label="{% trans "Platform" %}" data-import-filter-platform>
+        <option value="">{% trans "All platforms" %}</option>
+        {% for platform in import_platforms %}
+        <option value="{{ platform }}"{% if platform == import_platform %} selected{% endif %}>{{ platform }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="table-wrap">
       <table class="data-table">
@@ -74,8 +103,8 @@
         {% blocktrans with page=item_page pages=item_pages count=item_count %}Page {{ page }} of {{ pages }} · {{ count }} results{% endblocktrans %}
       </span>
       <div class="pages">
-        <a href="?job={{ import_job.pk }}&amp;item_page={{ item_page|add:'-1' }}" data-import-prev{% if item_page <= 1 %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Previous" %}</a>
-        <a href="?job={{ import_job.pk }}&amp;item_page={{ item_page|add:'1' }}" data-import-next{% if item_page >= item_pages %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Next" %}</a>
+        <a href="{% querystring item_page=item_page|add:'-1' %}" data-import-prev{% if item_page <= 1 %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Previous" %}</a>
+        <a href="{% querystring item_page=item_page|add:'1' %}" data-import-next{% if item_page >= item_pages %} class="disabled" aria-disabled="true"{% endif %}>{% trans "Next" %}</a>
       </div>
     </div>
   </section>
@@ -118,5 +147,57 @@
     </div>
   </section>
   {% endif %}
+</div>
+
+<div
+  class="modal"
+  data-folder-modal
+  data-error-fallback="{% trans "Could not open that folder." %}"
+  data-error-network="{% trans "Could not reach the server." %}"
+  hidden
+>
+  <div class="modal-backdrop" data-folder-close></div>
+  <div class="modal-dialog folder-browser-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-browser-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="folder-browser-title">{% trans "Choose a folder" %}</h2>
+        <p class="modal-subtitle" data-folder-current></p>
+      </div>
+      <button class="modal-close" type="button" data-folder-close aria-label="{% trans "Close" %}">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="folder-browser-roots-row">
+        <span class="folder-browser-label">{% trans "Quick access" %}</span>
+        <div class="folder-browser-roots" data-folder-roots></div>
+      </div>
+      <nav class="folder-browser-breadcrumbs" data-folder-breadcrumbs aria-label="{% trans "Folder path" %}"></nav>
+      <div class="folder-browser-toolbar">
+        <button class="btn btn-ghost btn-sm" type="button" data-folder-up>{% trans "Up one level" %}</button>
+        <input
+          class="input folder-browser-filter"
+          type="search"
+          data-folder-filter
+          placeholder="{% trans "Filter subfolders…" %}"
+          aria-label="{% trans "Filter subfolders…" %}"
+        >
+      </div>
+      <p class="folder-browser-current muted" data-folder-current></p>
+      <p class="folder-browser-hint muted">{% trans "Click a folder to open it, then choose “Select this folder”." %}</p>
+      <ul class="folder-browser-list" data-folder-list></ul>
+      <p class="muted" data-folder-empty hidden>{% trans "No subfolders here." %}</p>
+      <p class="muted" data-folder-loading hidden>{% trans "Loading…" %}</p>
+      <p class="error" data-folder-error hidden></p>
+    </div>
+    <div class="modal-footer folder-browser-footer">
+      <p class="folder-browser-selection">
+        <span class="muted">{% trans "Selected folder:" %}</span>
+        <strong data-folder-selection></strong>
+      </p>
+      <div class="folder-browser-actions">
+        <button class="btn btn-ghost" type="button" data-folder-close>{% trans "Cancel" %}</button>
+        <button class="btn btn-primary" type="button" data-folder-select disabled>{% trans "Select this folder" %}</button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

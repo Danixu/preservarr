@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:59+0000\n"
+"POT-Creation-Date: 2026-12-10 20:03+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -180,11 +180,11 @@ msgid "Folder import"
 msgstr "Importación de carpeta"
 
 #: apps/core/models.py:230 apps/downloadclients/models.py:87
-#: apps/library/models.py:36
+#: apps/library/models.py:57
 msgid "Queued"
 msgstr "En cola"
 
-#: apps/core/models.py:231 apps/library/models.py:37
+#: apps/core/models.py:231 apps/library/models.py:58
 msgid "Running"
 msgstr "En ejecución"
 
@@ -192,7 +192,7 @@ msgstr "En ejecución"
 msgid "Success"
 msgstr "Éxito"
 
-#: apps/core/models.py:233 apps/library/models.py:39
+#: apps/core/models.py:233 apps/library/models.py:60
 msgid "Cancelled"
 msgstr "Cancelado"
 
@@ -776,7 +776,7 @@ msgstr "Torrent"
 msgid "qBittorrent"
 msgstr "qBittorrent"
 
-#: apps/downloadclients/models.py:89 apps/library/models.py:38
+#: apps/downloadclients/models.py:89 apps/library/models.py:59
 msgid "Completed"
 msgstr "Completado"
 
@@ -786,7 +786,7 @@ msgid "Skipped"
 msgstr "Omitido"
 
 #: apps/downloadclients/models.py:91 apps/history/models.py:11
-#: apps/indexers/views.py:198 apps/library/models.py:40
+#: apps/indexers/views.py:198 apps/library/models.py:61
 #: templates/indexers/folder_import.html:128
 msgid "Failed"
 msgstr "Fallido"
@@ -1033,7 +1033,7 @@ msgstr "Otro"
 msgid "Verified"
 msgstr "Verificado"
 
-#: apps/games/models.py:165 apps/library/models.py:69
+#: apps/games/models.py:165 apps/library/models.py:90
 msgid "Invalid"
 msgstr "Inválido"
 
@@ -1041,12 +1041,12 @@ msgstr "Inválido"
 msgid "Partial"
 msgstr "Parcial"
 
-#: apps/games/models.py:167 apps/library/models.py:70
+#: apps/games/models.py:167 apps/library/models.py:91
 #: templates/games/platform_games.html:81
 msgid "Unverified"
 msgstr "Sin verificar"
 
-#: apps/games/models.py:168 apps/library/models.py:71
+#: apps/games/models.py:168 apps/library/models.py:92
 msgid "Can't verify"
 msgstr "No verificable"
 
@@ -1479,7 +1479,31 @@ msgstr "Eliminar indexador"
 msgid "Indexer deleted."
 msgstr "Indexador eliminado."
 
-#: apps/library/models.py:68
+#: apps/library/models.py:10
+msgid "CRC does not match any DAT entry."
+msgstr "El CRC no coincide con ninguna entrada del DAT."
+
+#: apps/library/models.py:13
+msgid "No DAT hashes are available for this platform."
+msgstr "No hay hashes del DAT disponibles para esta plataforma."
+
+#: apps/library/models.py:16
+msgid "The archive contains no readable ROM files."
+msgstr "El archivo comprimido no contiene ficheros ROM legibles."
+
+#: apps/library/models.py:18
+msgid "CRC matches the DAT."
+msgstr "El CRC coincide con el DAT."
+
+#: apps/library/models.py:20
+msgid "CRC matches the DAT after removing the cartridge header."
+msgstr "El CRC coincide con el DAT tras quitar la cabecera del cartucho."
+
+#: apps/library/models.py:23
+msgid "This is a disc descriptor; its tracks are verified separately."
+msgstr "Es un descriptor de disco; sus pistas se verifican por separado."
+
+#: apps/library/models.py:89
 msgid "Valid"
 msgstr "Válido"
 
@@ -1522,8 +1546,6 @@ msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
 #: apps/library/views.py:50 templates/base.html:38
 #: templates/library/file_list.html:6
-#, fuzzy
-#| msgid "Unmatched"
 msgid "Unmatched files"
 msgstr "Archivos sin coincidencia"
 
@@ -1532,8 +1554,6 @@ msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
 #: apps/library/views.py:55
-#, fuzzy
-#| msgid "Delete file from disk?"
 msgid "Delete from disk"
 msgstr "Eliminar archivo del disco"
 
@@ -1546,8 +1566,6 @@ msgid "Reason"
 msgstr "Motivo"
 
 #: apps/library/views.py:95
-#, fuzzy
-#| msgid "Delete file record"
 msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
@@ -1556,14 +1574,10 @@ msgid "Only the catalogue record is removed. The file stays on disk."
 msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
 
 #: apps/library/views.py:115
-#, fuzzy
-#| msgid "Delete file from disk?"
 msgid "Delete file from disk"
 msgstr "Eliminar archivo del disco"
 
 #: apps/library/views.py:117
-#, fuzzy
-#| msgid "Delete file from disk?"
 msgid "File deleted from disk."
 msgstr "Archivo eliminado del disco."
 
@@ -1603,6 +1617,67 @@ msgstr "Encontrado"
 #: apps/library/views.py:162
 msgid "New"
 msgstr "Nuevos"
+
+#: apps/platforms/forms.py:38 templates/platforms/detail.html:86
+msgid "Subfolder"
+msgstr "Subcarpeta"
+
+#: apps/platforms/forms.py:39
+msgid "ROM extensions"
+msgstr "Extensiones de ROM"
+
+#: apps/platforms/forms.py:40 templates/platforms/detail.html:71
+msgid "Import format"
+msgstr "Formato de importación"
+
+#: apps/platforms/forms.py:41
+msgid "Compression level"
+msgstr "Nivel de compresión"
+
+#: apps/platforms/forms.py:42 templates/platforms/detail.html:24
+#: templates/platforms/detail.html:72
+msgid "BIOS required"
+msgstr "BIOS necesaria"
+
+#: apps/platforms/forms.py:43 templates/platforms/add.html:23
+msgid "Monitor all games"
+msgstr "Monitorizar todos los juegos"
+
+#: apps/platforms/forms.py:44
+msgid "Use unowned games as search targets"
+msgstr "Usar juegos no poseídos como objetivos de búsqueda"
+
+#: apps/platforms/forms.py:45
+msgid "Group game versions (1G1R)"
+msgstr "Agrupar versiones de juegos (1G1R)"
+
+#: apps/platforms/forms.py:46 templates/platforms/form.html:9
+msgid "Use global 1G1R regions"
+msgstr "Usar regiones globales 1G1R"
+
+#: apps/platforms/forms.py:50
+msgid "Defaults to the folder RomM uses for this platform."
+msgstr "Por defecto usa la carpeta que RomM emplea para esta plataforma."
+
+#: apps/platforms/forms.py:53
+msgid "Comma separated ROM extensions. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
+msgstr "Extensiones de ROM separadas por comas. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden en plataformas basadas en disco."
+
+#: apps/platforms/forms.py:57
+msgid "Format used when importing downloads. Only formats compatible with this platform's extensions are offered."
+msgstr "Formato usado al importar descargas. Solo se ofrecen formatos compatibles con las extensiones de esta plataforma."
+
+#: apps/platforms/forms.py:61
+msgid "0 is fastest and 9 produces the smallest files. Disc formats may use their own encoder defaults."
+msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Los formatos de disco pueden usar sus propios valores del codificador."
+
+#: apps/platforms/forms.py:65
+msgid "Merge entries that share a Retool variant group into one game using the region priority. Disable it to keep every DAT release as a separate game."
+msgstr "Agrupa las entradas que comparten un grupo de variantes de Retool en un solo juego según la prioridad regional. Desactívalo para mantener cada lanzamiento del DAT como un juego separado."
+
+#: apps/platforms/forms.py:70
+msgid "Uncheck to configure a different region order for this platform."
+msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
 #: apps/platforms/views.py:30 templates/base.html:32 templates/dashboard.html:7
 #: templates/dashboard.html:28
@@ -2727,8 +2802,6 @@ msgid "Import indexers"
 msgstr "Importar indexadores"
 
 #: templates/library/unmatched_files.html:12
-#, fuzzy
-#| msgid "Remove this game from the catalogue?"
 msgid "Remove from catalogue"
 msgstr "Quitar del catálogo"
 
@@ -2750,10 +2823,6 @@ msgstr "Todavía no hay notificaciones."
 #, python-format
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s"
-
-#: templates/platforms/add.html:23
-msgid "Monitor all games"
-msgstr "Monitorizar todos los juegos"
 
 #: templates/platforms/add.html:24
 msgid "Mark every game on this platform as monitored, including games added later by the DAT catalogue."
@@ -2828,10 +2897,6 @@ msgstr "Explorar juegos"
 msgid "Stop managing"
 msgstr "Dejar de gestionar"
 
-#: templates/platforms/detail.html:24 templates/platforms/detail.html:72
-msgid "BIOS required"
-msgstr "BIOS necesaria"
-
 #: templates/platforms/detail.html:34
 msgid "Browse all"
 msgstr "Explorar todo"
@@ -2870,10 +2935,6 @@ msgid "Supported extensions"
 msgstr "Extensiones compatibles"
 
 #: templates/platforms/detail.html:71
-msgid "Import format"
-msgstr "Formato de importación"
-
-#: templates/platforms/detail.html:71
 #, python-format
 msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
 msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
@@ -2881,10 +2942,6 @@ msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level
 #: templates/platforms/detail.html:83
 msgid "Destination"
 msgstr "Destino"
-
-#: templates/platforms/detail.html:86
-msgid "Subfolder"
-msgstr "Directorio"
 
 #: templates/platforms/detail.html:90
 msgid "Full path"
@@ -2918,10 +2975,6 @@ msgstr "Prioridad regional de la plataforma 1G1R"
 #: templates/platforms/form.html:9
 msgid "This override is used only when"
 msgstr "Esta anulación solo se utiliza cuando"
-
-#: templates/platforms/form.html:9
-msgid "Use global 1G1R regions"
-msgstr "Usar regiones globales 1G1R"
 
 #: templates/platforms/list.html:23
 msgid "Search managed platforms…"
@@ -3147,7 +3200,6 @@ msgstr "Enviar teclas como"
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
 
-#, fuzzy
 #~| msgid "Delete file record"
 #~ msgid "Keep file, remove record"
 #~ msgstr "Conservar archivo, eliminar registro"

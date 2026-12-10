@@ -81,7 +81,7 @@ class UnmatchedFileListView(GameFileListView):
         },
         {
             "label": gettext_lazy("Reason"),
-            "field": "validation_note",
+            "field": "validation_reason",
         },
     ]
 

@@ -636,3 +636,26 @@ class SQLiteConcurrencySettingsTests(TestCase):
                 cursor.fetchone()[0],
                 settings.PRESERVARR_SQLITE_TIMEOUT * 1000,
             )
+
+
+class SpanishCatalogTests(TestCase):
+    def test_catalog_has_no_fuzzy_or_untranslated_entries(self):
+        import re
+        from pathlib import Path
+
+        from django.conf import settings
+
+        path = Path(settings.BASE_DIR) / "locale/es/LC_MESSAGES/django.po"
+        content = path.read_text(encoding="utf-8")
+        self.assertNotIn("#, fuzzy", content)
+
+        untranslated = []
+        for block in re.split(r"\n\n", content):
+            if block.lstrip().startswith("#~"):
+                continue
+            msgid = re.search(r'^msgid "(.*)"', block, re.MULTILINE)
+            if not msgid or not msgid.group(1):
+                continue
+            if re.search(r'^msgstr ""$', block, re.MULTILINE):
+                untranslated.append(msgid.group(1))
+        self.assertEqual(untranslated, [])

@@ -3,6 +3,27 @@ from pathlib import Path
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+# Static verification notes stored with each file. Known messages are
+# translated at render time; dynamic notes fall back to their stored text.
+_VALIDATION_NOTE_MESSAGES = {
+    "CRC does not match any DAT entry.": _(
+        "CRC does not match any DAT entry."
+    ),
+    "No DAT hashes are available for this platform.": _(
+        "No DAT hashes are available for this platform."
+    ),
+    "The archive contains no readable ROM files.": _(
+        "The archive contains no readable ROM files."
+    ),
+    "CRC matches the DAT.": _("CRC matches the DAT."),
+    "CRC matches the DAT after removing the cartridge header.": _(
+        "CRC matches the DAT after removing the cartridge header."
+    ),
+    "This is a disc descriptor; its tracks are verified separately.": _(
+        "This is a disc descriptor; its tracks are verified separately."
+    ),
+}
+
 
 class RootFolder(models.Model):
     """A directory that Preservarr scans for ROM files."""
@@ -120,3 +141,14 @@ class GameFile(models.Model):
     @property
     def full_path(self) -> Path:
         return Path(self.root.path) / self.relative_path
+
+    @property
+    def validation_reason(self) -> str:
+        """Validation note translated at render time.
+
+        Notes are stored in English when a file is verified. Known messages
+        are translated here so the stored data stays language-independent,
+        while dynamic messages fall back to their original text.
+        """
+        message = _VALIDATION_NOTE_MESSAGES.get(self.validation_note)
+        return str(message) if message is not None else self.validation_note

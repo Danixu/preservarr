@@ -1,4 +1,5 @@
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
@@ -34,27 +35,38 @@ class PlatformForm(StyledModelForm):
             "use_global_one_game_one_rom",
         ]
         labels = {
-            "folder_name": "Subfolder",
-            "monitored": "Monitor all games",
-            "search_missing": "Use unowned games as search targets",
-            "group_variants": "Group game versions (1G1R)",
-            "use_global_one_game_one_rom": "Use global 1G1R regions",
+            "folder_name": _("Subfolder"),
+            "extensions": _("ROM extensions"),
+            "import_format": _("Import format"),
+            "compression_level": _("Compression level"),
+            "bios_required": _("BIOS required"),
+            "monitored": _("Monitor all games"),
+            "search_missing": _("Use unowned games as search targets"),
+            "group_variants": _("Group game versions (1G1R)"),
+            "use_global_one_game_one_rom": _("Use global 1G1R regions"),
         }
         help_texts = {
-            "folder_name": "Defaults to the folder RomM uses for this platform.",
-            "extensions": (
+            "folder_name": _(
+                "Defaults to the folder RomM uses for this platform."
+            ),
+            "extensions": _(
                 "Comma separated ROM extensions. ZIP and 7z are accepted "
                 "automatically; CHD and ZSO are added for disc-based platforms."
             ),
-            "import_format": (
+            "import_format": _(
                 "Format used when importing downloads. Only formats compatible "
                 "with this platform's extensions are offered."
             ),
-            "compression_level": (
+            "compression_level": _(
                 "0 is fastest and 9 produces the smallest files. Disc formats "
                 "may use their own encoder defaults."
             ),
-            "use_global_one_game_one_rom": (
+            "group_variants": _(
+                "Merge entries that share a Retool variant group into one game "
+                "using the region priority. Disable it to keep every DAT "
+                "release as a separate game."
+            ),
+            "use_global_one_game_one_rom": _(
                 "Uncheck to configure a different region order for this platform."
             ),
         }

@@ -4,8 +4,6 @@ from django.utils.text import slugify
 
 from apps.core.utils import unique_slugify
 from apps.platforms.formats import (
-    CHD_COMPRESSION_CHOICES,
-    DEFAULT_CHD_COMPRESSION,
     DEFAULT_DISC_IMPORT_FORMAT,
     DEFAULT_IMPORT_FORMAT,
     DISC_EXTENSIONS,
@@ -59,13 +57,13 @@ class Platform(models.Model):
             "ROM format."
         ),
     )
-    chd_compression = models.CharField(
-        max_length=10,
-        choices=CHD_COMPRESSION_CHOICES,
-        default=DEFAULT_CHD_COMPRESSION,
+    chd_codecs = models.JSONField(
+        default=list,
+        blank=True,
         verbose_name="CHD compression",
         help_text=(
-            "Compression codec passed to chdman when importing as CHD."
+            "Ordered chdman codecs (up to four). Empty uses chdman's "
+            "automatic choice."
         ),
     )
     folder_name = models.CharField(

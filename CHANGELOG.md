@@ -21,9 +21,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   deleting them. Ignored files are hidden by default and can be reviewed or
   restored from the **Show ignored** view.
 - Platforms can now use a separate import format for optical disc images
-  (for example ZIP for normal ROMs and CHD for discs). CHD imports can select
-  the `chdman` compression codec (LZMA, Zlib, Huffman, FLAC, none or default)
-  instead of the numeric compression level.
+  (for example ZIP for normal ROMs and CHD for discs). CHD imports can chain
+  up to four `chdman` compression codecs in a custom order (zlib, zstd, lzma,
+  huff, flac and the CD variants cdzl, cdzs, cdlz, cdfl), or use chdman's
+  automatic choice instead of the numeric compression level.
 
 ### Fixed
 

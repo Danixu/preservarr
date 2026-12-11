@@ -10,6 +10,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from apps.platforms.formats import CHD_CODEC_VALUES
+
 try:
     import lz4.block
 except ImportError:  # pragma: no cover - declared in requirements
@@ -181,7 +183,7 @@ def _pack_iso_blocks(
 
 
 def pack_chd(
-    source: Path, destination: Path, compression: str = "auto"
+    source: Path, destination: Path, codecs=None
 ) -> Path:
     executable = shutil.which("chdman")
     if not executable:
@@ -196,6 +198,22 @@ def pack_chd(
             "CHD import supports ISO and CUE sources only."
         )
 
+    codecs = [codec for codec in (codecs or []) if codec]
+    unknown = [
+        codec for codec in codecs if codec not in CHD_CODEC_VALUES
+    ]
+    if unknown:
+        raise PackingError(
+            f"Unknown CHD compression codec: {', '.join(unknown)}."
+        )
+    if command == "createdvd" and any(
+        codec.startswith("cd") for codec in codecs
+    ):
+        raise PackingError(
+            "CD compression codecs (cdzl, cdzs, cdlz, cdfl) only work "
+            "with CUE/CD images."
+        )
+
     temp = destination.with_name(destination.name + CHD_TMP_SUFFIX)
     arguments = [
         executable,
@@ -206,8 +224,8 @@ def pack_chd(
         str(temp),
         "-f",
     ]
-    if compression and compression != "auto":
-        arguments.extend(["-c", compression])
+    if codecs:
+        arguments.extend(["-c", ",".join(codecs)])
     temp.unlink(missing_ok=True)
     try:
         result = subprocess.run(

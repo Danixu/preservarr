@@ -43,14 +43,21 @@ DISC_IMPORT_FORMAT_CHOICES = [
     ("", _("Same as ROM format")),
     *IMPORT_FORMAT_CHOICES,
 ]
-CHD_COMPRESSION_CHOICES = [
-    ("auto", _("Automatic (chdman default)")),
-    ("lzma", "LZMA"),
+# Codecs accepted by chdman -c. Up to four can be chained; the CD variants
+# (cdzl, cdzs, cdlz, cdfl) only work with CUE/CD sources (createcd).
+CHD_CODEC_CHOICES = [
     ("zlib", "Zlib"),
+    ("zstd", "Zstd"),
+    ("lzma", "LZMA"),
     ("huff", _("Huffman")),
     ("flac", "FLAC"),
-    ("none", _("None")),
+    ("cdzl", "CD Zlib (cdzl)"),
+    ("cdzs", "CD Zstd (cdzs)"),
+    ("cdlz", "CD LZMA (cdlz)"),
+    ("cdfl", "CD FLAC (cdfl)"),
 ]
+CHD_CODEC_VALUES = {value for value, _label in CHD_CODEC_CHOICES}
+MAX_CHD_CODECS = 4
 DEFAULT_IMPORT_FORMAT = "zip"
 DEFAULT_DISC_IMPORT_FORMAT = ""
 DEFAULT_CHD_COMPRESSION = "auto"

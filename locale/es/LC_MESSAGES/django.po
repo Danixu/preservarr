@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:56+0000\n"
+"POT-Creation-Date: 2026-12-11 18:05+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1820,35 +1820,27 @@ msgstr "Nuevos"
 msgid "Same as ROM format"
 msgstr "Igual que el formato de ROM"
 
-#: apps/platforms/formats.py:47
-msgid "Automatic (chdman default)"
-msgstr "Automático (valor por defecto de chdman)"
-
-#: apps/platforms/formats.py:50
+#: apps/platforms/formats.py:52
 msgid "Huffman"
 msgstr "Huffman"
 
-#: apps/platforms/formats.py:52
-msgid "None"
-msgstr "Ninguno"
-
-#: apps/platforms/forms.py:25 templates/platforms/detail.html:135
+#: apps/platforms/forms.py:26 templates/platforms/detail.html:135
 msgid "DAT file"
 msgstr "Archivo DAT"
 
-#: apps/platforms/forms.py:26 templates/platforms/detail.html:139
+#: apps/platforms/forms.py:27 templates/platforms/detail.html:139
 msgid "Clone list (optional)"
 msgstr "Lista de clones (opcional)"
 
-#: apps/platforms/forms.py:35
+#: apps/platforms/forms.py:36
 msgid "Choose a .dat, .xml or .txt DAT file."
 msgstr "Elige un archivo DAT .dat, .xml o .txt."
 
-#: apps/platforms/forms.py:39
+#: apps/platforms/forms.py:40
 msgid "The DAT file is too large (maximum 256 MB)."
 msgstr "El archivo DAT es demasiado grande (máximo 256 MB)."
 
-#: apps/platforms/forms.py:47
+#: apps/platforms/forms.py:48
 msgid "The clone list must be a .json file."
 msgstr "La lista de clones debe ser un archivo .json."
 
@@ -1872,74 +1864,83 @@ msgstr "Nivel de compresión"
 msgid "Disc image format"
 msgstr "Formato de imagen de disco"
 
-#: apps/platforms/forms.py:83 templates/platforms/detail.html:79
-msgid "CHD compression"
-msgstr "Compresión CHD"
-
-#: apps/platforms/forms.py:84 templates/platforms/detail.html:25
+#: apps/platforms/forms.py:83 templates/platforms/detail.html:25
 #: templates/platforms/detail.html:81
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
-#: apps/platforms/forms.py:85
+#: apps/platforms/forms.py:84
 msgid "Monitor all games"
 msgstr "Monitorizar todos los juegos"
 
-#: apps/platforms/forms.py:86
+#: apps/platforms/forms.py:85
 msgid "Use unowned games as search targets"
 msgstr "Usar juegos no poseídos como objetivos de búsqueda"
 
-#: apps/platforms/forms.py:87
+#: apps/platforms/forms.py:86
 msgid "Group regional variants (1G1R)"
 msgstr "Agrupar variantes regionales (1G1R)"
 
-#: apps/platforms/forms.py:88
+#: apps/platforms/forms.py:87
 msgid "Group game versions"
 msgstr "Agrupar versiones del juego"
 
-#: apps/platforms/forms.py:89 templates/platforms/_form_extra.html:15
+#: apps/platforms/forms.py:88 templates/platforms/_form_extra.html:15
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
-#: apps/platforms/forms.py:93
+#: apps/platforms/forms.py:92
 msgid "Defaults to the folder RomM uses for this platform."
 msgstr "Por defecto usa la carpeta que RomM emplea para esta plataforma."
 
-#: apps/platforms/forms.py:96
+#: apps/platforms/forms.py:95
 msgid "Comma separated ROM extensions. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
 msgstr "Extensiones de ROM separadas por comas. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden en plataformas basadas en disco."
 
-#: apps/platforms/forms.py:100
+#: apps/platforms/forms.py:99
 msgid "Format used for regular ROM files. Only formats compatible with this platform's extensions are offered."
 msgstr "Formato usado para archivos ROM normales. Solo se ofrecen formatos compatibles con las extensiones de esta plataforma."
 
-#: apps/platforms/forms.py:104
+#: apps/platforms/forms.py:103
 msgid "0 is fastest and 9 produces the smallest files. Applies to ZIP, 7z, CSO and ZSO."
 msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Se aplica a ZIP, 7z, CSO y ZSO."
 
-#: apps/platforms/forms.py:108
+#: apps/platforms/forms.py:107
 msgid "Format used for optical disc images. Leave it as the ROM format unless this platform mixes cartridges and discs."
 msgstr "Formato usado para imágenes de disco óptico. Déjalo igual que el formato de ROM salvo que la plataforma mezcle cartuchos y discos."
 
-#: apps/platforms/forms.py:112
-msgid "Codec passed to chdman when the import format is CHD. Automatic uses chdman's default."
-msgstr "Códec que se pasa a chdman cuando el formato de importación es CHD. Automático usa el valor por defecto de chdman."
-
-#: apps/platforms/forms.py:116
+#: apps/platforms/forms.py:111
 msgid "Treat unowned games as search targets for indexers."
 msgstr "Trata los juegos no poseídos como objetivos de búsqueda para los indexadores."
 
-#: apps/platforms/forms.py:119
+#: apps/platforms/forms.py:114
 msgid "Merge regional releases of the same game using the region priority. Disable it to keep every regional variant as a separate game."
 msgstr "Fusiona los lanzamientos regionales del mismo juego según la prioridad regional. Desactívalo para mantener cada variante regional como un juego separado."
 
-#: apps/platforms/forms.py:124
+#: apps/platforms/forms.py:119
 msgid "Keep a single catalogue entry for releases that differ only by prototype, beta, demo, revision or alternate-build tags, such as Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
 msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo difieren en etiquetas de prototipo, beta, demo, revisión o build alternativo, como Proto 1, Proto 2 y Proto 3. Las regiones y ediciones permanecen separadas."
 
-#: apps/platforms/forms.py:130
+#: apps/platforms/forms.py:125
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
+
+#: apps/platforms/forms.py:157
+#, python-format
+msgid "CHD compression (%(position)s)"
+msgstr "Compresión CHD (%(position)s)"
+
+#: apps/platforms/forms.py:161
+msgid "Automatic (chdman default)"
+msgstr "Automático (valor por defecto de chdman)"
+
+#: apps/platforms/forms.py:176
+msgid "Up to four codecs, applied in this order. CD codecs only work with CUE/CD images."
+msgstr "Hasta cuatro códecs, aplicados en este orden. Los códecs CD solo funcionan con imágenes CUE/CD."
+
+#: apps/platforms/forms.py:247
+msgid "Use each CHD compression codec only once."
+msgstr "Usa cada códec de compresión CHD solo una vez."
 
 #: apps/platforms/tests.py:26 apps/platforms/tests.py:27
 #: templates/platforms/list.html:44
@@ -3321,6 +3322,14 @@ msgstr "Extensiones compatibles"
 msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
 msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
 
+#: templates/platforms/detail.html:79
+msgid "CHD compression"
+msgstr "Compresión CHD"
+
+#: templates/platforms/detail.html:79
+msgid "Automatic"
+msgstr "Automático"
+
 #: templates/platforms/detail.html:92
 msgid "Destination"
 msgstr "Destino"
@@ -3612,6 +3621,12 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:162
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
+
+#~ msgid "None"
+#~ msgstr "Ninguno"
+
+#~ msgid "Codec passed to chdman when the import format is CHD. Automatic uses chdman's default."
+#~ msgstr "Códec que se pasa a chdman cuando el formato de importación es CHD. Automático usa el valor por defecto de chdman."
 
 #~ msgid "Delete selected file records?"
 #~ msgstr "¿Eliminar los registros de archivo seleccionados?"

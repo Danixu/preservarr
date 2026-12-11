@@ -7,11 +7,12 @@ from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
 from apps.games.regions import normalize_region_priority
 from apps.platforms.formats import (
-    CHD_COMPRESSION_CHOICES,
+    CHD_CODEC_CHOICES,
     DEFAULT_IMPORT_FORMAT,
     DISC_EXTENSIONS,
     DISC_IMPORT_FORMAT_CHOICES,
     IMPORT_FORMAT_CHOICES,
+    MAX_CHD_CODECS,
     available_disc_import_formats,
     available_import_formats,
     normalize_extensions,
@@ -66,7 +67,6 @@ class PlatformForm(StyledModelForm):
             "import_format",
             "compression_level",
             "disc_import_format",
-            "chd_compression",
             "bios_required",
             "monitored",
             "search_missing",
@@ -80,7 +80,6 @@ class PlatformForm(StyledModelForm):
             "import_format": _("ROM import format"),
             "compression_level": _("Compression level"),
             "disc_import_format": _("Disc image format"),
-            "chd_compression": _("CHD compression"),
             "bios_required": _("BIOS required"),
             "monitored": _("Monitor all games"),
             "search_missing": _("Use unowned games as search targets"),
@@ -107,10 +106,6 @@ class PlatformForm(StyledModelForm):
             "disc_import_format": _(
                 "Format used for optical disc images. Leave it as the ROM "
                 "format unless this platform mixes cartridges and discs."
-            ),
-            "chd_compression": _(
-                "Codec passed to chdman when the import format is CHD. "
-                "Automatic uses chdman's default."
             ),
             "search_missing": _(
                 "Treat unowned games as search targets for indexers."
@@ -156,11 +151,46 @@ class PlatformForm(StyledModelForm):
                 if value in disc_allowed
             ]
             self.fields["disc_import_format"].required = False
-            self.fields["chd_compression"].required = False
+
+            initial_codecs = list(self.instance.chd_codecs or [])
+            for index in range(1, MAX_CHD_CODECS + 1):
+                label = _("CHD compression (%(position)s)") % {
+                    "position": index
+                }
+                blank = (
+                    _("Automatic (chdman default)")
+                    if index == 1
+                    else "—"
+                )
+                self.fields[f"chd_codec_{index}"] = forms.ChoiceField(
+                    required=False,
+                    choices=[("", blank), *CHD_CODEC_CHOICES],
+                    label=label,
+                    initial=(
+                        initial_codecs[index - 1]
+                        if index <= len(initial_codecs)
+                        else ""
+                    ),
+                    help_text=(
+                        _(
+                            "Up to four codecs, applied in this order. "
+                            "CD codecs only work with CUE/CD images."
+                        )
+                        if index == 1
+                        else ""
+                    ),
+                )
+            # Keep the four codec selects next to the disc format field.
+            order = list(self.fields)
+            for index in range(MAX_CHD_CODECS, 0, -1):
+                name = f"chd_codec_{index}"
+                order.remove(name)
+                position = order.index("disc_import_format") + 1
+                order.insert(position, name)
+            self.order_fields(order)
         else:
             # Cartridge-only platforms have no disc images to configure.
             self.fields.pop("disc_import_format", None)
-            self.fields.pop("chd_compression", None)
         if not self.is_bound and self.instance.pk:
             regions = normalize_region_priority(
                 self.instance.one_game_one_rom_regions
@@ -203,14 +233,30 @@ class PlatformForm(StyledModelForm):
             )
         return value
 
-    def clean_chd_compression(self):
-        if "chd_compression" not in self.data and self.instance.pk:
-            return self.instance.chd_compression or "auto"
-        value = self.cleaned_data.get("chd_compression") or "auto"
-        allowed = {choice for choice, _label in CHD_COMPRESSION_CHOICES}
-        if value not in allowed:
-            raise forms.ValidationError("Unknown CHD compression codec.")
-        return value
+    def clean(self):
+        cleaned = super().clean()
+        if "chd_codec_1" in self.fields:
+            submitted = any(
+                f"chd_codec_{index}" in self.data
+                for index in range(1, MAX_CHD_CODECS + 1)
+            )
+            if not submitted and self.instance.pk:
+                cleaned["chd_codecs"] = list(
+                    self.instance.chd_codecs or []
+                )
+            else:
+                codecs = [
+                    cleaned.get(f"chd_codec_{index}") or ""
+                    for index in range(1, MAX_CHD_CODECS + 1)
+                ]
+                codecs = [codec for codec in codecs if codec]
+                if len(codecs) != len(set(codecs)):
+                    self.add_error(
+                        "chd_codec_1",
+                        _("Use each CHD compression codec only once."),
+                    )
+                cleaned["chd_codecs"] = codecs
+        return cleaned
 
     def clean_folder_name(self):
         value = (self.cleaned_data.get("folder_name") or "").strip()
@@ -235,6 +281,8 @@ class PlatformForm(StyledModelForm):
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
             )
+        if "chd_codec_1" in self.fields:
+            instance.chd_codecs = self.cleaned_data.get("chd_codecs", [])
         if commit:
             instance.save()
         return instance

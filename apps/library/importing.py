@@ -254,9 +254,7 @@ def _write_payload(
             result.written.append(target)
         elif payload.suffix.lower() in {".iso", ".cue"}:
             result.written.append(
-                pack_chd(
-                    payload, target, platform.chd_compression
-                )
+                pack_chd(payload, target, platform.chd_codecs)
             )
         else:
             raise PackingError("CHD import requires ISO or CUE sources.")

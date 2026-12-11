@@ -1001,10 +1001,26 @@ class ImportFormatTests(TestCase):
         ), patch(
             "apps.library.packing.subprocess.run", side_effect=fake_run
         ):
-            pack_chd(source, destination, "lzma")
+            pack_chd(source, destination, ["lzma", "zlib"])
 
         self.assertIn("-c", captured["arguments"])
-        self.assertIn("lzma", captured["arguments"])
+        self.assertIn(
+            "lzma,zlib",
+            captured["arguments"],
+        )
+
+    def test_chd_cd_codecs_are_rejected_for_iso_sources(self):
+        from apps.library.packing import PackingError, pack_chd
+
+        source = self.base / "game.iso"
+        source.write_bytes(b"\x00" * 4096)
+
+        with patch(
+            "apps.library.packing.shutil.which",
+            return_value="/usr/bin/chdman",
+        ):
+            with self.assertRaises(PackingError):
+                pack_chd(source, self.base / "game.chd", ["cdlz"])
 
     def test_iso_can_be_packed_as_cso(self):
         from apps.library.discimages import CsoReader

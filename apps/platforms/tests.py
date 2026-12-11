@@ -367,7 +367,8 @@ class PlatformCatalogTests(TestCase):
                 "import_format": "zip",
                 "compression_level": "5",
                 "disc_import_format": "chd",
-                "chd_compression": "lzma",
+                "chd_codec_1": "lzma",
+                "chd_codec_2": "zlib",
                 "monitored": "on",
                 "regions_order": "usa",
             },
@@ -375,7 +376,28 @@ class PlatformCatalogTests(TestCase):
 
         platform.refresh_from_db()
         self.assertEqual(platform.disc_import_format, "chd")
-        self.assertEqual(platform.chd_compression, "lzma")
+        self.assertEqual(platform.chd_codecs, ["lzma", "zlib"])
+
+    def test_duplicate_chd_codecs_are_rejected(self):
+        from apps.platforms.forms import PlatformForm
+
+        platform = Platform.objects.get(slug="psx")
+        form = PlatformForm(
+            data={
+                "folder_name": "psx",
+                "extensions": ".cue,.iso",
+                "import_format": "zip",
+                "compression_level": "6",
+                "disc_import_format": "chd",
+                "chd_codec_1": "lzma",
+                "chd_codec_2": "lzma",
+                "regions_order": "usa",
+            },
+            instance=platform,
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("chd_codec_1", form.errors)
 
     def test_cartridge_platform_form_hides_disc_settings(self):
         platform = Platform.objects.get(slug="snes")

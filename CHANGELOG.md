@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-11
+
 ### Added
 
 - A **Reset catalogue** action that deletes the managed game catalogue,

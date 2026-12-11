@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Library scans no longer download cover art while indexing. Covers are
+  queued as a separate job once the scan has finished, so the scan is marked
+  as complete and the background queue can continue instead of appearing
+  stuck until it is cancelled manually.
+- A scan left "running" by an interrupted process is now closed when the
+  folder is scanned again, instead of staying active forever in the UI.
+
 ## [0.2.2] - 2026-12-11
 
 ### Added

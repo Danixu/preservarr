@@ -117,6 +117,15 @@ def scan_root(
     from apps.core.models import AppSetting
     from apps.games.covers import fetch_cover_for_game
 
+    # A previous process may have died mid-scan and left a row "running"
+    # forever. Close it before starting a new one so the UI reflects reality.
+    LibraryScan.objects.filter(
+        root=root, status=LibraryScan.Status.RUNNING
+    ).update(
+        status=LibraryScan.Status.FAILED,
+        message="The scan was interrupted before it finished.",
+        finished_at=timezone.now(),
+    )
     scan = LibraryScan.objects.create(root=root, status=LibraryScan.Status.RUNNING)
     path = Path(root.path)
     files_found = 0

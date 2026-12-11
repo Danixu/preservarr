@@ -1177,6 +1177,22 @@ class CoverServiceTests(TestCase):
         self.assertEqual(existing.cover_path, existing_path)
         fetch_index.assert_called_once()
 
+    @patch(
+        "apps.games.covers._fetch_index",
+        return_value=("Super Mario World (USA).png",),
+    )
+    @patch("apps.games.covers._download_bytes")
+    def test_update_platform_covers_stops_when_cancelled(
+        self, download, fetch_index
+    ):
+        result = covers.update_platform_covers(
+            self.platform, cancel_check=lambda: True
+        )
+
+        self.assertEqual(result["error"], "cancelled")
+        self.assertEqual(result["updated"], 0)
+        download.assert_not_called()
+
     @patch("apps.games.covers._download_bytes")
     def test_localize_external_covers_in_bulk(self, download):
         download.side_effect = self.fake_download
@@ -1646,6 +1662,7 @@ class CoverBackgroundJobTests(TestCase):
             only_missing=False,
             verify_existing=True,
             progress=ANY,
+            cancel_check=ANY,
         )
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, BackgroundJob.Status.SUCCESS)

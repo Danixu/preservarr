@@ -570,6 +570,7 @@ def update_platform_covers(
     only_missing: bool = True,
     verify_existing: bool = True,
     progress=None,
+    cancel_check=None,
 ) -> dict:
     """Download local covers for every game on a platform.
 
@@ -631,6 +632,8 @@ def update_platform_covers(
         return result
 
     def choose_cover(game):
+        if cancel_check is not None and cancel_check():
+            return game, ""
         platform_slug = platform.slug
         if game.cover_remote_url:
             try:
@@ -656,37 +659,45 @@ def update_platform_covers(
 
     broken_ids = {game.pk for game in broken_games}
     with ThreadPoolExecutor(max_workers=MAX_COVER_WORKERS) as executor:
-        futures = {
-            executor.submit(choose_cover, game): game for game in targets
-        }
-        for future in as_completed(futures):
-            game = futures[future]
-            _game, relative = future.result()
-            if relative:
-                old_path = game.cover_path
-                game.cover_path = relative
-                game.cover_remote_url = ""
-                game.updated_at = timezone.now()
-                if _save_game_fields(
-                    game, ["cover_path", "cover_remote_url", "updated_at"]
-                ):
-                    if old_path and old_path != relative:
-                        delete_cover_file(old_path)
-                    result["updated"] += 1
-                    if game.pk in broken_ids:
-                        result["repaired"] += 1
+        futures = {}
+        for game in targets:
+            if cancel_check is not None and cancel_check():
+                result["error"] = "cancelled"
+                break
+            futures[executor.submit(choose_cover, game)] = game
+        if result["error"] != "cancelled":
+            for future in as_completed(futures):
+                if cancel_check is not None and cancel_check():
+                    result["error"] = "cancelled"
+                    break
+                game = futures[future]
+                _game, relative = future.result()
+                if relative:
+                    old_path = game.cover_path
+                    game.cover_path = relative
+                    game.cover_remote_url = ""
+                    game.updated_at = timezone.now()
+                    if _save_game_fields(
+                        game,
+                        ["cover_path", "cover_remote_url", "updated_at"],
+                    ):
+                        if old_path and old_path != relative:
+                            delete_cover_file(old_path)
+                        result["updated"] += 1
+                        if game.pk in broken_ids:
+                            result["repaired"] += 1
+                    else:
+                        delete_cover_file(relative)
+                        result["failed"] += 1
+                elif game.pk in broken_ids:
+                    game.cover_path = ""
+                    game.updated_at = timezone.now()
+                    if _save_game_fields(game, ["cover_path", "updated_at"]):
+                        result["broken"] += 1
+                    else:
+                        result["failed"] += 1
                 else:
-                    delete_cover_file(relative)
                     result["failed"] += 1
-            elif game.pk in broken_ids:
-                game.cover_path = ""
-                game.updated_at = timezone.now()
-                if _save_game_fields(game, ["cover_path", "updated_at"]):
-                    result["broken"] += 1
-                else:
-                    result["failed"] += 1
-            else:
-                result["failed"] += 1
-            if progress is not None:
-                progress.advance()
+                if progress is not None:
+                    progress.advance()
     return result

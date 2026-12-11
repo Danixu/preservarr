@@ -240,8 +240,11 @@ class ScanJobTests(TestCase):
             user=self.user,
         )
 
+    @patch("apps.core.tasks.start_cover_update")
     @patch("apps.library.services.scan_platform")
-    def test_worker_updates_job_and_notifies(self, scan_platform):
+    def test_worker_updates_job_and_notifies(
+        self, scan_platform, start_cover_update
+    ):
         from apps.core.tasks import _run_library_scan
 
         scan_platform.return_value = {
@@ -262,6 +265,11 @@ class ScanJobTests(TestCase):
             Notification.objects.filter(
                 user=self.user, title__contains="Library scan finished"
             ).exists()
+        )
+        # Covers are a separate job so they cannot keep the scan running.
+        self.assertFalse(scan_platform.call_args.kwargs["fetch_covers"])
+        start_cover_update.assert_called_once_with(
+            self.platform, self.user, only_missing=True
         )
 
 

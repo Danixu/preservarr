@@ -161,6 +161,8 @@ def _run_cover_update(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
+        if job.status == BackgroundJob.Status.CANCELLED:
+            return
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
@@ -172,13 +174,18 @@ def _run_cover_update(job_id: int) -> None:
         tracker.start()
         from apps.games.covers import update_platform_covers
 
+        only_missing = bool((job.data or {}).get("only_missing"))
         result = update_platform_covers(
             platform,
-            only_missing=False,
-            verify_existing=True,
+            only_missing=only_missing,
+            verify_existing=not only_missing,
             progress=tracker,
+            cancel_check=lambda: _job_cancelled(job_id),
         )
         tracker.stop()
+
+        if _job_cancelled(job_id) or result.get("error") == "cancelled":
+            return
 
         if result.get("error") == "unsupported":
             job.status = BackgroundJob.Status.ERROR
@@ -660,11 +667,15 @@ def resume_background_workers() -> int:
     return requeued
 
 
-def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
+def start_cover_update(
+    platform, user, *, only_missing: bool = False
+) -> tuple[BackgroundJob, bool]:
     """Queue a cover update for the whole platform.
 
-    Returns the job and whether it was newly queued.  A second click while
-    the same platform is queued or running reuses the existing job.
+    ``only_missing`` limits the job to games without a local cover, which is
+    what a library scan needs after discovering new files. Returns the job and
+    whether it was newly queued. A second click while the same platform is
+    queued or running reuses the existing job.
     """
     _expire_stale_jobs(platform, BackgroundJob.Kind.COVERS)
     active = active_cover_job(platform)
@@ -679,6 +690,7 @@ def start_cover_update(platform, user) -> tuple[BackgroundJob, bool]:
         message=_("Waiting to update covers for %(platform)s…") % {
             "platform": platform.name
         },
+        data={"only_missing": only_missing},
     )
     ensure_cover_worker()
     _worker_wakeup.set()
@@ -855,6 +867,8 @@ def _run_library_scan(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
+        if job.status == BackgroundJob.Status.CANCELLED:
+            return
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         job.status = BackgroundJob.Status.RUNNING
@@ -866,8 +880,12 @@ def _run_library_scan(job_id: int) -> None:
         tracker.start()
         from apps.library.services import scan_platform
 
+        # Cover downloads can take minutes and used to keep the scan job
+        # "running" long after every file had been indexed. The scan only
+        # indexes files; covers are queued as their own job afterwards.
         result = scan_platform(
             platform,
+            fetch_covers=False,
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
         )
@@ -902,6 +920,15 @@ def _run_library_scan(job_id: int) -> None:
             level=level,
             url=reverse("games:platform", args=[platform.pk]),
         )
+        if result.get("files_imported"):
+            # New files may need a cover. Queue that as a separate job so the
+            # scan is already finished and the queue can move on.
+            try:
+                start_cover_update(platform, job.user, only_missing=True)
+            except Exception:  # covers must never fail a finished scan
+                logger.exception(
+                    "Could not queue covers for platform %s", platform.pk
+                )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Library scan job %s failed", job_id)
         try:

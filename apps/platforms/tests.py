@@ -353,6 +353,43 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(response.status_code, 405)
 
     @patch("apps.dats.game_sync.reapply_one_game_one_rom")
+    def test_disc_import_settings_are_saved(self, reapply):
+        reapply.return_value = {"created": 0, "removed": 0}
+        platform = Platform.objects.get(slug="psx")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "psx",
+                "extensions": ".cue,.bin,.iso",
+                "import_format": "zip",
+                "compression_level": "5",
+                "disc_import_format": "chd",
+                "chd_compression": "lzma",
+                "monitored": "on",
+                "regions_order": "usa",
+            },
+        )
+
+        platform.refresh_from_db()
+        self.assertEqual(platform.disc_import_format, "chd")
+        self.assertEqual(platform.chd_compression, "lzma")
+
+    def test_cartridge_platform_form_hides_disc_settings(self):
+        platform = Platform.objects.get(slug="snes")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        response = self.client.get(
+            reverse("platforms:edit", args=[platform.pk])
+        )
+
+        self.assertNotContains(response, "Disc image format")
+        self.assertNotContains(response, "CHD compression")
+
+    @patch("apps.dats.game_sync.reapply_one_game_one_rom")
     def test_platform_edit_rebuilds_stored_catalogue(self, reapply):
         reapply.return_value = {"created": 0, "removed": 0}
         platform = Platform.objects.get(slug="snes")
@@ -502,6 +539,39 @@ class PlatformFormatTests(TestCase):
             available_import_formats(".iso"),
             ["zip", "7z", "chd", "cso", "zso"],
         )
+
+    def test_disc_import_formats_depend_on_platform_extensions(self):
+        from apps.platforms.formats import available_disc_import_formats
+
+        self.assertEqual(
+            available_disc_import_formats(".cue,.bin"),
+            ["", "zip", "7z", "chd"],
+        )
+        self.assertEqual(
+            available_disc_import_formats(".iso"),
+            ["", "zip", "7z", "chd", "cso", "zso"],
+        )
+        self.assertEqual(
+            available_disc_import_formats(".zip,.7z,.chd"),
+            ["", "zip", "7z", "chd"],
+        )
+
+    def test_disc_and_rom_formats_are_applied_per_payload_type(self):
+        platform = self.make_platform(
+            "Format Mixed", ".sfc,.iso"
+        )
+        platform.import_format = "zip"
+        platform.disc_import_format = "cso"
+        platform.save()
+
+        self.assertEqual(platform.import_format_for(False), "zip")
+        self.assertEqual(platform.import_format_for(True), "cso")
+        self.assertEqual(platform.import_suffix_for(False), ".zip")
+        self.assertEqual(platform.import_suffix_for(True), ".cso")
+
+        platform.disc_import_format = ""
+        platform.save(update_fields=["disc_import_format"])
+        self.assertEqual(platform.import_format_for(True), "zip")
 
     def test_cartridge_platforms_accept_archives_but_not_disc_images(self):
         platform = self.make_platform(

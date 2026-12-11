@@ -9,6 +9,8 @@ extra extensions the scanner should accept without storing them in the
 
 from __future__ import annotations
 
+from django.utils.translation import gettext_lazy as _
+
 ARCHIVE_EXTENSIONS = (".zip", ".7z")
 
 # Extensions that mean the platform uses optical disc images.  Cartridge
@@ -37,7 +39,21 @@ IMPORT_FORMAT_CHOICES = [
     ("zso", "ZSO"),
     ("chd", "CHD"),
 ]
+DISC_IMPORT_FORMAT_CHOICES = [
+    ("", _("Same as ROM format")),
+    *IMPORT_FORMAT_CHOICES,
+]
+CHD_COMPRESSION_CHOICES = [
+    ("auto", _("Automatic (chdman default)")),
+    ("lzma", "LZMA"),
+    ("zlib", "Zlib"),
+    ("huff", _("Huffman")),
+    ("flac", "FLAC"),
+    ("none", _("None")),
+]
 DEFAULT_IMPORT_FORMAT = "zip"
+DEFAULT_DISC_IMPORT_FORMAT = ""
+DEFAULT_CHD_COMPRESSION = "auto"
 IMPORT_EXTENSIONS = {
     "zip": ".zip",
     "7z": ".7z",
@@ -56,6 +72,29 @@ def available_import_formats(extensions) -> list[str]:
     if native & ISO_EXTENSIONS:
         formats.extend(["cso", "zso"])
     return formats
+
+
+def available_disc_import_formats(extensions) -> list[str]:
+    """Formats offered for optical disc images on this platform."""
+    native = set(normalize_extensions(extensions))
+    formats = [
+        "",
+        "zip",
+        "7z",
+    ]
+    if native & DISC_EXTENSIONS:
+        formats.append("chd")
+    if native & ISO_EXTENSIONS:
+        formats.extend(["cso", "zso"])
+    return formats
+
+
+def is_disc_image(extension: str) -> bool:
+    """Whether an extension is an optical disc image source."""
+    value = str(extension or "").lower()
+    if value and not value.startswith("."):
+        value = f".{value}"
+    return value in DISC_EXTENSIONS
 
 
 def import_extension(value: str) -> str:

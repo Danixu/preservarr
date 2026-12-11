@@ -73,7 +73,11 @@
           <div class="meta-item"><div class="label">{% trans "Release year" %}</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">{% trans "Folder" %}</div><div class="value mono">{{ object.folder_name|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">{% trans "Supported extensions" %}</div><div class="value mono">{{ object.extension_list|join:", "|default:"Any" }}</div></div>
-          <div class="meta-item"><div class="label">{% trans "Import format" %}</div><div class="value">{% blocktrans %}{{ object.get_import_format_display }} · level {{ object.compression_level }}{% endblocktrans %}</div></div>
+          <div class="meta-item"><div class="label">{% trans "ROM import format" %}</div><div class="value">{% blocktrans %}{{ object.get_import_format_display }} · level {{ object.compression_level }}{% endblocktrans %}</div></div>
+          {% if object.supports_disc_images %}
+          <div class="meta-item"><div class="label">{% trans "Disc image format" %}</div><div class="value">{{ object.get_disc_import_format_display }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "CHD compression" %}</div><div class="value">{{ object.get_chd_compression_display }}</div></div>
+          {% endif %}
           <div class="meta-item"><div class="label">{% trans "BIOS required" %}</div><div class="value">{{ object.bios_required|yesno:"Yes,No" }}</div></div>
         </div>
         {% if object.description %}

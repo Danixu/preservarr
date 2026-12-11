@@ -4,7 +4,12 @@ from django.utils.text import slugify
 
 from apps.core.utils import unique_slugify
 from apps.platforms.formats import (
+    CHD_COMPRESSION_CHOICES,
+    DEFAULT_CHD_COMPRESSION,
+    DEFAULT_DISC_IMPORT_FORMAT,
     DEFAULT_IMPORT_FORMAT,
+    DISC_EXTENSIONS,
+    DISC_IMPORT_FORMAT_CHOICES,
     IMPORT_FORMAT_CHOICES,
     import_extension,
     normalize_extensions,
@@ -42,6 +47,26 @@ class Platform(models.Model):
         default=6,
         verbose_name="Compression level",
         help_text="Compression level from 0 (fastest) to 9 (smallest).",
+    )
+    disc_import_format = models.CharField(
+        max_length=10,
+        choices=DISC_IMPORT_FORMAT_CHOICES,
+        default=DEFAULT_DISC_IMPORT_FORMAT,
+        blank=True,
+        verbose_name="Disc image format",
+        help_text=(
+            "Format used for optical disc images. Leave empty to use the "
+            "ROM format."
+        ),
+    )
+    chd_compression = models.CharField(
+        max_length=10,
+        choices=CHD_COMPRESSION_CHOICES,
+        default=DEFAULT_CHD_COMPRESSION,
+        verbose_name="CHD compression",
+        help_text=(
+            "Compression codec passed to chdman when importing as CHD."
+        ),
     )
     folder_name = models.CharField(
         max_length=120,
@@ -127,6 +152,19 @@ class Platform(models.Model):
     def extension_list(self) -> list[str]:
         """Every extension the scanner accepts, including compressed formats."""
         return supported_extensions(self.extensions)
+
+    @property
+    def supports_disc_images(self) -> bool:
+        return bool(set(self.native_extension_list) & DISC_EXTENSIONS)
+
+    def import_format_for(self, disc_image: bool = False) -> str:
+        """Import format to use for a regular ROM or a disc image."""
+        if disc_image and self.disc_import_format:
+            return self.disc_import_format
+        return self.import_format
+
+    def import_suffix_for(self, disc_image: bool = False) -> str:
+        return import_extension(self.import_format_for(disc_image))
 
     @property
     def import_suffix(self) -> str:

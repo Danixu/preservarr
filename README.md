@@ -26,7 +26,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
 - **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
 - **Configurable destination folder** in *Settings*: each managed platform automatically uses its official RomM subfolder.
-- **Per-platform import format**: ZIP, 7z, CSO, ZSO or CHD depending on compatibility, with a compression level and DAT-based renaming.
+- **Per-platform import format**: choose one format for regular ROMs and another for optical disc images (ZIP, 7z, CSO, ZSO or CHD), with a compression level, a CHD codec and DAT-based renaming.
 - **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. It runs automatically every day.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
@@ -418,6 +418,12 @@ list icons), starts the search in the background and appends releases as each
 source responds. Clicking **Download** queues the download via AJAX without
 leaving the page. Preservarr imports it using the platform's configured format,
 rescans it and sends a notification when finished.
+
+Platforms that mix normal ROMs and disc images can store them differently: the
+**Import format** applies to regular files and **Disc image format** to ISO,
+CUE, CHD, CSO and similar sources. When either format is CHD, **CHD
+compression** selects the `chdman` codec (LZMA, Zlib, Huffman, FLAC, none or
+the tool's default).
 
 **Automatic search** finds and chooses the best release without intervention.
 It scores title, region, torrent path/console and expected size according to

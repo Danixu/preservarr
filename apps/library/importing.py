@@ -29,6 +29,7 @@ from apps.library.services import (
     scan_root,
 )
 from apps.library.verification import DatVerifier
+from apps.platforms.formats import is_disc_image
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
@@ -144,7 +145,7 @@ def _decompress_disc(source: Path, workspace: Path, platform):
         yield target
         return
     if extension == ".chd":
-        if platform.import_format == "chd":
+        if platform.import_format_for(disc_image=True) == "chd":
             yield source
             return
         if not shutil.which("chdman"):
@@ -229,12 +230,13 @@ def _write_payload(
     result: ImportResult,
 ) -> None:
     stem, member = _destination(platform, payload, entry)
-    target = destination_dir / f"{stem}{platform.import_suffix}"
+    disc_image = is_disc_image(payload.suffix)
+    target = destination_dir / f"{stem}{platform.import_suffix_for(disc_image)}"
     if target.exists():
         result.skipped.append(target)
         return
 
-    fmt = platform.import_format
+    fmt = platform.import_format_for(disc_image)
     if fmt == "zip":
         result.written.append(pack_zip(payload, target, member, level))
     elif fmt == "7z":
@@ -251,7 +253,11 @@ def _write_payload(
             shutil.copy2(payload, target)
             result.written.append(target)
         elif payload.suffix.lower() in {".iso", ".cue"}:
-            result.written.append(pack_chd(payload, target))
+            result.written.append(
+                pack_chd(
+                    payload, target, platform.chd_compression
+                )
+            )
         else:
             raise PackingError("CHD import requires ISO or CUE sources.")
     else:

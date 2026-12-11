@@ -950,6 +950,62 @@ class ImportFormatTests(TestCase):
             (self.library / "snes" / "torrent").exists()
         )
 
+    def test_rom_and_disc_payloads_use_their_own_formats(self):
+        self.platform.extensions = ".sfc,.iso"
+        self.platform.import_format = "7z"
+        self.platform.disc_import_format = "cso"
+        self.platform.save(
+            update_fields=["extensions", "import_format", "disc_import_format"]
+        )
+
+        rom_source = self.base / "download-rom.zip"
+        import io
+        import zipfile
+
+        with zipfile.ZipFile(rom_source, "w") as archive:
+            archive.writestr("Super Mario World (USA).sfc", b"rom-data")
+        rom_result = self._import(rom_source)
+
+        iso_source = self.base / "Super Mario World (USA).iso"
+        iso_source.write_bytes(b"\x00" * 4096)
+        iso_result = self._import(iso_source)
+
+        self.assertEqual(
+            rom_result.written,
+            [self.library / "snes" / "Super Mario World (USA).7z"],
+        )
+        self.assertEqual(
+            iso_result.written,
+            [self.library / "snes" / "Super Mario World (USA).cso"],
+        )
+
+    def test_chd_import_passes_the_compression_codec(self):
+        from types import SimpleNamespace
+
+        from apps.library.packing import pack_chd
+
+        source = self.base / "game.iso"
+        source.write_bytes(b"\x00" * 4096)
+        destination = self.base / "game.chd"
+        captured = {}
+
+        def fake_run(arguments, **kwargs):
+            captured["arguments"] = arguments
+            output = Path(arguments[arguments.index("-o") + 1])
+            output.write_bytes(b"chd")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with patch(
+            "apps.library.packing.shutil.which",
+            return_value="/usr/bin/chdman",
+        ), patch(
+            "apps.library.packing.subprocess.run", side_effect=fake_run
+        ):
+            pack_chd(source, destination, "lzma")
+
+        self.assertIn("-c", captured["arguments"])
+        self.assertIn("lzma", captured["arguments"])
+
     def test_iso_can_be_packed_as_cso(self):
         from apps.library.discimages import CsoReader
 

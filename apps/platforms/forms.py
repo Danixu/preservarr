@@ -7,9 +7,14 @@ from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
 from apps.games.regions import normalize_region_priority
 from apps.platforms.formats import (
+    CHD_COMPRESSION_CHOICES,
     DEFAULT_IMPORT_FORMAT,
+    DISC_EXTENSIONS,
+    DISC_IMPORT_FORMAT_CHOICES,
     IMPORT_FORMAT_CHOICES,
+    available_disc_import_formats,
     available_import_formats,
+    normalize_extensions,
 )
 from apps.platforms.models import Platform
 
@@ -60,6 +65,8 @@ class PlatformForm(StyledModelForm):
             "extensions",
             "import_format",
             "compression_level",
+            "disc_import_format",
+            "chd_compression",
             "bios_required",
             "monitored",
             "search_missing",
@@ -70,8 +77,10 @@ class PlatformForm(StyledModelForm):
         labels = {
             "folder_name": _("Subfolder"),
             "extensions": _("ROM extensions"),
-            "import_format": _("Import format"),
+            "import_format": _("ROM import format"),
             "compression_level": _("Compression level"),
+            "disc_import_format": _("Disc image format"),
+            "chd_compression": _("CHD compression"),
             "bios_required": _("BIOS required"),
             "monitored": _("Monitor all games"),
             "search_missing": _("Use unowned games as search targets"),
@@ -88,12 +97,20 @@ class PlatformForm(StyledModelForm):
                 "automatically; CHD and ZSO are added for disc-based platforms."
             ),
             "import_format": _(
-                "Format used when importing downloads. Only formats compatible "
+                "Format used for regular ROM files. Only formats compatible "
                 "with this platform's extensions are offered."
             ),
             "compression_level": _(
-                "0 is fastest and 9 produces the smallest files. Disc formats "
-                "may use their own encoder defaults."
+                "0 is fastest and 9 produces the smallest files. Applies to "
+                "ZIP, 7z, CSO and ZSO."
+            ),
+            "disc_import_format": _(
+                "Format used for optical disc images. Leave it as the ROM "
+                "format unless this platform mixes cartridges and discs."
+            ),
+            "chd_compression": _(
+                "Codec passed to chdman when the import format is CHD. "
+                "Automatic uses chdman's default."
             ),
             "search_missing": _(
                 "Treat unowned games as search targets for indexers."
@@ -129,6 +146,21 @@ class PlatformForm(StyledModelForm):
         ]
         self.fields["import_format"].required = False
         self.fields["compression_level"].required = False
+
+        native = set(normalize_extensions(extensions))
+        if native & DISC_EXTENSIONS:
+            disc_allowed = set(available_disc_import_formats(extensions))
+            self.fields["disc_import_format"].choices = [
+                (value, label)
+                for value, label in DISC_IMPORT_FORMAT_CHOICES
+                if value in disc_allowed
+            ]
+            self.fields["disc_import_format"].required = False
+            self.fields["chd_compression"].required = False
+        else:
+            # Cartridge-only platforms have no disc images to configure.
+            self.fields.pop("disc_import_format", None)
+            self.fields.pop("chd_compression", None)
         if not self.is_bound and self.instance.pk:
             regions = normalize_region_priority(
                 self.instance.one_game_one_rom_regions
@@ -158,6 +190,26 @@ class PlatformForm(StyledModelForm):
             raise forms.ValidationError(
                 "Compression level must be between 0 and 9."
             )
+        return value
+
+    def clean_disc_import_format(self):
+        if "disc_import_format" not in self.data and self.instance.pk:
+            return self.instance.disc_import_format
+        value = self.cleaned_data.get("disc_import_format") or ""
+        extensions = self.cleaned_data.get("extensions", "")
+        if value and value not in available_disc_import_formats(extensions):
+            raise forms.ValidationError(
+                "That format is not compatible with the configured extensions."
+            )
+        return value
+
+    def clean_chd_compression(self):
+        if "chd_compression" not in self.data and self.instance.pk:
+            return self.instance.chd_compression or "auto"
+        value = self.cleaned_data.get("chd_compression") or "auto"
+        allowed = {choice for choice, _label in CHD_COMPRESSION_CHOICES}
+        if value not in allowed:
+            raise forms.ValidationError("Unknown CHD compression codec.")
         return value
 
     def clean_folder_name(self):

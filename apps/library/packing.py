@@ -180,7 +180,9 @@ def _pack_iso_blocks(
     return _finish(temp, destination)
 
 
-def pack_chd(source: Path, destination: Path) -> Path:
+def pack_chd(
+    source: Path, destination: Path, compression: str = "auto"
+) -> Path:
     executable = shutil.which("chdman")
     if not executable:
         raise PackingError("chdman is not installed (install MAME tools).")
@@ -195,10 +197,21 @@ def pack_chd(source: Path, destination: Path) -> Path:
         )
 
     temp = destination.with_name(destination.name + CHD_TMP_SUFFIX)
+    arguments = [
+        executable,
+        command,
+        "-i",
+        str(source),
+        "-o",
+        str(temp),
+        "-f",
+    ]
+    if compression and compression != "auto":
+        arguments.extend(["-c", compression])
     temp.unlink(missing_ok=True)
     try:
         result = subprocess.run(
-            [executable, command, "-i", str(source), "-o", str(temp), "-f"],
+            arguments,
             capture_output=True,
             text=True,
             check=False,

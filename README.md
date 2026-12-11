@@ -422,9 +422,10 @@ rescans it and sends a notification when finished.
 Platforms that mix normal ROMs and disc images can store them differently: the
 **Import format** applies to regular files and **Disc image format** to ISO,
 CUE, CHD, CSO and similar sources. When either format is CHD, **CHD
-compression** lets you chain up to four `chdman` codecs in the order you want
-(zlib, zstd, lzma, huff, flac and the CD variants cdzl, cdzs, cdlz and cdfl),
-or leave it automatic. CD codecs only apply to CUE/CD images.
+compression** lets you add and drag up to four `chdman` codecs into the order
+you want (zlib, zstd, lzma, huff, flac and the CD variants cdzl, cdzs, cdlz and
+cdfl), or leave it automatic. The codec list only appears when a CHD format is
+selected; CD codecs only apply to CUE/CD images.
 
 **Automatic search** finds and chooses the best release without intervention.
 It scores title, region, torrent path/console and expected size according to

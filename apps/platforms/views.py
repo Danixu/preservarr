@@ -25,6 +25,7 @@ from apps.core.models import AppSetting
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.platforms.formats import CHD_CODEC_CHOICES
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -191,10 +192,23 @@ class PlatformFormContextMixin:
             regions = normalize_region_priority(
                 AppSetting.get_solo().one_game_one_rom_regions
             )
+        codecs = []
+        if form is not None and form.is_bound:
+            codecs = [
+                codec
+                for codec in (form.data.get("chd_codecs_order") or "").split(
+                    ","
+                )
+                if codec
+            ]
+        if not codecs:
+            codecs = list(self.object.chd_codecs or [])
         context.update(
             {
                 "region_choices": REGION_CHOICES,
                 "selected_regions": regions,
+                "selected_chd_codecs": codecs,
+                "chd_codec_choices": CHD_CODEC_CHOICES,
                 "global_regions": normalize_region_priority(
                     AppSetting.get_solo().one_game_one_rom_regions
                 )

@@ -583,6 +583,148 @@
     });
   };
   window.PreservarrInitRegionPriority(document);
+
+  function initChdCodecs(root) {
+    const list = root.querySelector("[data-chd-codec-list]");
+    const hidden = root.querySelector("[data-chd-codec-input]");
+    const select = root.querySelector("[data-chd-codec-select]");
+    const addButton = root.querySelector("[data-chd-codec-add]");
+    const empty = root.querySelector("[data-chd-codec-empty]");
+    if (!list || !hidden) return;
+    let dragged = null;
+
+    function sync() {
+      const codecs = Array.from(
+        list.querySelectorAll("[data-chd-codec]")
+      ).map(function (item) {
+        return item.getAttribute("data-chd-codec");
+      });
+      hidden.value = codecs.join(",");
+      if (empty) empty.classList.toggle("is-hidden", codecs.length > 0);
+      if (select) {
+        Array.from(select.options).forEach(function (option) {
+          option.disabled = codecs.indexOf(option.value) !== -1;
+        });
+      }
+    }
+
+    function buildItem(code, label) {
+      const item = document.createElement("li");
+      item.className = "region-item";
+      item.draggable = true;
+      item.setAttribute("data-chd-codec", code);
+
+      const grip = document.createElement("span");
+      grip.className = "region-grip";
+      grip.setAttribute("aria-hidden", "true");
+      grip.textContent = "⠿";
+
+      const text = document.createElement("span");
+      text.className = "region-label";
+      text.textContent = label;
+
+      const remove = document.createElement("button");
+      remove.className = "region-remove";
+      remove.type = "button";
+      remove.setAttribute("data-chd-codec-remove", "");
+      remove.setAttribute(
+        "aria-label",
+        window.PreservarrT("Remove") + " " + label
+      );
+      remove.textContent = "×";
+
+      item.appendChild(grip);
+      item.appendChild(text);
+      item.appendChild(remove);
+      return item;
+    }
+
+    list.addEventListener("dragstart", function (event) {
+      const item = event.target.closest("[data-chd-codec]");
+      if (!item) return;
+      dragged = item;
+      item.classList.add("is-dragging");
+      event.dataTransfer.effectAllowed = "move";
+    });
+
+    list.addEventListener("dragover", function (event) {
+      if (!dragged) return;
+      event.preventDefault();
+      const target = event.target.closest("[data-chd-codec]");
+      if (!target || target === dragged) return;
+      const box = target.getBoundingClientRect();
+      const after = event.clientY - box.top > box.height / 2;
+      list.insertBefore(dragged, after ? target.nextSibling : target);
+    });
+
+    list.addEventListener("dragend", function () {
+      if (dragged) dragged.classList.remove("is-dragging");
+      dragged = null;
+      sync();
+    });
+
+    list.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-chd-codec-remove]");
+      if (!button) return;
+      button.closest("[data-chd-codec]").remove();
+      sync();
+    });
+
+    if (addButton && select) {
+      addButton.addEventListener("click", function () {
+        const option = select.options[select.selectedIndex];
+        if (!option || option.disabled) return;
+        list.appendChild(buildItem(option.value, option.textContent));
+        sync();
+      });
+    }
+
+    sync();
+  }
+
+  window.PreservarrInitChdCodecs = function (scope) {
+    (scope || document)
+      .querySelectorAll("[data-chd-codecs]")
+      .forEach(function (root) {
+        if (root.dataset.chdReady) return;
+        root.dataset.chdReady = "1";
+        initChdCodecs(root);
+      });
+  };
+  window.PreservarrInitChdCodecs(document);
+
+  function initPlatformImportOptions() {
+    const rom = document.getElementById("id_import_format");
+    const disc = document.getElementById("id_disc_import_format");
+    const codecSection = document.querySelector(
+      "[data-chd-codecs-section]"
+    );
+    const level = document.getElementById("id_compression_level");
+    if (!codecSection && !level) return;
+    const levelField = level ? level.closest(".field") : null;
+    const update = function () {
+      const romValue = rom ? rom.value : "";
+      const discValue = disc ? disc.value : "";
+      const chdActive = romValue === "chd" || discValue === "chd";
+      const levelActive =
+        romValue !== "chd" ||
+        (discValue !== "" && discValue !== "chd");
+      if (codecSection) {
+        codecSection.classList.toggle("is-hidden", !chdActive);
+      }
+      if (levelField) {
+        levelField.classList.toggle("is-hidden", !levelActive);
+      }
+    };
+    if (rom) rom.addEventListener("change", update);
+    if (disc) disc.addEventListener("change", update);
+    update();
+  }
+
+  window.PreservarrInitPlatformImportOptions =
+    initPlatformImportOptions;
+  window.PreservarrInitPlatformImportOptions();
+
   const metadataProvider = document.getElementById("id_metadata_provider");
   if (metadataProvider) {
     const updateProvider = function () {
@@ -2708,6 +2850,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
       }
       if (window.PreservarrInitRegionOverride) {
         window.PreservarrInitRegionOverride(scope);
+      }
+      if (window.PreservarrInitChdCodecs) {
+        window.PreservarrInitChdCodecs(scope);
+      }
+      if (window.PreservarrInitPlatformImportOptions) {
+        window.PreservarrInitPlatformImportOptions();
       }
     }
 

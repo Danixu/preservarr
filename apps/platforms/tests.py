@@ -367,8 +367,7 @@ class PlatformCatalogTests(TestCase):
                 "import_format": "zip",
                 "compression_level": "5",
                 "disc_import_format": "chd",
-                "chd_codec_1": "lzma",
-                "chd_codec_2": "zlib",
+                "chd_codecs_order": "lzma,zlib",
                 "monitored": "on",
                 "regions_order": "usa",
             },
@@ -389,15 +388,31 @@ class PlatformCatalogTests(TestCase):
                 "import_format": "zip",
                 "compression_level": "6",
                 "disc_import_format": "chd",
-                "chd_codec_1": "lzma",
-                "chd_codec_2": "lzma",
+                "chd_codecs_order": "lzma,lzma",
                 "regions_order": "usa",
             },
             instance=platform,
         )
 
         self.assertFalse(form.is_valid())
-        self.assertIn("chd_codec_1", form.errors)
+        self.assertIn("disc_import_format", form.errors)
+
+    def test_disc_platform_form_renders_the_codec_builder(self):
+        platform = Platform.objects.get(slug="psx")
+        platform.managed = True
+        platform.disc_import_format = "chd"
+        platform.chd_codecs = ["lzma", "zlib"]
+        platform.save(
+            update_fields=["managed", "disc_import_format", "chd_codecs"]
+        )
+
+        response = self.client.get(
+            reverse("platforms:edit", args=[platform.pk])
+        )
+
+        self.assertContains(response, "data-chd-codecs")
+        self.assertContains(response, 'value="lzma,zlib"')
+        self.assertContains(response, "Add codec")
 
     def test_cartridge_platform_form_hides_disc_settings(self):
         platform = Platform.objects.get(slug="snes")

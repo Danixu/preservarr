@@ -72,6 +72,14 @@ def badge_class(value):
 
 
 @register.filter
+def chd_codec_label(value):
+    from apps.platforms.formats import CHD_CODEC_CHOICES
+
+    label = dict(CHD_CODEC_CHOICES).get(str(value))
+    return gettext(str(label)) if label is not None else str(value).upper()
+
+
+@register.filter
 def region_label(value):
     label = REGION_LABELS.get(str(value).strip().lower())
     return gettext(label) if label else str(value).title()

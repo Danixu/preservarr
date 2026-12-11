@@ -1,0 +1,26 @@
+{% load i18n %}
+{% load preservarr %}
+<div class="region-priority" data-chd-codecs>
+  <ul class="region-list" data-chd-codec-list>
+    {% for codec in selected_codecs %}
+    <li class="region-item" draggable="true" data-chd-codec="{{ codec }}">
+      <span class="region-grip" aria-hidden="true">⠿</span>
+      <span class="region-label">{{ codec|chd_codec_label }}</span>
+      <button class="region-remove" type="button" data-chd-codec-remove aria-label="{% trans "Remove" %} {{ codec|chd_codec_label }}">&times;</button>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="region-empty muted {% if selected_codecs %}is-hidden{% endif %}" data-chd-codec-empty>
+    {% trans "Automatic: chdman chooses the compression codecs." %}
+  </p>
+  <div class="region-add">
+    <select class="select" data-chd-codec-select aria-label="{% trans "Add codec" %}">
+      {% for code, label in codec_choices %}
+      <option value="{{ code }}" {% if code in selected_codecs %}disabled{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-ghost btn-sm" type="button" data-chd-codec-add>{% trans "Add codec" %}</button>
+  </div>
+  <p class="help">{% trans "Drag the codecs to set the order. chdman applies up to four; CD codecs only work with CUE/CD images." %}</p>
+  <input type="hidden" name="chd_codecs_order" value="{{ selected_codecs|join:',' }}" data-chd-codec-input>
+</div>

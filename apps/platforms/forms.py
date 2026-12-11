@@ -7,7 +7,7 @@ from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
 from apps.games.regions import normalize_region_priority
 from apps.platforms.formats import (
-    CHD_CODEC_CHOICES,
+    CHD_CODEC_VALUES,
     DEFAULT_IMPORT_FORMAT,
     DISC_EXTENSIONS,
     DISC_IMPORT_FORMAT_CHOICES,
@@ -151,43 +151,6 @@ class PlatformForm(StyledModelForm):
                 if value in disc_allowed
             ]
             self.fields["disc_import_format"].required = False
-
-            initial_codecs = list(self.instance.chd_codecs or [])
-            for index in range(1, MAX_CHD_CODECS + 1):
-                label = _("CHD compression (%(position)s)") % {
-                    "position": index
-                }
-                blank = (
-                    _("Automatic (chdman default)")
-                    if index == 1
-                    else "—"
-                )
-                self.fields[f"chd_codec_{index}"] = forms.ChoiceField(
-                    required=False,
-                    choices=[("", blank), *CHD_CODEC_CHOICES],
-                    label=label,
-                    initial=(
-                        initial_codecs[index - 1]
-                        if index <= len(initial_codecs)
-                        else ""
-                    ),
-                    help_text=(
-                        _(
-                            "Up to four codecs, applied in this order. "
-                            "CD codecs only work with CUE/CD images."
-                        )
-                        if index == 1
-                        else ""
-                    ),
-                )
-            # Keep the four codec selects next to the disc format field.
-            order = list(self.fields)
-            for index in range(MAX_CHD_CODECS, 0, -1):
-                name = f"chd_codec_{index}"
-                order.remove(name)
-                position = order.index("disc_import_format") + 1
-                order.insert(position, name)
-            self.order_fields(order)
         else:
             # Cartridge-only platforms have no disc images to configure.
             self.fields.pop("disc_import_format", None)
@@ -235,25 +198,41 @@ class PlatformForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if "chd_codec_1" in self.fields:
-            submitted = any(
-                f"chd_codec_{index}" in self.data
-                for index in range(1, MAX_CHD_CODECS + 1)
-            )
-            if not submitted and self.instance.pk:
+        if "disc_import_format" in self.fields:
+            if "chd_codecs_order" not in self.data and self.instance.pk:
                 cleaned["chd_codecs"] = list(
                     self.instance.chd_codecs or []
                 )
             else:
+                raw = self.data.get("chd_codecs_order") or ""
                 codecs = [
-                    cleaned.get(f"chd_codec_{index}") or ""
-                    for index in range(1, MAX_CHD_CODECS + 1)
+                    codec.strip()
+                    for codec in raw.split(",")
+                    if codec.strip()
                 ]
-                codecs = [codec for codec in codecs if codec]
+                if len(codecs) > MAX_CHD_CODECS:
+                    self.add_error(
+                        "disc_import_format",
+                        _(
+                            "Use at most %(count)s CHD compression "
+                            "codecs."
+                        )
+                        % {"count": MAX_CHD_CODECS},
+                    )
                 if len(codecs) != len(set(codecs)):
                     self.add_error(
-                        "chd_codec_1",
+                        "disc_import_format",
                         _("Use each CHD compression codec only once."),
+                    )
+                unknown = [
+                    codec
+                    for codec in codecs
+                    if codec not in CHD_CODEC_VALUES
+                ]
+                if unknown:
+                    self.add_error(
+                        "disc_import_format",
+                        _("Unknown CHD compression codec."),
                     )
                 cleaned["chd_codecs"] = codecs
         return cleaned
@@ -281,7 +260,7 @@ class PlatformForm(StyledModelForm):
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
             )
-        if "chd_codec_1" in self.fields:
+        if "disc_import_format" in self.fields:
             instance.chd_codecs = self.cleaned_data.get("chd_codecs", [])
         if commit:
             instance.save()

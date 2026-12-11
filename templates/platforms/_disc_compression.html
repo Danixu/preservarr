@@ -1,0 +1,12 @@
+{% load i18n %}
+<div class="field" data-disc-compression>
+  <label for="{{ form.disc_compression_level.id_for_label }}">{{ form.disc_compression_level.label }}{% if form.disc_compression_level.field.required %}<span class="req">*</span>{% endif %}</label>
+  {{ form.disc_compression_level }}
+  {% if form.disc_compression_level.help_text %}<p class="help">{{ form.disc_compression_level.help_text|safe }}</p>{% endif %}
+  {% for error in form.disc_compression_level.errors %}<p class="error">{{ error }}</p>{% endfor %}
+</div>
+<div class="field field-wide" data-chd-codecs-section>
+  <label>{% trans "CHD compression" %}</label>
+  <p class="help">{% trans "When the disc or ROM format is CHD, chain up to four codecs in the order chdman should try them. Leave the list empty to use chdman's automatic choice." %}</p>
+  {% include "includes/chd_codec_priority.html" with selected_codecs=selected_chd_codecs codec_choices=chd_codec_choices %}
+</div>

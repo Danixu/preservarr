@@ -46,6 +46,14 @@ class Platform(models.Model):
         verbose_name="Compression level",
         help_text="Compression level from 0 (fastest) to 9 (smallest).",
     )
+    disc_compression_level = models.PositiveSmallIntegerField(
+        default=6,
+        verbose_name="Disc compression level",
+        help_text=(
+            "Compression level for disc images stored as ZIP, 7z, CSO or "
+            "ZSO."
+        ),
+    )
     disc_import_format = models.CharField(
         max_length=10,
         choices=DISC_IMPORT_FORMAT_CHOICES,

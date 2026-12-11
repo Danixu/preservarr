@@ -699,21 +699,26 @@
     const codecSection = document.querySelector(
       "[data-chd-codecs-section]"
     );
-    const level = document.getElementById("id_compression_level");
-    if (!codecSection && !level) return;
-    const levelField = level ? level.closest(".field") : null;
+    const romLevel = document.querySelector("[data-rom-compression]");
+    const discLevel = document.querySelector("[data-disc-compression]");
+    if (!codecSection && !romLevel && !discLevel) return;
     const update = function () {
       const romValue = rom ? rom.value : "";
       const discValue = disc ? disc.value : "";
-      const chdActive = romValue === "chd" || discValue === "chd";
-      const levelActive =
-        romValue !== "chd" ||
-        (discValue !== "" && discValue !== "chd");
-      if (codecSection) {
-        codecSection.classList.toggle("is-hidden", !chdActive);
+      if (romLevel) {
+        romLevel.classList.toggle("is-hidden", romValue === "chd");
       }
-      if (levelField) {
-        levelField.classList.toggle("is-hidden", !levelActive);
+      if (discLevel) {
+        discLevel.classList.toggle(
+          "is-hidden",
+          discValue === "" || discValue === "chd"
+        );
+      }
+      if (codecSection) {
+        codecSection.classList.toggle(
+          "is-hidden",
+          discValue !== "chd"
+        );
       }
     };
     if (rom) rom.addEventListener("change", update);

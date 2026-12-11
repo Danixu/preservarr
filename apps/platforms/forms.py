@@ -67,6 +67,7 @@ class PlatformForm(StyledModelForm):
             "import_format",
             "compression_level",
             "disc_import_format",
+            "disc_compression_level",
             "bios_required",
             "monitored",
             "search_missing",
@@ -80,6 +81,7 @@ class PlatformForm(StyledModelForm):
             "import_format": _("ROM import format"),
             "compression_level": _("Compression level"),
             "disc_import_format": _("Disc image format"),
+            "disc_compression_level": _("Disc compression level"),
             "bios_required": _("BIOS required"),
             "monitored": _("Monitor all games"),
             "search_missing": _("Use unowned games as search targets"),
@@ -106,6 +108,10 @@ class PlatformForm(StyledModelForm):
             "disc_import_format": _(
                 "Format used for optical disc images. Leave it as the ROM "
                 "format unless this platform mixes cartridges and discs."
+            ),
+            "disc_compression_level": _(
+                "0 is fastest and 9 produces the smallest files. Applies to "
+                "disc images stored as ZIP, 7z, CSO or ZSO."
             ),
             "search_missing": _(
                 "Treat unowned games as search targets for indexers."
@@ -151,9 +157,11 @@ class PlatformForm(StyledModelForm):
                 if value in disc_allowed
             ]
             self.fields["disc_import_format"].required = False
+            self.fields["disc_compression_level"].required = False
         else:
             # Cartridge-only platforms have no disc images to configure.
             self.fields.pop("disc_import_format", None)
+            self.fields.pop("disc_compression_level", None)
         if not self.is_bound and self.instance.pk:
             regions = normalize_region_priority(
                 self.instance.one_game_one_rom_regions
@@ -179,6 +187,16 @@ class PlatformForm(StyledModelForm):
         value = self.cleaned_data.get("compression_level")
         if value is None:
             return self.instance.compression_level or 6
+        if not 0 <= value <= 9:
+            raise forms.ValidationError(
+                "Compression level must be between 0 and 9."
+            )
+        return value
+
+    def clean_disc_compression_level(self):
+        value = self.cleaned_data.get("disc_compression_level")
+        if value is None:
+            return self.instance.disc_compression_level or 6
         if not 0 <= value <= 9:
             raise forms.ValidationError(
                 "Compression level must be between 0 and 9."

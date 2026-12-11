@@ -209,6 +209,7 @@ class PlatformFormContextMixin:
                 "selected_regions": regions,
                 "selected_chd_codecs": codecs,
                 "chd_codec_choices": CHD_CODEC_CHOICES,
+                "fields_template": "platforms/_fields.html",
                 "global_regions": normalize_region_priority(
                     AppSetting.get_solo().one_game_one_rom_regions
                 )

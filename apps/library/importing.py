@@ -226,11 +226,15 @@ def _write_payload(
     platform,
     destination_dir: Path,
     entry,
-    level: int,
     result: ImportResult,
 ) -> None:
     stem, member = _destination(platform, payload, entry)
     disc_image = is_disc_image(payload.suffix)
+    level = (
+        platform.disc_compression_level
+        if disc_image
+        else platform.compression_level
+    )
     target = destination_dir / f"{stem}{platform.import_suffix_for(disc_image)}"
     if target.exists():
         result.skipped.append(target)
@@ -289,7 +293,6 @@ def import_source(
     by_name, by_loose, by_crc = _dat_lookup(platform)
     game_index = build_game_index(platform)
     verifier = DatVerifier(platform)
-    level = platform.compression_level
 
     workspace = Path(
         tempfile.mkdtemp(prefix="preservarr-import-", dir=settings.DATA_DIR)
@@ -312,7 +315,7 @@ def import_source(
                 ):
                     continue
                 _write_payload(
-                    payload, platform, destination_dir, entry, level, result
+                    payload, platform, destination_dir, entry, result
                 )
             except (PackingError, DiscImageError, OSError, ValueError) as exc:
                 result.errors.append(f"{payload.name}: {exc}")

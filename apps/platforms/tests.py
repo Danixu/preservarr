@@ -367,6 +367,7 @@ class PlatformCatalogTests(TestCase):
                 "import_format": "zip",
                 "compression_level": "5",
                 "disc_import_format": "chd",
+                "disc_compression_level": "3",
                 "chd_codecs_order": "lzma,zlib",
                 "monitored": "on",
                 "regions_order": "usa",
@@ -375,6 +376,7 @@ class PlatformCatalogTests(TestCase):
 
         platform.refresh_from_db()
         self.assertEqual(platform.disc_import_format, "chd")
+        self.assertEqual(platform.disc_compression_level, 3)
         self.assertEqual(platform.chd_codecs, ["lzma", "zlib"])
 
     def test_duplicate_chd_codecs_are_rejected(self):
@@ -413,6 +415,15 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "data-chd-codecs")
         self.assertContains(response, 'value="lzma,zlib"')
         self.assertContains(response, "Add codec")
+        self.assertContains(response, "data-rom-compression")
+        self.assertContains(response, "data-disc-compression")
+
+        html = response.content.decode()
+        disc_position = html.index('id="id_disc_import_format"')
+        disc_level_position = html.index("data-disc-compression")
+        codec_position = html.index("data-chd-codecs-section")
+        self.assertLess(disc_position, disc_level_position)
+        self.assertLess(disc_level_position, codec_position)
 
     def test_cartridge_platform_form_hides_disc_settings(self):
         platform = Platform.objects.get(slug="snes")

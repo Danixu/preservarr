@@ -1,12 +1,5 @@
 {% load i18n %}
 {% load preservarr %}
-{% if object.supports_disc_images %}
-<div class="form-section" data-chd-codecs-section>
-  <h3>{% trans "CHD compression" %}</h3>
-  <p>{% trans "When the disc or ROM format is CHD, chain up to four codecs in the order chdman should try them. Leave the list empty to use chdman's automatic choice." %}</p>
-  {% include "includes/chd_codec_priority.html" with selected_codecs=selected_chd_codecs codec_choices=chd_codec_choices %}
-</div>
-{% endif %}
 {% if object.managed %}
 <div class="form-section">
   <h3>{% trans "DAT catalogue" %}</h3>

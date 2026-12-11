@@ -1,0 +1,7 @@
+{% load i18n %}
+<div class="field" data-rom-compression>
+  <label for="{{ form.compression_level.id_for_label }}">{{ form.compression_level.label }}{% if form.compression_level.field.required %}<span class="req">*</span>{% endif %}</label>
+  {{ form.compression_level }}
+  {% if form.compression_level.help_text %}<p class="help">{{ form.compression_level.help_text|safe }}</p>{% endif %}
+  {% for error in form.compression_level.errors %}<p class="error">{{ error }}</p>{% endfor %}
+</div>

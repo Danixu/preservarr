@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 18:18+0000\n"
+"POT-Creation-Date: 2026-12-11 18:28+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -791,7 +791,7 @@ msgid "Monitored"
 msgstr "Monitorizado"
 
 #: apps/core/views.py:68 apps/games/models.py:15
-#: templates/games/platform_games.html:94 templates/platforms/detail.html:106
+#: templates/games/platform_games.html:94 templates/platforms/detail.html:107
 msgid "Missing"
 msgstr "Faltante"
 
@@ -817,7 +817,7 @@ msgstr "Ajustes"
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:182 apps/platforms/views.py:248
+#: apps/core/views.py:182 apps/platforms/views.py:249
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
@@ -1024,7 +1024,7 @@ msgstr "Lanzamiento"
 #: templates/indexers/folder_import.html:64
 #: templates/indexers/folder_import.html:84
 #: templates/indexers/folder_import.html:124 templates/platforms/detail.html:39
-#: templates/platforms/detail.html:103
+#: templates/platforms/detail.html:104
 msgid "Status"
 msgstr "Estado"
 
@@ -1473,7 +1473,7 @@ msgstr "Cuándo"
 msgid "Event"
 msgstr "Evento"
 
-#: apps/history/views.py:18 templates/platforms/detail.html:120
+#: apps/history/views.py:18 templates/platforms/detail.html:121
 msgid "Source"
 msgstr "Origen"
 
@@ -1824,117 +1824,125 @@ msgstr "Igual que el formato de ROM"
 msgid "Huffman"
 msgstr "Huffman"
 
-#: apps/platforms/forms.py:27 templates/platforms/detail.html:135
+#: apps/platforms/forms.py:26 templates/platforms/detail.html:136
 msgid "DAT file"
 msgstr "Archivo DAT"
 
-#: apps/platforms/forms.py:28 templates/platforms/detail.html:139
+#: apps/platforms/forms.py:27 templates/platforms/detail.html:140
 msgid "Clone list (optional)"
 msgstr "Lista de clones (opcional)"
 
-#: apps/platforms/forms.py:37
+#: apps/platforms/forms.py:36
 msgid "Choose a .dat, .xml or .txt DAT file."
 msgstr "Elige un archivo DAT .dat, .xml o .txt."
 
-#: apps/platforms/forms.py:41
+#: apps/platforms/forms.py:40
 msgid "The DAT file is too large (maximum 256 MB)."
 msgstr "El archivo DAT es demasiado grande (máximo 256 MB)."
 
-#: apps/platforms/forms.py:49
+#: apps/platforms/forms.py:48
 msgid "The clone list must be a .json file."
 msgstr "La lista de clones debe ser un archivo .json."
 
-#: apps/platforms/forms.py:82 templates/platforms/detail.html:95
+#: apps/platforms/forms.py:79 templates/platforms/detail.html:96
 msgid "Subfolder"
 msgstr "Subcarpeta"
 
-#: apps/platforms/forms.py:83
+#: apps/platforms/forms.py:80
 msgid "ROM extensions"
 msgstr "Extensiones de ROM"
 
-#: apps/platforms/forms.py:84 templates/platforms/detail.html:76
+#: apps/platforms/forms.py:81 templates/platforms/detail.html:76
 msgid "ROM import format"
 msgstr "Formato de importación de ROM"
 
-#: apps/platforms/forms.py:85
+#: apps/platforms/forms.py:82
 msgid "Compression level"
 msgstr "Nivel de compresión"
 
-#: apps/platforms/forms.py:86 templates/platforms/detail.html:78
+#: apps/platforms/forms.py:83 templates/platforms/detail.html:78
 msgid "Disc image format"
 msgstr "Formato de imagen de disco"
 
-#: apps/platforms/forms.py:87 templates/platforms/detail.html:25
-#: templates/platforms/detail.html:81
+#: apps/platforms/forms.py:84 templates/platforms/detail.html:79
+msgid "Disc compression level"
+msgstr "Nivel de compresión de discos"
+
+#: apps/platforms/forms.py:85 templates/platforms/detail.html:25
+#: templates/platforms/detail.html:82
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
-#: apps/platforms/forms.py:88
+#: apps/platforms/forms.py:86
 msgid "Monitor all games"
 msgstr "Monitorizar todos los juegos"
 
-#: apps/platforms/forms.py:89
+#: apps/platforms/forms.py:87
 msgid "Use unowned games as search targets"
 msgstr "Usar juegos no poseídos como objetivos de búsqueda"
 
-#: apps/platforms/forms.py:90
+#: apps/platforms/forms.py:88
 msgid "Group regional variants (1G1R)"
 msgstr "Agrupar variantes regionales (1G1R)"
 
-#: apps/platforms/forms.py:91
+#: apps/platforms/forms.py:89
 msgid "Group game versions"
 msgstr "Agrupar versiones del juego"
 
-#: apps/platforms/forms.py:92 templates/platforms/_form_extra.html:22
+#: apps/platforms/forms.py:90 templates/platforms/_form_extra.html:15
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
-#: apps/platforms/forms.py:96
+#: apps/platforms/forms.py:94
 msgid "Defaults to the folder RomM uses for this platform."
 msgstr "Por defecto usa la carpeta que RomM emplea para esta plataforma."
 
-#: apps/platforms/forms.py:99
+#: apps/platforms/forms.py:97
 msgid "Comma separated ROM extensions. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
 msgstr "Extensiones de ROM separadas por comas. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden en plataformas basadas en disco."
 
-#: apps/platforms/forms.py:103
+#: apps/platforms/forms.py:101
 msgid "Format used for regular ROM files. Only formats compatible with this platform's extensions are offered."
 msgstr "Formato usado para archivos ROM normales. Solo se ofrecen formatos compatibles con las extensiones de esta plataforma."
 
-#: apps/platforms/forms.py:107
+#: apps/platforms/forms.py:105
 msgid "0 is fastest and 9 produces the smallest files. Applies to ZIP, 7z, CSO and ZSO."
 msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Se aplica a ZIP, 7z, CSO y ZSO."
 
-#: apps/platforms/forms.py:111
+#: apps/platforms/forms.py:109
 msgid "Format used for optical disc images. Leave it as the ROM format unless this platform mixes cartridges and discs."
 msgstr "Formato usado para imágenes de disco óptico. Déjalo igual que el formato de ROM salvo que la plataforma mezcle cartuchos y discos."
 
-#: apps/platforms/forms.py:115
+#: apps/platforms/forms.py:113
+msgid "0 is fastest and 9 produces the smallest files. Applies to disc images stored as ZIP, 7z, CSO or ZSO."
+msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Se aplica a imágenes de disco guardadas como ZIP, 7z, CSO o ZSO."
+
+#: apps/platforms/forms.py:117
 msgid "Treat unowned games as search targets for indexers."
 msgstr "Trata los juegos no poseídos como objetivos de búsqueda para los indexadores."
 
-#: apps/platforms/forms.py:118
+#: apps/platforms/forms.py:120
 msgid "Merge regional releases of the same game using the region priority. Disable it to keep every regional variant as a separate game."
 msgstr "Fusiona los lanzamientos regionales del mismo juego según la prioridad regional. Desactívalo para mantener cada variante regional como un juego separado."
 
-#: apps/platforms/forms.py:123
+#: apps/platforms/forms.py:125
 msgid "Keep a single catalogue entry for releases that differ only by prototype, beta, demo, revision or alternate-build tags, such as Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
 msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo difieren en etiquetas de prototipo, beta, demo, revisión o build alternativo, como Proto 1, Proto 2 y Proto 3. Las regiones y ediciones permanecen separadas."
 
-#: apps/platforms/forms.py:129
+#: apps/platforms/forms.py:131
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
-#: apps/platforms/forms.py:224
+#: apps/platforms/forms.py:235
 #, python-format
 msgid "Use at most %(count)s CHD compression codecs."
 msgstr "Usa como máximo %(count)s códecs de compresión CHD."
 
-#: apps/platforms/forms.py:232
+#: apps/platforms/forms.py:243
 msgid "Use each CHD compression codec only once."
 msgstr "Usa cada códec de compresión CHD solo una vez."
 
-#: apps/platforms/forms.py:242
+#: apps/platforms/forms.py:253
 msgid "Unknown CHD compression codec."
 msgstr "Códec de compresión CHD desconocido."
 
@@ -1974,99 +1982,99 @@ msgstr "Detalles de la plataforma"
 msgid "Platform settings"
 msgstr "Ajustes de la plataforma"
 
-#: apps/platforms/views.py:231 apps/platforms/views.py:233
+#: apps/platforms/views.py:232 apps/platforms/views.py:234
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:278
+#: apps/platforms/views.py:279
 msgid "Updating DAT catalogues in the background. You will be notified when it finishes."
 msgstr "Actualizando los catálogos DAT en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:285
+#: apps/platforms/views.py:286
 msgid "A DAT update is already running."
 msgstr "Ya hay una actualización de DAT en curso."
 
-#: apps/platforms/views.py:337
+#: apps/platforms/views.py:338
 #, python-format
 msgid "The DAT could not be imported: %(error)s"
 msgstr "No se pudo importar el DAT: %(error)s"
 
-#: apps/platforms/views.py:342
+#: apps/platforms/views.py:343
 #, python-format
 msgid "Imported %(count)s entries from %(name)s."
 msgstr "Se importaron %(count)s entradas de %(name)s."
 
-#: apps/platforms/views.py:364
+#: apps/platforms/views.py:365
 msgid "Rebuilding the game catalogue in the background. You will be notified when it finishes."
 msgstr "Reconstruyendo el catálogo de juegos en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:371
+#: apps/platforms/views.py:372
 msgid "A catalogue reset is already running."
 msgstr "Ya hay un reinicio del catálogo en curso."
 
-#: apps/platforms/views.py:389
+#: apps/platforms/views.py:390
 msgid "Configure the platform before adding it to the library"
 msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:392 apps/platforms/views.py:393
+#: apps/platforms/views.py:393 apps/platforms/views.py:394
 msgid "Add platform"
 msgstr "Añadir plataforma"
 
-#: apps/platforms/views.py:402
+#: apps/platforms/views.py:403
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:428
+#: apps/platforms/views.py:429
 #, python-format
 msgid "DAT downloaded: %(count)s entries."
 msgstr "DAT descargado: %(count)s entradas."
 
-#: apps/platforms/views.py:434
+#: apps/platforms/views.py:435
 #, python-format
 msgid "DAT is already up to date: %(count)s entries."
 msgstr "El DAT ya está actualizado: %(count)s entradas."
 
-#: apps/platforms/views.py:440
+#: apps/platforms/views.py:441
 #, python-format
 msgid "Using the manually imported DAT: %(count)s entries."
 msgstr "Usando el DAT importado manualmente: %(count)s entradas."
 
-#: apps/platforms/views.py:447
+#: apps/platforms/views.py:448
 #, python-format
 msgid "No automatic DAT source is available for %(platform)s. You can import one manually."
 msgstr "No hay una fuente automática de DAT para %(platform)s. Puedes importar uno manualmente."
 
-#: apps/platforms/views.py:455
+#: apps/platforms/views.py:456
 #, python-format
 msgid "The DAT could not be downloaded: %(error)s"
 msgstr "No se pudo descargar el DAT: %(error)s"
 
-#: apps/platforms/views.py:456
+#: apps/platforms/views.py:457
 msgid "unknown error"
 msgstr "error desconocido"
 
-#: apps/platforms/views.py:468 apps/platforms/views.py:522
+#: apps/platforms/views.py:469 apps/platforms/views.py:523
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:526
+#: apps/platforms/views.py:527
 msgid "All games are monitored."
 msgstr "Todos los juegos están monitorizados."
 
-#: apps/platforms/views.py:528
+#: apps/platforms/views.py:529
 msgid "Games are not monitored."
 msgstr "Los juegos no están monitorizados."
 
-#: apps/platforms/views.py:531
+#: apps/platforms/views.py:532
 #, python-format
 msgid "%(count)s game marked for search."
 msgid_plural "%(count)s games marked for search."
 msgstr[0] "%(count)s juego marcado para buscar."
 msgstr[1] "%(count)s juegos marcados para buscar."
 
-#: apps/platforms/views.py:541
+#: apps/platforms/views.py:542
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -2213,7 +2221,7 @@ msgid "Select entry"
 msgstr "Seleccionar entrada"
 
 #: templates/crud/list.html:68 templates/games/detail.html:58
-#: templates/platforms/detail.html:8 templates/platforms/detail.html:92
+#: templates/platforms/detail.html:8 templates/platforms/detail.html:93
 #: templates/platforms/list.html:53
 msgid "Edit"
 msgstr "Editar"
@@ -3203,40 +3211,41 @@ msgstr "Todavía no hay notificaciones."
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s"
 
-#: templates/platforms/_form_extra.html:5 templates/platforms/detail.html:79
+#: templates/platforms/_disc_compression.html:9
+#: templates/platforms/detail.html:80
 msgid "CHD compression"
 msgstr "Compresión CHD"
 
-#: templates/platforms/_form_extra.html:6
+#: templates/platforms/_disc_compression.html:10
 msgid "When the disc or ROM format is CHD, chain up to four codecs in the order chdman should try them. Leave the list empty to use chdman's automatic choice."
 msgstr "Cuando el formato de disco o de ROM sea CHD, encadena hasta cuatro códecs en el orden en que chdman debe probarlos. Deja la lista vacía para usar la elección automática de chdman."
 
-#: templates/platforms/_form_extra.html:12 templates/platforms/detail.html:117
+#: templates/platforms/_form_extra.html:5 templates/platforms/detail.html:118
 msgid "DAT catalogue"
 msgstr "Catálogo DAT"
 
-#: templates/platforms/_form_extra.html:14
+#: templates/platforms/_form_extra.html:7
 msgid "To upload a DAT file manually, open the platform page."
 msgstr "Para subir un archivo DAT manualmente, abre la página de la plataforma."
 
-#: templates/platforms/_form_extra.html:15 templates/platforms/detail.html:9
-#: templates/platforms/detail.html:61 templates/platforms/detail.html:143
+#: templates/platforms/_form_extra.html:8 templates/platforms/detail.html:9
+#: templates/platforms/detail.html:61 templates/platforms/detail.html:144
 msgid "Import DAT"
 msgstr "Importar DAT"
 
-#: templates/platforms/_form_extra.html:20
+#: templates/platforms/_form_extra.html:13
 msgid "Platform 1G1R region priority"
 msgstr "Prioridad regional de la plataforma 1G1R"
 
-#: templates/platforms/_form_extra.html:22
+#: templates/platforms/_form_extra.html:15
 msgid "This override is used only when"
 msgstr "Esta anulación solo se utiliza cuando"
 
-#: templates/platforms/_form_extra.html:22
+#: templates/platforms/_form_extra.html:15
 msgid "is unchecked."
 msgstr "no está marcada."
 
-#: templates/platforms/_form_extra.html:23
+#: templates/platforms/_form_extra.html:16
 msgid "Global order:"
 msgstr "Orden global:"
 
@@ -3340,60 +3349,60 @@ msgstr "Extensiones compatibles"
 msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
 msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
 
-#: templates/platforms/detail.html:79
+#: templates/platforms/detail.html:80
 msgid "Automatic"
 msgstr "Automático"
 
-#: templates/platforms/detail.html:92
+#: templates/platforms/detail.html:93
 msgid "Destination"
 msgstr "Destino"
 
-#: templates/platforms/detail.html:99
+#: templates/platforms/detail.html:100
 msgid "Full path"
 msgstr "Ruta"
 
-#: templates/platforms/detail.html:107
+#: templates/platforms/detail.html:108
 #, python-format
 msgid "%(free)s free"
 msgstr "%(free)s libres"
 
-#: templates/platforms/detail.html:109
+#: templates/platforms/detail.html:110
 msgid "Not created"
 msgstr "El usuario no se ha creado"
 
-#: templates/platforms/detail.html:121
+#: templates/platforms/detail.html:122
 msgid "Name"
 msgstr "Nombre"
 
-#: templates/platforms/detail.html:122
+#: templates/platforms/detail.html:123
 msgid "Version"
 msgstr "Versión"
 
-#: templates/platforms/detail.html:123
+#: templates/platforms/detail.html:124
 msgid "Entries"
 msgstr "Entradas"
 
-#: templates/platforms/detail.html:124
+#: templates/platforms/detail.html:125
 msgid "Last checked"
 msgstr "Última comprobación"
 
-#: templates/platforms/detail.html:126
+#: templates/platforms/detail.html:127
 msgid "No DAT loaded for this platform."
 msgstr "No hay ningún DAT cargado para esta plataforma."
 
-#: templates/platforms/detail.html:128
+#: templates/platforms/detail.html:129
 msgid "This platform has no automatic DAT source. Upload one below to build its catalogue."
 msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una abajo para crear su catálogo."
 
-#: templates/platforms/detail.html:149
+#: templates/platforms/detail.html:150
 msgid "Metadata"
 msgstr "Metadatos"
 
-#: templates/platforms/detail.html:152
+#: templates/platforms/detail.html:153
 msgid "Added"
 msgstr "Agregado"
 
-#: templates/platforms/detail.html:153
+#: templates/platforms/detail.html:154
 msgid "Sort order"
 msgstr "Orden de clasificación"
 

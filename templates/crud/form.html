@@ -7,7 +7,7 @@
     {% csrf_token %}
     {% block form_intro %}{% endblock %}
     <div class="form-grid">
-      {% include "crud/_fields.html" %}
+      {% include fields_template|default:"crud/_fields.html" %}
     </div>
     {% block form_extra %}{% endblock %}
     <div class="form-actions">

@@ -24,9 +24,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   (for example ZIP for normal ROMs and CHD for discs). CHD imports can chain
   up to four `chdman` compression codecs in a custom order (zlib, zstd, lzma,
   huff, flac and the CD variants cdzl, cdzs, cdlz, cdfl), or use chdman's
-  automatic choice instead of the numeric compression level. The codecs use
-  the same drag-and-drop ordered list as 1G1R, and the form hides the CHD
-  codec section or the compression level depending on the selected formats.
+  automatic choice instead of the numeric compression level. ROMs and disc
+  images have separate compression levels, and their controls appear directly
+  below the corresponding format selector. The codecs use the same
+  drag-and-drop ordered list as 1G1R: the CHD list replaces the level when
+  CHD is selected, and the level comes back for ZIP, 7z, CSO and ZSO.
 
 ### Fixed
 

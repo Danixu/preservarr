@@ -12,6 +12,8 @@ import os
 import re
 from pathlib import Path
 
+from django.utils.translation import ngettext
+
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
 
@@ -183,10 +185,12 @@ def apply_rename_plan(platform) -> dict:
         HistoryEvent.objects.create(
             event_type=HistoryEvent.EventType.OTHER,
             source="renaming",
-            message=(
-                f"Renamed {renamed} file"
-                f"{'' if renamed == 1 else 's'} on {platform.name}."
-            ),
+            message=ngettext(
+                "Renamed %(count)s file on %(platform)s.",
+                "Renamed %(count)s files on %(platform)s.",
+                renamed,
+            )
+            % {"count": renamed, "platform": platform.name},
             data={
                 "platform_id": platform.pk,
                 "renamed": renamed,

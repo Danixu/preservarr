@@ -20,6 +20,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Spanish game counts now use the plural form (“3051 juegos” instead of
+  “3051 juego”) in the platform and dashboard listings. Other manually
+  pluralised messages, such as platform monitoring and queue counts, are now
+  translated with `ngettext` as well.
 - The Amstrad CPC DAT URL pointed to a non-existent No-Intro path (HTTP 404).
   It now uses the current TOSEC catalogue published by libretro.
 - Library scans no longer download cover art while indexing. Covers are

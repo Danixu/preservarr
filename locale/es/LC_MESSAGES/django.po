@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:39+0000\n"
+"POT-Creation-Date: 2026-12-11 17:42+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -65,7 +65,7 @@ msgstr "¿Quitar los registros seleccionados?"
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:108 apps/platforms/views.py:163
+#: apps/core/mixins.py:108 apps/platforms/views.py:164
 msgid "Save"
 msgstr "Guardar"
 
@@ -817,59 +817,61 @@ msgstr "Ajustes"
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:182 apps/platforms/views.py:233
+#: apps/core/views.py:182 apps/platforms/views.py:234
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
 
 #: apps/core/views.py:207
 #, python-format
-msgid "Metadata language set to %(language)s. Refresh queued for %(count)s platform%(plural)s."
-msgstr "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataforma%(plural)s."
+msgid "Metadata language set to %(language)s. Refresh queued for %(count)s platform."
+msgid_plural "Metadata language set to %(language)s. Refresh queued for %(count)s platforms."
+msgstr[0] "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataforma."
+msgstr[1] "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataformas."
 
-#: apps/core/views.py:220
+#: apps/core/views.py:222
 msgid "Metadata language saved, but the selected metadata provider is not configured yet."
 msgstr "Se guardó el idioma de los metadatos, pero el proveedor seleccionado aún no está configurado."
 
-#: apps/core/views.py:225
+#: apps/core/views.py:227
 msgid "Settings saved."
 msgstr "Ajustes guardados."
 
-#: apps/core/views.py:239
+#: apps/core/views.py:241
 #, python-format
 msgid "Metadata connection failed: %(error)s"
 msgstr "Error de conexión de metadatos: %(error)s"
 
-#: apps/core/views.py:283
+#: apps/core/views.py:285
 msgid "Unsupported language."
 msgstr "Idioma no compatible."
 
-#: apps/core/views.py:291
+#: apps/core/views.py:293
 msgid "Language updated."
 msgstr "Idioma actualizado."
 
-#: apps/core/views.py:298
+#: apps/core/views.py:300
 msgid "Your profile"
 msgstr "Tu perfil"
 
-#: apps/core/views.py:299
+#: apps/core/views.py:301
 msgid "Personal preferences for this account"
 msgstr "Preferencias personales para esta cuenta"
 
-#: apps/core/views.py:360 templates/includes/notifications.html:4
+#: apps/core/views.py:362 templates/includes/notifications.html:4
 #: templates/includes/notifications.html:11
 msgid "Notifications"
 msgstr "Notificaciones"
 
-#: apps/core/views.py:361
+#: apps/core/views.py:363
 msgid "Background tasks and system messages"
 msgstr "Tareas en segundo plano y mensajes del sistema"
 
-#: apps/core/views.py:438
+#: apps/core/views.py:440
 msgid "Cancelled."
 msgstr "Cancelado."
 
-#: apps/core/views.py:453
+#: apps/core/views.py:455
 #, python-format
 msgid "Cancelled %(count)s task."
 msgid_plural "Cancelled %(count)s tasks."
@@ -1383,7 +1385,7 @@ msgstr "Actualizando metadatos de todos los juegos de %(platform)s en segundo pl
 msgid "A metadata update is already running for %(platform)s."
 msgstr "Ya hay una actualización de metadatos en curso para %(platform)s."
 
-#: apps/games/views.py:1057
+#: apps/games/views.py:1057 apps/library/renaming.py:189
 #, python-format
 msgid "Renamed %(count)s file on %(platform)s."
 msgid_plural "Renamed %(count)s files on %(platform)s."
@@ -1885,113 +1887,135 @@ msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo 
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
-#: apps/platforms/views.py:45 templates/base.html:32 templates/dashboard.html:7
+#: apps/platforms/tests.py:26 apps/platforms/tests.py:27
+#: templates/platforms/list.html:44
+msgid "game"
+msgid_plural "games"
+msgstr[0] "juego"
+msgstr[1] "juegos"
+
+#: apps/platforms/views.py:46 templates/base.html:32 templates/dashboard.html:7
 #: templates/dashboard.html:28
 msgid "Platforms"
 msgstr "Plataformas"
 
-#: apps/platforms/views.py:46
+#: apps/platforms/views.py:47
 msgid "Consoles and systems managed by the library"
 msgstr "Consolas y sistemas gestionados por la biblioteca"
 
-#: apps/platforms/views.py:48
+#: apps/platforms/views.py:49
 msgid "You are not managing any platform yet."
 msgstr "Todavía no gestionas ninguna plataforma."
 
-#: apps/platforms/views.py:79 templates/platforms/list.html:18
+#: apps/platforms/views.py:80 templates/platforms/list.html:18
 msgid "Platform catalog"
 msgstr "Catálogo de plataformas"
 
-#: apps/platforms/views.py:80
+#: apps/platforms/views.py:81
 msgid "Every platform supported by RomM — add the ones you want to manage"
 msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
 
-#: apps/platforms/views.py:136
+#: apps/platforms/views.py:137
 msgid "Platform details"
 msgstr "Detalles de la plataforma"
 
-#: apps/platforms/views.py:162
+#: apps/platforms/views.py:163
 msgid "Platform settings"
 msgstr "Ajustes de la plataforma"
 
-#: apps/platforms/views.py:216 apps/platforms/views.py:218
+#: apps/platforms/views.py:217 apps/platforms/views.py:219
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:263
+#: apps/platforms/views.py:264
 msgid "Updating DAT catalogues in the background. You will be notified when it finishes."
 msgstr "Actualizando los catálogos DAT en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:270
+#: apps/platforms/views.py:271
 msgid "A DAT update is already running."
 msgstr "Ya hay una actualización de DAT en curso."
 
-#: apps/platforms/views.py:322
+#: apps/platforms/views.py:323
 #, python-format
 msgid "The DAT could not be imported: %(error)s"
 msgstr "No se pudo importar el DAT: %(error)s"
 
-#: apps/platforms/views.py:327
+#: apps/platforms/views.py:328
 #, python-format
 msgid "Imported %(count)s entries from %(name)s."
 msgstr "Se importaron %(count)s entradas de %(name)s."
 
-#: apps/platforms/views.py:349
+#: apps/platforms/views.py:350
 msgid "Rebuilding the game catalogue in the background. You will be notified when it finishes."
 msgstr "Reconstruyendo el catálogo de juegos en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:356
+#: apps/platforms/views.py:357
 msgid "A catalogue reset is already running."
 msgstr "Ya hay un reinicio del catálogo en curso."
 
-#: apps/platforms/views.py:374
+#: apps/platforms/views.py:375
 msgid "Configure the platform before adding it to the library"
 msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:377 apps/platforms/views.py:378
+#: apps/platforms/views.py:378 apps/platforms/views.py:379
 msgid "Add platform"
 msgstr "Añadir plataforma"
 
-#: apps/platforms/views.py:387
+#: apps/platforms/views.py:388
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:413
+#: apps/platforms/views.py:414
 #, python-format
 msgid "DAT downloaded: %(count)s entries."
 msgstr "DAT descargado: %(count)s entradas."
 
-#: apps/platforms/views.py:419
+#: apps/platforms/views.py:420
 #, python-format
 msgid "DAT is already up to date: %(count)s entries."
 msgstr "El DAT ya está actualizado: %(count)s entradas."
 
-#: apps/platforms/views.py:425
+#: apps/platforms/views.py:426
 #, python-format
 msgid "Using the manually imported DAT: %(count)s entries."
 msgstr "Usando el DAT importado manualmente: %(count)s entradas."
 
-#: apps/platforms/views.py:432
+#: apps/platforms/views.py:433
 #, python-format
 msgid "No automatic DAT source is available for %(platform)s. You can import one manually."
 msgstr "No hay una fuente automática de DAT para %(platform)s. Puedes importar uno manualmente."
 
-#: apps/platforms/views.py:440
+#: apps/platforms/views.py:441
 #, python-format
 msgid "The DAT could not be downloaded: %(error)s"
 msgstr "No se pudo descargar el DAT: %(error)s"
 
-#: apps/platforms/views.py:441
+#: apps/platforms/views.py:442
 msgid "unknown error"
 msgstr "error desconocido"
 
-#: apps/platforms/views.py:453
+#: apps/platforms/views.py:454 apps/platforms/views.py:508
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:520
+#: apps/platforms/views.py:512
+msgid "All games are monitored."
+msgstr "Todos los juegos están monitorizados."
+
+#: apps/platforms/views.py:514
+msgid "Games are not monitored."
+msgstr "Los juegos no están monitorizados."
+
+#: apps/platforms/views.py:517
+#, python-format
+msgid "%(count)s game marked for search."
+msgid_plural "%(count)s games marked for search."
+msgstr[0] "%(count)s juego marcado para buscar."
+msgstr[1] "%(count)s juegos marcados para buscar."
+
+#: apps/platforms/views.py:527
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -3302,12 +3326,6 @@ msgid "%(counter)s managed platform"
 msgid_plural "%(counter)s managed platforms"
 msgstr[0] "%(counter)s plataforma gestionada"
 msgstr[1] "%(counter)s plataformas gestionadas"
-
-#: templates/platforms/list.html:44
-msgid "game"
-msgid_plural "games"
-msgstr[0] "juego"
-msgstr[1] "juego"
 
 #: templates/platforms/list.html:83
 msgid "No matching platforms"

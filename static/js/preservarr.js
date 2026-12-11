@@ -1584,8 +1584,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
     const pages = Number(payload.pages || 1);
     const resultCount = root.querySelector(".result-count");
     if (resultCount) {
-      resultCount.textContent =
-        count + " item" + (count === 1 ? "" : "s");
+      resultCount.textContent = window.PreservarrFormat(
+        window.PreservarrN("%(count)s item", "%(count)s items", count),
+        { count: count }
+      );
     }
     const pagination = root.querySelector("[data-queue-pagination]");
     if (!pagination) return;

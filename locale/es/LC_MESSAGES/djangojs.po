@@ -130,3 +130,8 @@ msgid_plural "Page %(page)s of %(pages)s · %(count)s results"
 msgstr[0] "Página %(page)s de %(pages)s · %(count)s resultado"
 msgstr[1] "Página %(page)s de %(pages)s · %(count)s resultados"
 
+
+msgid "%(count)s item"
+msgid_plural "%(count)s items"
+msgstr[0] "%(count)s elemento"
+msgstr[1] "%(count)s elementos"

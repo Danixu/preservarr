@@ -5,6 +5,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
+from django.utils.translation import ngettext
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import JsonResponse
@@ -504,13 +505,19 @@ class PlatformToggleView(View):
                     .count()
                 )
 
-            message = f"{platform.name} added to managed platforms."
+            message = _("%(platform)s added to managed platforms.") % {
+                "platform": platform.name
+            }
             if monitor_all:
-                message += " All games are monitored."
+                message += " " + _("All games are monitored.")
             else:
-                message += " Games are not monitored."
+                message += " " + _("Games are not monitored.")
             if wanted:
-                message += f" {wanted} game{'' if wanted == 1 else 's'} marked for search."
+                message += " " + ngettext(
+                    "%(count)s game marked for search.",
+                    "%(count)s games marked for search.",
+                    wanted,
+                ) % {"count": wanted}
             messages.success(request, message)
         else:
             platform.managed = False

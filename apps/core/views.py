@@ -203,14 +203,16 @@ class SettingsView(PageMixin, UpdateView):
                     queued += int(started)
                 messages.info(
                     self.request,
-                    _(
+                    ngettext(
                         "Metadata language set to %(language)s. "
-                        "Refresh queued for %(count)s platform%(plural)s."
+                        "Refresh queued for %(count)s platform.",
+                        "Metadata language set to %(language)s. "
+                        "Refresh queued for %(count)s platforms.",
+                        queued,
                     )
                     % {
                         "language": self.get_object().get_metadata_language_display(),
                         "count": queued,
-                        "plural": "" if queued == 1 else "s",
                     },
                 )
             else:

@@ -18,6 +18,14 @@ class PlatformCatalogTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    def test_spanish_game_count_uses_the_plural_form(self):
+        from django.utils import translation
+        from django.utils.translation import ngettext
+
+        with translation.override("es"):
+            self.assertEqual(ngettext("game", "games", 1), "juego")
+            self.assertEqual(ngettext("game", "games", 3051), "juegos")
+
     def test_romm_catalog_is_loaded_by_migrations(self):
         self.assertGreaterEqual(Platform.objects.count(), 450)
         nes = Platform.objects.get(slug="nes")

@@ -147,7 +147,10 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     """
     if dat_file is None:
         dat_file = getattr(platform, "dat_file", None)
-    if dat_file is None:
+    # A failed DAT download can leave an unsaved ``DatFile`` attached to the
+    # platform's reverse relation cache. It has no entries table yet, so treat
+    # it as if no DAT existed.
+    if dat_file is None or dat_file.pk is None:
         return {"created": 0, "dat_entries": 0, "removed": 0}
 
     group_versions = getattr(platform, "group_game_versions", False)
@@ -263,7 +266,7 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
 def reapply_one_game_one_rom(platform) -> dict:
     """Recompute the stored catalogue for a platform from its cached DAT."""
     dat_file = getattr(platform, "dat_file", None)
-    if dat_file is None:
+    if dat_file is None or dat_file.pk is None:
         return {
             "created": 0,
             "dat_entries": 0,

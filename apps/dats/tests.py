@@ -507,6 +507,18 @@ class DatSyncTests(TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_reapply_ignores_unsaved_dat_file(self):
+        """A failed download leaves an unsaved DatFile on the relation cache."""
+        from apps.dats.game_sync import reapply_one_game_one_rom
+
+        DatFile(platform=self.platform)
+        self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
+
+        result = reapply_one_game_one_rom(self.platform)
+
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["dat_entries"], 0)
+
     @patch("apps.dats.sync._request")
     def test_sync_downloads_and_then_uses_conditional_request(self, request):
         request.side_effect = [

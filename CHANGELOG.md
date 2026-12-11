@@ -15,6 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   stuck until it is cancelled manually.
 - A scan left "running" by an interrupted process is now closed when the
   folder is scanned again, instead of staying active forever in the UI.
+- Adding a platform whose DAT download fails (for example Amstrad CPC or
+  Arcade) no longer crashes with a `ValueError` from an unsaved `DatFile`.
+  The platform is added and the catalogue filters are applied without a DAT.
 
 ## [0.2.2] - 2026-12-11
 

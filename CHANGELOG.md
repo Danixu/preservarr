@@ -18,6 +18,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   in the DAT are removed from the database. Their files become unmatched and
   can be relinked by a later scan.
 
+### Fixed
+
+- The importer now matches DAT entries to the exact catalogue game and checks
+  the active 1G1R and version filters before copying a file. Entries excluded
+  by the filters are reported as unmatched instead of being imported and
+  rejected by the next scan.
+
 ## [0.2.1] - 2026-12-10
 
 ### Added

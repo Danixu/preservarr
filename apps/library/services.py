@@ -14,7 +14,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.games.models import Game
-from apps.games.titles import normalize_dat_title
+from apps.games.titles import normalize_dat_title, normalize_variant_title
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.library.verification import DatVerifier
@@ -119,7 +119,8 @@ def build_game_index(platform) -> tuple[dict, dict, dict, dict]:
 
     Exact titles are checked first so distinct releases such as
     ``(USA) (Retro-Bit Generations)`` and ``(USA, Europe)`` are never assigned
-    to the same game. Normalised and loose titles are only used as fallbacks
+    to the same game. The normalised fallback ignores region, language and
+    revision tags but keeps edition qualifiers; both fallbacks are only used
     when they point to a single unambiguous game.
     """
     exact: dict[str, Game] = {}
@@ -130,7 +131,9 @@ def build_game_index(platform) -> tuple[dict, dict, dict, dict]:
         return exact, normalized, variants, loose
     for game in Game.objects.filter(platform=platform):
         exact.setdefault(game.title, game)
-        normalized.setdefault(normalize_dat_title(game.title), []).append(game)
+        normalized.setdefault(normalize_variant_title(game.title), []).append(
+            game
+        )
         loose.setdefault(normalize_title(game.title), []).append(game)
         if game.variant_group:
             variants.setdefault(game.variant_group, game)

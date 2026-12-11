@@ -428,7 +428,9 @@ run **Auto search** to search for all monitored games that are missing.
 - **Importer**: from the indexer list, **Importer** walks a mixed folder and
   calculates the CRC of each ROM, archive or disc image. It looks up that CRC
   in the DAT files of all managed platforms and imports it into the matching
-  platform folder, without having to separate files by console.
+  platform folder, without having to separate files by console. It applies the
+  active 1G1R and version filters before copying: a file whose DAT entry is not
+  part of the current catalogue is reported as unmatched and is not imported.
 - **Torznab and RSS** are queried directly: Torznab uses its `/api` endpoint,
   and RSS reads the configured feed. Magnet/torrent links are sent to
   qBittorrent.

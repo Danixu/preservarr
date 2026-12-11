@@ -7,11 +7,12 @@ from pathlib import Path
 from django.db import close_old_connections
 
 from apps.dats.models import DatGame
-from apps.games.models import Game
+from apps.games.regions import filtered_game_ids
 from apps.library.importing import import_source
+from apps.games.titles import normalize_variant_title
 from apps.library.services import (
+    build_game_index,
     ensure_platform_root,
-    normalize_dat_title,
     normalize_title,
     scan_root,
 )
@@ -88,18 +89,37 @@ def import_folder(
         result["error"] = "no_dat"
         return result
 
-    exact_index: dict[int, dict[str, Game]] = {}
-    variant_index: dict[int, dict[str, Game]] = {}
-    for game in Game.objects.filter(platform__managed=True).only(
-        "pk", "title", "platform_id", "variant_group"
-    ):
-        exact_index.setdefault(game.platform_id, {})[
-            normalize_dat_title(game.title)
-        ] = game
-        if game.variant_group:
-            variant_index.setdefault(game.platform_id, {})[
-                game.variant_group
-            ] = game
+    indexes: dict[int, tuple] = {}
+    allowed_ids: dict[int, set[int] | None] = {}
+
+    def indexes_for(platform):
+        if platform.pk not in indexes:
+            indexes[platform.pk] = build_game_index(platform)
+        return indexes[platform.pk]
+
+    def game_is_allowed(platform, game) -> bool:
+        if platform.pk not in allowed_ids:
+            ids = filtered_game_ids(platform)
+            allowed_ids[platform.pk] = set(ids) if ids is not None else None
+        allowed = allowed_ids[platform.pk]
+        return allowed is None or game.pk in allowed
+
+    def find_game(platform, entry):
+        exact, normalized, variants, _loose = indexes_for(platform)
+        game = exact.get(entry.name)
+        if game is None and entry.variant_group:
+            candidate = variants.get(entry.variant_group)
+            if candidate is not None and normalize_title(
+                candidate.title
+            ) == normalize_title(entry.name):
+                game = candidate
+        if game is None:
+            candidates = normalized.get(
+                normalize_variant_title(entry.name), []
+            )
+            if len(candidates) == 1:
+                game = candidates[0]
+        return game
 
     extensions = set(EXTRA_EXTENSIONS)
     for platform in platforms:
@@ -174,26 +194,17 @@ def import_folder(
 
         for (platform_id, entry_name), candidates in grouped.items():
             platform, entry, payload = min(candidates, key=_match_sort_key)
-            game = exact_index.get(platform_id, {}).get(
-                normalize_dat_title(entry.name)
-            )
-            if game is None and entry.variant_group:
-                candidate = variant_index.get(platform_id, {}).get(
-                    entry.variant_group
-                )
-                if candidate is not None and normalize_title(
-                    candidate.title
-                ) == normalize_title(entry.name):
-                    game = candidate
-            if game is None:
-                # The CRC matched a DAT, but this game did not survive the
-                # catalogue filters (for example 1G1R). Do not add it back.
+            game = find_game(platform, entry)
+            if game is None or not game_is_allowed(platform, game):
+                # The CRC matched a DAT, but this entry did not survive the
+                # catalogue filters (1G1R or version grouping). Do not copy
+                # a file that the catalogue will reject later.
                 result["unmatched"] += 1
                 emit(
                     path,
                     "unmatched",
                     platform=platform,
-                    message="The DAT game is not in the catalogue",
+                    message="The DAT game is not in the catalogue filters",
                 )
                 continue
             if game.pk in imported_games:

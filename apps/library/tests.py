@@ -1146,6 +1146,33 @@ class FolderImportTests(TestCase):
             game.files.first().file_name.startswith(f"{game.title}.")
         )
 
+    def test_edition_entry_missing_from_catalogue_is_not_merged(self):
+        import zlib
+
+        from apps.dats.models import DatGame
+
+        game = self.games[0]
+        payload = b"retro-bit-rom"
+        edition_title = f"{game.title} (Retro-Bit Generations)"
+        DatGame.objects.create(
+            dat=game.platform.dat_file,
+            name=edition_title,
+            rom_name=f"{edition_title}.nes",
+            crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+        )
+        (self.incoming / f"{edition_title}.nes").write_bytes(payload)
+
+        from apps.library.folder_import import import_folder
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        self.assertEqual(result["unmatched"], 2)
+        self.assertEqual(game.files.count(), 1)
+        self.assertTrue(
+            game.files.first().file_name.startswith(f"{game.title}.")
+        )
+
     def test_missing_catalogue_game_is_not_created(self):
         from apps.library.folder_import import import_folder
 

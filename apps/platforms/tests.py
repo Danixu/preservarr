@@ -93,7 +93,9 @@ class PlatformCatalogTests(TestCase):
                 "regions_order": "usa,europe",
             },
         )
-        self.assertRedirects(response, reverse("platforms:catalog"))
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[platform.pk])
+        )
         platform.refresh_from_db()
         self.assertTrue(platform.managed)
         self.assertEqual(platform.import_format, "7z")
@@ -125,7 +127,15 @@ class PlatformCatalogTests(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertJSONEqual(response.content, {"ok": True})
+        self.assertJSONEqual(
+            response.content,
+            {
+                "ok": True,
+                "redirect": reverse(
+                    "platforms:detail", args=[platform.pk]
+                ),
+            },
+        )
         platform.refresh_from_db()
         self.assertTrue(platform.managed)
 

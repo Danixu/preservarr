@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:36+0000\n"
+"POT-Creation-Date: 2026-12-11 17:39+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -786,12 +786,12 @@ msgid "Your game preservation library at a glance"
 msgstr "Tu biblioteca de preservación de juegos de un vistazo"
 
 #: apps/core/views.py:63 apps/games/models.py:112 templates/dashboard.html:23
-#: templates/platforms/detail.html:23
+#: templates/platforms/detail.html:24
 msgid "Monitored"
 msgstr "Monitorizado"
 
 #: apps/core/views.py:68 apps/games/models.py:15
-#: templates/games/platform_games.html:94 templates/platforms/detail.html:97
+#: templates/games/platform_games.html:94 templates/platforms/detail.html:102
 msgid "Missing"
 msgstr "Faltante"
 
@@ -1021,8 +1021,8 @@ msgstr "Lanzamiento"
 #: templates/games/platform_games.html:342
 #: templates/indexers/folder_import.html:64
 #: templates/indexers/folder_import.html:84
-#: templates/indexers/folder_import.html:124 templates/platforms/detail.html:38
-#: templates/platforms/detail.html:94
+#: templates/indexers/folder_import.html:124 templates/platforms/detail.html:39
+#: templates/platforms/detail.html:99
 msgid "Status"
 msgstr "Estado"
 
@@ -1183,7 +1183,7 @@ msgid "Can't verify"
 msgstr "No verificable"
 
 #: apps/games/views.py:67 templates/base.html:29 templates/dashboard.html:13
-#: templates/platforms/detail.html:34 templates/platforms/list.html:52
+#: templates/platforms/detail.html:35 templates/platforms/list.html:52
 msgid "Games"
 msgstr "Juegos"
 
@@ -1213,22 +1213,22 @@ msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
 #: apps/games/views.py:323 apps/history/views.py:17 apps/library/views.py:75
 #: templates/games/platform_games.html:151
-#: templates/indexers/folder_import.html:82 templates/platforms/detail.html:38
+#: templates/indexers/folder_import.html:82 templates/platforms/detail.html:39
 msgid "Game"
 msgstr "Juego"
 
 #: apps/games/views.py:324 templates/games/detail.html:93
-#: templates/games/platform_games.html:152 templates/platforms/detail.html:38
+#: templates/games/platform_games.html:152 templates/platforms/detail.html:39
 msgid "Region"
 msgstr "Región"
 
 #: apps/games/views.py:325 templates/games/platform_games.html:153
-#: templates/platforms/detail.html:38
+#: templates/platforms/detail.html:39
 msgid "Year"
 msgstr "Año"
 
 #: apps/games/views.py:327 apps/library/views.py:48 templates/base.html:35
-#: templates/games/platform_games.html:156 templates/platforms/detail.html:38
+#: templates/games/platform_games.html:156 templates/platforms/detail.html:39
 msgid "Files"
 msgstr "Archivos"
 
@@ -1471,7 +1471,7 @@ msgstr "Cuándo"
 msgid "Event"
 msgstr "Evento"
 
-#: apps/history/views.py:18 templates/platforms/detail.html:111
+#: apps/history/views.py:18 templates/platforms/detail.html:116
 msgid "Source"
 msgstr "Origen"
 
@@ -1792,11 +1792,11 @@ msgstr "Encontrado"
 msgid "New"
 msgstr "Nuevos"
 
-#: apps/platforms/forms.py:20 templates/platforms/detail.html:126
+#: apps/platforms/forms.py:20 templates/platforms/detail.html:131
 msgid "DAT file"
 msgstr "Archivo DAT"
 
-#: apps/platforms/forms.py:21 templates/platforms/detail.html:130
+#: apps/platforms/forms.py:21 templates/platforms/detail.html:135
 msgid "Clone list (optional)"
 msgstr "Lista de clones (opcional)"
 
@@ -1812,7 +1812,7 @@ msgstr "El archivo DAT es demasiado grande (máximo 256 MB)."
 msgid "The clone list must be a .json file."
 msgstr "La lista de clones debe ser un archivo .json."
 
-#: apps/platforms/forms.py:71 templates/platforms/detail.html:86
+#: apps/platforms/forms.py:71 templates/platforms/detail.html:91
 msgid "Subfolder"
 msgstr "Subcarpeta"
 
@@ -1820,7 +1820,7 @@ msgstr "Subcarpeta"
 msgid "ROM extensions"
 msgstr "Extensiones de ROM"
 
-#: apps/platforms/forms.py:73 templates/platforms/detail.html:71
+#: apps/platforms/forms.py:73 templates/platforms/detail.html:76
 msgid "Import format"
 msgstr "Formato de importación"
 
@@ -1828,8 +1828,8 @@ msgstr "Formato de importación"
 msgid "Compression level"
 msgstr "Nivel de compresión"
 
-#: apps/platforms/forms.py:75 templates/platforms/detail.html:24
-#: templates/platforms/detail.html:72
+#: apps/platforms/forms.py:75 templates/platforms/detail.html:25
+#: templates/platforms/detail.html:77
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
@@ -1849,7 +1849,7 @@ msgstr "Agrupar variantes regionales (1G1R)"
 msgid "Group game versions"
 msgstr "Agrupar versiones del juego"
 
-#: apps/platforms/forms.py:80 templates/platforms/_form_extra.html:6
+#: apps/platforms/forms.py:80 templates/platforms/_form_extra.html:15
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
@@ -1991,7 +1991,7 @@ msgstr "error desconocido"
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:516
+#: apps/platforms/views.py:520
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -2138,7 +2138,7 @@ msgid "Select entry"
 msgstr "Seleccionar entrada"
 
 #: templates/crud/list.html:68 templates/games/detail.html:58
-#: templates/platforms/detail.html:8 templates/platforms/detail.html:83
+#: templates/platforms/detail.html:8 templates/platforms/detail.html:88
 #: templates/platforms/list.html:53
 msgid "Edit"
 msgstr "Editar"
@@ -2239,7 +2239,7 @@ msgstr "Habilita una plataforma y actualiza su catálogo DAT para rellenar la li
 msgid "Library status"
 msgstr "Estado de la biblioteca"
 
-#: templates/dashboard.html:86 templates/platforms/detail.html:25
+#: templates/dashboard.html:86 templates/platforms/detail.html:26
 #, python-format
 msgid "%(counter)s game"
 msgid_plural "%(counter)s games"
@@ -2458,12 +2458,12 @@ msgstr "Forzar carátula"
 msgid "Ignore the current cover and search again"
 msgstr "Ignora la carátula actual y busca de nuevo"
 
-#: templates/games/detail.html:80 templates/platforms/detail.html:23
+#: templates/games/detail.html:80 templates/platforms/detail.html:24
 msgid "Unmonitored"
 msgstr "Sin monitorizar"
 
 #: templates/games/detail.html:82 templates/games/platform_games.html:233
-#: templates/platforms/detail.html:26
+#: templates/platforms/detail.html:27
 #, python-format
 msgid "%(counter)s file"
 msgid_plural "%(counter)s files"
@@ -2474,7 +2474,7 @@ msgstr[1] "%(counter)s archivos"
 msgid "Overview"
 msgstr "Resumen"
 
-#: templates/games/detail.html:94 templates/platforms/detail.html:68
+#: templates/games/detail.html:94 templates/platforms/detail.html:73
 msgid "Release year"
 msgstr "Año de lanzamiento"
 
@@ -2805,7 +2805,7 @@ msgstr "Sin coincidencias"
 msgid "No games on %(platform.name)s match “%(search_query)s”."
 msgstr "No hay juegos en %(platform.name)s que coincidan con «%(search_query)s»."
 
-#: templates/games/platform_games.html:289 templates/platforms/detail.html:55
+#: templates/games/platform_games.html:289 templates/platforms/detail.html:56
 msgid "No games yet"
 msgstr "Aún no hay juegos"
 
@@ -2876,7 +2876,7 @@ msgstr[0] "%(counter)s plataforma"
 msgstr[1] "%(counter)s plataformas"
 
 #: templates/games/platform_index.html:35 templates/platforms/add.html:9
-#: templates/platforms/catalog.html:54 templates/platforms/detail.html:21
+#: templates/platforms/catalog.html:54 templates/platforms/detail.html:22
 #: templates/platforms/list.html:40
 msgid "Unknown manufacturer"
 msgstr "Fabricante desconocido"
@@ -3009,7 +3009,7 @@ msgstr "Página %(page)s de %(pages)s · %(count)s resultados"
 msgid "Import history"
 msgstr "Historial de importaciones"
 
-#: templates/indexers/folder_import.html:123 templates/platforms/detail.html:69
+#: templates/indexers/folder_import.html:123 templates/platforms/detail.html:74
 msgid "Folder"
 msgstr "Carpeta"
 
@@ -3098,19 +3098,32 @@ msgstr "Todavía no hay notificaciones."
 msgid "Page %(page_obj.number)s of %(paginator.num_pages)s"
 msgstr "Página %(page_obj.number)s de %(paginator.num_pages)s"
 
-#: templates/platforms/_form_extra.html:4
+#: templates/platforms/_form_extra.html:5 templates/platforms/detail.html:113
+msgid "DAT catalogue"
+msgstr "Catálogo DAT"
+
+#: templates/platforms/_form_extra.html:7
+msgid "To upload a DAT file manually, open the platform page."
+msgstr "Para subir un archivo DAT manualmente, abre la página de la plataforma."
+
+#: templates/platforms/_form_extra.html:8 templates/platforms/detail.html:9
+#: templates/platforms/detail.html:61 templates/platforms/detail.html:139
+msgid "Import DAT"
+msgstr "Importar DAT"
+
+#: templates/platforms/_form_extra.html:13
 msgid "Platform 1G1R region priority"
 msgstr "Prioridad regional de la plataforma 1G1R"
 
-#: templates/platforms/_form_extra.html:6
+#: templates/platforms/_form_extra.html:15
 msgid "This override is used only when"
 msgstr "Esta anulación solo se utiliza cuando"
 
-#: templates/platforms/_form_extra.html:6
+#: templates/platforms/_form_extra.html:15
 msgid "is unchecked."
 msgstr "no está marcada."
 
-#: templates/platforms/_form_extra.html:7
+#: templates/platforms/_form_extra.html:16
 msgid "Global order:"
 msgstr "Orden global:"
 
@@ -3118,7 +3131,7 @@ msgstr "Orden global:"
 msgid "Refresh DAT catalogues for managed platforms"
 msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
 
-#: templates/platforms/catalog.html:10 templates/platforms/detail.html:56
+#: templates/platforms/catalog.html:10 templates/platforms/detail.html:57
 #: templates/platforms/list.html:13
 msgid "Update DATs"
 msgstr "Actualizar los DAT"
@@ -3168,106 +3181,102 @@ msgstr "Volver a plataformas"
 msgid "Browse games"
 msgstr "Explorar juegos"
 
-#: templates/platforms/detail.html:12 templates/platforms/list.html:57
+#: templates/platforms/detail.html:13 templates/platforms/list.html:57
 msgid "Stop managing"
 msgstr "Dejar de gestionar"
 
-#: templates/platforms/detail.html:34
+#: templates/platforms/detail.html:35
 msgid "Browse all"
 msgstr "Explorar todo"
 
-#: templates/platforms/detail.html:56
+#: templates/platforms/detail.html:57
 msgid "Run"
 msgstr "Corrida"
 
-#: templates/platforms/detail.html:56
+#: templates/platforms/detail.html:57
 #, python-format
 msgid "from Platforms to load the catalogue for %(object.name)s."
 msgstr "desde las plataformas para cargar el catálogo de %(object.name)s."
 
-#: templates/platforms/detail.html:57
+#: templates/platforms/detail.html:58
+msgid "This platform has no automatic DAT source. Upload one to build its catalogue."
+msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una para crear su catálogo."
+
+#: templates/platforms/detail.html:60
 msgid "Go to platforms"
 msgstr "Ir a las plataformas"
 
-#: templates/platforms/detail.html:63
+#: templates/platforms/detail.html:68
 msgid "Details"
 msgstr "Detalles"
 
-#: templates/platforms/detail.html:66
+#: templates/platforms/detail.html:71
 msgid "Manufacturer"
 msgstr "Fabricante"
 
-#: templates/platforms/detail.html:67
+#: templates/platforms/detail.html:72
 msgid "Generation"
 msgstr "Generación"
 
-#: templates/platforms/detail.html:70
+#: templates/platforms/detail.html:75
 msgid "Supported extensions"
 msgstr "Extensiones compatibles"
 
-#: templates/platforms/detail.html:71
+#: templates/platforms/detail.html:76
 #, python-format
 msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
 msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
 
-#: templates/platforms/detail.html:83
+#: templates/platforms/detail.html:88
 msgid "Destination"
 msgstr "Destino"
 
-#: templates/platforms/detail.html:90
+#: templates/platforms/detail.html:95
 msgid "Full path"
 msgstr "Ruta"
 
-#: templates/platforms/detail.html:98
+#: templates/platforms/detail.html:103
 #, python-format
 msgid "%(free)s free"
 msgstr "%(free)s libres"
 
-#: templates/platforms/detail.html:100
+#: templates/platforms/detail.html:105
 msgid "Not created"
 msgstr "El usuario no se ha creado"
 
-#: templates/platforms/detail.html:108
-msgid "DAT catalogue"
-msgstr "Catálogo DAT"
-
-#: templates/platforms/detail.html:112
+#: templates/platforms/detail.html:117
 msgid "Name"
 msgstr "Nombre"
 
-#: templates/platforms/detail.html:113
+#: templates/platforms/detail.html:118
 msgid "Version"
 msgstr "Versión"
 
-#: templates/platforms/detail.html:114
+#: templates/platforms/detail.html:119
 msgid "Entries"
 msgstr "Entradas"
 
-#: templates/platforms/detail.html:115
+#: templates/platforms/detail.html:120
 msgid "Last checked"
 msgstr "Última comprobación"
 
-#: templates/platforms/detail.html:117
+#: templates/platforms/detail.html:122
 msgid "No DAT loaded for this platform."
 msgstr "No hay ningún DAT cargado para esta plataforma."
 
-#: templates/platforms/detail.html:119
+#: templates/platforms/detail.html:124
 msgid "This platform has no automatic DAT source. Upload one below to build its catalogue."
 msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una abajo para crear su catálogo."
 
-#: templates/platforms/detail.html:134
-msgid "Import DAT"
-msgstr "Importar DAT"
-
-#: templates/platforms/detail.html:140
+#: templates/platforms/detail.html:145
 msgid "Metadata"
 msgstr "Metadatos"
 
-#: templates/platforms/detail.html:143
+#: templates/platforms/detail.html:148
 msgid "Added"
 msgstr "Agregado"
 
-#: templates/platforms/detail.html:144
+#: templates/platforms/detail.html:149
 msgid "Sort order"
 msgstr "Orden de clasificación"
 

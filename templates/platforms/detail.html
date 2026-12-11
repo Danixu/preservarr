@@ -6,6 +6,7 @@
   <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platforms" %}</a>
   <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% include "includes/icon.html" with name="gamepad" %}{% trans "Browse games" %}</a>
   <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="settings" %}{% trans "Edit" %}</a>
+  <a class="btn btn-ghost" href="#dat-import">{% include "includes/icon.html" with name="plus" %}{% trans "Import DAT" %}</a>
   <form method="post" action="{% url 'platforms:disable' object.pk %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
@@ -54,7 +55,11 @@
         <div class="empty-icon">{% include "includes/icon.html" with name="gamepad" %}</div>
         <h3>{% trans "No games yet" %}</h3>
         <p>{% trans "Run" %} <strong>{% trans "Update DATs" %}</strong> {% blocktrans %}from Platforms to load the catalogue for {{ object.name }}.{% endblocktrans %}</p>
-        <a class="btn btn-primary btn-sm" href="{% url 'platforms:list' %}">{% trans "Go to platforms" %}</a>
+        {% if not has_dat_source %}<p>{% trans "This platform has no automatic DAT source. Upload one to build its catalogue." %}</p>{% endif %}
+        <div class="form-actions" style="justify-content:center;">
+          <a class="btn btn-primary btn-sm" href="{% url 'platforms:list' %}">{% trans "Go to platforms" %}</a>
+          {% if not has_dat_source %}<a class="btn btn-ghost btn-sm" href="#dat-import">{% trans "Import DAT" %}</a>{% endif %}
+        </div>
       </div>
       {% endif %}
     </section>

@@ -14,7 +14,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   sets. Amstrad CPC and GX4000 use their current TOSEC catalogues.
 - Platform pages now accept a manually uploaded DAT file (and an optional
   clone list) to build the catalogue for platforms without an automatic
-  source, such as Amstrad PCW.
+  source, such as Amstrad PCW. The edit form links to the import section,
+  and adding a platform now opens its page so the form is immediately
+  visible.
 
 ### Fixed
 

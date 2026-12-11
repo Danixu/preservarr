@@ -395,7 +395,7 @@ class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
     def form_valid(self, form):
         platform = form.instance
         platform.managed = True
-        response = super().form_valid(form)
+        super().form_valid(form)
         ensure_platform_root(platform)
         if platform.monitored:
             platform.games.update(monitored=True)
@@ -453,9 +453,13 @@ class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
             _("%(platform)s added to managed platforms.")
             % {"platform": platform.name},
         )
+        # Land on the platform page: it shows the catalogue and the DAT
+        # import form, which is what a platform without an automatic source
+        # needs right after being added.
+        detail_url = reverse("platforms:detail", args=[platform.pk])
         if _is_ajax(self.request):
-            return JsonResponse({"ok": True})
-        return response
+            return JsonResponse({"ok": True, "redirect": detail_url})
+        return redirect(detail_url)
 
     def form_invalid(self, form):
         response = super().form_invalid(form)

@@ -1,5 +1,14 @@
 {% load i18n %}
 {% load preservarr %}
+{% if object.managed %}
+<div class="form-section">
+  <h3>{% trans "DAT catalogue" %}</h3>
+  <p>
+    {% trans "To upload a DAT file manually, open the platform page." %}
+    <a href="{% url 'platforms:detail' object.pk %}#dat-import">{% trans "Import DAT" %}</a>
+  </p>
+</div>
+{% endif %}
 <div class="form-section" data-region-override>
   <h3>{% trans "Platform 1G1R region priority" %}</h3>
   <p>

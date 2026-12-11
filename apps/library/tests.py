@@ -60,6 +60,19 @@ class ScanServiceTests(TestCase):
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
 
+    def test_scan_preserves_the_ignored_flag(self):
+        rom = Path(self.tmp.name) / "Completely Unknown.sfc"
+        rom.write_bytes(b"unknown-rom-data" * 100)
+        scan_root(self.root)
+        game_file = GameFile.objects.get()
+        game_file.ignored = True
+        game_file.save(update_fields=["ignored"])
+
+        scan_root(self.root)
+
+        game_file.refresh_from_db()
+        self.assertTrue(game_file.ignored)
+
     def test_scan_matches_distinct_releases_to_their_own_game(self):
         retro = Game.objects.create(
             title="10-Yard Fight (USA) (Retro-Bit Generations)",
@@ -1320,7 +1333,52 @@ class UnmatchedFileViewTests(TestCase):
             f'href="/library/files/unmatched/{self.unmatched.pk}/delete-disk/"',
         )
         self.assertContains(response, 'data-tooltip="Remove from catalogue"')
+        self.assertContains(response, 'data-tooltip="Ignore file"')
         self.assertNotContains(response, "Keep file, remove record")
+
+    def test_ignore_hides_file_without_deleting_it(self):
+        response = self.client.post(
+            reverse("library:unmatched_ignore", args=[self.unmatched.pk])
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.unmatched.refresh_from_db()
+        self.assertTrue(self.unmatched.ignored)
+        self.assertTrue(self.unmatched_path.exists())
+
+        response = self.client.get(reverse("library:unmatched"))
+        self.assertNotContains(response, "Lost Game.nes")
+        self.assertContains(response, "Show ignored")
+
+        response = self.client.get(
+            reverse("library:unmatched"), {"ignored": "1"}
+        )
+        self.assertContains(response, "Lost Game.nes")
+        self.assertContains(response, "Stop ignoring file")
+
+    def test_unignore_restores_the_file_to_the_list(self):
+        self.unmatched.ignored = True
+        self.unmatched.save(update_fields=["ignored"])
+
+        response = self.client.post(
+            reverse("library:unmatched_unignore", args=[self.unmatched.pk])
+        )
+
+        self.assertRedirects(response, reverse("library:unmatched"))
+        self.unmatched.refresh_from_db()
+        self.assertFalse(self.unmatched.ignored)
+        self.assertContains(
+            self.client.get(reverse("library:unmatched")),
+            "Lost Game.nes",
+        )
+
+    def test_ignore_requires_post(self):
+        response = self.client.get(
+            reverse("library:unmatched_ignore", args=[self.unmatched.pk])
+        )
+        self.assertEqual(response.status_code, 405)
+        self.unmatched.refresh_from_db()
+        self.assertFalse(self.unmatched.ignored)
 
     def test_delete_disk_removes_file_and_record(self):
         response = self.client.post(

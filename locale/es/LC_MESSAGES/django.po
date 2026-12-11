@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:42+0000\n"
+"POT-Creation-Date: 2026-12-11 17:49+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -53,7 +53,7 @@ msgstr "¿Eliminar las entradas seleccionadas?"
 msgid "This action cannot be undone."
 msgstr "Esta acción no se puede deshacer."
 
-#: apps/core/mixins.py:48 apps/library/views.py:67 apps/library/views.py:231
+#: apps/core/mixins.py:48 apps/library/views.py:67 apps/library/views.py:260
 msgid "Remove records"
 msgstr "Quitar registros"
 
@@ -1018,7 +1018,7 @@ msgid "Release"
 msgstr "Lanzamiento"
 
 #: apps/downloadclients/views.py:215 apps/games/views.py:326
-#: apps/library/views.py:311 templates/downloads/queue.html:50
+#: apps/library/views.py:360 templates/downloads/queue.html:50
 #: templates/games/platform_games.html:154
 #: templates/games/platform_games.html:342
 #: templates/indexers/folder_import.html:64
@@ -1033,7 +1033,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: apps/downloadclients/views.py:217 apps/games/views.py:328
-#: apps/library/views.py:77 apps/library/views.py:248
+#: apps/library/views.py:77 apps/library/views.py:277
 #: templates/downloads/queue.html:52 templates/games/detail.html:114
 #: templates/games/releases.html:56
 #: templates/includes/release_search_modal.html:30
@@ -1477,7 +1477,7 @@ msgstr "Evento"
 msgid "Source"
 msgstr "Origen"
 
-#: apps/history/views.py:19 apps/library/views.py:316
+#: apps/history/views.py:19 apps/library/views.py:365
 #: templates/indexers/folder_import.html:85
 msgid "Message"
 msgstr "Mensaje"
@@ -1645,8 +1645,8 @@ msgstr "Válido"
 msgid "ROM files discovered in the library"
 msgstr "Archivos ROM encontrados en la biblioteca"
 
-#: apps/library/views.py:54 apps/library/views.py:61 apps/library/views.py:223
-#: apps/library/views.py:225
+#: apps/library/views.py:54 apps/library/views.py:61 apps/library/views.py:252
+#: apps/library/views.py:254
 msgid "Delete from disk"
 msgstr "Eliminar archivo del disco"
 
@@ -1658,19 +1658,19 @@ msgstr "¿Eliminar archivo del disco?"
 msgid "The ROM file will be permanently deleted from disk."
 msgstr "El archivo ROM se eliminará permanentemente del disco."
 
-#: apps/library/views.py:62 apps/library/views.py:226
+#: apps/library/views.py:62 apps/library/views.py:255
 msgid "Delete selected files from disk?"
 msgstr "¿Eliminar los archivos seleccionados del disco?"
 
-#: apps/library/views.py:64 apps/library/views.py:228
+#: apps/library/views.py:64 apps/library/views.py:257
 msgid "The ROM files will be permanently deleted from disk."
 msgstr "Los archivos ROM se eliminarán permanentemente del disco."
 
-#: apps/library/views.py:68 apps/library/views.py:232
+#: apps/library/views.py:68 apps/library/views.py:261
 msgid "Remove selected file records?"
 msgstr "¿Quitar los registros de archivo seleccionados?"
 
-#: apps/library/views.py:70 apps/library/views.py:234
+#: apps/library/views.py:70 apps/library/views.py:263
 msgid "Only the catalogue records are removed. Files stay on disk."
 msgstr "Solo se eliminan los registros del catálogo. Los archivos permanecen en el disco."
 
@@ -1678,40 +1678,40 @@ msgstr "Solo se eliminan los registros del catálogo. Los archivos permanecen en
 msgid "No files indexed yet. Run a library scan."
 msgstr "Aún no hay archivos indexados. Ejecuta un escaneo de la biblioteca."
 
-#: apps/library/views.py:74 apps/library/views.py:239
+#: apps/library/views.py:74 apps/library/views.py:268
 #: templates/games/detail.html:114 templates/indexers/folder_import.html:81
 msgid "File"
 msgstr "Archivo"
 
-#: apps/library/views.py:76 apps/library/views.py:244
+#: apps/library/views.py:76 apps/library/views.py:273
 #: templates/games/detail.html:92 templates/indexers/folder_import.html:70
 #: templates/indexers/folder_import.html:83
 msgid "Platform"
 msgstr "Plataforma"
 
-#: apps/library/views.py:78 apps/library/views.py:253
+#: apps/library/views.py:78 apps/library/views.py:282
 #: templates/games/detail.html:114
 msgid "Validation"
 msgstr "Validación"
 
-#: apps/library/views.py:79 apps/library/views.py:258
+#: apps/library/views.py:79 apps/library/views.py:287
 #: templates/games/detail.html:114
 msgid "ROM CRC32"
 msgstr "CRC32 de ROM"
 
-#: apps/library/views.py:86 apps/library/views.py:275
+#: apps/library/views.py:86 apps/library/views.py:324
 #: templates/library/file_list.html:12
-#: templates/library/unmatched_files.html:12
+#: templates/library/unmatched_files.html:30
 msgid "Remove file record"
 msgstr "Eliminar registro de archivo"
 
-#: apps/library/views.py:89 apps/library/views.py:278
+#: apps/library/views.py:89 apps/library/views.py:327
 msgid "File record deleted. The ROM on disk was left untouched."
 msgstr "Registro de archivo eliminado. El ROM del disco no se ha tocado."
 
-#: apps/library/views.py:95 apps/library/views.py:287
+#: apps/library/views.py:95 apps/library/views.py:336
 #: templates/library/file_list.html:12
-#: templates/library/unmatched_files.html:12
+#: templates/library/unmatched_files.html:30
 msgid "Only the catalogue record is removed. The file stays on disk."
 msgstr "Solo se elimina el registro del catálogo. El archivo permanece en el disco."
 
@@ -1744,53 +1744,75 @@ msgid_plural "%(count)s files could not be deleted."
 msgstr[0] "No se pudo eliminar %(count)s archivo."
 msgstr[1] "No se pudieron eliminar %(count)s archivos."
 
-#: apps/library/views.py:218 templates/base.html:38
+#: apps/library/views.py:228
+#, python-format
+msgid "%(file)s ignored. It will no longer appear in Unmatched files."
+msgstr "%(file)s ignorado. Ya no aparecerá en Archivos sin coincidencia."
+
+#: apps/library/views.py:236
+#, python-format
+msgid "%(file)s is no longer ignored."
+msgstr "%(file)s ya no está ignorado."
+
+#: apps/library/views.py:247 templates/base.html:38
 #: templates/library/file_list.html:6
 msgid "Unmatched files"
 msgstr "Archivos sin coincidencia"
 
-#: apps/library/views.py:220
+#: apps/library/views.py:249
 msgid "Files found on disk that do not belong to any catalogue game"
 msgstr "Archivos encontrados en disco que no pertenecen a ningún juego del catálogo"
 
-#: apps/library/views.py:236
+#: apps/library/views.py:265
 msgid "No unmatched files. Everything is linked."
 msgstr "No hay archivos sin coincidencia. Todo está enlazado."
 
-#: apps/library/views.py:263
+#: apps/library/views.py:292
 msgid "Reason"
 msgstr "Motivo"
 
-#: apps/library/views.py:303 templates/base.html:41 templates/dashboard.html:6
+#: apps/library/views.py:311
+msgid "Ignored files"
+msgstr "Archivos ignorados"
+
+#: apps/library/views.py:313
+msgid "Files hidden from the unmatched list"
+msgstr "Archivos ocultos de la lista de sin coincidencia"
+
+#: apps/library/views.py:316
+msgid "No ignored files. Everything is visible again."
+msgstr "No hay archivos ignorados. Todo vuelve a ser visible."
+
+#: apps/library/views.py:352 templates/base.html:41 templates/dashboard.html:6
 #: templates/settings.html:133
 msgid "Scans"
 msgstr "Escaneos"
 
-#: apps/library/views.py:304
+#: apps/library/views.py:353
 msgid "Recent library scans"
 msgstr "Escaneos recientes de la biblioteca"
 
-#: apps/library/views.py:308
+#: apps/library/views.py:357
 msgid "No library scans have run yet."
 msgstr "Todavía no se ha ejecutado ningún escaneo de la biblioteca."
 
-#: apps/library/views.py:310 templates/games/detail.html:114
+#: apps/library/views.py:359 templates/games/detail.html:114
 msgid "Root"
 msgstr "Raíz"
 
-#: apps/library/views.py:312 templates/indexers/folder_import.html:122
+#: apps/library/views.py:361 templates/indexers/folder_import.html:122
 msgid "Started"
 msgstr "Iniciado"
 
-#: apps/library/views.py:313
+#: apps/library/views.py:362
 msgid "Finished"
 msgstr "Finalizado"
 
-#: apps/library/views.py:314 templates/dashboard.html:165
+#: apps/library/views.py:363 templates/dashboard.html:165
 msgid "Found"
 msgstr "Encontrado"
 
-#: apps/library/views.py:315
+#: apps/library/views.py:364
 msgid "New"
 msgstr "Nuevos"
 
@@ -3099,9 +3121,25 @@ msgid "Import indexers"
 msgstr "Importar indexadores"
 
 #: templates/library/file_list.html:12
-#: templates/library/unmatched_files.html:12
+#: templates/library/unmatched_files.html:30
 msgid "Remove from catalogue"
 msgstr "Quitar del catálogo"
+
+#: templates/library/unmatched_files.html:10
+msgid "Back to unmatched"
+msgstr "Volver a sin coincidencia"
+
+#: templates/library/unmatched_files.html:14
+msgid "Show ignored"
+msgstr "Mostrar ignorados"
+
+#: templates/library/unmatched_files.html:25
+msgid "Stop ignoring file"
+msgstr "Dejar de ignorar archivo"
+
+#: templates/library/unmatched_files.html:27
+msgid "Ignore file"
+msgstr "Ignorar archivo"
 
 #: templates/notifications/list.html:7
 #, python-format

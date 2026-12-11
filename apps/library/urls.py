@@ -32,6 +32,18 @@ urlpatterns = [
         name="unmatched_bulk_disk_delete",
     ),
     path(
+        "files/unmatched/<int:pk>/ignore/",
+        views.UnmatchedFileIgnoreView.as_view(),
+        {"action": "ignore"},
+        name="unmatched_ignore",
+    ),
+    path(
+        "files/unmatched/<int:pk>/unignore/",
+        views.UnmatchedFileIgnoreView.as_view(),
+        {"action": "unignore"},
+        name="unmatched_unignore",
+    ),
+    path(
         "files/unmatched/<int:pk>/delete-record/",
         views.UnmatchedFileRecordDeleteView.as_view(),
         name="unmatched_record_delete",

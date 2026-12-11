@@ -17,6 +17,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   source, such as Amstrad PCW. The edit form links to the import section,
   and adding a platform now opens its page so the form is immediately
   visible.
+- Unmatched files can now be marked as ignored from the list, without
+  deleting them. Ignored files are hidden by default and can be reviewed or
+  restored from the **Show ignored** view.
 
 ### Fixed
 

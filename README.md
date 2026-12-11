@@ -803,6 +803,11 @@ kept, become unmatched and can be relinked by a later scan. The **Reset
 catalogue** button rebuilds every managed platform from scratch: it deletes
 the game catalogue, downloads the DATs again and scans the library.
 
+Files that cannot be matched (for example known translations that are not in
+the official DAT) appear under **Unmatched files**. The eye button marks a
+file as ignored without deleting it; ignored files are hidden from the list
+and can be reviewed or restored with **Show ignored**.
+
 > A catalogue reset removes game metadata and manual catalogue entries. ROM
 > files on disk are never deleted by the reset.
 

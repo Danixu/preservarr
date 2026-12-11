@@ -5,9 +5,27 @@
   <a class="btn btn-ghost" href="{% url 'library:files' %}">
     {% include "includes/icon.html" with name="files" %}{% trans "All files" %}
   </a>
+  {% if show_ignored %}
+    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}">
+      {% include "includes/icon.html" with name="cancel" %}{% trans "Back to unmatched" %}
+    </a>
+  {% elif ignored_files_count %}
+    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}?ignored=1">
+      {% include "includes/icon.html" with name="eye-off" %}{% trans "Show ignored" %}<span class="pill">{{ ignored_files_count }}</span>
+    </a>
+  {% endif %}
   {{ block.super }}
 {% endblock %}
 
 {% block extra_row_actions %}
+  <form method="post" action="{% if obj.ignored %}{% url 'library:unmatched_unignore' obj.pk %}{% else %}{% url 'library:unmatched_ignore' obj.pk %}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if obj.ignored %}
+    <button class="icon-btn icon-action" type="submit" data-tooltip="{% trans "Stop ignoring file" %}" aria-label="{% trans "Stop ignoring file" %}">{% include "includes/icon.html" with name="eye" %}</button>
+    {% else %}
+    <button class="icon-btn icon-action" type="submit" data-tooltip="{% trans "Ignore file" %}" aria-label="{% trans "Ignore file" %}">{% include "includes/icon.html" with name="eye-off" %}</button>
+    {% endif %}
+  </form>
   <a class="icon-btn icon-action" href="{% url 'library:unmatched_record_delete' obj.pk %}" data-tooltip="{% trans "Remove from catalogue" %}" aria-label="{% trans "Remove from catalogue" %}" data-delete-modal-open data-delete-url="{% url 'library:unmatched_record_delete' obj.pk %}" data-delete-name="{{ obj }}" data-delete-title="{% trans "Remove file record" %}" data-delete-warning="{% trans "Only the catalogue record is removed. The file stays on disk." %}" data-delete-confirm="{% trans "Remove from catalogue" %}">{% include "includes/icon.html" with name="cancel" %}</a>
 {% endblock %}

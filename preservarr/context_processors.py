@@ -42,7 +42,7 @@ def preservarr(request):
             from apps.library.models import GameFile
 
             unmatched_files_count = GameFile.objects.filter(
-                game__isnull=True
+                game__isnull=True, ignored=False
             ).count()
         except Exception:  # database not migrated yet
             pass

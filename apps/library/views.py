@@ -3,7 +3,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.urls import reverse, reverse_lazy
@@ -210,6 +210,35 @@ class UnmatchedFileBulkDiskDeleteView(FileBulkDiskDeleteView):
     success_url_name = "library:unmatched"
 
 
+class UnmatchedFileIgnoreView(View):
+    """Hide or restore an unmatched file without touching the ROM."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk, action):
+        game_file = get_object_or_404(
+            GameFile, pk=pk, game__isnull=True
+        )
+        ignored = action == "ignore"
+        GameFile.objects.filter(pk=game_file.pk).update(ignored=ignored)
+        if ignored:
+            messages.success(
+                request,
+                _(
+                    "%(file)s ignored. It will no longer appear in "
+                    "Unmatched files."
+                )
+                % {"file": game_file.file_name},
+            )
+        else:
+            messages.success(
+                request,
+                _("%(file)s is no longer ignored.")
+                % {"file": game_file.file_name},
+            )
+        return _bulk_redirect(request, "library:unmatched")
+
+
 class UnmatchedFileListView(GameFileListView):
     """Indexed files that could not be linked to a catalogue game."""
 
@@ -266,7 +295,27 @@ class UnmatchedFileListView(GameFileListView):
     ]
 
     def get_queryset(self):
-        return super().get_queryset().filter(game__isnull=True)
+        self.show_ignored = self.request.GET.get("ignored") == "1"
+        return super().get_queryset().filter(
+            game__isnull=True, ignored=self.show_ignored
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        ignored_count = GameFile.objects.filter(
+            game__isnull=True, ignored=True
+        ).count()
+        context["show_ignored"] = getattr(self, "show_ignored", False)
+        context["ignored_files_count"] = ignored_count
+        if context["show_ignored"]:
+            context["page_title"] = _("Ignored files")
+            context["page_subtitle"] = _(
+                "Files hidden from the unmatched list"
+            )
+            context["empty_message"] = _(
+                "No ignored files. Everything is visible again."
+            )
+        return context
 
 
 class UnmatchedFileRecordDeleteView(PreservarrDeleteView):

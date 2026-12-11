@@ -123,6 +123,13 @@ class GameFile(models.Model):
     validation_note = models.CharField(max_length=255, blank=True)
     validated_at = models.DateTimeField(null=True, blank=True)
     is_primary = models.BooleanField(default=False)
+    ignored = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text=(
+            "Hidden from the unmatched files list without deleting it."
+        ),
+    )
     imported_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -115,6 +115,9 @@
         <div class="info-row"><span class="info-label">{% trans "Last checked" %}</span><span class="info-value">{{ dat_file.checked_at|date:"M j, Y H:i"|default:"—" }}</span></div>
         {% else %}
         <p class="muted" style="padding:0 16px 8px;">{% trans "No DAT loaded for this platform." %}</p>
+        {% if not has_dat_source %}
+        <p class="muted" style="padding:0 16px 8px;">{% trans "This platform has no automatic DAT source. Upload one below to build its catalogue." %}</p>
+        {% endif %}
         {% endif %}
       </div>
       <form method="post" action="{% url 'platforms:import_dat' object.pk %}" enctype="multipart/form-data" class="panel-body stack" style="gap:10px;">

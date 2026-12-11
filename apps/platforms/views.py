@@ -22,6 +22,7 @@ from apps.core.mixins import (
 )
 from apps.core.models import AppSetting
 from apps.dats.models import DatFile
+from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file, sync_platform_dat
 from apps.games.models import Game
 from apps.games.regions import (
@@ -138,6 +139,7 @@ class PlatformDetailView(PageMixin, DetailView):
                 )[:10],
                 "game_count": platform.games.count(),
                 "dat_file": DatFile.objects.filter(platform=platform).first(),
+                "has_dat_source": source_for(platform.slug) is not None,
                 "root": root,
                 "root_folders": platform.root_folders.all(),
                 "destination_path": platform_library_path(platform),

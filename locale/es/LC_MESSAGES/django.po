@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 17:28+0000\n"
+"POT-Creation-Date: 2026-12-11 17:36+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -65,7 +65,7 @@ msgstr "¿Quitar los registros seleccionados?"
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:108 apps/platforms/views.py:161
+#: apps/core/mixins.py:108 apps/platforms/views.py:163
 msgid "Save"
 msgstr "Guardar"
 
@@ -817,7 +817,7 @@ msgstr "Ajustes"
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:182 apps/platforms/views.py:231
+#: apps/core/views.py:182 apps/platforms/views.py:233
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
@@ -1792,11 +1792,11 @@ msgstr "Encontrado"
 msgid "New"
 msgstr "Nuevos"
 
-#: apps/platforms/forms.py:20 templates/platforms/detail.html:123
+#: apps/platforms/forms.py:20 templates/platforms/detail.html:126
 msgid "DAT file"
 msgstr "Archivo DAT"
 
-#: apps/platforms/forms.py:21 templates/platforms/detail.html:127
+#: apps/platforms/forms.py:21 templates/platforms/detail.html:130
 msgid "Clone list (optional)"
 msgstr "Lista de clones (opcional)"
 
@@ -1885,113 +1885,113 @@ msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo 
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
-#: apps/platforms/views.py:44 templates/base.html:32 templates/dashboard.html:7
+#: apps/platforms/views.py:45 templates/base.html:32 templates/dashboard.html:7
 #: templates/dashboard.html:28
 msgid "Platforms"
 msgstr "Plataformas"
 
-#: apps/platforms/views.py:45
+#: apps/platforms/views.py:46
 msgid "Consoles and systems managed by the library"
 msgstr "Consolas y sistemas gestionados por la biblioteca"
 
-#: apps/platforms/views.py:47
+#: apps/platforms/views.py:48
 msgid "You are not managing any platform yet."
 msgstr "Todavía no gestionas ninguna plataforma."
 
-#: apps/platforms/views.py:78 templates/platforms/list.html:18
+#: apps/platforms/views.py:79 templates/platforms/list.html:18
 msgid "Platform catalog"
 msgstr "Catálogo de plataformas"
 
-#: apps/platforms/views.py:79
+#: apps/platforms/views.py:80
 msgid "Every platform supported by RomM — add the ones you want to manage"
 msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
 
-#: apps/platforms/views.py:135
+#: apps/platforms/views.py:136
 msgid "Platform details"
 msgstr "Detalles de la plataforma"
 
-#: apps/platforms/views.py:160
+#: apps/platforms/views.py:162
 msgid "Platform settings"
 msgstr "Ajustes de la plataforma"
 
-#: apps/platforms/views.py:214 apps/platforms/views.py:216
+#: apps/platforms/views.py:216 apps/platforms/views.py:218
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:261
+#: apps/platforms/views.py:263
 msgid "Updating DAT catalogues in the background. You will be notified when it finishes."
 msgstr "Actualizando los catálogos DAT en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:268
+#: apps/platforms/views.py:270
 msgid "A DAT update is already running."
 msgstr "Ya hay una actualización de DAT en curso."
 
-#: apps/platforms/views.py:320
+#: apps/platforms/views.py:322
 #, python-format
 msgid "The DAT could not be imported: %(error)s"
 msgstr "No se pudo importar el DAT: %(error)s"
 
-#: apps/platforms/views.py:325
+#: apps/platforms/views.py:327
 #, python-format
 msgid "Imported %(count)s entries from %(name)s."
 msgstr "Se importaron %(count)s entradas de %(name)s."
 
-#: apps/platforms/views.py:347
+#: apps/platforms/views.py:349
 msgid "Rebuilding the game catalogue in the background. You will be notified when it finishes."
 msgstr "Reconstruyendo el catálogo de juegos en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:354
+#: apps/platforms/views.py:356
 msgid "A catalogue reset is already running."
 msgstr "Ya hay un reinicio del catálogo en curso."
 
-#: apps/platforms/views.py:372
+#: apps/platforms/views.py:374
 msgid "Configure the platform before adding it to the library"
 msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:375 apps/platforms/views.py:376
+#: apps/platforms/views.py:377 apps/platforms/views.py:378
 msgid "Add platform"
 msgstr "Añadir plataforma"
 
-#: apps/platforms/views.py:385
+#: apps/platforms/views.py:387
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:411
+#: apps/platforms/views.py:413
 #, python-format
 msgid "DAT downloaded: %(count)s entries."
 msgstr "DAT descargado: %(count)s entradas."
 
-#: apps/platforms/views.py:417
+#: apps/platforms/views.py:419
 #, python-format
 msgid "DAT is already up to date: %(count)s entries."
 msgstr "El DAT ya está actualizado: %(count)s entradas."
 
-#: apps/platforms/views.py:423
+#: apps/platforms/views.py:425
 #, python-format
 msgid "Using the manually imported DAT: %(count)s entries."
 msgstr "Usando el DAT importado manualmente: %(count)s entradas."
 
-#: apps/platforms/views.py:430
+#: apps/platforms/views.py:432
 #, python-format
 msgid "No automatic DAT source is available for %(platform)s. You can import one manually."
 msgstr "No hay una fuente automática de DAT para %(platform)s. Puedes importar uno manualmente."
 
-#: apps/platforms/views.py:438
+#: apps/platforms/views.py:440
 #, python-format
 msgid "The DAT could not be downloaded: %(error)s"
 msgstr "No se pudo descargar el DAT: %(error)s"
 
-#: apps/platforms/views.py:439
+#: apps/platforms/views.py:441
 msgid "unknown error"
 msgstr "error desconocido"
 
-#: apps/platforms/views.py:451
+#: apps/platforms/views.py:453
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:514
+#: apps/platforms/views.py:516
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -3251,19 +3251,23 @@ msgstr "Última comprobación"
 msgid "No DAT loaded for this platform."
 msgstr "No hay ningún DAT cargado para esta plataforma."
 
-#: templates/platforms/detail.html:131
+#: templates/platforms/detail.html:119
+msgid "This platform has no automatic DAT source. Upload one below to build its catalogue."
+msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una abajo para crear su catálogo."
+
+#: templates/platforms/detail.html:134
 msgid "Import DAT"
 msgstr "Importar DAT"
 
-#: templates/platforms/detail.html:137
+#: templates/platforms/detail.html:140
 msgid "Metadata"
 msgstr "Metadatos"
 
-#: templates/platforms/detail.html:140
+#: templates/platforms/detail.html:143
 msgid "Added"
 msgstr "Agregado"
 
-#: templates/platforms/detail.html:141
+#: templates/platforms/detail.html:144
 msgid "Sort order"
 msgstr "Orden de clasificación"
 

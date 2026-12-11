@@ -446,6 +446,18 @@ game (
 
         self.assertContains(response, "Import DAT")
         self.assertContains(response, 'name="dat_file"')
+        self.assertNotContains(response, "no automatic DAT source")
+
+    def test_platform_without_automatic_source_shows_hint(self):
+        pcw = Platform.objects.get(slug="amstrad-pcw")
+        pcw.managed = True
+        pcw.save(update_fields=["managed"])
+
+        response = self.client.get(
+            reverse("platforms:detail", args=[pcw.pk])
+        )
+
+        self.assertContains(response, "no automatic DAT source")
 
 
 class PlatformFormatTests(TestCase):

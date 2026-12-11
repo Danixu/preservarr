@@ -17,6 +17,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The DAT is now the source of truth: games whose title is no longer present
   in the DAT are removed from the database. Their files become unmatched and
   can be relinked by a later scan.
+- ROM → DAT entry → catalogue game matching and the catalogue filter check
+  now live in one shared module used by scans, folder imports and downloads.
 
 ### Fixed
 

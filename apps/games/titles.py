@@ -196,6 +196,13 @@ def _strip_region_language_tags(match: re.Match) -> str:
     return f" {inner} "
 
 
+def normalize_loose_title(value: str) -> str:
+    """Loose title key: strip every tag, keeping only the base words."""
+    value = TAG_RE.sub(" ", value)
+    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
+    return " ".join(value.split())
+
+
 def normalize_regional_title(value: str) -> str:
     """Title key for 1G1R regional grouping.
 
@@ -340,6 +347,7 @@ __all__ = [
     "is_variant_flag",
     "is_version_tag",
     "normalize_dat_title",
+    "normalize_loose_title",
     "normalize_regional_title",
     "normalize_variant_title",
     "normalize_version_title",

@@ -12,6 +12,7 @@ from django.conf import settings
 
 from apps.dats.models import DatGame
 from apps.library.discimages import CsoReader, DiscImageError
+from apps.library.matching import build_game_index
 from apps.library.packing import (
     PackingError,
     pack_7z,
@@ -20,11 +21,10 @@ from apps.library.packing import (
     pack_zip,
     pack_zso,
 )
+from apps.games.titles import normalize_dat_title, normalize_loose_title
 from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
-    normalize_dat_title,
-    normalize_title,
     platform_library_path,
     scan_root,
 )
@@ -63,7 +63,7 @@ def _dat_lookup(platform):
     for entry in DatGame.objects.filter(dat=dat_file).iterator():
         stem = Path(entry.rom_name or entry.name).stem
         by_name.setdefault(normalize_dat_title(stem), entry)
-        loose_key = normalize_title(stem)
+        loose_key = normalize_loose_title(stem)
         if loose_key in by_loose and by_loose[loose_key] is not entry:
             by_loose[loose_key] = None
         else:
@@ -80,7 +80,7 @@ def _match_entry(payload: Path, by_name, by_loose, by_crc):
     # A loose name match is only trusted when it is unambiguous. Titles such
     # as "(Namco)" and "(Tengen)" differ only in their tags, so collapsing
     # them would attribute one ROM to the wrong game.
-    entry = by_loose.get(normalize_title(payload.stem))
+    entry = by_loose.get(normalize_loose_title(payload.stem))
     if entry is not None:
         return entry
     # Fall back to a CRC match for releases whose filename changed.
@@ -258,23 +258,16 @@ def _write_payload(
         raise PackingError(f"Unsupported import format: {fmt}")
 
 
-def _payload_belongs_to_game(payload: Path, entry, game, by_loose) -> bool:
+def _payload_belongs_to_game(
+    payload: Path, entry, game, game_index
+) -> bool:
     if entry is not None:
-        if normalize_dat_title(entry.name) == normalize_dat_title(
-            game.title
-        ):
-            return True
-        group = getattr(entry, "variant_group", "")
-        if (
-            group
-            and group == game.variant_group
-            and normalize_title(entry.name) == normalize_title(game.title)
-        ):
-            return True
-        # Titles entered by hand may omit tags such as the region. Accept a
-        # loose match only when the DAT has a single entry for that title.
-        return by_loose.get(normalize_title(game.title)) is entry
-    return normalize_title(payload.stem) == normalize_title(game.title)
+        candidate = game_index.match_dat_entry(
+            entry.name, getattr(entry, "variant_group", "")
+        )
+        return candidate is not None and candidate.pk == game.pk
+    candidate = game_index.match_loose_title(payload.stem)
+    return candidate is not None and candidate.pk == game.pk
 
 
 def import_source(
@@ -290,6 +283,7 @@ def import_source(
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
     by_name, by_loose, by_crc = _dat_lookup(platform)
+    game_index = build_game_index(platform)
     verifier = DatVerifier(platform)
     level = platform.compression_level
 
@@ -310,7 +304,7 @@ def import_source(
                     continue
                 entry = _match_entry(payload, by_name, by_loose, by_crc)
                 if restrict_to_game and not _payload_belongs_to_game(
-                    payload, entry, game, by_loose
+                    payload, entry, game, game_index
                 ):
                     continue
                 _write_payload(

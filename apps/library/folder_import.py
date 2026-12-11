@@ -9,9 +9,8 @@ from django.db import close_old_connections
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
 from apps.library.importing import import_source
-from apps.games.titles import normalize_variant_title
+from apps.library.matching import build_game_index, game_is_allowed
 from apps.library.services import (
-    build_game_index,
     ensure_platform_root,
     normalize_title,
     scan_root,
@@ -105,21 +104,9 @@ def import_folder(
         return allowed is None or game.pk in allowed
 
     def find_game(platform, entry):
-        exact, normalized, variants, _loose = indexes_for(platform)
-        game = exact.get(entry.name)
-        if game is None and entry.variant_group:
-            candidate = variants.get(entry.variant_group)
-            if candidate is not None and normalize_title(
-                candidate.title
-            ) == normalize_title(entry.name):
-                game = candidate
-        if game is None:
-            candidates = normalized.get(
-                normalize_variant_title(entry.name), []
-            )
-            if len(candidates) == 1:
-                game = candidates[0]
-        return game
+        return indexes_for(platform).match_dat_entry(
+            entry.name, entry.variant_group
+        )
 
     extensions = set(EXTRA_EXTENSIONS)
     for platform in platforms:

@@ -5,7 +5,6 @@ payload CRC32 against the platform DAT and tries to match each file to a tracked
 game by title.  Archives are inspected without extracting them to disk.
 """
 
-import re
 import shutil
 import zlib
 from pathlib import Path
@@ -14,12 +13,11 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.games.models import Game
-from apps.games.titles import normalize_dat_title, normalize_variant_title
+from apps.games.titles import normalize_loose_title as normalize_title
 from apps.history.models import HistoryEvent
+from apps.library.matching import build_game_index
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.library.verification import DatVerifier
-
-TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 
 def library_base_path() -> Path:
@@ -100,44 +98,12 @@ def ensure_platform_root(platform) -> RootFolder:
     return root
 
 
-def normalize_title(value: str) -> str:
-    value = TAG_RE.sub(" ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
-
-
 def crc32_checksum(path: Path) -> str:
     checksum = 0
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             checksum = zlib.crc32(chunk, checksum)
     return f"{checksum & 0xFFFFFFFF:08x}"
-
-
-def build_game_index(platform) -> tuple[dict, dict, dict, dict]:
-    """Return exact-title, normalised-title, variant-group and loose indexes.
-
-    Exact titles are checked first so distinct releases such as
-    ``(USA) (Retro-Bit Generations)`` and ``(USA, Europe)`` are never assigned
-    to the same game. The normalised fallback ignores region, language and
-    revision tags but keeps edition qualifiers; both fallbacks are only used
-    when they point to a single unambiguous game.
-    """
-    exact: dict[str, Game] = {}
-    normalized: dict[str, list[Game]] = {}
-    variants: dict[str, Game] = {}
-    loose: dict[str, list[Game]] = {}
-    if not platform:
-        return exact, normalized, variants, loose
-    for game in Game.objects.filter(platform=platform):
-        exact.setdefault(game.title, game)
-        normalized.setdefault(normalize_variant_title(game.title), []).append(
-            game
-        )
-        loose.setdefault(normalize_title(game.title), []).append(game)
-        if game.variant_group:
-            variants.setdefault(game.variant_group, game)
-    return exact, normalized, variants, loose
 
 
 def scan_root(
@@ -188,9 +154,7 @@ def scan_root(
         if progress is not None:
             progress.set_total(len(file_paths))
 
-        exact_index, normalized_index, variant_index, loose_index = (
-            build_game_index(root.platform)
-        )
+        game_index = build_game_index(root.platform)
         verifier = DatVerifier(root.platform) if compute_hashes else None
         seen_ids = []
         for file_path in file_paths:
@@ -209,32 +173,11 @@ def scan_root(
                 verification.dat_entry_name if verification else ""
             )
             if dat_name:
-                # The DAT identifies the release. Prefer the exact game so
-                # distinct editions are not merged, then fall back to the
-                # selected variant of the same clone group.
-                game = exact_index.get(dat_name)
-                if game is None and verification.dat_variant_group:
-                    candidate = variant_index.get(
-                        verification.dat_variant_group
-                    )
-                    if candidate is not None and normalize_title(
-                        candidate.title
-                    ) == normalize_title(dat_name):
-                        game = candidate
-                if game is None:
-                    candidates = normalized_index.get(
-                        normalize_dat_title(dat_name), []
-                    )
-                    if len(candidates) == 1:
-                        game = candidates[0]
+                game = game_index.match_dat_entry(
+                    dat_name, verification.dat_variant_group
+                )
             else:
-                game = exact_index.get(file_path.stem)
-                if game is None:
-                    candidates = loose_index.get(
-                        normalize_title(file_path.stem), []
-                    )
-                    if len(candidates) == 1:
-                        game = candidates[0]
+                game = game_index.match_loose_title(file_path.stem)
 
             defaults = {
                 "file_name": file_path.name,

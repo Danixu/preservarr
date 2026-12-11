@@ -1,3 +1,8 @@
+import logging
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.contrib import messages
@@ -16,7 +21,8 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import AppSetting
-from apps.dats.sync import sync_platform_dat
+from apps.dats.models import DatFile
+from apps.dats.sync import import_dat_file, sync_platform_dat
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -25,8 +31,10 @@ from apps.games.regions import (
 )
 from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
-from apps.platforms.forms import PlatformForm
+from apps.platforms.forms import DatImportForm, PlatformForm
 from apps.platforms.models import Platform
+
+logger = logging.getLogger(__name__)
 
 
 class PlatformListView(SearchListView):
@@ -129,6 +137,7 @@ class PlatformDetailView(PageMixin, DetailView):
                     "sort_title", "title"
                 )[:10],
                 "game_count": platform.games.count(),
+                "dat_file": DatFile.objects.filter(platform=platform).first(),
                 "root": root,
                 "root_folders": platform.root_folders.all(),
                 "destination_path": platform_library_path(platform),
@@ -265,6 +274,61 @@ class PlatformDatSyncView(View):
         ):
             return redirect(target)
         return redirect("platforms:list")
+
+
+class PlatformImportDatView(View):
+    """Import a DAT file uploaded from the platform page."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        form = DatImportForm(request.POST, request.FILES)
+        if not form.is_valid():
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
+            return redirect("platforms:detail", pk=platform.pk)
+
+        dat_upload = form.cleaned_data["dat_file"]
+        clone_upload = form.cleaned_data.get("clone_list")
+        try:
+            with tempfile.TemporaryDirectory(
+                prefix="preservarr-dat-", dir=settings.DATA_DIR
+            ) as directory:
+                temporary = Path(directory)
+                dat_path = temporary / "upload.dat"
+                with dat_path.open("wb") as handle:
+                    for chunk in dat_upload.chunks():
+                        handle.write(chunk)
+                clone_path = None
+                if clone_upload is not None:
+                    clone_path = temporary / "clones.json"
+                    with clone_path.open("wb") as handle:
+                        for chunk in clone_upload.chunks():
+                            handle.write(chunk)
+                result = import_dat_file(
+                    platform,
+                    dat_path,
+                    source=DatFile.Source.MANUAL,
+                    clone_list_path=clone_path,
+                )
+        except Exception as exc:
+            logger.exception("Could not import DAT for platform %s", platform.pk)
+            messages.error(
+                request,
+                _("The DAT could not be imported: %(error)s") % {"error": exc},
+            )
+        else:
+            messages.success(
+                request,
+                _("Imported %(count)s entries from %(name)s.")
+                % {
+                    "count": result["entries"],
+                    "name": result["name"] or dat_upload.name,
+                },
+            )
+        return redirect("platforms:detail", pk=platform.pk)
 
 
 class PlatformCatalogueResetView(View):

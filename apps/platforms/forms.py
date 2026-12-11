@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -10,6 +12,36 @@ from apps.platforms.formats import (
     available_import_formats,
 )
 from apps.platforms.models import Platform
+
+
+class DatImportForm(forms.Form):
+    """Upload a manually obtained DAT and, optionally, a clone list."""
+
+    dat_file = forms.FileField(label=_("DAT file"))
+    clone_list = forms.FileField(label=_("Clone list (optional)"), required=False)
+
+    DAT_SUFFIXES = {".dat", ".xml", ".txt"}
+    MAX_DAT_BYTES = 256 * 1024 * 1024
+
+    def clean_dat_file(self):
+        upload = self.cleaned_data["dat_file"]
+        if Path(upload.name).suffix.lower() not in self.DAT_SUFFIXES:
+            raise forms.ValidationError(
+                _("Choose a .dat, .xml or .txt DAT file.")
+            )
+        if upload.size > self.MAX_DAT_BYTES:
+            raise forms.ValidationError(
+                _("The DAT file is too large (maximum 256 MB).")
+            )
+        return upload
+
+    def clean_clone_list(self):
+        upload = self.cleaned_data.get("clone_list")
+        if upload and Path(upload.name).suffix.lower() != ".json":
+            raise forms.ValidationError(
+                _("The clone list must be a .json file.")
+            )
+        return upload
 
 
 class PlatformForm(StyledModelForm):

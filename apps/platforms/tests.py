@@ -1,9 +1,13 @@
+import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import NoReverseMatch, reverse
 
+from apps.dats.models import DatFile
+from apps.games.models import Game
 from apps.platforms.models import Platform
 
 
@@ -370,6 +374,78 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(
             platform.one_game_one_rom_regions, ["usa", "europe", "spain"]
         )
+
+
+class PlatformDatImportTests(TestCase):
+    DAT_TEXT = """clrmamepro (
+    name "Test Arcade"
+    version "1.0"
+)
+
+game (
+    name "Pac-Man (World)"
+    rom ( name "pacman.zip" size 123 crc AABBCCDD )
+)
+"""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="importer", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.save(update_fields=["managed"])
+        self.tmp = tempfile.TemporaryDirectory()
+        self.override = override_settings(DATA_DIR=self.tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_import_dat_from_platform_page(self):
+        response = self.client.post(
+            reverse("platforms:import_dat", args=[self.platform.pk]),
+            {
+                "dat_file": SimpleUploadedFile(
+                    "arcade.dat", self.DAT_TEXT.encode()
+                )
+            },
+        )
+
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[self.platform.pk])
+        )
+        dat_file = DatFile.objects.get(platform=self.platform)
+        self.assertEqual(dat_file.source, DatFile.Source.MANUAL)
+        self.assertEqual(dat_file.entry_count, 1)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform, title="Pac-Man (World)"
+            ).exists()
+        )
+
+    def test_import_rejects_non_dat_files(self):
+        response = self.client.post(
+            reverse("platforms:import_dat", args=[self.platform.pk]),
+            {
+                "dat_file": SimpleUploadedFile(
+                    "arcade.zip", b"not a dat"
+                )
+            },
+        )
+
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
+
+    def test_platform_page_shows_import_form(self):
+        response = self.client.get(
+            reverse("platforms:detail", args=[self.platform.pk])
+        )
+
+        self.assertContains(response, "Import DAT")
+        self.assertContains(response, 'name="dat_file"')
 
 
 class PlatformFormatTests(TestCase):

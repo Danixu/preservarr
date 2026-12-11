@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import parse_clone_list, parse_dat
+from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file, sync_platform_dat
 from apps.games.models import Game
 from apps.platforms.models import Platform
@@ -560,6 +561,28 @@ class DatSyncTests(TestCase):
         DatFile.objects.filter(platform=platform).delete()
         result = sync_platform_dat(platform)
         self.assertEqual(result["status"], "unsupported")
+
+    def test_arcade_and_amstrad_sources_are_available(self):
+        arcade = source_for("arcade")
+        self.assertIsNotNone(arcade)
+        self.assertEqual(arcade.source, "mame")
+        self.assertTrue(arcade.dat_url.endswith("/metadat/mame/MAME.dat"))
+
+        acpc = source_for("acpc")
+        self.assertIsNotNone(acpc)
+        self.assertEqual(acpc.source, "tosec")
+        self.assertTrue(
+            acpc.dat_url.endswith("/metadat/tosec/Amstrad%20-%20CPC.dat")
+        )
+
+        gx4000 = source_for("amstrad-gx4000")
+        self.assertIsNotNone(gx4000)
+        self.assertEqual(gx4000.source, "tosec")
+        self.assertTrue(
+            gx4000.dat_url.endswith(
+                "/metadat/tosec/Amstrad%20-%20GX4000.dat"
+            )
+        )
 
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(

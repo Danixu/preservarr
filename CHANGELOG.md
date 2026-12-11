@@ -7,8 +7,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Arcade platforms now download the consolidated MAME catalogue from the
+  libretro mirror automatically, including the hashes needed to verify ROM
+  sets. Amstrad CPC and GX4000 use their current TOSEC catalogues.
+- Platform pages now accept a manually uploaded DAT file (and an optional
+  clone list) to build the catalogue for platforms without an automatic
+  source, such as Amstrad PCW.
+
 ### Fixed
 
+- The Amstrad CPC DAT URL pointed to a non-existent No-Intro path (HTTP 404).
+  It now uses the current TOSEC catalogue published by libretro.
 - Library scans no longer download cover art while indexing. Covers are
   queued as a separate job once the scan has finished, so the scan is marked
   as complete and the background queue can continue instead of appearing

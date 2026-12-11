@@ -19,6 +19,11 @@ urlpatterns = [
     ),
     path("<int:pk>/", views.PlatformDetailView.as_view(), name="detail"),
     path(
+        "<int:pk>/import-dat/",
+        views.PlatformImportDatView.as_view(),
+        name="import_dat",
+    ),
+    path(
         "<int:pk>/add/",
         views.PlatformAddView.as_view(),
         name="add_confirm",

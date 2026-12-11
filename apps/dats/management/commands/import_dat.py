@@ -17,7 +17,14 @@ class Command(BaseCommand):
         parser.add_argument(
             "--source",
             default="manual",
-            choices=["manual", "no-intro", "redump", "libretro"],
+            choices=[
+                "manual",
+                "no-intro",
+                "redump",
+                "libretro",
+                "mame",
+                "tosec",
+            ],
             help="Source label stored with the imported DAT.",
         )
 

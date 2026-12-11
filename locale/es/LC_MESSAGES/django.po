@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 22:57+0000\n"
+"POT-Creation-Date: 2026-12-11 17:28+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -65,7 +65,7 @@ msgstr "¿Quitar los registros seleccionados?"
 msgid "Nothing here yet."
 msgstr "No hay nada aquí todavía."
 
-#: apps/core/mixins.py:108 apps/platforms/views.py:152
+#: apps/core/mixins.py:108 apps/platforms/views.py:161
 msgid "Save"
 msgstr "Guardar"
 
@@ -270,508 +270,510 @@ msgstr[1] "%(count)s carátulas no se pudieron descargar"
 msgid "No missing or broken covers were found."
 msgstr "No se encontraron carátulas ausentes ni rotas."
 
-#: apps/core/tasks.py:159 apps/core/tasks.py:719 apps/core/tasks.py:853
-#: apps/core/tasks.py:2111
+#: apps/core/tasks.py:159 apps/core/tasks.py:731 apps/core/tasks.py:865
+#: apps/core/tasks.py:2127
 msgid "The platform no longer exists."
 msgstr "La plataforma ya no existe."
 
-#: apps/core/tasks.py:167
+#: apps/core/tasks.py:169
 #, python-format
 msgid "Updating covers for %(platform)s…"
 msgstr "Actualizando carátulas de %(platform)s…"
 
-#: apps/core/tasks.py:185
+#: apps/core/tasks.py:192
 #, python-format
 msgid "No cover source is available for %(platform)s."
 msgstr "No hay una fuente de carátulas disponible para %(platform)s."
 
-#: apps/core/tasks.py:191
+#: apps/core/tasks.py:198
 msgid "Cover downloads are disabled in Settings."
 msgstr "Las descargas de carátulas están desactivadas en Ajustes."
 
-#: apps/core/tasks.py:196
+#: apps/core/tasks.py:203
 #, python-format
 msgid "Could not download covers for %(platform)s: %(error)s"
 msgstr "No se pudieron descargar carátulas para %(platform)s: %(error)s"
 
-#: apps/core/tasks.py:220
+#: apps/core/tasks.py:227
 #, python-format
 msgid "Cover update finished: %(platform)s"
 msgstr "Actualización de carátulas finalizada: %(platform)s"
 
-#: apps/core/tasks.py:234 apps/core/tasks.py:793 apps/core/tasks.py:914
+#: apps/core/tasks.py:241 apps/core/tasks.py:805 apps/core/tasks.py:941
 #, python-format
 msgid "Unexpected error: %(error)s"
 msgstr "Error inesperado: %(error)s"
 
-#: apps/core/tasks.py:239
+#: apps/core/tasks.py:246
 msgid "Cover update failed"
 msgstr "Error al actualizar carátulas"
 
-#: apps/core/tasks.py:393 apps/core/tasks.py:455
+#: apps/core/tasks.py:400 apps/core/tasks.py:462
 msgid "The job was interrupted or timed out."
 msgstr "El trabajo se interrumpió o agotó el tiempo."
 
-#: apps/core/tasks.py:398
+#: apps/core/tasks.py:405
 #, python-format
 msgid "%(label)s stopped: %(platform)s"
 msgstr "%(label)s detenido: %(platform)s"
 
-#: apps/core/tasks.py:594
+#: apps/core/tasks.py:601
 msgid "The task stopped unexpectedly."
 msgstr "La tarea se detuvo inesperadamente."
 
-#: apps/core/tasks.py:679
+#: apps/core/tasks.py:690
 #, python-format
 msgid "Waiting to update covers for %(platform)s…"
 msgstr "Esperando para actualizar carátulas de %(platform)s…"
 
-#: apps/core/tasks.py:693
+#: apps/core/tasks.py:705
 #, python-format
 msgid "%(count)s game updated"
 msgid_plural "%(count)s games updated"
 msgstr[0] "%(count)s juego actualizado"
 msgstr[1] "%(count)s juegos actualizados"
 
-#: apps/core/tasks.py:701
+#: apps/core/tasks.py:713
 #, python-format
 msgid "%(count)s could not be updated"
 msgstr "%(count)s no se pudieron actualizar"
 
-#: apps/core/tasks.py:704
+#: apps/core/tasks.py:716
 msgid "Metadata is already up to date."
 msgstr "Los metadatos ya están actualizados."
 
-#: apps/core/tasks.py:727
+#: apps/core/tasks.py:739
 #, python-format
 msgid "Updating metadata for %(platform)s…"
 msgstr "Actualizando metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:742
+#: apps/core/tasks.py:754
 msgid "The selected metadata provider is not configured. Check Settings."
 msgstr "El proveedor de metadatos seleccionado no está configurado. Revisa Ajustes."
 
-#: apps/core/tasks.py:749
+#: apps/core/tasks.py:761
 #, python-format
 msgid "The metadata provider has no system matching %(platform)s."
 msgstr "El proveedor de metadatos no tiene un sistema que coincida con %(platform)s."
 
-#: apps/core/tasks.py:755
+#: apps/core/tasks.py:767
 #, python-format
 msgid "Could not update metadata for %(platform)s: %(error)s"
 msgstr "No se pudieron actualizar los metadatos de %(platform)s: %(error)s"
 
-#: apps/core/tasks.py:779
+#: apps/core/tasks.py:791
 #, python-format
 msgid "Metadata update finished: %(platform)s"
 msgstr "Actualización de metadatos finalizada: %(platform)s"
 
-#: apps/core/tasks.py:798
+#: apps/core/tasks.py:810
 msgid "Metadata update failed"
 msgstr "Error al actualizar metadatos"
 
-#: apps/core/tasks.py:820
+#: apps/core/tasks.py:832
 #, python-format
 msgid "Waiting to update metadata for %(platform)s…"
 msgstr "Esperando para actualizar metadatos de %(platform)s…"
 
-#: apps/core/tasks.py:831
+#: apps/core/tasks.py:843
 #, python-format
 msgid "%(count)s files indexed"
 msgstr "%(count)s archivos indexados"
 
-#: apps/core/tasks.py:832
+#: apps/core/tasks.py:844
 #, python-format
 msgid "%(count)s new"
 msgstr "%(count)s nuevos"
 
-#: apps/core/tasks.py:833
+#: apps/core/tasks.py:845
 #, python-format
 msgid "%(count)s removed"
 msgstr "%(count)s eliminados"
 
-#: apps/core/tasks.py:837
+#: apps/core/tasks.py:849
 #, python-format
 msgid "%(count)s root(s) failed"
 msgstr "%(count)s raíz(ces) fallidas"
 
-#: apps/core/tasks.py:861
+#: apps/core/tasks.py:875
 #, python-format
 msgid "Scanning library for %(platform)s…"
 msgstr "Escaneando la biblioteca de %(platform)s…"
 
-#: apps/core/tasks.py:881
+#: apps/core/tasks.py:899
 #, python-format
 msgid "Could not scan %(platform)s. Check that its folder exists."
 msgstr "No se pudo escanear %(platform)s. Comprueba que su carpeta exista."
 
-#: apps/core/tasks.py:900
+#: apps/core/tasks.py:918
 #, python-format
 msgid "Library scan finished: %(platform)s"
 msgstr "Escaneo de biblioteca finalizado: %(platform)s"
 
-#: apps/core/tasks.py:919
+#: apps/core/tasks.py:946
 msgid "Library scan failed"
 msgstr "Error en el escaneo de biblioteca"
 
-#: apps/core/tasks.py:941 apps/core/tasks.py:979
+#: apps/core/tasks.py:968 apps/core/tasks.py:1006
 msgid "The import folder does not exist."
 msgstr "La carpeta de importación no existe."
 
-#: apps/core/tasks.py:951
+#: apps/core/tasks.py:978
 #, python-format
 msgid "Importing files from %(path)s…"
 msgstr "Importando archivos desde %(path)s…"
 
-#: apps/core/tasks.py:960
+#: apps/core/tasks.py:987
 #, python-format
 msgid "Importing %(file)s…"
 msgstr "Importando %(file)s…"
 
-#: apps/core/tasks.py:982
+#: apps/core/tasks.py:1009
 msgid "No managed platforms are configured."
 msgstr "No hay plataformas gestionadas configuradas."
 
-#: apps/core/tasks.py:985
+#: apps/core/tasks.py:1012
 msgid "No platform DAT hashes are available."
 msgstr "No hay hashes DAT de plataformas disponibles."
 
-#: apps/core/tasks.py:989
+#: apps/core/tasks.py:1016
 #, python-format
 msgid "Imported %(imported)s files, skipped %(skipped)s, unmatched %(unmatched)s, failed %(failed)s."
 msgstr "Importados %(imported)s archivos, %(skipped)s omitidos, %(unmatched)s sin coincidencia, %(failed)s fallidos."
 
-#: apps/core/tasks.py:1013
+#: apps/core/tasks.py:1040
 msgid "Folder import finished"
 msgstr "Importación de carpeta finalizada"
 
-#: apps/core/tasks.py:1031
+#: apps/core/tasks.py:1058
 #, python-format
 msgid "Folder import failed: %(error)s"
 msgstr "Error en la importación de carpeta: %(error)s"
 
-#: apps/core/tasks.py:1038
+#: apps/core/tasks.py:1065
 msgid "Folder import failed"
 msgstr "Error en la importación de carpeta"
 
-#: apps/core/tasks.py:1053
+#: apps/core/tasks.py:1080
 #, python-format
 msgid "Waiting to import files from %(path)s…"
 msgstr "Esperando para importar archivos desde %(path)s…"
 
-#: apps/core/tasks.py:1212
+#: apps/core/tasks.py:1215
 #, python-format
 msgid "Adding another file from the existing torrent for %(game)s…"
 msgstr "Añadiendo otro archivo del torrent existente para %(game)s…"
 
-#: apps/core/tasks.py:1215
+#: apps/core/tasks.py:1218
 #, python-format
 msgid "Preparing torrent for %(game)s…"
 msgstr "Preparando el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1222
+#: apps/core/tasks.py:1225
 #, python-format
 msgid "Added another file to the existing torrent for %(game)s."
 msgstr "Añadido otro archivo al torrent existente para %(game)s."
 
-#: apps/core/tasks.py:1226
+#: apps/core/tasks.py:1229
 #, python-format
 msgid "Torrent added for %(game)s; only the selected file will download."
 msgstr "Torrent añadido para %(game)s; solo se descargará el archivo seleccionado."
 
-#: apps/core/tasks.py:1235
+#: apps/core/tasks.py:1238
 #, python-format
 msgid "Torrent queued: %(game)s"
 msgstr "Torrent en cola: %(game)s"
 
-#: apps/core/tasks.py:1245
+#: apps/core/tasks.py:1248
 #, python-format
 msgid "Torrent preparation failed: %(error)s"
 msgstr "Error al preparar el torrent: %(error)s"
 
-#: apps/core/tasks.py:1252
+#: apps/core/tasks.py:1255
 msgid "Torrent preparation failed"
 msgstr "Error al preparar el torrent"
 
-#: apps/core/tasks.py:1308
+#: apps/core/tasks.py:1312
 #, python-format
 msgid "Processing %(count)s download…"
 msgid_plural "Processing %(count)s downloads…"
 msgstr[0] "Procesando %(count)s descarga…"
 msgstr[1] "Procesando %(count)s descargas…"
 
-#: apps/core/tasks.py:1364 apps/core/tests.py:169
+#: apps/core/tasks.py:1368 apps/core/tests.py:169
 #, python-format
 msgid "Processing downloads… %(index)s/%(total)s"
 msgstr "Procesando descargas… %(index)s/%(total)s"
 
-#: apps/core/tasks.py:1376
+#: apps/core/tasks.py:1380
 msgid "Downloads finished"
 msgstr "Descargas finalizadas"
 
-#: apps/core/tasks.py:1378
+#: apps/core/tasks.py:1382
 msgid "Downloads queued"
 msgstr "Descargas en cola"
 
-#: apps/core/tasks.py:1380
+#: apps/core/tasks.py:1384
 msgid "Downloads started"
 msgstr "Descargas iniciadas"
 
-#: apps/core/tasks.py:1384 apps/core/tasks.py:1557
+#: apps/core/tasks.py:1388 apps/core/tasks.py:1573
 #, python-format
 msgid "%(count)s downloaded"
 msgstr "%(count)s descargadas"
 
-#: apps/core/tasks.py:1389 apps/core/tasks.py:1562
+#: apps/core/tasks.py:1393 apps/core/tasks.py:1578
 #, python-format
 msgid "%(count)s torrent queued"
 msgid_plural "%(count)s torrents queued"
 msgstr[0] "%(count)s torrent en cola"
 msgstr[1] "%(count)s torrents en cola"
 
-#: apps/core/tasks.py:1396 apps/core/tasks.py:1573
+#: apps/core/tasks.py:1400 apps/core/tasks.py:1589
 #, python-format
 msgid "%(count)s failed"
 msgstr "%(count)s fallidas"
 
-#: apps/core/tasks.py:1399
+#: apps/core/tasks.py:1403
 #, python-format
 msgid "%(action)s: %(platform)s"
 msgstr "%(action)s: %(platform)s"
 
-#: apps/core/tasks.py:1403 apps/core/tasks.py:1574
+#: apps/core/tasks.py:1407 apps/core/tasks.py:1590
 #, python-format
 msgid "%(details)s."
 msgstr "%(details)s."
 
-#: apps/core/tasks.py:1404 apps/core/tasks.py:1575
+#: apps/core/tasks.py:1408 apps/core/tasks.py:1591
 msgid "Nothing to process"
 msgstr "No hay nada que procesar"
 
-#: apps/core/tasks.py:1526
+#: apps/core/tasks.py:1542
 #, python-format
 msgid "Waiting for torrent metadata… %(done)s/%(total)s"
 msgstr "Esperando metadatos del torrent… %(done)s/%(total)s"
 
-#: apps/core/tasks.py:1570
+#: apps/core/tasks.py:1586
 #, python-format
 msgid "%(count)s waiting for metadata"
 msgstr "%(count)s esperando metadatos"
 
-#: apps/core/tasks.py:1595
+#: apps/core/tasks.py:1611
 #, python-format
 msgid "Download batch failed: %(error)s"
 msgstr "Error en el lote de descargas: %(error)s"
 
-#: apps/core/tasks.py:1602
+#: apps/core/tasks.py:1618
 msgid "Download batch failed"
 msgstr "Error en el lote de descargas"
 
-#: apps/core/tasks.py:1642 apps/core/tasks.py:1850
+#: apps/core/tasks.py:1658 apps/core/tasks.py:1866
 msgid "The game no longer exists."
 msgstr "El juego ya no existe."
 
-#: apps/core/tasks.py:1651
+#: apps/core/tasks.py:1667
 #, python-format
 msgid "Downloading %(title)s…"
 msgstr "Descargando %(title)s…"
 
-#: apps/core/tasks.py:1667
+#: apps/core/tasks.py:1683
 #, python-format
 msgid "Downloaded and imported %(files)s into %(platform)s."
 msgstr "Descargado e importado %(files)s en %(platform)s."
 
-#: apps/core/tasks.py:1673
+#: apps/core/tasks.py:1689
 #, python-format
 msgid "Download finished: %(game)s"
 msgstr "Descarga finalizada: %(game)s"
 
-#: apps/core/tasks.py:1692
+#: apps/core/tasks.py:1708
 #, python-format
 msgid "Download failed: %(error)s"
 msgstr "Descarga fallida: %(error)s"
 
-#: apps/core/tasks.py:1700
+#: apps/core/tasks.py:1716
 msgid "Game download failed"
 msgstr "Error en la descarga del juego"
 
-#: apps/core/tasks.py:1736
+#: apps/core/tasks.py:1752
 #, python-format
 msgid "Waiting to download %(game)s…"
 msgstr "Esperando para descargar %(game)s…"
 
-#: apps/core/tasks.py:1782
+#: apps/core/tasks.py:1798
 #, python-format
 msgid "Waiting to reuse torrent for %(game)s…"
 msgstr "Esperando para reutilizar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1784
+#: apps/core/tasks.py:1800
 #, python-format
 msgid "Waiting to prepare torrent for %(game)s…"
 msgstr "Esperando para preparar el torrent de %(game)s…"
 
-#: apps/core/tasks.py:1810
+#: apps/core/tasks.py:1826
 #, python-format
 msgid "Waiting to process %(count)s download…"
 msgid_plural "Waiting to process %(count)s downloads…"
 msgstr[0] "Esperando para procesar %(count)s descarga…"
 msgstr[1] "Esperando para procesar %(count)s descargas…"
 
-#: apps/core/tasks.py:1872
+#: apps/core/tasks.py:1888
 #, python-format
 msgid "Searching indexers for %(game)s…"
 msgstr "Buscando en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:1995
+#: apps/core/tasks.py:2011
 #, python-format
 msgid "Automatic search queued the best match for %(game)s: %(release)s"
 msgstr "La búsqueda automática encoló la mejor coincidencia para %(game)s: %(release)s"
 
-#: apps/core/tasks.py:2000
+#: apps/core/tasks.py:2016
 #, python-format
 msgid "No suitable release was found for %(game)s."
 msgstr "No se encontró una release adecuada para %(game)s."
 
-#: apps/core/tasks.py:2004
+#: apps/core/tasks.py:2020
 #, python-format
 msgid "Found %(count)s release for %(game)s."
 msgid_plural "Found %(count)s releases for %(game)s."
 msgstr[0] "Encontrada %(count)s release para %(game)s."
 msgstr[1] "Encontradas %(count)s releases para %(game)s."
 
-#: apps/core/tasks.py:2012
+#: apps/core/tasks.py:2028
 #, python-format
 msgid "Indexer search finished: %(game)s"
 msgstr "Búsqueda en indexadores finalizada: %(game)s"
 
-#: apps/core/tasks.py:2022
+#: apps/core/tasks.py:2038
 #, python-format
 msgid "Search failed: %(error)s"
 msgstr "Búsqueda fallida: %(error)s"
 
-#: apps/core/tasks.py:2027
+#: apps/core/tasks.py:2043
 msgid "Indexer search failed"
 msgstr "Error en la búsqueda de indexadores"
 
-#: apps/core/tasks.py:2074
+#: apps/core/tasks.py:2090
 #, python-format
 msgid "Waiting for automatic search of %(game)s…"
 msgstr "Esperando la búsqueda automática de %(game)s…"
 
-#: apps/core/tasks.py:2077
+#: apps/core/tasks.py:2093
 #, python-format
 msgid "Waiting to search indexers for %(game)s…"
 msgstr "Esperando para buscar en indexadores para %(game)s…"
 
-#: apps/core/tasks.py:2133
+#: apps/core/tasks.py:2149
 #, python-format
 msgid "Searching %(count)s missing games…"
 msgstr "Buscando %(count)s juegos faltantes…"
 
-#: apps/core/tasks.py:2202 apps/core/tests.py:132
+#: apps/core/tasks.py:2218 apps/core/tests.py:132
 #, python-format
 msgid "Searching %(game)s…"
 msgstr "Buscando %(game)s…"
 
-#: apps/core/tasks.py:2266 apps/core/tests.py:153
+#: apps/core/tasks.py:2282 apps/core/tests.py:153
 #, python-format
 msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
 msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
 
-#: apps/core/tasks.py:2282 apps/core/tests.py:150
+#: apps/core/tasks.py:2298 apps/core/tests.py:150
 #, python-format
 msgid "Automatic search finished: %(platform)s"
 msgstr "Búsqueda automática finalizada: %(platform)s"
 
-#: apps/core/tasks.py:2298
+#: apps/core/tasks.py:2314
 #, python-format
 msgid "Automatic search failed: %(error)s"
 msgstr "Búsqueda automática fallida: %(error)s"
 
-#: apps/core/tasks.py:2305
+#: apps/core/tasks.py:2321
 msgid "Automatic search failed"
 msgstr "Error en la búsqueda automática"
 
-#: apps/core/tasks.py:2325
+#: apps/core/tasks.py:2341
 #, python-format
 msgid "Waiting to search missing games for %(platform)s…"
 msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
 
-#: apps/core/tasks.py:2346
+#: apps/core/tasks.py:2362
 #, python-format
 msgid "Waiting to scan %(platform)s…"
 msgstr "Esperando para escanear %(platform)s…"
 
-#: apps/core/tasks.py:2362
+#: apps/core/tasks.py:2378
 msgid "Updating DAT catalogues…"
 msgstr "Actualizando catálogos DAT…"
 
-#: apps/core/tasks.py:2387
+#: apps/core/tasks.py:2403
 #, python-format
 msgid "Updating DATs: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Actualizando DATs: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:2407
+#: apps/core/tasks.py:2423
 msgid "No managed platforms to update."
 msgstr "No hay plataformas gestionadas que actualizar."
 
-#: apps/core/tasks.py:2412
+#: apps/core/tasks.py:2428
 #, python-format
 msgid "DAT sync finished with %(errors)s error(s): %(updated)s updated, %(unchanged)s unchanged."
 msgstr "Sincronización DAT finalizada con %(errors)s error(es): %(updated)s actualizados, %(unchanged)s sin cambios."
 
-#: apps/core/tasks.py:2423
+#: apps/core/tasks.py:2439
 #, python-format
 msgid "DAT sync finished: %(updated)s updated, %(unchanged)s unchanged, %(unsupported)s without source."
 msgstr "Sincronización DAT finalizada: %(updated)s actualizados, %(unchanged)s sin cambios, %(unsupported)s sin fuente."
 
-#: apps/core/tasks.py:2444
+#: apps/core/tasks.py:2460
 msgid "DAT update finished"
 msgstr "Actualización de DAT finalizada"
 
-#: apps/core/tasks.py:2458
+#: apps/core/tasks.py:2474
 #, python-format
 msgid "DAT update failed: %(error)s"
 msgstr "Error al actualizar DAT: %(error)s"
 
-#: apps/core/tasks.py:2463
+#: apps/core/tasks.py:2479
 msgid "DAT update failed"
 msgstr "Error al actualizar DAT"
 
-#: apps/core/tasks.py:2482
+#: apps/core/tasks.py:2498
 msgid "Waiting to update DAT catalogues…"
 msgstr "Esperando para actualizar los catálogos DAT…"
 
-#: apps/core/tasks.py:2498
+#: apps/core/tasks.py:2514
 msgid "Resetting the game catalogue…"
 msgstr "Reiniciando el catálogo de juegos…"
 
-#: apps/core/tasks.py:2528
+#: apps/core/tasks.py:2544
+#, python-format
 msgid "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Reconstruyendo catálogo: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:2574
+#: apps/core/tasks.py:2590
 msgid "No managed platforms to reset."
 msgstr "No hay plataformas gestionadas que reiniciar."
 
-#: apps/core/tasks.py:2579
+#: apps/core/tasks.py:2595
 #, python-format
 msgid "Catalogue reset finished: %(platforms)s platforms, %(games)s games."
 msgstr "Reinicio del catálogo finalizado: %(platforms)s plataformas, %(games)s juegos."
 
-#: apps/core/tasks.py:2596
+#: apps/core/tasks.py:2612
 msgid "Catalogue reset finished"
 msgstr "Reinicio del catálogo finalizado"
 
-#: apps/core/tasks.py:2610
+#: apps/core/tasks.py:2626
+#, python-format
 msgid "Catalogue reset failed: %(error)s"
 msgstr "Error al reiniciar el catálogo: %(error)s"
 
-#: apps/core/tasks.py:2617
+#: apps/core/tasks.py:2633
 msgid "Catalogue reset failed"
 msgstr "Error al reiniciar el catálogo"
 
-#: apps/core/tasks.py:2636
+#: apps/core/tasks.py:2652
 msgid "Waiting to reset the game catalogue…"
 msgstr "Esperando para reiniciar el catálogo de juegos…"
 
@@ -815,7 +817,7 @@ msgstr "Ajustes"
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:182 apps/platforms/views.py:222
+#: apps/core/views.py:182 apps/platforms/views.py:231
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
@@ -887,6 +889,14 @@ msgid "Libretro"
 msgstr "Libretro"
 
 #: apps/dats/models.py:12
+msgid "MAME"
+msgstr "MAME"
+
+#: apps/dats/models.py:13
+msgid "TOSEC"
+msgstr "TOSEC"
+
+#: apps/dats/models.py:14
 msgid "Manual"
 msgstr "Manual"
 
@@ -1461,7 +1471,7 @@ msgstr "Cuándo"
 msgid "Event"
 msgstr "Evento"
 
-#: apps/history/views.py:18
+#: apps/history/views.py:18 templates/platforms/detail.html:111
 msgid "Source"
 msgstr "Origen"
 
@@ -1782,176 +1792,206 @@ msgstr "Encontrado"
 msgid "New"
 msgstr "Nuevos"
 
-#: apps/platforms/forms.py:39 templates/platforms/detail.html:86
+#: apps/platforms/forms.py:20 templates/platforms/detail.html:123
+msgid "DAT file"
+msgstr "Archivo DAT"
+
+#: apps/platforms/forms.py:21 templates/platforms/detail.html:127
+msgid "Clone list (optional)"
+msgstr "Lista de clones (opcional)"
+
+#: apps/platforms/forms.py:30
+msgid "Choose a .dat, .xml or .txt DAT file."
+msgstr "Elige un archivo DAT .dat, .xml o .txt."
+
+#: apps/platforms/forms.py:34
+msgid "The DAT file is too large (maximum 256 MB)."
+msgstr "El archivo DAT es demasiado grande (máximo 256 MB)."
+
+#: apps/platforms/forms.py:42
+msgid "The clone list must be a .json file."
+msgstr "La lista de clones debe ser un archivo .json."
+
+#: apps/platforms/forms.py:71 templates/platforms/detail.html:86
 msgid "Subfolder"
 msgstr "Subcarpeta"
 
-#: apps/platforms/forms.py:40
+#: apps/platforms/forms.py:72
 msgid "ROM extensions"
 msgstr "Extensiones de ROM"
 
-#: apps/platforms/forms.py:41 templates/platforms/detail.html:71
+#: apps/platforms/forms.py:73 templates/platforms/detail.html:71
 msgid "Import format"
 msgstr "Formato de importación"
 
-#: apps/platforms/forms.py:42
+#: apps/platforms/forms.py:74
 msgid "Compression level"
 msgstr "Nivel de compresión"
 
-#: apps/platforms/forms.py:43 templates/platforms/detail.html:24
+#: apps/platforms/forms.py:75 templates/platforms/detail.html:24
 #: templates/platforms/detail.html:72
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
-#: apps/platforms/forms.py:44
+#: apps/platforms/forms.py:76
 msgid "Monitor all games"
 msgstr "Monitorizar todos los juegos"
 
-#: apps/platforms/forms.py:45
+#: apps/platforms/forms.py:77
 msgid "Use unowned games as search targets"
 msgstr "Usar juegos no poseídos como objetivos de búsqueda"
 
-#: apps/platforms/forms.py:46
+#: apps/platforms/forms.py:78
 msgid "Group regional variants (1G1R)"
 msgstr "Agrupar variantes regionales (1G1R)"
 
-#: apps/platforms/forms.py:47
+#: apps/platforms/forms.py:79
 msgid "Group game versions"
 msgstr "Agrupar versiones del juego"
 
-#: apps/platforms/forms.py:48 templates/platforms/_form_extra.html:6
+#: apps/platforms/forms.py:80 templates/platforms/_form_extra.html:6
 msgid "Use global 1G1R regions"
 msgstr "Usar regiones globales 1G1R"
 
-#: apps/platforms/forms.py:52
+#: apps/platforms/forms.py:84
 msgid "Defaults to the folder RomM uses for this platform."
 msgstr "Por defecto usa la carpeta que RomM emplea para esta plataforma."
 
-#: apps/platforms/forms.py:55
+#: apps/platforms/forms.py:87
 msgid "Comma separated ROM extensions. ZIP and 7z are accepted automatically; CHD and ZSO are added for disc-based platforms."
 msgstr "Extensiones de ROM separadas por comas. ZIP y 7z se aceptan automáticamente; CHD y ZSO se añaden en plataformas basadas en disco."
 
-#: apps/platforms/forms.py:59
+#: apps/platforms/forms.py:91
 msgid "Format used when importing downloads. Only formats compatible with this platform's extensions are offered."
 msgstr "Formato usado al importar descargas. Solo se ofrecen formatos compatibles con las extensiones de esta plataforma."
 
-#: apps/platforms/forms.py:63
+#: apps/platforms/forms.py:95
 msgid "0 is fastest and 9 produces the smallest files. Disc formats may use their own encoder defaults."
 msgstr "0 es el más rápido y 9 produce los archivos más pequeños. Los formatos de disco pueden usar sus propios valores del codificador."
 
-#: apps/platforms/forms.py:67
+#: apps/platforms/forms.py:99
 msgid "Treat unowned games as search targets for indexers."
 msgstr "Trata los juegos no poseídos como objetivos de búsqueda para los indexadores."
 
-#: apps/platforms/forms.py:70
+#: apps/platforms/forms.py:102
 msgid "Merge regional releases of the same game using the region priority. Disable it to keep every regional variant as a separate game."
 msgstr "Fusiona los lanzamientos regionales del mismo juego según la prioridad regional. Desactívalo para mantener cada variante regional como un juego separado."
 
-#: apps/platforms/forms.py:75
+#: apps/platforms/forms.py:107
 msgid "Keep a single catalogue entry for releases that differ only by prototype, beta, demo, revision or alternate-build tags, such as Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
 msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo difieren en etiquetas de prototipo, beta, demo, revisión o build alternativo, como Proto 1, Proto 2 y Proto 3. Las regiones y ediciones permanecen separadas."
 
-#: apps/platforms/forms.py:81
+#: apps/platforms/forms.py:113
 msgid "Uncheck to configure a different region order for this platform."
 msgstr "Desmarca para configurar un orden regional distinto para esta plataforma."
 
-#: apps/platforms/views.py:36 templates/base.html:32 templates/dashboard.html:7
+#: apps/platforms/views.py:44 templates/base.html:32 templates/dashboard.html:7
 #: templates/dashboard.html:28
 msgid "Platforms"
 msgstr "Plataformas"
 
-#: apps/platforms/views.py:37
+#: apps/platforms/views.py:45
 msgid "Consoles and systems managed by the library"
 msgstr "Consolas y sistemas gestionados por la biblioteca"
 
-#: apps/platforms/views.py:39
+#: apps/platforms/views.py:47
 msgid "You are not managing any platform yet."
 msgstr "Todavía no gestionas ninguna plataforma."
 
-#: apps/platforms/views.py:70 templates/platforms/list.html:18
+#: apps/platforms/views.py:78 templates/platforms/list.html:18
 msgid "Platform catalog"
 msgstr "Catálogo de plataformas"
 
-#: apps/platforms/views.py:71
+#: apps/platforms/views.py:79
 msgid "Every platform supported by RomM — add the ones you want to manage"
 msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
 
-#: apps/platforms/views.py:127
+#: apps/platforms/views.py:135
 msgid "Platform details"
 msgstr "Detalles de la plataforma"
 
-#: apps/platforms/views.py:151
+#: apps/platforms/views.py:160
 msgid "Platform settings"
 msgstr "Ajustes de la plataforma"
 
-#: apps/platforms/views.py:205 apps/platforms/views.py:207
+#: apps/platforms/views.py:214 apps/platforms/views.py:216
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:252
+#: apps/platforms/views.py:261
 msgid "Updating DAT catalogues in the background. You will be notified when it finishes."
 msgstr "Actualizando los catálogos DAT en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:259
+#: apps/platforms/views.py:268
 msgid "A DAT update is already running."
 msgstr "Ya hay una actualización de DAT en curso."
 
-#: apps/platforms/views.py:283
+#: apps/platforms/views.py:320
+#, python-format
+msgid "The DAT could not be imported: %(error)s"
+msgstr "No se pudo importar el DAT: %(error)s"
+
+#: apps/platforms/views.py:325
+#, python-format
+msgid "Imported %(count)s entries from %(name)s."
+msgstr "Se importaron %(count)s entradas de %(name)s."
+
+#: apps/platforms/views.py:347
 msgid "Rebuilding the game catalogue in the background. You will be notified when it finishes."
 msgstr "Reconstruyendo el catálogo de juegos en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:290
+#: apps/platforms/views.py:354
 msgid "A catalogue reset is already running."
 msgstr "Ya hay un reinicio del catálogo en curso."
 
-#: apps/platforms/views.py:308
+#: apps/platforms/views.py:372
 msgid "Configure the platform before adding it to the library"
 msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:311 apps/platforms/views.py:312
+#: apps/platforms/views.py:375 apps/platforms/views.py:376
 msgid "Add platform"
 msgstr "Añadir plataforma"
 
-#: apps/platforms/views.py:321
+#: apps/platforms/views.py:385
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:347
+#: apps/platforms/views.py:411
 #, python-format
 msgid "DAT downloaded: %(count)s entries."
 msgstr "DAT descargado: %(count)s entradas."
 
-#: apps/platforms/views.py:353
+#: apps/platforms/views.py:417
 #, python-format
 msgid "DAT is already up to date: %(count)s entries."
 msgstr "El DAT ya está actualizado: %(count)s entradas."
 
-#: apps/platforms/views.py:359
+#: apps/platforms/views.py:423
 #, python-format
 msgid "Using the manually imported DAT: %(count)s entries."
 msgstr "Usando el DAT importado manualmente: %(count)s entradas."
 
-#: apps/platforms/views.py:366
+#: apps/platforms/views.py:430
 #, python-format
 msgid "No automatic DAT source is available for %(platform)s. You can import one manually."
 msgstr "No hay una fuente automática de DAT para %(platform)s. Puedes importar uno manualmente."
 
-#: apps/platforms/views.py:374
+#: apps/platforms/views.py:438
 #, python-format
 msgid "The DAT could not be downloaded: %(error)s"
 msgstr "No se pudo descargar el DAT: %(error)s"
 
-#: apps/platforms/views.py:375
+#: apps/platforms/views.py:439
 msgid "unknown error"
 msgstr "error desconocido"
 
-#: apps/platforms/views.py:387
+#: apps/platforms/views.py:451
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:450
+#: apps/platforms/views.py:514
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -3188,14 +3228,42 @@ msgid "Not created"
 msgstr "El usuario no se ha creado"
 
 #: templates/platforms/detail.html:108
+msgid "DAT catalogue"
+msgstr "Catálogo DAT"
+
+#: templates/platforms/detail.html:112
+msgid "Name"
+msgstr "Nombre"
+
+#: templates/platforms/detail.html:113
+msgid "Version"
+msgstr "Versión"
+
+#: templates/platforms/detail.html:114
+msgid "Entries"
+msgstr "Entradas"
+
+#: templates/platforms/detail.html:115
+msgid "Last checked"
+msgstr "Última comprobación"
+
+#: templates/platforms/detail.html:117
+msgid "No DAT loaded for this platform."
+msgstr "No hay ningún DAT cargado para esta plataforma."
+
+#: templates/platforms/detail.html:131
+msgid "Import DAT"
+msgstr "Importar DAT"
+
+#: templates/platforms/detail.html:137
 msgid "Metadata"
 msgstr "Metadatos"
 
-#: templates/platforms/detail.html:111
+#: templates/platforms/detail.html:140
 msgid "Added"
 msgstr "Agregado"
 
-#: templates/platforms/detail.html:112
+#: templates/platforms/detail.html:141
 msgid "Sort order"
 msgstr "Orden de clasificación"
 
@@ -3250,6 +3318,7 @@ msgid "Reset the game catalogue?"
 msgstr "¿Reiniciar el catálogo de juegos?"
 
 #: templates/platforms/list.html:103
+#, python-format
 msgid "%(managed_count)s managed platforms"
 msgstr "%(managed_count)s plataformas gestionadas"
 

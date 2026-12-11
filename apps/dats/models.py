@@ -9,6 +9,8 @@ class DatFile(models.Model):
         NO_INTRO = "no-intro", _("No-Intro")
         REDUMP = "redump", _("Redump")
         LIBRETRO = "libretro", _("Libretro")
+        MAME = "mame", _("MAME")
+        TOSEC = "tosec", _("TOSEC")
         MANUAL = "manual", _("Manual")
 
     platform = models.OneToOneField(

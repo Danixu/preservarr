@@ -94,7 +94,12 @@ DAT_SOURCES: dict[str, DatSource] = {
     "amiga": _no_intro("Commodore - Amiga"),
     "c64": _no_intro("Commodore - 64"),
     "vic-20": _no_intro("Commodore - VIC-20"),
-    "acpc": _no_intro("Amstrad - CPC"),
+    # Amstrad computers are not published under no-intro; TOSEC keeps them up
+    # to date. The PCW has no public DAT, so it relies on manual import.
+    "acpc": DatSource("metadat/tosec/Amstrad - CPC.dat", "tosec"),
+    "amstrad-gx4000": DatSource(
+        "metadat/tosec/Amstrad - GX4000.dat", "tosec"
+    ),
     "zxs": _no_intro("Sinclair - ZX Spectrum +3"),
     "msx": _no_intro("Microsoft - MSX"),
     "msx2": _no_intro("Microsoft - MSX2"),
@@ -109,6 +114,10 @@ DAT_SOURCES: dict[str, DatSource] = {
     "wonderswan-color": _no_intro("Bandai - WonderSwan Color"),
     "neo-geo-pocket": _no_intro("SNK - Neo Geo Pocket"),
     "neo-geo-pocket-color": _no_intro("SNK - Neo Geo Pocket Color"),
+    # The libretro mirror publishes a consolidated MAME catalog. It uses the
+    # clrmamepro format the parser already understands and provides the ROM
+    # hashes needed to verify arcade sets.
+    "arcade": DatSource("metadat/mame/MAME.dat", "mame"),
 }
 
 

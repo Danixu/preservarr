@@ -340,6 +340,16 @@ The **Add game** option no longer exists: the catalogue is fed by the DAT files
 and new games appear when the platform is synchronised. Existing games keep
 their status, files and metadata.
 
+Most platforms download their DAT from the libretro mirror automatically,
+including Arcade (MAME) and Amstrad CPC (TOSEC). For a platform without an
+automatic source, open its page and use **Import DAT** to upload a `.dat` or
+`.xml` file (and, optionally, a Retool clone list). The same import is
+available from the command line:
+
+```bash
+python manage.py import_dat --platform arcade --file MAME.dat --source mame
+```
+
 ### 1G1R and region priority
 
 **Settings** contains a sortable list of regions for 1G1R. Regions can be added

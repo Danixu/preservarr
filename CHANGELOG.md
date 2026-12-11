@@ -19,6 +19,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can be relinked by a later scan.
 - ROM → DAT entry → catalogue game matching and the catalogue filter check
   now live in one shared module used by scans, folder imports and downloads.
+- qBittorrent downloads no longer pause or resume torrents repeatedly. A new
+  torrent is added with the `MetadataReceived` stop condition, so qBittorrent
+  pauses it by itself once the metadata is available; only the requested file
+  is enabled afterwards. A torrent that already exists only gets its requested
+  file at priority 1, and its other files are left untouched.
 
 ### Fixed
 
@@ -26,6 +31,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the active 1G1R and version filters before copying a file. Entries excluded
   by the filters are reported as unmatched instead of being imported and
   rejected by the next scan.
+- Completed torrents are only imported when qBittorrent reports the download
+  as verified and complete, preventing corrupted ZIPs from partially
+  downloaded files.
 
 ## [0.2.1] - 2026-12-10
 

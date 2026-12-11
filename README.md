@@ -463,13 +463,24 @@ full listing. The authenticated session is also reused between calls. The cache
 is refreshed every `PRESERVARR_QBITTORRENT_CACHE_SECONDS` seconds;
 **Refresh queue** bypasses it and reconciles the queue immediately. In addition,
 a platform automatic search groups all found downloads and torrents into a
-single job with per-ROM progress and a single notification when finished. New
-magnets are added paused, their metadata is awaited together and only then is
-the file selected and the download resumed; this avoids opening incomplete
-files and prevents a slow magnet from blocking the whole batch. Connection
-failures are retried and do not mark the ROM as failed. In the notification
-panel, active tasks of the same type and platform are also shown as a single
-entry (`Game download: <platform>`), with aggregated progress.
+single job with per-ROM progress and a single notification when finished.
+
+Downloads are handled without fighting the user:
+
+- If the torrent is already in qBittorrent, Preservarr only raises the
+  requested file to priority 1 and starts it. It never pauses, re-adds or
+  changes the other files of a torrent it did not create.
+- A new magnet is added with qBittorrent's `MetadataReceived` stop condition.
+  qBittorrent fetches the metadata and pauses the torrent by itself; Preservarr
+  then disables the unused files, enables the requested one and starts the
+  download. It does not repeatedly resume or pause the torrent.
+- A file is only imported once qBittorrent reports the torrent as completed,
+  verified and with nothing left to download, so an incomplete ZIP is never
+  processed.
+
+Connection failures are retried and do not mark the ROM as failed. In the
+notification panel, active tasks of the same type and platform are also shown
+as a single entry (`Game download: <platform>`), with aggregated progress.
 
 In the queue, items in the **Failed** state have an individual **Retry** button
 and the **Retry failed (N)** button retries all failed items at once, without

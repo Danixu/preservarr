@@ -125,6 +125,13 @@ class DownloadItem(models.Model):
         default=True,
         help_text="Torrent file has been selected in qBittorrent.",
     )
+    selective = models.BooleanField(
+        default=False,
+        help_text=(
+            "Preservarr added the torrent and should disable every file "
+            "except the target after metadata is available."
+        ),
+    )
     imported_at = models.DateTimeField(null=True, blank=True)
     retry_count = models.PositiveIntegerField(default=0)
     next_retry_at = models.DateTimeField(null=True, blank=True)

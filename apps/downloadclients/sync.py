@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
+    STOP_AFTER_METADATA,
     QBittorrentClient,
     QBittorrentError,
     QBittorrentUnavailable,
@@ -287,13 +288,18 @@ def _prepare_pending_item(item, torrent: dict, torrent_client=None) -> bool:
         if torrent_client is None:
             torrent_client = QBittorrentClient(item.client)
         if not int(torrent.get("size") or 0):
-            # New batch torrents are added paused. Start them to resolve the
-            # magnet metadata; the next pass will select the target file.
-            torrent_client.start(item.external_id)
+            state = torrent.get("state") or ""
+            if not item.selective and state in {"pausedDL", "stoppedDL"}:
+                # A torrent that predates the MetadataReceived stop condition
+                # may be stopped without metadata. Start it once so
+                # qBittorrent can resolve it; Preservarr-added torrents are
+                # left to the stop condition.
+                torrent_client.start(item.external_id)
             return False
         selected = torrent_client.select_file_now(
             item.external_id,
             item.target_file,
+            disable_others=item.selective,
         )
         prepared = bool(selected)
         if selected:
@@ -332,6 +338,10 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
     )
     if not items:
         return {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
+    # Items that own a torrent disable the unused files. Prepare them before
+    # the items that reuse the same torrent, so the shared targets are raised
+    # to priority 1 afterwards instead of being disabled by the owner.
+    items.sort(key=lambda value: (not value.selective, value.pk))
 
     try:
         # Match against every tracked torrent, not only the configured
@@ -387,7 +397,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                     pending_client.add_torrent(
                         item.release_url,
                         category=client.category,
-                        paused=True,
+                        stop_condition=STOP_AFTER_METADATA,
                     )
                 except QBittorrentUnavailable:
                     pass
@@ -406,10 +416,18 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                                 "updated_at",
                             ]
                         )
+                    # A conflict means the torrent is already registered (for
+                    # example, our own add was not visible in this API poll).
+                    # Keep the ownership flag so the unused files are still
+                    # disabled when the metadata arrives.
                 else:
+                    fields = ["error", "updated_at"]
+                    if not item.selective:
+                        item.selective = True
+                        fields.append("selective")
                     if item.error:
                         item.error = ""
-                        item.save(update_fields=["error", "updated_at"])
+                    item.save(update_fields=fields)
                 continue
             # A queue item without its torrent in the client is stale. Remove
             # it after a short grace period so a just-added torrent has time to
@@ -433,6 +451,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
             item.error,
             item.imported_at,
             item.prepared,
+            item.selective,
             item.retry_count,
             item.next_retry_at,
         )
@@ -445,7 +464,11 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
             item.status = DownloadItem.Status.FAILED
             item.error = f"qBittorrent state: {state}"
             item.schedule_retry(now)
-        elif state in COMPLETED_STATES and torrent_progress >= 1.0:
+        elif (
+            state in COMPLETED_STATES
+            and torrent_progress >= 1.0
+            and int(torrent.get("amount_left") or 0) == 0
+        ):
             item.progress = 100
             if item.imported_at is None:
                 try:
@@ -488,6 +511,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
             item.error,
             item.imported_at,
             item.prepared,
+            item.selective,
             item.retry_count,
             item.next_retry_at,
         )
@@ -501,6 +525,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                     "error",
                     "imported_at",
                     "prepared",
+                    "selective",
                     "retry_count",
                     "next_retry_at",
                     "updated_at",

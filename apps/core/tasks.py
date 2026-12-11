@@ -1071,10 +1071,14 @@ def _prepare_torrent_item(
 ) -> bool:
     """Add/reuse a torrent and leave only the requested file enabled.
 
-    With ``wait=False`` this only adds the torrent and selects the file when
-    qBittorrent already has its metadata. Pending items are completed later by
-    the download sync. That keeps a platform batch from blocking for minutes
-    on a single slow magnet.
+    A new torrent is added stopped with qBittorrent's ``MetadataReceived``
+    stop condition: qBittorrent pauses it by itself as soon as the file list
+    is known, so no payload is downloaded before the target file is selected.
+    An existing torrent is never paused or re-added; only its target file is
+    raised to priority 1.
+
+    With ``wait=False`` the preparation is finished by the download sync on a
+    later pass, which keeps a platform batch from blocking on slow magnets.
     """
     from apps.downloadclients.models import DownloadItem
     from apps.downloadclients.qbittorrent import (
@@ -1093,57 +1097,22 @@ def _prepare_torrent_item(
     try:
         if torrent_client is None:
             torrent_client = QBittorrentClient(client)
-        if wait:
-            if reuse:
-                selected = torrent_client.select_file(
-                    item.external_id, filename
-                )
-            else:
-                selected = torrent_client.add_torrent_selective(
-                    release.url,
-                    filename,
-                    category=client.category,
-                )
-            prepared = True
+        torrent_hash = torrent_client._hash_from_url(release.url)
+        if not wait and not torrent_hash:
+            # Without a hash we cannot select files: add it normally.
+            torrent_client.add_torrent(
+                release.url, category=client.category
+            )
+            selected, added, prepared = "", True, True
         else:
-            selected = ""
-            torrent_hash = torrent_client._hash_from_url(release.url)
-            if not torrent_hash:
-                # Without a hash we cannot select files: add it normally.
-                torrent_client.add_torrent(
-                    release.url, category=client.category
-                )
-                prepared = True
-            else:
-                existing = torrent_client.torrent_info(torrent_hash)
-                if not existing:
-                    if reuse:
-                        # Another queued item is adding this torrent. Do not
-                        # add a duplicate; the sync will select our file once
-                        # it appears in qBittorrent.
-                        prepared = False
-                    else:
-                        try:
-                            torrent_client.add_torrent(
-                                release.url,
-                                category=client.category,
-                                paused=True,
-                            )
-                        except QBittorrentError as exc:
-                            message = str(exc).casefold()
-                            if (
-                                "conflict" not in message
-                                and "409" not in message
-                            ):
-                                raise
-                        # Metadata is resolved asynchronously; the sync will
-                        # start the torrent, select the file and resume it.
-                        prepared = False
-                else:
-                    selected = torrent_client.select_file_now(
-                        item.external_id, filename
-                    )
-                    prepared = bool(selected)
+            selected, added = torrent_client.prepare_torrent(
+                release.url,
+                filename,
+                category=client.category,
+                wait=wait,
+            )
+            prepared = bool(selected) or wait
+        item.selective = added
         if selected:
             item.target_file = selected[:1024]
     except QBittorrentUnavailable as exc:
@@ -1173,10 +1142,17 @@ def _prepare_torrent_item(
     if prepared:
         item.prepared = True
         item.save(
-            update_fields=["prepared", "target_file", "updated_at"]
+            update_fields=[
+                "prepared",
+                "selective",
+                "target_file",
+                "updated_at",
+            ]
         )
-    elif selected:
-        item.save(update_fields=["target_file", "updated_at"])
+    else:
+        item.save(
+            update_fields=["selective", "target_file", "updated_at"]
+        )
     return prepared
 
 
@@ -1287,6 +1263,7 @@ def _run_download_batch(job_id: int) -> None:
     try:
         from apps.downloadclients.models import DownloadItem
         from apps.downloadclients.qbittorrent import (
+            STOP_AFTER_METADATA,
             QBittorrentClient,
             QBittorrentError,
             QBittorrentUnavailable,
@@ -1460,7 +1437,12 @@ def _run_download_batch(job_id: int) -> None:
                         str(torrent.get("hash") or "").lower(): torrent
                         for torrent in torrents
                     }
-                    for item in group:
+                    # Prepare the items that own a new torrent first. They
+                    # disable the unused files before any shared item starts
+                    # the torrent, so no other item's target gets disabled.
+                    for item in sorted(
+                        group, key=lambda value: (not value.selective, value.pk)
+                    ):
                         entry = pending_entries.get(item.pk) or {}
                         torrent = by_hash.get(
                             (item.external_id or "").lower()
@@ -1472,25 +1454,32 @@ def _run_download_batch(job_id: int) -> None:
                                 torrent_client.add_torrent(
                                     entry["release"]["url"],
                                     category=item.client.category,
-                                    paused=True,
+                                    stop_condition=STOP_AFTER_METADATA,
                                 )
                             except QBittorrentError:
+                                # The torrent is already there. Keep the
+                                # current ownership flag: if Preservarr added
+                                # it moments ago it is still ours and the
+                                # unused files must be disabled.
                                 continue
+                            else:
+                                item.selective = True
+                                item.save(
+                                    update_fields=["selective", "updated_at"]
+                                )
                             continue
                         if torrent is None:
                             continue
                         if not int(torrent.get("size") or 0):
-                            # New torrents are added paused so they do not
-                            # download unwanted files before selection. Start
-                            # them briefly to fetch the metadata.
-                            try:
-                                torrent_client.start(item.external_id)
-                            except QBittorrentError:
-                                pass
+                            # qBittorrent is still resolving the metadata.
+                            # The MetadataReceived stop condition pauses it
+                            # by itself, so we never start it manually here.
                             continue
                         try:
                             selected = torrent_client.select_file_now(
-                                item.external_id, item.target_file
+                                item.external_id,
+                                item.target_file,
+                                disable_others=item.selective,
                             )
                             if selected:
                                 item.target_file = selected[:1024]

@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
+    STOP_AFTER_METADATA,
     QBittorrentClient,
     QBittorrentError,
 )
@@ -159,10 +160,13 @@ class QBittorrentTests(TestCase):
         add.assert_called_once_with(
             "magnet:?xt=urn:btih:ABCDEF",
             category="preservarr",
+            stop_condition=STOP_AFTER_METADATA,
         )
         priorities.assert_any_call("abcdef", [0], 0)
         priorities.assert_any_call("abcdef", [1], 1)
-        stop.assert_called_once_with("abcdef")
+        # qBittorrent stops the torrent itself at MetadataReceived; Preservarr
+        # must never pause it manually before selecting the file.
+        stop.assert_not_called()
         start.assert_called_once_with("abcdef")
 
     def test_select_file_reenables_only_the_requested_file(self):
@@ -210,9 +214,11 @@ class QBittorrentTests(TestCase):
             )
 
         add.assert_not_called()
-        select.assert_called_once_with(
-            "abcdef", "Super Mario World (USA).zip"
+        select.assert_called_once()
+        self.assertEqual(
+            select.call_args.args, ("abcdef", "Super Mario World (USA).zip")
         )
+        self.assertFalse(select.call_args.kwargs["disable_others"])
 
     def test_add_selective_reuses_a_torrent_that_conflicts(self):
         client = QBittorrentClient(self.client)
@@ -231,9 +237,50 @@ class QBittorrentTests(TestCase):
             )
 
         self.assertEqual(selected, "Super Mario World.zip")
-        select.assert_called_once_with(
-            "abcdef", "Super Mario World.zip"
+        select.assert_called_once()
+        self.assertEqual(
+            select.call_args.args, ("abcdef", "Super Mario World.zip")
         )
+        self.assertFalse(select.call_args.kwargs["disable_others"])
+
+    def test_new_torrent_uses_the_metadata_stop_condition(self):
+        client = QBittorrentClient(self.client)
+        with patch.object(
+            client, "torrent_info", return_value=[]
+        ), patch.object(client, "add_torrent") as add:
+            added = client.ensure_torrent(
+                "magnet:?xt=urn:btih:ABCDEF",
+                "abcdef",
+                category="preservarr",
+            )
+
+        self.assertTrue(added)
+        # qBittorrent must be allowed to run until the metadata arrives; the
+        # stop condition pauses it then. Adding it stopped would never resolve
+        # the magnet.
+        add.assert_called_once_with(
+            "magnet:?xt=urn:btih:ABCDEF",
+            category="preservarr",
+            stop_condition=STOP_AFTER_METADATA,
+        )
+
+    def test_add_torrent_sends_the_stop_condition(self):
+        client = QBittorrentClient(self.client)
+        with patch.object(client, "login"), patch.object(
+            client, "_request"
+        ) as request:
+            client.add_torrent(
+                "magnet:?xt=urn:btih:ABCDEF",
+                category="preservarr",
+                stop_condition=STOP_AFTER_METADATA,
+            )
+
+        data = request.call_args.kwargs["data"]
+        self.assertEqual(data["stopCondition"], "MetadataReceived")
+        # Explicitly override the global "add torrents stopped" preference so
+        # the magnet can resolve its metadata.
+        self.assertEqual(data["stopped"], "false")
+        self.assertEqual(data["paused"], "false")
 
     def test_delete_torrent_asks_qbittorrent_to_remove_files(self):
         client = QBittorrentClient(self.client)
@@ -844,7 +891,95 @@ class DownloadSyncTests(TestCase):
             self.item.target_file, "roms/Super Mario World (USA).zip"
         )
         select_file_now.assert_called_once_with(
-            "a" * 40, "Super Mario World (USA).zip"
+            "a" * 40,
+            "Super Mario World (USA).zip",
+            disable_others=False,
+        )
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.select_file_now")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_selective_item_disables_unused_files(
+        self, torrents, select_file_now
+    ):
+        self.item.external_id = "a" * 40
+        self.item.target_file = "Super Mario World (USA).zip"
+        self.item.prepared = False
+        self.item.selective = True
+        self.item.save(
+            update_fields=[
+                "external_id",
+                "target_file",
+                "prepared",
+                "selective",
+            ]
+        )
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "stoppedDL",
+                "progress": 0,
+                "size": 3,
+            }
+        ]
+        select_file_now.return_value = (
+            "roms/Super Mario World (USA).zip"
+        )
+
+        sync_client(self.client)
+
+        select_file_now.assert_called_once_with(
+            "a" * 40,
+            "Super Mario World (USA).zip",
+            disable_others=True,
+        )
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.start")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_waiting_magnet_is_not_resumed_repeatedly(
+        self, torrents, start
+    ):
+        self.item.external_id = "a" * 40
+        self.item.prepared = False
+        self.item.selective = True
+        self.item.save(
+            update_fields=["external_id", "prepared", "selective"]
+        )
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "downloading",
+                "progress": 0,
+                "size": 0,
+            }
+        ]
+
+        sync_client(self.client)
+
+        start.assert_not_called()
+
+    @patch("apps.downloadclients.sync.import_completed")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_unverified_torrent_is_not_imported(self, torrents, import_completed):
+        self.item.external_id = "a" * 40
+        self.item.prepared = True
+        self.item.save(update_fields=["external_id", "prepared"])
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "uploading",
+                "progress": 1.0,
+                "amount_left": 42,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+
+        sync_client(self.client)
+
+        import_completed.assert_not_called()
+        self.item.refresh_from_db()
+        self.assertEqual(
+            self.item.status, DownloadItem.Status.DOWNLOADING
         )
 
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")

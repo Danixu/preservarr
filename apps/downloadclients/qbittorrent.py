@@ -26,6 +26,12 @@ class QBittorrentUnavailable(QBittorrentError):
     """
 
 
+# Ask qBittorrent to stop the torrent by itself once it knows the file list.
+# Adding in stopped mode with this condition avoids downloading any payload
+# before we have selected the requested file.
+STOP_AFTER_METADATA = "MetadataReceived"
+
+
 class QBittorrentClient:
     def __init__(self, client, opener=None):
         self.client = client
@@ -121,15 +127,28 @@ class QBittorrentClient:
         return self.version()
 
     def add_torrent(
-        self, torrent_url: str, category: str = "", paused: bool = False
+        self,
+        torrent_url: str,
+        category: str = "",
+        paused: bool = False,
+        stop_condition: str = "",
     ) -> None:
         self.login()
         data = {"urls": torrent_url}
         if category:
             data["category"] = category
         if paused:
+            # ``paused`` is the pre-5.0 parameter and ``stopped`` the new one.
             data["paused"] = "true"
             data["stopped"] = "true"
+        elif stop_condition:
+            # A magnet must run until its metadata arrives for the stop
+            # condition to fire. Force it out of the global "add torrents in
+            # stopped state" preference, otherwise it would never resolve.
+            data["paused"] = "false"
+            data["stopped"] = "false"
+        if stop_condition:
+            data["stopCondition"] = stop_condition
         self._request("/api/v2/torrents/add", data=data)
 
     def torrents(
@@ -264,6 +283,54 @@ class QBittorrentClient:
                 return str(item.get("name") or "")
         return ""
 
+    def _apply_selection(
+        self,
+        torrent_hash: str,
+        files: list[dict],
+        filename: str,
+        *,
+        disable_others: bool,
+    ) -> str:
+        """Give the requested file priority 1 and start the torrent.
+
+        ``disable_others`` is only used for a torrent that Preservarr added
+        itself. When the torrent already existed its other files may belong to
+        the user or to another queue item, so their priorities are untouched.
+        """
+        selected = self._file_index(files, filename)
+        if selected is None:
+            raise QBittorrentError(
+                f"The torrent does not contain {filename}."
+            )
+        if disable_others:
+            all_indices = [
+                int(item.get("index", -1))
+                for item in files
+                if int(item.get("index", -1)) >= 0
+            ]
+            others = [index for index in all_indices if index != selected]
+            self.set_file_priorities(torrent_hash, others, 0)
+        self.set_file_priorities(torrent_hash, [selected], 1)
+        self.start(torrent_hash)
+        return self._file_name(files, selected) or filename
+
+    def _wait_for_files(
+        self,
+        torrent_hash: str,
+        *,
+        timeout: float,
+        interval: float,
+    ) -> list[dict]:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            files = self.torrent_files(torrent_hash)
+            if files:
+                return files
+            time.sleep(interval)
+        raise QBittorrentError(
+            "qBittorrent did not return the torrent files in time."
+        )
+
     def select_file(
         self,
         torrent_hash: str,
@@ -271,32 +338,30 @@ class QBittorrentClient:
         *,
         timeout: float = 60.0,
         interval: float = 2.0,
+        disable_others: bool = False,
+        start_if_no_metadata: bool = True,
     ) -> str:
-        """Enable another file inside an existing torrent."""
-        deadline = time.monotonic() + timeout
-        files: list[dict] = []
-        while time.monotonic() < deadline:
-            files = self.torrent_files(torrent_hash)
-            if files:
-                break
-            time.sleep(interval)
+        """Enable another file inside a torrent, waiting for its metadata."""
+        files = self.torrent_files(torrent_hash)
         if not files:
-            raise QBittorrentError(
-                "qBittorrent did not return the torrent files in time."
+            if start_if_no_metadata:
+                # An existing torrent may be stopped without metadata. Start
+                # it once so qBittorrent can resolve the magnet.
+                self.start(torrent_hash)
+            files = self._wait_for_files(
+                torrent_hash, timeout=timeout, interval=interval
             )
+        return self._apply_selection(
+            torrent_hash, files, filename, disable_others=disable_others
+        )
 
-        selected = self._file_index(files, filename)
-        if selected is None:
-            raise QBittorrentError(
-                f"The torrent does not contain {filename}."
-            )
-        # Keep other files as they are: this torrent may already be serving
-        # other queue items.
-        self.set_file_priorities(torrent_hash, [selected], 1)
-        self.start(torrent_hash)
-        return self._file_name(files, selected) or filename
-
-    def select_file_now(self, torrent_hash: str, filename: str) -> str | None:
+    def select_file_now(
+        self,
+        torrent_hash: str,
+        filename: str,
+        *,
+        disable_others: bool = False,
+    ) -> str | None:
         """Select a file once metadata is available, without blocking.
 
         Returns the actual selected path inside the torrent, or ``None`` when
@@ -306,14 +371,84 @@ class QBittorrentClient:
         files = self.torrent_files(torrent_hash)
         if not files:
             return None
-        selected = self._file_index(files, filename)
-        if selected is None:
-            raise QBittorrentError(
-                f"The torrent does not contain {filename}."
+        return self._apply_selection(
+            torrent_hash, files, filename, disable_others=disable_others
+        )
+
+    def ensure_torrent(
+        self,
+        torrent_url: str,
+        torrent_hash: str,
+        category: str = "",
+    ) -> bool:
+        """Make sure the torrent exists; return ``True`` if we added it.
+
+        A new torrent is added with the ``MetadataReceived`` stop condition.
+        qBittorrent starts it just long enough to resolve the magnet and then
+        pauses it by itself as soon as the file list is known, so no payload
+        is downloaded before we select the requested file. Adding it with the
+        stopped flag as well would prevent the magnet from ever resolving.
+        """
+        if self.torrent_info(torrent_hash):
+            return False
+        try:
+            self.add_torrent(
+                torrent_url,
+                category=category,
+                stop_condition=STOP_AFTER_METADATA,
             )
-        self.set_file_priorities(torrent_hash, [selected], 1)
-        self.start(torrent_hash)
-        return self._file_name(files, selected) or filename
+        except QBittorrentError as exc:
+            message = str(exc).casefold()
+            if "conflict" in message or "409" in message:
+                # It was added between our check and this request. Reuse it
+                # instead of reporting a duplicate torrent as a failure.
+                return False
+            raise
+        return True
+
+    def prepare_torrent(
+        self,
+        torrent_url: str,
+        filename: str,
+        category: str = "",
+        *,
+        timeout: float = 120.0,
+        interval: float = 2.0,
+        wait: bool = True,
+    ) -> tuple[str, bool]:
+        """Add or reuse a torrent and select the requested file.
+
+        Returns ``(selected_path, added)``. ``added`` is ``True`` when this
+        call created the torrent, which means the remaining files must be
+        disabled. With ``wait=False`` and no metadata yet, the selected path is
+        empty and the caller must finish the preparation on a later sync.
+        """
+        torrent_hash = self._hash_from_url(torrent_url)
+        if not torrent_hash:
+            # Without a hash we cannot select files: add it normally.
+            self.add_torrent(torrent_url, category=category)
+            return "", True
+
+        added = self.ensure_torrent(torrent_url, torrent_hash, category)
+        if wait:
+            selected = self.select_file(
+                torrent_hash,
+                filename,
+                timeout=timeout,
+                interval=interval,
+                disable_others=added,
+                start_if_no_metadata=not added,
+            )
+        else:
+            selected = self.select_file_now(
+                torrent_hash, filename, disable_others=added
+            )
+            if selected is None and not added:
+                # An existing torrent may still be stopped without metadata.
+                # Start it once; Preservarr-added torrents rely on the stop
+                # condition instead of a manual resume.
+                self.start(torrent_hash)
+        return selected or "", added
 
     def add_torrent_selective(
         self,
@@ -325,57 +460,15 @@ class QBittorrentClient:
         interval: float = 2.0,
     ) -> str:
         """Add a torrent, wait for metadata and enable only one file."""
-        torrent_hash = self._hash_from_url(torrent_url)
-        if not torrent_hash:
-            # Without a hash we cannot select files: add it normally.
-            self.add_torrent(torrent_url, category=category)
-            return ""
-
-        # The torrent may already be in qBittorrent. Adding it again can fail
-        # with a conflict and must not reset its file priorities.
-        if self.torrent_info(torrent_hash):
-            return self.select_file(torrent_hash, filename)
-
-        # qBittorrent needs the torrent running to fetch metadata and expose
-        # the file list. We stop it again before applying file priorities.
-        try:
-            self.add_torrent(torrent_url, category=category)
-        except QBittorrentError as exc:
-            message = str(exc).casefold()
-            if "conflict" in message or "409" in message:
-                # It was added between our check and this request. Reuse it
-                # instead of reporting a duplicate torrent as a failure.
-                return self.select_file(torrent_hash, filename)
-            raise
-        deadline = time.monotonic() + timeout
-        files: list[dict] = []
-        while time.monotonic() < deadline:
-            files = self.torrent_files(torrent_hash)
-            if files:
-                break
-            time.sleep(interval)
-        if not files:
-            raise QBittorrentError(
-                "qBittorrent did not return the torrent files in time."
-            )
-
-        selected = self._file_index(files, filename)
-        if selected is None:
-            raise QBittorrentError(
-                f"The torrent does not contain {filename}."
-            )
-
-        self.stop(torrent_hash)
-        all_indices = [
-            int(item.get("index", -1))
-            for item in files
-            if int(item.get("index", -1)) >= 0
-        ]
-        others = [index for index in all_indices if index != selected]
-        self.set_file_priorities(torrent_hash, others, 0)
-        self.set_file_priorities(torrent_hash, [selected], 1)
-        self.start(torrent_hash)
-        return self._file_name(files, selected) or filename
+        selected, _added = self.prepare_torrent(
+            torrent_url,
+            filename,
+            category,
+            timeout=timeout,
+            interval=interval,
+            wait=True,
+        )
+        return selected
 
 
 def test_connection(client) -> str:
@@ -383,6 +476,7 @@ def test_connection(client) -> str:
 
 
 __all__ = [
+    "STOP_AFTER_METADATA",
     "QBittorrentClient",
     "QBittorrentError",
     "QBittorrentUnavailable",

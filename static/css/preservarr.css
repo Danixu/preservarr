@@ -1474,6 +1474,12 @@ tr:hover .row-actions {
   grid-column: 1 / -1;
 }
 
+/* Start this field on a fresh row without stretching it across both
+   columns, leaving the right-hand slot empty. */
+.form-grid .field-bios {
+  grid-column-start: 1;
+}
+
 .field label {
   color: var(--text-soft);
   font-size: 12px;

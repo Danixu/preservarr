@@ -32,6 +32,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The **BIOS required** checkbox in the platform form always starts a new
+  row, keeping the right-hand slot empty when no disc compression control is
+  shown.
 - Spanish game counts now use the plural form (“3051 juegos” instead of
   “3051 juego”) in the platform and dashboard listings. Other manually
   pluralised messages, such as platform monitoring and queue counts, are now

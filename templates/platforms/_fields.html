@@ -10,7 +10,7 @@
   {% elif field.name == "compression_level" or field.name == "disc_compression_level" %}
     {# Rendered below their format selectors so they sit next to them. #}
   {% elif field|widget_name == "CheckboxInput" %}
-  <div class="field field-check {% if field.errors %}has-error{% endif %}">
+  <div class="field field-check {% if field.name == 'bios_required' %}field-bios{% endif %} {% if field.errors %}has-error{% endif %}">
     {{ field }}
     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
     {% if field.help_text %}<p class="help">{{ field.help_text|safe }}</p>{% endif %}

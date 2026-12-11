@@ -417,6 +417,9 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "Add codec")
         self.assertContains(response, "data-rom-compression")
         self.assertContains(response, "data-disc-compression")
+        # BIOS must always start a new row, even when the disc compression
+        # control is hidden ("Same as ROM format").
+        self.assertContains(response, "field field-check field-bios")
 
         html = response.content.decode()
         disc_position = html.index('id="id_disc_import_format"')

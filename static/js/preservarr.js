@@ -744,6 +744,11 @@
         .forEach(function (element) {
           element.classList.toggle("is-hidden", provider !== "romm");
         });
+      document
+        .querySelectorAll("[data-igdb-config]")
+        .forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== "igdb");
+        });
     };
     metadataProvider.addEventListener("change", updateProvider);
     updateProvider();

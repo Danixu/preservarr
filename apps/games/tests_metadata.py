@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -310,3 +311,178 @@ class MetadataBackgroundJobTests(TestCase):
                 user=self.user, title__contains="Metadata update finished"
             ).exists()
         )
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def read(self):
+        return json.dumps(self.payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class IGDBMetadataTests(TestCase):
+    def setUp(self):
+        metadata._igdb_token = None
+        self.addCleanup(setattr, metadata, "_igdb_token", None)
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+        settings_obj = AppSetting.get_solo()
+        settings_obj.metadata_provider = "igdb"
+        settings_obj.igdb_client_id = "client-id"
+        settings_obj.igdb_client_secret = "client-secret"
+        settings_obj.save(
+            update_fields=[
+                "metadata_provider",
+                "igdb_client_id",
+                "igdb_client_secret",
+            ]
+        )
+
+    def test_igdb_is_configured_with_client_credentials(self):
+        self.assertTrue(metadata.igdb_configured())
+        self.assertTrue(metadata.metadata_provider_configured())
+
+    def test_igdb_token_is_requested_and_cached(self):
+        response = _FakeResponse(
+            {"access_token": "token-123", "expires_in": 3600}
+        )
+        with patch(
+            "apps.games.metadata.urlopen", return_value=response
+        ) as request:
+            token = metadata._igdb_token_request()
+            again = metadata._igdb_token_request()
+
+        self.assertEqual(token, "token-123")
+        self.assertEqual(again, "token-123")
+        self.assertEqual(request.call_count, 1)
+
+    def test_igdb_platform_id_matches_the_catalogue_name(self):
+        with patch(
+            "apps.games.metadata._igdb_platforms",
+            return_value=[
+                {
+                    "id": 19,
+                    "name": "Super Nintendo Entertainment System",
+                    "abbreviation": "SNES",
+                    "slug": "snes",
+                }
+            ],
+        ):
+            self.assertEqual(metadata.igdb_platform_id(self.platform), "19")
+
+    def test_igdb_search_query_filters_platform_and_escapes_title(self):
+        with patch(
+            "apps.games.metadata._igdb_request", return_value=[]
+        ) as request:
+            metadata._igdb_search_games('Super "Mario" World', "19")
+
+        endpoint, body = request.call_args.args
+        self.assertEqual(endpoint, "games")
+        self.assertIn('search "Super \\"Mario\\" World";', body)
+        self.assertIn("where platforms = (19)", body)
+        self.assertIn("fields name,summary,storyline", body)
+
+    def test_extract_igdb_metadata_maps_all_fields(self):
+        metadata_dict = metadata.extract_igdb_metadata(
+            {
+                "name": "Super Mario World",
+                "summary": "<p>Mario explores Dinosaur Land.</p>",
+                "first_release_date": 662688000,
+                "genres": [{"name": "Platform"}, {"name": "Adventure"}],
+                "involved_companies": [
+                    {
+                        "developer": True,
+                        "publisher": False,
+                        "company": {"name": "Nintendo"},
+                    },
+                    {
+                        "developer": False,
+                        "publisher": True,
+                        "company": {"name": "Nintendo"},
+                    },
+                ],
+            }
+        )
+
+        self.assertEqual(
+            metadata_dict["description"], "Mario explores Dinosaur Land."
+        )
+        self.assertEqual(metadata_dict["developer"], "Nintendo")
+        self.assertEqual(metadata_dict["publisher"], "Nintendo")
+        self.assertEqual(metadata_dict["genre"], "Platform, Adventure")
+        self.assertEqual(metadata_dict["release_year"], 1991)
+
+    def test_update_igdb_metadata_uses_the_best_title_match(self):
+        with patch(
+            "apps.games.metadata._igdb_search_games",
+            return_value=[
+                {
+                    "name": "Super Mario World 2",
+                    "summary": "Wrong game",
+                },
+                {
+                    "name": "Super Mario World",
+                    "summary": "Correct game",
+                    "first_release_date": 662688000,
+                    "genres": [{"name": "Platform"}],
+                    "involved_companies": [
+                        {
+                            "developer": True,
+                            "publisher": False,
+                            "company": {"name": "Nintendo"},
+                        }
+                    ],
+                },
+            ],
+        ):
+            changed = metadata.update_game_metadata_igdb(
+                self.game, "19"
+            )
+
+        self.assertTrue(changed)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.description, "Correct game")
+        self.assertEqual(self.game.developer, "Nintendo")
+        self.assertEqual(self.game.genre, "Platform")
+        self.assertEqual(self.game.release_year, 1991)
+
+    def test_update_platform_metadata_uses_igdb(self):
+        with (
+            patch(
+                "apps.games.metadata.igdb_platform_id", return_value="19"
+            ),
+            patch(
+                "apps.games.metadata.update_game_metadata_igdb",
+                return_value=True,
+            ) as update,
+        ):
+            result = metadata.update_platform_metadata(self.platform)
+
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["updated"], 1)
+        update.assert_called_once()
+
+    def test_test_metadata_provider_reports_igdb_platforms(self):
+        with (
+            patch(
+                "apps.games.metadata._igdb_token_request",
+                return_value="token",
+            ),
+            patch(
+                "apps.games.metadata._igdb_platforms",
+                return_value=[{"id": 1}, {"id": 2}],
+            ),
+        ):
+            message = metadata.test_metadata_provider()
+
+        self.assertIn("Connected to IGDB", message)
+        self.assertIn("2 platforms", message)

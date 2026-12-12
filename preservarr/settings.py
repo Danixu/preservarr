@@ -53,6 +53,9 @@ SCREENSCRAPER_DEVPASSWORD = os.environ.get("SCREENSCRAPER_DEVPASSWORD", "")
 SCREENSCRAPER_SOFTNAME = os.environ.get(
     "SCREENSCRAPER_SOFTNAME", "preservarr"
 )
+# Optional IGDB credentials. They can also be stored from Settings.
+IGDB_CLIENT_ID = os.environ.get("IGDB_CLIENT_ID", "")
+IGDB_CLIENT_SECRET = os.environ.get("IGDB_CLIENT_SECRET", "")
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "20"))
 PRESERVARR_QBITTORRENT_TIMEOUT = int(

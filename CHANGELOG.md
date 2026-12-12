@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **IGDB** is now available as a metadata provider. Configure a Twitch
+  application's Client ID and Client Secret in **Settings → Metadata**;
+  Preservarr caches the app token, maps the platform automatically and imports
+  description, developer, publisher, genre and release year. IGDB summaries
+  are English-only, so the metadata language only affects other providers.
 - The sidebar and dashboard now refresh their counters automatically without
   reloading the page. The **Unmatched files** badge and the dashboard stat
   cards and status breakdown update every few seconds while the tab is

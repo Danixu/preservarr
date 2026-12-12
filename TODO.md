@@ -11,7 +11,7 @@ to the changelog.
 
 ## Features
 
-- [ ] Add more metadata providers: IGDB, TheGamesDB and MobyGames.
+- [ ] Add more metadata providers: TheGamesDB and MobyGames.
 - [ ] Add generic HTML scrapers.
 - [ ] Support automatic imports with hardlinks and advanced set detection.
 - [ ] Replace the in-process queue with a persistent task queue

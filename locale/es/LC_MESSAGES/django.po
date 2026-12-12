@@ -3725,6 +3725,42 @@ msgstr "Enviar teclas como"
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
 
+#: apps/core/models.py
+msgid "IGDB"
+msgstr "IGDB"
+
+#: apps/core/models.py
+msgid "IGDB client ID"
+msgstr "Client ID de IGDB"
+
+#: apps/core/models.py
+msgid "IGDB client secret"
+msgstr "Client secret de IGDB"
+
+#: apps/core/forms.py
+msgid "Choose ScreenScraper, IGDB, an existing RomM instance, or the local demo provider."
+msgstr "Elige ScreenScraper, IGDB, una instancia de RomM existente o el proveedor de demostración local."
+
+#: apps/core/forms.py
+msgid "Client ID of a Twitch application with IGDB access. Create it at dev.twitch.tv/console/apps."
+msgstr "Client ID de una aplicación de Twitch con acceso a IGDB. Créala en dev.twitch.tv/console/apps."
+
+#: apps/core/forms.py
+msgid "Client secret of the same Twitch application. Stored as a secret and used to obtain an app token automatically."
+msgstr "Client secret de la misma aplicación de Twitch. Se guarda como secreto y se usa para obtener un token de aplicación automáticamente."
+
+#: templates/settings.html
+msgid "IGDB credentials"
+msgstr "Credenciales de IGDB"
+
+#: templates/settings.html
+msgid "Create a Twitch application at dev.twitch.tv/console/apps and copy its Client ID and Client Secret. Preservarr requests an app token automatically; no user login is needed."
+msgstr "Crea una aplicación de Twitch en dev.twitch.tv/console/apps y copia su Client ID y Client Secret. Preservarr solicita un token de aplicación automáticamente; no hace falta iniciar sesión con un usuario."
+
+#: templates/settings.html
+msgid "IGDB descriptions and genres are only available in English. Titles and other fields are still useful for matching the catalogue."
+msgstr "Las descripciones y los géneros de IGDB solo están disponibles en inglés. Los títulos y otros campos siguen siendo útiles para hacer coincidir el catálogo."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

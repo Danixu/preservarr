@@ -58,9 +58,10 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% endif %}</h3>
+        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% endif %}</h3>
         <p>
-          {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>
+          {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>,
+          <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>
           {% trans "or from your" %} <a href="https://romm.app/" target="_blank" rel="noopener">RomM</a> {% trans "instance." %}
           {% trans "Preservarr stores one language at a time; changing it queues a refresh for every managed platform." %}
           {% trans "Games without a translation fall back to English or to the only text available." %}
@@ -69,6 +70,16 @@
       <div class="form-grid">
         {% include "crud/_field.html" with field=form.metadata_provider %}
         {% include "crud/_field.html" with field=form.metadata_language %}
+      </div>
+
+      <div class="settings-subsection" data-igdb-config>
+        <h4>{% trans "IGDB credentials" %}</h4>
+        <p>{% trans "Create a Twitch application at dev.twitch.tv/console/apps and copy its Client ID and Client Secret. Preservarr requests an app token automatically; no user login is needed." %}</p>
+        <p class="muted">{% trans "IGDB descriptions and genres are only available in English. Titles and other fields are still useful for matching the catalogue." %}</p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.igdb_client_id %}
+          {% include "crud/_field.html" with field=form.igdb_client_secret %}
+        </div>
       </div>
 
       <div class="settings-subsection" data-romm-config>

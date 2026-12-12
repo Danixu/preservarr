@@ -59,6 +59,7 @@ class AppSettingForm(StyledModelForm):
             "screenscraper_devpassword",
             "screenscraper_password",
             "romm_api_key",
+            "igdb_client_secret",
         ):
             if name in self.fields:
                 self.fields[name].widget = forms.PasswordInput(
@@ -67,8 +68,8 @@ class AppSettingForm(StyledModelForm):
                 )
         field_help = {
             "metadata_provider": (
-                "Choose ScreenScraper, an existing RomM instance, or the local "
-                "demo provider."
+                "Choose ScreenScraper, IGDB, an existing RomM instance, or "
+                "the local demo provider."
             ),
             "screenscraper_devid": (
                 "Application developer ID issued by ScreenScraper. It is not "
@@ -87,6 +88,14 @@ class AppSettingForm(StyledModelForm):
             ),
             "screenscraper_password": (
                 "Password of the optional ScreenScraper member account."
+            ),
+            "igdb_client_id": (
+                "Client ID of a Twitch application with IGDB access. Create "
+                "it at dev.twitch.tv/console/apps."
+            ),
+            "igdb_client_secret": (
+                "Client secret of the same Twitch application. Stored as a "
+                "secret and used to obtain an app token automatically."
             ),
             "romm_url": (
                 "Base URL of your RomM instance. Preservarr reads metadata "
@@ -144,6 +153,8 @@ class AppSettingForm(StyledModelForm):
             "screenscraper_softname",
             "screenscraper_username",
             "screenscraper_password",
+            "igdb_client_id",
+            "igdb_client_secret",
             "romm_url",
             "romm_api_key",
             "romm_ignore_ssl",

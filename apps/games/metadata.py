@@ -1,8 +1,9 @@
 """Game metadata lookup and storage.
 
-ScreenScraper is the metadata source: it is the main ROM database that ships
-localised names, synopses, genres and release dates.  This module only reads
-text metadata; artwork keeps using the Libretro cover pipeline.
+ScreenScraper, IGDB and RomM are supported metadata sources. They provide
+localised names, synopses, genres and release dates depending on the provider.
+This module only reads text metadata; artwork keeps using the Libretro cover
+pipeline.
 """
 
 from __future__ import annotations
@@ -30,10 +31,17 @@ from apps.games.models import Game
 logger = logging.getLogger(__name__)
 
 API_ROOT = "https://api.screenscraper.fr/api2/"
+IGDB_API_ROOT = "https://api.igdb.com/v4/"
+IGDB_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
+IGDB_PLATFORMS_CACHE_HOURS = 24 * 7
+IGDB_REQUEST_INTERVAL = 0.27
 SYSTEMS_CACHE_HOURS = 24 * 7
 REQUEST_TIMEOUT = 20
 MATCH_THRESHOLD = 0.75
 _TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+_igdb_token: dict | None = None
+_igdb_last_request = 0.0
 
 # RomM slug -> names ScreenScraper uses for the same system.
 SYSTEM_ALIASES = {
@@ -92,7 +100,7 @@ DATE_REGIONS = {
 
 
 class MetadataError(Exception):
-    """Raised when ScreenScraper cannot be reached or returns bad data."""
+    """Raised when a metadata provider cannot be reached or returns bad data."""
 
 
 def _normalize(value: str) -> str:
@@ -171,12 +179,32 @@ def _ssl_context():
     return None
 
 
+def igdb_settings() -> tuple[str, str]:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    client_id = (
+        settings.IGDB_CLIENT_ID or app_settings.igdb_client_id
+    ).strip()
+    client_secret = (
+        settings.IGDB_CLIENT_SECRET or app_settings.igdb_client_secret
+    ).strip()
+    return client_id, client_secret
+
+
+def igdb_configured() -> bool:
+    client_id, client_secret = igdb_settings()
+    return bool(client_id and client_secret)
+
+
 def metadata_provider_configured() -> bool:
     provider = metadata_provider()
     if provider == "demo":
         return True
     if provider == "romm":
         return romm_configured()
+    if provider == "igdb":
+        return igdb_configured()
     return screen_scraper_configured()
 
 
@@ -431,6 +459,298 @@ def update_game_metadata_romm(
     return _apply_metadata(
         game, extract_romm_metadata(rom, language)
     )
+
+
+def _igdb_token_request() -> str:
+    """Return a cached Twitch app token for the IGDB API."""
+    global _igdb_token
+    now = time.time()
+    if _igdb_token and _igdb_token.get("expires_at", 0) > now + 60:
+        return str(_igdb_token["token"])
+
+    client_id, client_secret = igdb_settings()
+    if not client_id or not client_secret:
+        raise MetadataError(
+            "IGDB client ID and client secret are not configured."
+        )
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "grant_type": "client_credentials",
+        }
+    )
+    request = Request(
+        f"{IGDB_TOKEN_URL}?{params}",
+        method="POST",
+        headers={"User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}"},
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            payload = response.read()
+    except HTTPError as exc:
+        raise MetadataError(
+            f"IGDB authentication failed: HTTP {exc.code}"
+        ) from exc
+    except (URLError, TimeoutError) as exc:
+        raise MetadataError(f"IGDB authentication failed: {exc}") from exc
+    try:
+        data = json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("IGDB authentication did not return JSON.") from exc
+    token = data.get("access_token")
+    if not token:
+        raise MetadataError("IGDB authentication returned no access token.")
+    expires_in = int(data.get("expires_in") or 0)
+    _igdb_token = {
+        "token": token,
+        "expires_at": now + max(expires_in, 60),
+    }
+    return token
+
+
+def _igdb_request(endpoint: str, body: str, retry: bool = True):
+    """POST an Apicalypse query to IGDB and return its JSON list."""
+    global _igdb_last_request, _igdb_token
+    token = _igdb_token_request()
+    client_id, _client_secret = igdb_settings()
+
+    wait = IGDB_REQUEST_INTERVAL - (time.monotonic() - _igdb_last_request)
+    if wait > 0:
+        time.sleep(wait)
+    _igdb_last_request = time.monotonic()
+
+    request = Request(
+        f"{IGDB_API_ROOT}{endpoint}",
+        data=body.encode("utf-8"),
+        method="POST",
+        headers={
+            "Accept": "application/json",
+            "Client-ID": client_id,
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "text/plain",
+            "User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}",
+        },
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            payload = response.read()
+    except HTTPError as exc:
+        if exc.code == 401 and retry:
+            _igdb_token = None
+            return _igdb_request(endpoint, body, retry=False)
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", "replace").strip()[:300]
+        except (OSError, ValueError):
+            detail = ""
+        message = f"IGDB request failed: HTTP {exc.code}"
+        if detail:
+            message = f"{message} ({detail})"
+        raise MetadataError(message) from exc
+    except (URLError, TimeoutError) as exc:
+        raise MetadataError(f"IGDB request failed: {exc}") from exc
+    try:
+        data = json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("IGDB did not return JSON.") from exc
+    if not isinstance(data, list):
+        raise MetadataError("IGDB returned an unexpected response.")
+    return data
+
+
+def _igdb_platforms_cache_path() -> Path:
+    return Path(settings.DATA_DIR) / "igdb_platforms.json"
+
+
+def _load_igdb_platforms() -> list[dict] | None:
+    path = _igdb_platforms_cache_path()
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - cached.get("saved_at", 0) > IGDB_PLATFORMS_CACHE_HOURS * 3600:
+        return None
+    platforms = cached.get("platforms")
+    return platforms if isinstance(platforms, list) else None
+
+
+def _save_igdb_platforms(platforms: list[dict]) -> None:
+    path = _igdb_platforms_cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"saved_at": time.time(), "platforms": platforms}),
+            encoding="utf-8",
+        )
+    except OSError:
+        logger.debug("Could not cache the IGDB platforms list")
+
+
+def _igdb_platforms() -> list[dict]:
+    platforms = _load_igdb_platforms()
+    if platforms is not None:
+        return platforms
+    platforms = _igdb_request(
+        "platforms",
+        "fields id,name,alternative_name,abbreviation,slug; limit 500;",
+    )
+    if platforms:
+        _save_igdb_platforms(platforms)
+    return platforms
+
+
+def _igdb_platform_names(platform: dict) -> list[str]:
+    names = []
+    for key in ("name", "alternative_name", "abbreviation", "slug"):
+        text = _clean_text(platform.get(key))
+        if text:
+            names.append(text)
+    return names
+
+
+def igdb_platform_id(platform) -> str | None:
+    """Find the IGDB platform id for a Preservarr Platform."""
+    wanted = {_normalize(platform.slug), _normalize(platform.name)}
+    dat_file = getattr(platform, "dat_file", None)
+    if dat_file is not None:
+        wanted.add(_normalize(dat_file.name))
+    for alias in SYSTEM_ALIASES.get(platform.slug, []):
+        wanted.add(_normalize(alias))
+    try:
+        from apps.platforms.catalog import load_catalog
+
+        for entry in load_catalog():
+            if entry.get("slug") != platform.slug:
+                continue
+            wanted.add(_normalize(entry.get("name") or ""))
+            for alias in entry.get("aliases") or []:
+                wanted.add(_normalize(alias))
+            break
+    except Exception:  # the catalogue is optional for metadata
+        logger.debug("Could not read the platform catalogue aliases")
+    wanted.discard("")
+
+    platforms = _igdb_platforms()
+    for item in platforms:
+        names = {_normalize(name) for name in _igdb_platform_names(item)}
+        if wanted & names:
+            return str(item.get("id") or "")
+    for item in platforms:
+        for name in _igdb_platform_names(item):
+            normalized = _normalize(name)
+            if normalized and normalized in wanted:
+                return str(item.get("id") or "")
+    return None
+
+
+def _igdb_game_names(payload: dict) -> list[str]:
+    names = []
+    text = _clean_text(payload.get("name"))
+    if text:
+        names.append(text)
+    for item in payload.get("alternative_names") or []:
+        text = _clean_text(item.get("name") if isinstance(item, dict) else item)
+        if text:
+            names.append(text)
+    for item in payload.get("game_localizations") or []:
+        text = _clean_text(item.get("name") if isinstance(item, dict) else item)
+        if text:
+            names.append(text)
+    return names
+
+
+def _pick_igdb_game(results: list[dict], title: str) -> dict | None:
+    normalized_title = _normalize(title)
+    best = None
+    best_score = 0.0
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        names = _igdb_game_names(result) or [title]
+        score = max(
+            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            for name in names
+        )
+        if score > best_score:
+            best = result
+            best_score = score
+    if best is not None and best_score >= MATCH_THRESHOLD:
+        return best
+    return None
+
+
+def _igdb_search_games(title: str, platform_id: str) -> list[dict]:
+    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = re.sub(r"\s+", " ", clean_title).strip()
+    escaped = clean_title.replace("\\", "\\\\").replace('"', '\\"')
+    body = (
+        f'search "{escaped}"; '
+        "fields name,summary,storyline,first_release_date,genres.name,"
+        "involved_companies.company.name,involved_companies.developer,"
+        "involved_companies.publisher,alternative_names.name,"
+        "game_localizations.name,game_localizations.region,platforms.id; "
+        f"where platforms = ({platform_id}); limit 20;"
+    )
+    return _igdb_request("games", body)
+
+
+def extract_igdb_metadata(payload: dict, language: str = "en") -> dict:
+    """Build a Preservarr metadata dict from an IGDB game."""
+    companies = payload.get("involved_companies") or []
+    developers = []
+    publishers = []
+    for item in companies:
+        if not isinstance(item, dict):
+            continue
+        company = item.get("company") or {}
+        name = _clean_text(company.get("name"))
+        if not name:
+            continue
+        if item.get("developer"):
+            developers.append(name)
+        if item.get("publisher"):
+            publishers.append(name)
+
+    genres = payload.get("genres") or []
+    genre = ", ".join(
+        text
+        for text in (
+            _clean_text(item.get("name") if isinstance(item, dict) else item)
+            for item in genres
+        )
+        if text
+    )
+
+    release_year = None
+    timestamp = payload.get("first_release_date")
+    if isinstance(timestamp, (int, float)) and timestamp > 0:
+        try:
+            release_year = datetime.fromtimestamp(
+                timestamp, tz=dt_timezone.utc
+            ).year
+        except (OverflowError, OSError, ValueError):
+            release_year = None
+
+    return {
+        "description": _clean_text(
+            payload.get("summary") or payload.get("storyline")
+        )[:2000],
+        "developer": ", ".join(developers)[:150],
+        "publisher": ", ".join(publishers)[:150],
+        "genre": genre[:100],
+        "release_year": release_year,
+    }
+
+
+def update_game_metadata_igdb(
+    game: Game, platform_id: str, language: str = "en"
+) -> bool:
+    results = _igdb_search_games(game.title, platform_id)
+    payload = _pick_igdb_game(results, game.title)
+    if payload is None:
+        return False
+    return _apply_metadata(game, extract_igdb_metadata(payload, language))
 
 
 def _systems_cache_path() -> Path:
@@ -688,6 +1008,15 @@ def test_metadata_provider() -> str:
         return (
             f"Connected to RomM ({len(platforms or [])} platforms)."
         )
+    if provider == "igdb":
+        if not igdb_configured():
+            raise MetadataError(
+                "Set the IGDB client ID and client secret before testing "
+                "the connection."
+            )
+        _igdb_token_request()
+        platforms = _igdb_platforms()
+        return f"Connected to IGDB ({len(platforms)} platforms)."
     if not screen_scraper_configured():
         raise MetadataError(
             "ScreenScraper credentials are not configured."
@@ -737,6 +1066,30 @@ def update_platform_metadata(platform, progress=None) -> dict:
             except Exception:
                 logger.exception(
                     "Could not update RomM metadata for game %s", game.pk
+                )
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
+        return result
+
+    if provider == "igdb":
+        try:
+            platform_id = igdb_platform_id(platform)
+        except MetadataError as exc:
+            result["error"] = str(exc)
+            return result
+        if not platform_id:
+            result["error"] = "unsupported"
+            return result
+        for game in games:
+            try:
+                if update_game_metadata_igdb(game, platform_id, language):
+                    result["updated"] += 1
+            except MetadataError:
+                result["failed"] += 1
+            except Exception:
+                logger.exception(
+                    "Could not update IGDB metadata for game %s", game.pk
                 )
                 result["failed"] += 1
             if progress is not None:

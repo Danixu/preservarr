@@ -71,6 +71,7 @@ class AppSetting(models.Model):
         default="screenscraper",
         choices=[
             ("screenscraper", _("ScreenScraper")),
+            ("igdb", _("IGDB")),
             ("romm", _("RomM")),
             ("demo", _("Demo metadata (development)")),
         ],
@@ -121,6 +122,18 @@ class AppSetting(models.Model):
         max_length=255,
         blank=True,
         verbose_name="ScreenScraper password",
+    )
+    igdb_client_id = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="IGDB client ID",
+        help_text="Client ID of a Twitch application with IGDB access.",
+    )
+    igdb_client_secret = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="IGDB client secret",
+        help_text="Client secret of the same Twitch application.",
     )
     romm_url = models.CharField(
         max_length=255,

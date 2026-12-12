@@ -294,6 +294,45 @@ class PlatformDatSyncView(View):
         return redirect("platforms:list")
 
 
+class PlatformRommSyncView(View):
+    """Import platforms, games and owned files from RomM."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.tasks import start_romm_sync
+        from apps.games.metadata import romm_configured
+
+        if not romm_configured():
+            messages.warning(
+                request,
+                _(
+                    "Set the RomM URL and API key in Settings before syncing."
+                ),
+            )
+        else:
+            _job, started = start_romm_sync(request.user)
+            if started:
+                messages.success(
+                    request,
+                    _(
+                        "Synchronising games and files from RomM in the "
+                        "background. You will be notified when it finishes."
+                    ),
+                )
+            else:
+                messages.info(
+                    request,
+                    _("A RomM synchronisation is already running."),
+                )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(target)
+        return redirect("platforms:list")
+
+
 class PlatformImportDatView(View):
     """Import a DAT file uploaded from the platform page."""
 

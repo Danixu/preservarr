@@ -32,6 +32,12 @@ class Game(models.Model):
     title = models.CharField(max_length=255)
     sort_title = models.CharField(max_length=255, blank=True, editable=False)
     slug = models.SlugField(max_length=255, blank=True)
+    romm_id = models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="RomM ROM id, used by the RomM synchronisation.",
+    )
     platform = models.ForeignKey(
         "platforms.Platform", on_delete=models.CASCADE, related_name="games"
     )

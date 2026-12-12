@@ -3990,6 +3990,61 @@ msgid_plural "%(count)s playlists created."
 msgstr[0] "%(count)s lista creada."
 msgstr[1] "%(count)s listas creadas."
 
+#: templates/platforms/list.html
+msgid "Sync from RomM"
+msgstr "Sincronizar desde RomM"
+
+#: templates/platforms/list.html
+msgid "Import games and link owned files from RomM"
+msgstr "Importar juegos y enlazar archivos propios desde RomM"
+
+#: apps/platforms/views.py apps/core/tasks.py
+msgid "Set the RomM URL and API key in Settings before syncing."
+msgstr "Configura la URL y la clave API de RomM en Ajustes antes de sincronizar."
+
+#: apps/platforms/views.py
+msgid "Synchronising games and files from RomM in the background. You will be notified when it finishes."
+msgstr "Sincronizando juegos y archivos desde RomM en segundo plano. Se te notificará al terminar."
+
+#: apps/platforms/views.py
+msgid "A RomM synchronisation is already running."
+msgstr "Ya hay una sincronización con RomM en curso."
+
+#: apps/core/tasks.py
+msgid "Synchronising with RomM…"
+msgstr "Sincronizando con RomM…"
+
+#: apps/core/tasks.py
+msgid "Waiting to synchronise with RomM…"
+msgstr "Esperando para sincronizar con RomM…"
+
+#: apps/core/models.py apps/core/tasks.py
+msgid "RomM synchronisation"
+msgstr "Sincronización con RomM"
+
+#: apps/core/tasks.py
+#, python-format
+msgid "RomM sync finished: %(platforms)s platforms, %(created)s games created, %(updated)s updated, %(files)s files linked."
+msgstr "Sincronización con RomM finalizada: %(platforms)s plataformas, %(created)s juegos creados, %(updated)s actualizados, %(files)s archivos enlazados."
+
+#: apps/core/tasks.py
+#, python-format
+msgid "RomM sync finished with errors: %(errors)s platforms failed."
+msgstr "Sincronización con RomM finalizada con errores: %(errors)s plataformas fallidas."
+
+#: apps/core/tasks.py
+msgid "RomM sync finished"
+msgstr "Sincronización con RomM finalizada"
+
+#: apps/core/tasks.py
+msgid "RomM sync failed"
+msgstr "Sincronización con RomM fallida"
+
+#: apps/core/tasks.py
+#, python-format
+msgid "RomM sync failed: %(error)s"
+msgstr "Sincronización con RomM fallida: %(error)s"
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

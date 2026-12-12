@@ -117,9 +117,11 @@ def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[st
 def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
     """Delete games whose title is no longer present in the DAT.
 
-    The DAT is the catalogue source of truth. Linked files are kept and
-    become unmatched (the foreign key is ``SET_NULL``) so a later scan can
-    relink them when the DAT contains the corresponding entry.
+    The DAT is the catalogue source of truth, except for games imported from
+    RomM (``romm_id`` set), which are kept even when their title is absent from
+    the DAT. Linked files are kept and become unmatched (the foreign key is
+    ``SET_NULL``) so a later scan can relink them when the DAT contains the
+    corresponding entry.
     """
     if not dat_keys:
         return 0
@@ -127,10 +129,10 @@ def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
 
     stale = [
         (game_id, cover_path)
-        for game_id, title, cover_path in Game.objects.filter(
+        for game_id, title, cover_path, romm_id in Game.objects.filter(
             platform=platform
-        ).values_list("id", "title", "cover_path")
-        if key(title) not in dat_keys
+        ).values_list("id", "title", "cover_path", "romm_id")
+        if key(title) not in dat_keys and romm_id is None
     ]
     if not stale:
         return 0

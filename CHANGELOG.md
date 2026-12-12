@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **RomM synchronisation**: the Platforms page now has **Sync from RomM**.
+  It imports games for managed platforms, stores their RomM ids, reuses RomM
+  metadata and links ROM files that already exist under the matching Preservarr
+  library path. Linked games become **Owned**; files are never copied. The sync
+  is one-way, checkpointed and keeps RomM-only games during later DAT updates.
 - Multi-disc and multi-file sets are now detected during import. Every disc is
   imported instead of only the first one, disc/side/part labels are sorted,
   CUE/GDI descriptors are preferred over their BIN tracks, and an `.m3u`

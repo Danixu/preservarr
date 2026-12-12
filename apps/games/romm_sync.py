@@ -1,0 +1,259 @@
+"""One-way import of platforms, games and owned files from RomM."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from apps.dats.game_sync import map_region
+from apps.games.metadata import (
+    MetadataError,
+    _fetch_romm_roms,
+    romm_configured,
+    romm_platform_id,
+    update_game_metadata_romm,
+)
+from apps.games.models import Game
+from apps.games.titles import (
+    normalize_loose_title,
+    normalize_release_title,
+)
+from apps.library.models import GameFile
+from apps.library.services import ensure_platform_root, platform_library_path
+
+logger = logging.getLogger(__name__)
+
+
+def _romm_title(rom: dict) -> str:
+    for key in ("name", "fs_name_no_tags", "fs_name_no_ext", "fs_name"):
+        value = str(rom.get(key) or "").strip()
+        if value:
+            return value
+    return f"RomM {rom.get('id') or ''}".strip()
+
+
+def _local_file(platform, rom: dict, item: dict) -> Path | None:
+    """Translate a RomM file path into a Preservarr library path."""
+    full_path = str(item.get("full_path") or "").strip()
+    if not full_path:
+        file_path = str(item.get("file_path") or "").strip()
+        file_name = str(item.get("file_name") or "").strip()
+        full_path = str(Path(file_path) / file_name) if file_path else file_name
+    if not full_path:
+        return None
+    relative = Path(full_path)
+    fs_slug = str(
+        rom.get("platform_fs_slug") or platform.folder_name or ""
+    ).strip()
+    if fs_slug and relative.parts and relative.parts[0] == fs_slug:
+        relative = Path(*relative.parts[1:])
+    candidate = (
+        relative
+        if relative.is_absolute()
+        else platform_library_path(platform) / relative
+    )
+    return candidate
+
+
+def _link_file(game, root, path: Path, item: dict) -> bool:
+    try:
+        relative = path.relative_to(root.path)
+    except ValueError:
+        return False
+    if not path.is_file():
+        return False
+    defaults = {
+        "game": game,
+        "file_name": path.name,
+        "extension": path.suffix.lower(),
+        "size_bytes": item.get("file_size_bytes") or path.stat().st_size,
+        "crc32": str(item.get("crc_hash") or "").lower(),
+        "md5": str(item.get("md5_hash") or "").lower(),
+        "sha1": str(item.get("sha1_hash") or "").lower(),
+    }
+    game_file, created = GameFile.objects.update_or_create(
+        root=root, relative_path=str(relative), defaults=defaults
+    )
+    if created:
+        game_file.validation = GameFile.Validation.UNVERIFIED
+        game_file.validation_note = "Linked from RomM."
+        game_file.save(
+            update_fields=["validation", "validation_note"]
+        )
+    return True
+
+
+def _find_or_create_game(platform, rom: dict) -> tuple[Game, bool]:
+    romm_id = rom.get("id")
+    games = list(Game.objects.filter(platform=platform))
+    by_romm = {
+        game.romm_id: game for game in games if game.romm_id is not None
+    }
+    game = by_romm.get(romm_id) if romm_id is not None else None
+    if game is not None:
+        return game, False
+
+    titles = [
+        _romm_title(rom),
+        str(rom.get("fs_name_no_ext") or "").strip(),
+        str(rom.get("fs_name") or "").strip(),
+    ]
+    titles = [title for title in dict.fromkeys(titles) if title]
+    exact = {game.title: game for game in games}
+    for title in titles:
+        game = exact.get(title)
+        if game is not None:
+            break
+    if game is None:
+        release_keys = {
+            normalize_release_title(title) for title in titles
+        }
+        candidates = [
+            item
+            for item in games
+            if normalize_release_title(item.title) in release_keys
+        ]
+        if len({item.pk for item in candidates}) == 1:
+            game = candidates[0]
+    if game is None:
+        loose_keys = {normalize_loose_title(title) for title in titles}
+        candidates = [
+            item
+            for item in games
+            if normalize_loose_title(item.title) in loose_keys
+        ]
+        if len({item.pk for item in candidates}) == 1:
+            game = candidates[0]
+
+    if game is not None:
+        if romm_id is not None:
+            game.romm_id = romm_id
+            game.save(update_fields=["romm_id"])
+        return game, False
+
+    title = titles[0] if titles else f"RomM {romm_id}"
+    region = map_region(" ".join(str(item) for item in rom.get("regions") or []))
+    game = Game.objects.create(
+        title=title,
+        platform=platform,
+        region=region,
+        monitored=platform.monitored,
+        status=Game.Status.MISSING,
+        romm_id=romm_id,
+    )
+    return game, True
+
+
+def sync_platform(platform, language: str = "en") -> dict:
+    """Import one platform's RomM games and link files that already exist."""
+    result = {
+        "roms": 0,
+        "created": 0,
+        "updated": 0,
+        "files_linked": 0,
+        "skipped": 0,
+        "error": None,
+    }
+    try:
+        roms = _fetch_romm_roms(platform, with_files=True)
+    except MetadataError as exc:
+        result["error"] = str(exc)
+        return result
+    root = ensure_platform_root(platform)
+    for rom in roms:
+        if not isinstance(rom, dict):
+            continue
+        result["roms"] += 1
+        game, created = _find_or_create_game(platform, rom)
+        if created:
+            result["created"] += 1
+        try:
+            if update_game_metadata_romm(game, rom, language):
+                result["updated"] += 1
+        except Exception:
+            logger.exception("Could not update RomM metadata for %s", game.pk)
+        linked = 0
+        for item in rom.get("files") or []:
+            if not isinstance(item, dict):
+                continue
+            category = str(item.get("category") or "game")
+            if category not in {"game", ""}:
+                continue
+            if item.get("missing_from_fs"):
+                continue
+            path = _local_file(platform, rom, item)
+            if path is not None and _link_file(game, root, path, item):
+                linked += 1
+        result["files_linked"] += linked
+        if linked:
+            Game.objects.filter(pk=game.pk).update(status=Game.Status.OWNED)
+        else:
+            result["skipped"] += 1
+    return result
+
+
+def sync_romm(
+    platforms,
+    language: str = "en",
+    progress=None,
+    skip_ids: set[int] | None = None,
+    on_platform=None,
+) -> dict:
+    """Synchronise the given managed platforms from RomM."""
+    result = {
+        "platforms": 0,
+        "matched": 0,
+        "roms": 0,
+        "created": 0,
+        "updated": 0,
+        "files_linked": 0,
+        "skipped": 0,
+        "error": None,
+        "errors": [],
+    }
+    if not romm_configured():
+        result["error"] = "not_configured"
+        return result
+    platforms = list(platforms)
+    if progress is not None:
+        progress.set_total(len(platforms))
+        if skip_ids:
+            progress.advance(len(skip_ids))
+    for platform in platforms:
+        if skip_ids and platform.pk in skip_ids:
+            continue
+        result["platforms"] += 1
+        if romm_platform_id(platform) is None:
+            result["skipped"] += 1
+            if on_platform is not None:
+                on_platform(
+                    platform,
+                    {"matched": False, "error": None},
+                )
+            if progress is not None:
+                progress.advance()
+            continue
+        result["matched"] += 1
+        platform_result = sync_platform(platform, language)
+        if platform_result.get("error"):
+            result["errors"].append(
+                f"{platform.name}: {platform_result['error']}"
+            )
+        for key in (
+            "roms",
+            "created",
+            "updated",
+            "files_linked",
+            "skipped",
+        ):
+            result[key] += platform_result.get(key, 0)
+        if on_platform is not None:
+            on_platform(platform, platform_result)
+        if progress is not None:
+            progress.advance()
+    if result["errors"]:
+        result["error"] = "; ".join(result["errors"][:3])
+    return result
+
+
+__all__ = ["sync_platform", "sync_romm"]

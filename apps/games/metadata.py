@@ -377,7 +377,7 @@ def romm_platform_id(platform) -> str | None:
     return None
 
 
-def _fetch_romm_roms(platform) -> list[dict]:
+def _fetch_romm_roms(platform, with_files: bool = False) -> list[dict]:
     platform_id = romm_platform_id(platform)
     if not platform_id:
         raise MetadataError("unsupported")
@@ -385,18 +385,18 @@ def _fetch_romm_roms(platform) -> list[dict]:
     offset = 0
     limit = 1000
     while True:
-        payload = _romm_request(
-            "roms",
-            {
-                "platform_ids": [platform_id],
-                "limit": limit,
-                "offset": offset,
-                "with_provider_metadata": "false",
-                "with_char_index": "false",
-                "with_filter_values": "false",
-                "with_rom_id_index": "false",
-            },
-        )
+        params = {
+            "platform_ids": [platform_id],
+            "limit": limit,
+            "offset": offset,
+            "with_provider_metadata": "false",
+            "with_char_index": "false",
+            "with_filter_values": "false",
+            "with_rom_id_index": "false",
+        }
+        if with_files:
+            params["with_files"] = "true"
+        payload = _romm_request("roms", params)
         items = payload.get("items") or []
         roms.extend(items)
         offset += len(items)

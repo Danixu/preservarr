@@ -6,6 +6,13 @@
   <button class="btn btn-ghost" type="button" data-reset-open title="{% trans "Delete the game catalogue, download the DATs again and rescan the library" %}">
     {% include "includes/icon.html" with name="retry" %}{% trans "Reset catalogue" %}
   </button>
+  <form method="post" action="{% url 'platforms:sync_romm' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+    <button class="btn btn-ghost" type="submit" title="{% trans "Import games and link owned files from RomM" %}">
+      {% include "includes/icon.html" with name="downloads" %}{% trans "Sync from RomM" %}
+    </button>
+  </form>
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">

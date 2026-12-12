@@ -58,10 +58,11 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% endif %}</h3>
+        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% elif object.metadata_provider == "thegamesdb" %} <span class="badge badge-info">TheGamesDB</span>{% endif %}</h3>
         <p>
           {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>,
-          <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>
+          <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>,
+          <a href="https://thegamesdb.net/" target="_blank" rel="noopener">TheGamesDB</a>
           {% trans "or from your" %} <a href="https://romm.app/" target="_blank" rel="noopener">RomM</a> {% trans "instance." %}
           {% trans "Preservarr stores one language at a time; changing it queues a refresh for every managed platform." %}
           {% trans "Games without a translation fall back to English or to the only text available." %}
@@ -79,6 +80,14 @@
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.igdb_client_id %}
           {% include "crud/_field.html" with field=form.igdb_client_secret %}
+        </div>
+      </div>
+
+      <div class="settings-subsection" data-thegamesdb-config>
+        <h4>{% trans "TheGamesDB API key" %}</h4>
+        <p>{% trans "Get a free API key from api.thegamesdb.net/key.php. Preservarr uses it to search games by name and platform." %}</p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.thegamesdb_api_key %}
         </div>
       </div>
 

@@ -35,6 +35,9 @@ IGDB_API_ROOT = "https://api.igdb.com/v4/"
 IGDB_TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 IGDB_PLATFORMS_CACHE_HOURS = 24 * 7
 IGDB_REQUEST_INTERVAL = 0.27
+THEGAMESDB_API_ROOT = "https://api.thegamesdb.net/"
+THEGAMESDB_CACHE_HOURS = 24 * 7
+THEGAMESDB_REQUEST_INTERVAL = 0.25
 SYSTEMS_CACHE_HOURS = 24 * 7
 REQUEST_TIMEOUT = 20
 MATCH_THRESHOLD = 0.75
@@ -42,6 +45,8 @@ _TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 _igdb_token: dict | None = None
 _igdb_last_request = 0.0
+_thegamesdb_last_request = 0.0
+_thegamesdb_tables_cache: dict | None = None
 
 # RomM slug -> names ScreenScraper uses for the same system.
 SYSTEM_ALIASES = {
@@ -197,6 +202,19 @@ def igdb_configured() -> bool:
     return bool(client_id and client_secret)
 
 
+def thegamesdb_settings() -> str:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    return (
+        settings.THEGAMESDB_API_KEY or app_settings.thegamesdb_api_key
+    ).strip()
+
+
+def thegamesdb_configured() -> bool:
+    return bool(thegamesdb_settings())
+
+
 def metadata_provider_configured() -> bool:
     provider = metadata_provider()
     if provider == "demo":
@@ -205,6 +223,8 @@ def metadata_provider_configured() -> bool:
         return romm_configured()
     if provider == "igdb":
         return igdb_configured()
+    if provider == "thegamesdb":
+        return thegamesdb_configured()
     return screen_scraper_configured()
 
 
@@ -609,8 +629,7 @@ def _igdb_platform_names(platform: dict) -> list[str]:
     return names
 
 
-def igdb_platform_id(platform) -> str | None:
-    """Find the IGDB platform id for a Preservarr Platform."""
+def _platform_wanted_names(platform) -> set[str]:
     wanted = {_normalize(platform.slug), _normalize(platform.name)}
     dat_file = getattr(platform, "dat_file", None)
     if dat_file is not None:
@@ -630,7 +649,12 @@ def igdb_platform_id(platform) -> str | None:
     except Exception:  # the catalogue is optional for metadata
         logger.debug("Could not read the platform catalogue aliases")
     wanted.discard("")
+    return wanted
 
+
+def igdb_platform_id(platform) -> str | None:
+    """Find the IGDB platform id for a Preservarr Platform."""
+    wanted = _platform_wanted_names(platform)
     platforms = _igdb_platforms()
     for item in platforms:
         names = {_normalize(name) for name in _igdb_platform_names(item)}
@@ -751,6 +775,261 @@ def update_game_metadata_igdb(
     if payload is None:
         return False
     return _apply_metadata(game, extract_igdb_metadata(payload, language))
+
+
+def _thegamesdb_request(path: str, params: dict | None = None) -> dict:
+    """GET a TheGamesDB endpoint with the API key and a small pause."""
+    global _thegamesdb_last_request
+    api_key = thegamesdb_settings()
+    if not api_key:
+        raise MetadataError("TheGamesDB API key is not configured.")
+
+    wait = THEGAMESDB_REQUEST_INTERVAL - (
+        time.monotonic() - _thegamesdb_last_request
+    )
+    if wait > 0:
+        time.sleep(wait)
+    _thegamesdb_last_request = time.monotonic()
+
+    query = urlencode({"apikey": api_key, **(params or {})}, doseq=True)
+    request = Request(
+        f"{THEGAMESDB_API_ROOT}{path.lstrip('/')}?{query}",
+        headers={
+            "Accept": "application/json",
+            "User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}",
+        },
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            payload = response.read()
+    except HTTPError as exc:
+        raise MetadataError(
+            f"TheGamesDB request failed: HTTP {exc.code}"
+        ) from exc
+    except (URLError, TimeoutError) as exc:
+        raise MetadataError(f"TheGamesDB request failed: {exc}") from exc
+    try:
+        data = json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("TheGamesDB did not return JSON.") from exc
+    if not isinstance(data, dict):
+        raise MetadataError("TheGamesDB returned an unexpected response.")
+    code = data.get("code")
+    if code is not None and str(code).isdigit() and int(code) >= 400:
+        raise MetadataError(f"TheGamesDB request failed: HTTP {code}")
+    return data
+
+
+def _thegamesdb_cache_path() -> Path:
+    return Path(settings.DATA_DIR) / "thegamesdb_tables.json"
+
+
+def _load_thegamesdb_tables() -> dict | None:
+    path = _thegamesdb_cache_path()
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - cached.get("saved_at", 0) > THEGAMESDB_CACHE_HOURS * 3600:
+        return None
+    tables = cached.get("tables")
+    return tables if isinstance(tables, dict) else None
+
+
+def _save_thegamesdb_tables(tables: dict) -> None:
+    path = _thegamesdb_cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"saved_at": time.time(), "tables": tables}),
+            encoding="utf-8",
+        )
+    except OSError:
+        logger.debug("Could not cache TheGamesDB tables")
+
+
+def _thegamesdb_collection(payload: dict, key: str):
+    data = payload.get("data") or {}
+    if isinstance(data, dict) and data.get(key) is not None:
+        return data.get(key)
+    return payload.get(key) or {}
+
+
+def _thegamesdb_items(value) -> dict[str, dict]:
+    if isinstance(value, dict):
+        values = value.values()
+    elif isinstance(value, list):
+        values = value
+    else:
+        values = []
+    items = {}
+    for item in values:
+        if not isinstance(item, dict):
+            continue
+        item_id = item.get("id")
+        if item_id is None:
+            continue
+        items[str(item_id)] = item
+    return items
+
+
+def _thegamesdb_tables() -> dict:
+    """Platform, genre, developer and publisher name tables."""
+    global _thegamesdb_tables_cache
+    if _thegamesdb_tables_cache is not None:
+        return _thegamesdb_tables_cache
+    cached = _load_thegamesdb_tables()
+    if cached is not None:
+        _thegamesdb_tables_cache = cached
+        return cached
+    tables = {
+        "platforms": _thegamesdb_items(
+            _thegamesdb_collection(
+                _thegamesdb_request("v1/Platforms"), "platforms"
+            )
+        ),
+        "genres": _thegamesdb_items(
+            _thegamesdb_collection(
+                _thegamesdb_request("v1/Genres"), "genres"
+            )
+        ),
+        "developers": _thegamesdb_items(
+            _thegamesdb_collection(
+                _thegamesdb_request("v1/Developers"), "developers"
+            )
+        ),
+        "publishers": _thegamesdb_items(
+            _thegamesdb_collection(
+                _thegamesdb_request("v1/Publishers"), "publishers"
+            )
+        ),
+    }
+    _thegamesdb_tables_cache = tables
+    _save_thegamesdb_tables(tables)
+    return tables
+
+
+def thegamesdb_platform_id(platform) -> str | None:
+    """Find the TheGamesDB platform id for a Preservarr Platform."""
+    wanted = _platform_wanted_names(platform)
+    platforms = _thegamesdb_tables().get("platforms") or {}
+    for platform_id, item in platforms.items():
+        if not isinstance(item, dict):
+            continue
+        names = {
+            _normalize(item.get("name") or ""),
+            _normalize(item.get("alias") or ""),
+        }
+        names.discard("")
+        if wanted & names:
+            return str(platform_id)
+    return None
+
+
+def _thegamesdb_game_names(payload: dict) -> list[str]:
+    names = []
+    title = _clean_text(payload.get("game_title"))
+    if title:
+        names.append(title)
+    for item in payload.get("alternates") or []:
+        text = _clean_text(item.get("name") if isinstance(item, dict) else item)
+        if text:
+            names.append(text)
+    return names
+
+
+def _pick_thegamesdb_game(results: list[dict], title: str) -> dict | None:
+    normalized_title = _normalize(title)
+    best = None
+    best_score = 0.0
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        names = _thegamesdb_game_names(result) or [title]
+        score = max(
+            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            for name in names
+        )
+        if score > best_score:
+            best = result
+            best_score = score
+    if best is not None and best_score >= MATCH_THRESHOLD:
+        return best
+    return None
+
+
+def _thegamesdb_search_games(title: str, platform_id: str) -> list[dict]:
+    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = re.sub(r"\s+", " ", clean_title).strip()
+    data = _thegamesdb_request(
+        "v1.1/Games/ByGameName",
+        {
+            "name": clean_title,
+            "fields": (
+                "overview,genres,publishers,platform,alternates"
+            ),
+            "filter[platform]": platform_id,
+        },
+    )
+    games = _thegamesdb_collection(data, "games")
+    if isinstance(games, dict):
+        games = list(games.values())
+    return [game for game in games or [] if isinstance(game, dict)]
+
+
+def _thegamesdb_names(table: dict, ids) -> list[str]:
+    names = []
+    for item_id in ids or []:
+        item = table.get(str(item_id))
+        if isinstance(item, dict):
+            name = _clean_text(item.get("name"))
+        else:
+            name = _clean_text(item)
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def _thegamesdb_year(payload: dict) -> int | None:
+    text = str(payload.get("release_date") or "")
+    match = re.search(r"(19|20)\d{2}", text)
+    return int(match.group(0)) if match else None
+
+
+def extract_thegamesdb_metadata(payload: dict, tables: dict) -> dict:
+    """Build a Preservarr metadata dict from a TheGamesDB game."""
+    return {
+        "description": _clean_text(payload.get("overview"))[:2000],
+        "developer": ", ".join(
+            _thegamesdb_names(
+                tables.get("developers") or {}, payload.get("developers")
+            )
+        )[:150],
+        "publisher": ", ".join(
+            _thegamesdb_names(
+                tables.get("publishers") or {}, payload.get("publishers")
+            )
+        )[:150],
+        "genre": ", ".join(
+            _thegamesdb_names(
+                tables.get("genres") or {}, payload.get("genres")
+            )
+        )[:100],
+        "release_year": _thegamesdb_year(payload),
+    }
+
+
+def update_game_metadata_thegamesdb(
+    game: Game, platform_id: str, language: str = "en"
+) -> bool:
+    results = _thegamesdb_search_games(game.title, platform_id)
+    payload = _pick_thegamesdb_game(results, game.title)
+    if payload is None:
+        return False
+    return _apply_metadata(
+        game,
+        extract_thegamesdb_metadata(payload, _thegamesdb_tables()),
+    )
 
 
 def _systems_cache_path() -> Path:
@@ -1017,6 +1296,16 @@ def test_metadata_provider() -> str:
         _igdb_token_request()
         platforms = _igdb_platforms()
         return f"Connected to IGDB ({len(platforms)} platforms)."
+    if provider == "thegamesdb":
+        if not thegamesdb_configured():
+            raise MetadataError(
+                "Set the TheGamesDB API key before testing the connection."
+            )
+        tables = _thegamesdb_tables()
+        return (
+            "Connected to TheGamesDB "
+            f"({len(tables.get('platforms') or {})} platforms)."
+        )
     if not screen_scraper_configured():
         raise MetadataError(
             "ScreenScraper credentials are not configured."
@@ -1090,6 +1379,33 @@ def update_platform_metadata(platform, progress=None) -> dict:
             except Exception:
                 logger.exception(
                     "Could not update IGDB metadata for game %s", game.pk
+                )
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
+        return result
+
+    if provider == "thegamesdb":
+        try:
+            platform_id = thegamesdb_platform_id(platform)
+        except MetadataError as exc:
+            result["error"] = str(exc)
+            return result
+        if not platform_id:
+            result["error"] = "unsupported"
+            return result
+        for game in games:
+            try:
+                if update_game_metadata_thegamesdb(
+                    game, platform_id, language
+                ):
+                    result["updated"] += 1
+            except MetadataError:
+                result["failed"] += 1
+            except Exception:
+                logger.exception(
+                    "Could not update TheGamesDB metadata for game %s",
+                    game.pk,
                 )
                 result["failed"] += 1
             if progress is not None:

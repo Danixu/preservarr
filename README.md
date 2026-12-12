@@ -21,7 +21,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Selective monitoring**: when adding a platform, you choose whether to monitor all of its games and whether to use them as search targets. In the table view you can enable or disable each game with an icon next to its name. Monitored games that are missing are shown as **Monitored**.
 - **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Releases that confidently name another console, or whose size does not fit the DAT, are discarded before choosing. Interactive search remains available for manual selection.
 - **Automatic local cover art**: covers are downloaded to `data/media/covers/` and converted to WebP when a game is added, when the library is scanned or through **Update covers**. Broken images are validated and covers can be forced from the game page.
-- **Metadata from ScreenScraper, IGDB or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
+- **Metadata from ScreenScraper, IGDB, TheGamesDB or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
 - **Task queue, notifications and scheduler**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished. A built-in scheduler queues DAT updates and library scans every 24 hours by default, staggered and configurable from *Settings*, without Celery or Redis.
 - **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
 - **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
@@ -254,6 +254,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `SCREENSCRAPER_SOFTNAME` | `preservarr` | Software name registered with ScreenScraper |
 | `IGDB_CLIENT_ID` | empty | Twitch application Client ID for IGDB |
 | `IGDB_CLIENT_SECRET` | empty | Twitch application Client Secret for IGDB |
+| `THEGAMESDB_API_KEY` | empty | API key for TheGamesDB metadata |
 
 Instance settings (name, theme, language, renaming, etc.) are edited from **Settings** in the interface.
 
@@ -775,23 +776,28 @@ updates, so it also shows a toast if you end up browsing another section.
 
 Text metadata (description, developer, publisher, genre and year) can be
 fetched from [ScreenScraper](https://www.screenscraper.fr/),
-[IGDB](https://www.igdb.com/) or reused from an existing
-[RomM](https://romm.app/) instance. For ScreenScraper, the API is
-authorised with **application** credentials (`devid`, `devpassword` and software
-name), which belong to the developer account registered for Preservarr and
-**do not appear on the normal member page**. They are usually provided by the
-installation itself through the `SCREENSCRAPER_DEVID`, `SCREENSCRAPER_DEVPASSWORD`
-and `SCREENSCRAPER_SOFTNAME` variables, so you do not have to fill them in. In
-**Settings** you only need your ScreenScraper member username and password if
-you want to increase the quota; they are optional.
+[IGDB](https://www.igdb.com/), [TheGamesDB](https://thegamesdb.net/) or reused
+from an existing [RomM](https://romm.app/) instance. For ScreenScraper, the
+API is authorised with **application** credentials (`devid`, `devpassword` and
+software name), which belong to the developer account registered for Preservarr
+and **do not appear on the normal member page**. They are usually provided by
+the installation itself through the `SCREENSCRAPER_DEVID`,
+`SCREENSCRAPER_DEVPASSWORD` and `SCREENSCRAPER_SOFTNAME` variables, so you do
+not have to fill them in. In **Settings** you only need your ScreenScraper
+member username and password if you want to increase the quota; they are
+optional.
 
-- **Metadata provider** lets you choose **ScreenScraper**, **IGDB**, **RomM**
-  or **Demo metadata**.
+- **Metadata provider** lets you choose **ScreenScraper**, **IGDB**,
+  **TheGamesDB**, **RomM** or **Demo metadata**.
 - With **IGDB** you need a Twitch application's **Client ID** and **Client
   Secret**. Preservarr obtains an app token automatically, finds the matching
   IGDB platform and reuses the description, developer, publisher, genre and
   year. IGDB summaries are only available in English, so the metadata language
   has no effect on them.
+- With **TheGamesDB** you only need a free **API key** from
+  `api.thegamesdb.net/key.php`. Preservarr caches its platform, genre,
+  developer and publisher tables, searches games by name and platform and
+  reuses the overview, developer, publisher, genre and release year.
 - With **RomM** you only need to provide the base URL (`http://romm:8080`) and
   an API Key with read permission. Preservarr finds the platform in RomM,
   downloads the ROM listing once and reuses the description, developer,
@@ -800,8 +806,8 @@ you want to increase the quota; they are optional.
 - If RomM uses a self-signed certificate, enable **Ignore RomM SSL
   certificate**. This is intended only for trusted servers.
 - The **Test metadata API** button saves the configuration and tests the
-  selected provider (ScreenScraper, IGDB or RomM), showing a message with the
-  result.
+  selected provider (ScreenScraper, IGDB, TheGamesDB or RomM), showing a
+  message with the result.
 - Demo mode generates descriptions and local data, without network access or
   credentials, to test the queue, progress and interface during development. It
   must not be used in production.
@@ -966,7 +972,7 @@ notifications, background tasks and title normalisation.
 
 Natural ideas for continuing the project:
 
-1. **More metadata providers**: TheGamesDB and MobyGames in addition to ScreenScraper, IGDB and RomM.
+1. **More metadata providers**: MobyGames in addition to ScreenScraper, IGDB, TheGamesDB and RomM.
 2. **HTML scrapers**: generic integration or through Prowlarr.
 3. **Automatic imports**: hardlinks and advanced set detection.
 4. **Persistent task queue**: Celery + Redis for scans, searches and jobs that survive a server restart.

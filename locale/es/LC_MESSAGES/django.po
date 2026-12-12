@@ -3738,8 +3738,8 @@ msgid "IGDB client secret"
 msgstr "Client secret de IGDB"
 
 #: apps/core/forms.py
-msgid "Choose ScreenScraper, IGDB, an existing RomM instance, or the local demo provider."
-msgstr "Elige ScreenScraper, IGDB, una instancia de RomM existente o el proveedor de demostración local."
+msgid "Choose ScreenScraper, IGDB, TheGamesDB, an existing RomM instance, or the local demo provider."
+msgstr "Elige ScreenScraper, IGDB, TheGamesDB, una instancia de RomM existente o el proveedor de demostración local."
 
 #: apps/core/forms.py
 msgid "Client ID of a Twitch application with IGDB access. Create it at dev.twitch.tv/console/apps."
@@ -3752,6 +3752,26 @@ msgstr "Client secret de la misma aplicación de Twitch. Se guarda como secreto 
 #: templates/settings.html
 msgid "IGDB credentials"
 msgstr "Credenciales de IGDB"
+
+#: apps/core/models.py
+msgid "TheGamesDB"
+msgstr "TheGamesDB"
+
+#: apps/core/models.py
+msgid "TheGamesDB API key"
+msgstr "Clave API de TheGamesDB"
+
+#: apps/core/models.py
+msgid "API key from your TheGamesDB account."
+msgstr "Clave API de tu cuenta de TheGamesDB."
+
+#: apps/core/forms.py
+msgid "API key from your TheGamesDB account. Create or view it at api.thegamesdb.net/key.php."
+msgstr "Clave API de tu cuenta de TheGamesDB. Créala o consúltala en api.thegamesdb.net/key.php."
+
+#: templates/settings.html
+msgid "Get a free API key from api.thegamesdb.net/key.php. Preservarr uses it to search games by name and platform."
+msgstr "Obtén una clave API gratuita en api.thegamesdb.net/key.php. Preservarr la usa para buscar juegos por nombre y plataforma."
 
 #: templates/settings.html
 msgid "Create a Twitch application at dev.twitch.tv/console/apps and copy its Client ID and Client Secret. Preservarr requests an app token automatically; no user login is needed."

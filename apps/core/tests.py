@@ -279,6 +279,8 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "IGDB client ID")
         self.assertContains(response, "igdb_client_secret")
+        self.assertContains(response, "TheGamesDB API key")
+        self.assertContains(response, "thegamesdb_api_key")
 
     def test_settings_update(self):
         response = self.client.post(
@@ -321,6 +323,27 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertEqual(settings_obj.metadata_provider, "igdb")
         self.assertEqual(settings_obj.igdb_client_id, "client-id")
         self.assertEqual(settings_obj.igdb_client_secret, "client-secret")
+
+    def test_settings_save_thegamesdb_api_key(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "My Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "metadata_provider": "thegamesdb",
+                "metadata_language": "en",
+                "thegamesdb_api_key": "tgdb-key",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        settings_obj = AppSetting.get_solo()
+        self.assertEqual(settings_obj.metadata_provider, "thegamesdb")
+        self.assertEqual(settings_obj.thegamesdb_api_key, "tgdb-key")
 
     @patch(
         "apps.games.metadata.test_metadata_provider",

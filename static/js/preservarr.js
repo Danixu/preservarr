@@ -749,6 +749,11 @@
         .forEach(function (element) {
           element.classList.toggle("is-hidden", provider !== "igdb");
         });
+      document
+        .querySelectorAll("[data-thegamesdb-config]")
+        .forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== "thegamesdb");
+        });
     };
     metadataProvider.addEventListener("change", updateProvider);
     updateProvider();

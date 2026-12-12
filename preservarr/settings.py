@@ -56,6 +56,8 @@ SCREENSCRAPER_SOFTNAME = os.environ.get(
 # Optional IGDB credentials. They can also be stored from Settings.
 IGDB_CLIENT_ID = os.environ.get("IGDB_CLIENT_ID", "")
 IGDB_CLIENT_SECRET = os.environ.get("IGDB_CLIENT_SECRET", "")
+# Optional TheGamesDB API key. It can also be stored from Settings.
+THEGAMESDB_API_KEY = os.environ.get("THEGAMESDB_API_KEY", "")
 PRESERVARR_PORT = int(os.environ.get("PRESERVARR_PORT", "8787"))
 PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "20"))
 PRESERVARR_QBITTORRENT_TIMEOUT = int(

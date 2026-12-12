@@ -14,6 +14,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Preservarr caches the app token, maps the platform automatically and imports
   description, developer, publisher, genre and release year. IGDB summaries
   are English-only, so the metadata language only affects other providers.
+- **TheGamesDB** is now available as a metadata provider. Configure its free
+  API key in **Settings → Metadata**; Preservarr caches the platform, genre,
+  developer and publisher tables, matches games by name and platform, and
+  imports the overview, companies, genre and release year.
 - The sidebar and dashboard now refresh their counters automatically without
   reloading the page. The **Unmatched files** badge and the dashboard stat
   cards and status breakdown update every few seconds while the tab is

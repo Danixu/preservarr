@@ -72,6 +72,7 @@ class AppSetting(models.Model):
         choices=[
             ("screenscraper", _("ScreenScraper")),
             ("igdb", _("IGDB")),
+            ("thegamesdb", _("TheGamesDB")),
             ("romm", _("RomM")),
             ("demo", _("Demo metadata (development)")),
         ],
@@ -134,6 +135,12 @@ class AppSetting(models.Model):
         blank=True,
         verbose_name="IGDB client secret",
         help_text="Client secret of the same Twitch application.",
+    )
+    thegamesdb_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="TheGamesDB API key",
+        help_text="API key from your TheGamesDB account.",
     )
     romm_url = models.CharField(
         max_length=255,

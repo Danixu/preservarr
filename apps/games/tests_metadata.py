@@ -486,3 +486,128 @@ class IGDBMetadataTests(TestCase):
 
         self.assertIn("Connected to IGDB", message)
         self.assertIn("2 platforms", message)
+
+
+class TheGamesDBMetadataTests(TestCase):
+    def setUp(self):
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+        settings_obj = AppSetting.get_solo()
+        settings_obj.metadata_provider = "thegamesdb"
+        settings_obj.thegamesdb_api_key = "api-key"
+        settings_obj.save(
+            update_fields=["metadata_provider", "thegamesdb_api_key"]
+        )
+
+    def test_thegamesdb_is_configured_with_an_api_key(self):
+        self.assertTrue(metadata.thegamesdb_configured())
+        self.assertTrue(metadata.metadata_provider_configured())
+
+    def test_thegamesdb_platform_id_matches_the_alias(self):
+        with patch(
+            "apps.games.metadata._thegamesdb_tables",
+            return_value={
+                "platforms": {
+                    "6": {
+                        "id": 6,
+                        "name": "Super Nintendo Entertainment System",
+                        "alias": "SNES",
+                    }
+                }
+            },
+        ):
+            self.assertEqual(
+                metadata.thegamesdb_platform_id(self.platform), "6"
+            )
+
+    def test_extract_thegamesdb_metadata_maps_all_fields(self):
+        tables = {
+            "genres": {"1": {"id": 1, "name": "Platform"}},
+            "developers": {"2": {"id": 2, "name": "Nintendo EAD"}},
+            "publishers": {"3": {"id": 3, "name": "Nintendo"}},
+        }
+        result = metadata.extract_thegamesdb_metadata(
+            {
+                "game_title": "Super Mario World",
+                "overview": "<p>Mario explores Dinosaur Land.</p>",
+                "release_date": "1990-11-21",
+                "genres": [1],
+                "developers": [2],
+                "publishers": [3],
+            },
+            tables,
+        )
+
+        self.assertEqual(
+            result["description"], "Mario explores Dinosaur Land."
+        )
+        self.assertEqual(result["developer"], "Nintendo EAD")
+        self.assertEqual(result["publisher"], "Nintendo")
+        self.assertEqual(result["genre"], "Platform")
+        self.assertEqual(result["release_year"], 1990)
+
+    def test_update_thegamesdb_metadata_uses_the_best_match(self):
+        tables = {
+            "genres": {"1": {"id": 1, "name": "Platform"}},
+            "developers": {"2": {"id": 2, "name": "Nintendo EAD"}},
+            "publishers": {"3": {"id": 3, "name": "Nintendo"}},
+        }
+        with (
+            patch(
+                "apps.games.metadata._thegamesdb_search_games",
+                return_value=[
+                    {"game_title": "Super Mario World 2", "overview": "Wrong"},
+                    {
+                        "game_title": "Super Mario World",
+                        "overview": "Correct",
+                        "release_date": "1990-11-21",
+                        "genres": [1],
+                        "developers": [2],
+                        "publishers": [3],
+                    },
+                ],
+            ),
+            patch(
+                "apps.games.metadata._thegamesdb_tables",
+                return_value=tables,
+            ),
+        ):
+            changed = metadata.update_game_metadata_thegamesdb(
+                self.game, "6"
+            )
+
+        self.assertTrue(changed)
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.description, "Correct")
+        self.assertEqual(self.game.developer, "Nintendo EAD")
+        self.assertEqual(self.game.genre, "Platform")
+        self.assertEqual(self.game.release_year, 1990)
+
+    def test_update_platform_metadata_uses_thegamesdb(self):
+        with (
+            patch(
+                "apps.games.metadata.thegamesdb_platform_id",
+                return_value="6",
+            ),
+            patch(
+                "apps.games.metadata.update_game_metadata_thegamesdb",
+                return_value=True,
+            ) as update,
+        ):
+            result = metadata.update_platform_metadata(self.platform)
+
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["updated"], 1)
+        update.assert_called_once()
+
+    def test_test_metadata_provider_reports_thegamesdb(self):
+        with patch(
+            "apps.games.metadata._thegamesdb_tables",
+            return_value={"platforms": {"1": {}, "2": {}}},
+        ):
+            message = metadata.test_metadata_provider()
+
+        self.assertIn("Connected to TheGamesDB", message)
+        self.assertIn("2 platforms", message)

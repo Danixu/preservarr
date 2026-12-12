@@ -957,7 +957,7 @@ notifications, background tasks and title normalisation.
 Natural ideas for continuing the project:
 
 1. **More metadata providers**: IGDB, TheGamesDB and MobyGames in addition to ScreenScraper.
-2. **Newznab and HTML scrapers**: generic integration or through Prowlarr.
+2. **HTML scrapers**: generic integration or through Prowlarr.
 3. **Automatic imports**: hardlinks and advanced set detection.
 4. **Persistent task queue**: Celery + Redis for scans, searches and jobs that survive a server restart.
 5. **Webhooks** and external notifications (Discord, Telegram, etc.).

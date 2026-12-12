@@ -12,7 +12,7 @@ to the changelog.
 ## Features
 
 - [ ] Add more metadata providers: IGDB, TheGamesDB and MobyGames.
-- [ ] Add Newznab support and generic HTML scrapers.
+- [ ] Add generic HTML scrapers.
 - [ ] Support automatic imports with hardlinks and advanced set detection.
 - [ ] Replace the in-process queue with a persistent task queue
       (Celery + Redis).
@@ -31,8 +31,6 @@ to the changelog.
 ## Known limitations
 
 - qBittorrent is the only download client.
-- Automatic search supports Archive.org, MiNERVA, Prowlarr, Torznab and RSS;
-  there is no native Newznab integration.
 - The sidebar only updates the **Unmatched files** counter live.
 - The dashboard updates its stat cards and library-status breakdown live, but
   not the recent lists, last scan or free-space values.

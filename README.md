@@ -981,11 +981,10 @@ Natural ideas for continuing the project:
 
 1. **HTML scrapers**: generic integration or through Prowlarr.
 2. **Automatic imports**: hardlinks and advanced set detection.
-3. **Persistent task queue**: Celery + Redis for scans, searches and jobs that survive a server restart.
-4. **Webhooks** and external notifications (Discord, Telegram, etc.).
-5. **Roles and permissions** (administrator, guest) and per-user API keys.
-6. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
-7. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
+3. **Webhooks** and external notifications (Discord, Telegram, etc.).
+4. **Roles and permissions** (administrator, guest) and per-user API keys.
+5. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
+6. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
 
 ## Notice
 

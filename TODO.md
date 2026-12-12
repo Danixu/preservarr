@@ -13,8 +13,6 @@ to the changelog.
 
 - [ ] Add generic HTML scrapers.
 - [ ] Support automatic imports with hardlinks and advanced set detection.
-- [ ] Replace the in-process queue with a persistent task queue
-      (Celery + Redis).
 - [ ] Add webhooks and external notifications (Discord, Telegram, etc.).
 - [ ] Add roles and permissions (administrator, guest) and per-user API keys.
 - [ ] Add a remote catalogue to calculate missing games per platform.
@@ -33,8 +31,7 @@ to the changelog.
 - The sidebar only updates the **Unmatched files** counter live.
 - The dashboard updates its stat cards and library-status breakdown live, but
   not the recent lists, last scan or free-space values.
-- The job queue runs in-process and recovers interrupted jobs after a restart,
-  but it is not a fully persistent queue such as Celery.
+- The job queue runs in-process and recovers interrupted jobs after a restart.
 
 ## Technical status
 

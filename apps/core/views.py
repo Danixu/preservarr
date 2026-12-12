@@ -11,6 +11,7 @@ from django.db import close_old_connections, connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -70,6 +71,23 @@ def dashboard_statistics() -> dict:
     }
 
 
+def dashboard_panels_context(request) -> dict:
+    """Context for the dashboard panels that refresh live."""
+    recent_page = Paginator(
+        list(
+            Game.objects.select_related("platform").order_by("-added_at")[:100]
+        ),
+        5,
+    ).get_page(request.GET.get("recent_page") or 1)
+    return {
+        "root_folders": RootFolder.objects.select_related("platform")[:6],
+        "recent_games_page": recent_page,
+        "recent_games": recent_page.object_list,
+        "recent_history": HistoryEvent.objects.select_related("game")[:8],
+        "last_scan": LibraryScan.objects.select_related("root").first(),
+    }
+
+
 class DashboardView(PageMixin, TemplateView):
     template_name = "dashboard.html"
     nav = "dashboard"
@@ -113,15 +131,7 @@ class DashboardView(PageMixin, TemplateView):
                 round(row["count"] / game_count * 100) if game_count else 0
             )
 
-        recent_page = Paginator(
-            list(
-                Game.objects.select_related("platform").order_by(
-                    "-added_at"
-                )[:100]
-            ),
-            5,
-        ).get_page(self.request.GET.get("recent_page") or 1)
-
+        panels = dashboard_panels_context(self.request)
         context.update(
             {
                 "status_counts": stats["status_counts"],
@@ -133,11 +143,7 @@ class DashboardView(PageMixin, TemplateView):
                 "platform_count": stats["platform_count"],
                 "file_count": stats["file_count"],
                 "library_size": stats["library_size"],
-                "root_folders": RootFolder.objects.select_related("platform")[:6],
-                "recent_games_page": recent_page,
-                "recent_games": recent_page.object_list,
-                "recent_history": HistoryEvent.objects.select_related("game")[:8],
-                "last_scan": LibraryScan.objects.select_related("root").first(),
+                **panels,
             }
         )
         return context
@@ -590,9 +596,17 @@ def live_stats(request):
         "unmatched_files_count": GameFile.objects.filter(
             game__isnull=True, ignored=False
         ).count(),
+        "queue_active_count": DownloadItem.objects.exclude(
+            status__in=[
+                DownloadItem.Status.COMPLETED,
+                DownloadItem.Status.SKIPPED,
+                DownloadItem.Status.FAILED,
+            ]
+        ).count(),
     }
     if request.GET.get("dashboard") == "1":
         stats = dashboard_statistics()
+        panels = dashboard_panels_context(request)
         payload["dashboard"] = {
             "game_count": stats["game_count"],
             "monitored_count": stats["monitored_count"],
@@ -602,6 +616,26 @@ def live_stats(request):
             "file_count": stats["file_count"],
             "library_size": stats["library_size"],
             "statuses": stats["statuses"],
+            "recent_games_html": render_to_string(
+                "includes/dashboard/recent_games.html",
+                panels,
+                request=request,
+            ),
+            "recent_history_html": render_to_string(
+                "includes/dashboard/recent_history.html",
+                panels,
+                request=request,
+            ),
+            "root_folders_html": render_to_string(
+                "includes/dashboard/root_folders.html",
+                panels,
+                request=request,
+            ),
+            "last_scan_html": render_to_string(
+                "includes/dashboard/last_scan.html",
+                panels,
+                request=request,
+            ),
         }
     return JsonResponse(payload)
 

@@ -1,0 +1,21 @@
+{% load i18n preservarr %}
+{% if root_folders %}
+<div class="info-list">
+  {% for root in root_folders %}
+  <div class="info-row">
+    <span class="info-label">
+      <span class="row-title" style="display:block;">{{ root.platform.name|default:"All platforms" }}</span>
+      <span class="row-sub" style="display:block;">{{ root.path }}</span>
+    </span>
+    <span class="info-value nowrap">{% if root.free_space %}{{ root.free_space|human_bytes }} free{% else %}Not scanned{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state" style="padding:30px 20px;">
+  <div class="empty-icon">{% include "includes/icon.html" with name="library" %}</div>
+  <h3>{% trans "No destination yet" %}</h3>
+  <p>{% trans "Enable a platform and set a destination folder in Settings." %}</p>
+  <a class="btn btn-ghost btn-sm" href="{% url 'core:settings' %}">{% trans "Open settings" %}</a>
+</div>
+{% endif %}

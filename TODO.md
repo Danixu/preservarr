@@ -20,17 +20,11 @@ to the changelog.
 
 ## Improvements
 
-- [ ] Add live counters for the download queue and other sidebar sections.
-- [ ] Update the remaining dashboard panels live: recently added games,
-      recent activity, last scan and destination free space.
 - [ ] Add more download clients besides qBittorrent.
 
 ## Known limitations
 
 - qBittorrent is the only download client.
-- The sidebar only updates the **Unmatched files** counter live.
-- The dashboard updates its stat cards and library-status breakdown live, but
-  not the recent lists, last scan or free-space values.
 - The job queue runs in-process and recovers interrupted jobs after a restart.
 
 ## Technical status

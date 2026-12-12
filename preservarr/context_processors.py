@@ -18,6 +18,7 @@ def preservarr(request):
     latest_notification_id = 0
     active_jobs = []
     unmatched_files_count = 0
+    queue_active_count = 0
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         try:
@@ -46,10 +47,23 @@ def preservarr(request):
             ).count()
         except Exception:  # database not migrated yet
             pass
+        try:
+            from apps.downloadclients.models import DownloadItem
+
+            queue_active_count = DownloadItem.objects.exclude(
+                status__in=[
+                    DownloadItem.Status.COMPLETED,
+                    DownloadItem.Status.SKIPPED,
+                    DownloadItem.Status.FAILED,
+                ]
+            ).count()
+        except Exception:  # database not migrated yet
+            pass
 
     return {
         "app_settings": app_settings,
         "unmatched_files_count": unmatched_files_count,
+        "queue_active_count": queue_active_count,
         "preservarr_version": settings.PRESERVARR_VERSION,
         "notifications_unread_count": unread_count,
         "recent_notifications": recent_notifications,

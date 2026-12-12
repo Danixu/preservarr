@@ -52,7 +52,7 @@
           <span class="nav-icon">{% include "includes/icon.html" with name="downloads" %}</span>{% trans "Download clients" %}
         </a>
         <a class="nav-link {% exact_nav_class 'queue' %}" href="{% url 'downloads:queue' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>{% trans "Queue" %}
+          <span class="nav-icon">{% include "includes/icon.html" with name="queue" %}</span>{% trans "Queue" %}<span class="pill{% if not queue_active_count %} is-hidden{% endif %}" data-queue-count>{{ queue_active_count }}</span>
         </a>
 
         <p class="nav-section">{% trans "System" %}</p>

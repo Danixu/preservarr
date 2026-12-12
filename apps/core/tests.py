@@ -117,6 +117,7 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertTrue(response.json()["database"])
 
     def test_live_stats_returns_sidebar_and_dashboard_counts(self):
+        from apps.downloadclients.models import DownloadClient, DownloadItem
         from apps.games.models import Game
         from apps.library.models import GameFile, RootFolder
         from apps.platforms.models import Platform
@@ -145,6 +146,17 @@ class DashboardTests(AuthenticatedTestCase):
             file_name="ignored.rom",
             ignored=True,
         )
+        client = DownloadClient.objects.create(
+            name="Live client", host="localhost", port=8080
+        )
+        DownloadItem.objects.create(
+            client=client, title="Active", status=DownloadItem.Status.QUEUED
+        )
+        DownloadItem.objects.create(
+            client=client,
+            title="Finished",
+            status=DownloadItem.Status.COMPLETED,
+        )
 
         response = self.client.get(
             reverse("core:live_stats"), {"dashboard": "1"}
@@ -152,6 +164,7 @@ class DashboardTests(AuthenticatedTestCase):
 
         payload = response.json()
         self.assertEqual(payload["unmatched_files_count"], 1)
+        self.assertEqual(payload["queue_active_count"], 1)
         dashboard = payload["dashboard"]
         self.assertEqual(dashboard["game_count"], 2)
         self.assertEqual(dashboard["owned_count"], 1)
@@ -159,6 +172,8 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertEqual(dashboard["statuses"]["owned"], 1)
         self.assertEqual(dashboard["statuses"]["monitored"], 1)
         self.assertEqual(dashboard["file_count"], 2)
+        self.assertIn("Owned Game", dashboard["recent_games_html"])
+        self.assertIn("last_scan_html", dashboard)
 
     def test_dashboard_exposes_live_update_targets(self):
         response = self.client.get(reverse("core:home"))
@@ -167,6 +182,11 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertContains(response, "data-dashboard-live")
         self.assertContains(response, 'data-live-stat="game_count"')
         self.assertContains(response, "data-unmatched-count")
+        self.assertContains(response, "data-queue-count")
+        self.assertContains(response, 'data-live-panel="recent-games"')
+        self.assertContains(response, 'data-live-panel="recent-history"')
+        self.assertContains(response, 'data-live-panel="root-folders"')
+        self.assertContains(response, 'data-live-panel="last-scan"')
 
 
 class LanguageTests(AuthenticatedTestCase):

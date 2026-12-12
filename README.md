@@ -31,7 +31,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
 - **qBittorrent** as the download client, with a connection test from its settings.
-- **Activity history** and a dashboard with statistics. The sidebar counters (such as unmatched files) and the dashboard totals/status breakdown refresh automatically without reloading the page.
+- **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
 - **Mandatory authentication** across the entire web interface (login/logout).
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
 - **Django admin** at `/admin/` for advanced management.

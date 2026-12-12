@@ -1,0 +1,17 @@
+{% load i18n preservarr %}
+{% if recent_history %}
+<div class="timeline">
+  {% for event in recent_history %}
+  <div class="timeline-item">
+    <div class="timeline-time">{% blocktrans with when=event.created_at|date:"M j, Y H:i" %}{{ when }} ·{% endblocktrans %} <span class="badge badge-{{ event.event_type|badge_class }}" style="height:18px;padding:0 7px;">{{ event.get_event_type_display }}</span></div>
+    <div class="timeline-text">{{ event.message }}{% if event.game %} — <a href="{{ event.game.get_absolute_url }}">{{ event.game.title }}</a>{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">{% include "includes/icon.html" with name="history" %}</div>
+  <h3>{% trans "No activity yet" %}</h3>
+  <p>{% trans "Library scans, imports and configuration changes will show up here." %}</p>
+</div>
+{% endif %}

@@ -29,10 +29,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   year. The games endpoint does not expose companies, so developer and
   publisher are left unchanged. Requests are throttled to the documented
   one-per-second limit.
-- The sidebar and dashboard now refresh their counters automatically without
-  reloading the page. The **Unmatched files** badge and the dashboard stat
-  cards and status breakdown update every few seconds while the tab is
-  visible, so scans, imports and deletions are reflected immediately.
+- The sidebar and dashboard now refresh automatically without reloading the
+  page. The **Unmatched files** and **Queue** badges, the dashboard stat cards
+  and status breakdown, and the recent-games, recent-activity, last-scan and
+  destination-space panels update every few seconds while the tab is visible.
 
 ### Changed
 

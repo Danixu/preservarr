@@ -1,0 +1,18 @@
+{% load i18n preservarr %}
+{% if last_scan %}
+<div class="panel-body">
+  <div class="hero-meta">
+    <span class="badge badge-{{ last_scan.status|badge_class }}">{{ last_scan.get_status_display }}</span>
+    <span class="muted">{{ last_scan.started_at|date:"M j, Y H:i" }}</span>
+  </div>
+  <p class="muted mt-1">{{ last_scan.message|default:"No details available." }}</p>
+  <p class="mt-2" style="font-size:12.5px;">
+    {% trans "Found" %} <strong>{{ last_scan.files_found }}</strong> {% trans "files ·" %}
+    <strong>{{ last_scan.files_imported }}</strong> {% trans "new" %}
+  </p>
+</div>
+{% else %}
+<div class="panel-body">
+  <p class="muted">{% trans "No scans have run yet. Configure a root folder and run" %} <code>python manage.py scan_library</code>.</p>
+</div>
+{% endif %}

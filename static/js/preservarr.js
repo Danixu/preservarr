@@ -3239,6 +3239,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const POLL_MS = 5000;
   let timer = null;
   let refreshing = false;
+  const lastPanels = {};
 
   function formatBytes(value) {
     const size = Number(value || 0);
@@ -3258,6 +3259,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
     document.querySelectorAll("[data-unmatched-count]").forEach(function (el) {
       el.textContent = count > 99 ? "99+" : String(count);
       el.classList.toggle("is-hidden", count === 0);
+    });
+    const queueCount = Number(data.queue_active_count || 0);
+    document.querySelectorAll("[data-queue-count]").forEach(function (el) {
+      el.textContent = queueCount > 99 ? "99+" : String(queueCount);
+      el.classList.toggle("is-hidden", queueCount === 0);
     });
   }
 
@@ -3297,6 +3303,24 @@ window.PreservarrReleaseSearchView = function (root, config) {
       const bar = row.querySelector("[data-live-status-bar]");
       if (countEl) countEl.textContent = String(count);
       if (bar) bar.style.width = (total ? Math.round((count / total) * 100) : 0) + "%";
+    });
+
+    const panels = {
+      "recent-games": "recent_games_html",
+      "recent-history": "recent_history_html",
+      "root-folders": "root_folders_html",
+      "last-scan": "last_scan_html",
+    };
+    Object.keys(panels).forEach(function (name) {
+      const key = panels[name];
+      const html = stats[key];
+      if (typeof html !== "string" || lastPanels[name] === html) return;
+      const container = document.querySelector(
+        '[data-live-panel="' + name + '"]'
+      );
+      if (!container) return;
+      container.innerHTML = html;
+      lastPanels[name] = html;
     });
   }
 

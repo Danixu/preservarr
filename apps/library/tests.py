@@ -1287,6 +1287,126 @@ class ScanHistoryTests(TestCase):
         self.assertNotContains(response, "Old scan")
 
 
+class MultiDiscSetTests(TestCase):
+    def setUp(self):
+        from apps.dats.models import DatFile, DatGame
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.platform = Platform.objects.create(
+            name="Multi Disc Test",
+            extensions=".chd,.cue,.bin",
+            folder_name="multi-disc",
+            import_format="chd",
+        )
+        self.dat = DatFile.objects.create(
+            platform=self.platform, name="Multi Disc DAT"
+        )
+        for disc, suffix in (
+            ("Disc 1", ".chd"),
+            ("Disc 2", ".chd"),
+        ):
+            DatGame.objects.create(
+                dat=self.dat,
+                name=f"Great Game (USA) ({disc})",
+                rom_name=f"Great Game (USA) ({disc}){suffix}",
+            )
+        self.game = Game.objects.create(
+            title="Great Game", platform=self.platform
+        )
+        self.library = self.base / "library" / "multi-disc"
+        self.library.mkdir(parents=True)
+
+    def test_playlist_is_created_when_all_discs_are_present(self):
+        from apps.library.sets import ensure_playlist
+
+        first = self.library / "Great Game (USA) (Disc 1).chd"
+        second = self.library / "Great Game (USA) (Disc 2).chd"
+        first.write_bytes(b"disc1")
+        second.write_bytes(b"disc2")
+
+        playlist, warning = ensure_playlist(
+            self.game, [first, second]
+        )
+
+        self.assertIsNotNone(playlist)
+        self.assertEqual(warning, "")
+        self.assertEqual(
+            playlist.read_text(encoding="utf-8"),
+            "Great Game (USA) (Disc 1).chd\n"
+            "Great Game (USA) (Disc 2).chd\n",
+        )
+
+    def test_incomplete_set_returns_a_warning(self):
+        from apps.library.sets import ensure_playlist
+
+        first = self.library / "Great Game (USA) (Disc 1).chd"
+        first.write_bytes(b"disc1")
+
+        playlist, warning = ensure_playlist(self.game, [first])
+
+        self.assertIsNone(playlist)
+        self.assertIn("only 1 of 2 discs", warning)
+
+    def test_cue_descriptors_are_listed_instead_of_bin_tracks(self):
+        from apps.library.sets import ensure_playlist
+
+        paths = []
+        for disc in ("Disc 1", "Disc 2"):
+            for suffix in (".cue", ".bin"):
+                path = self.library / f"Great Game (USA) ({disc}){suffix}"
+                path.write_bytes(b"data")
+                paths.append(path)
+
+        playlist, _warning = ensure_playlist(self.game, paths)
+
+        self.assertIsNotNone(playlist)
+        self.assertEqual(
+            playlist.read_text(encoding="utf-8"),
+            "Great Game (USA) (Disc 1).cue\n"
+            "Great Game (USA) (Disc 2).cue\n",
+        )
+
+    def test_importing_two_discs_does_not_skip_the_second_game_file(self):
+        from types import SimpleNamespace
+
+        from apps.library.importing import import_source
+
+        sources = []
+        for disc in ("Disc 1", "Disc 2"):
+            source = self.base / f"Great Game (USA) ({disc}).chd"
+            source.write_bytes(b"data")
+            sources.append(source)
+        verifier = SimpleNamespace(
+            verify=lambda *args: SimpleNamespace(
+                validation=GameFile.Validation.UNVERIFIED,
+                note="",
+                crc32="",
+                dat_entry_name="",
+            )
+        )
+        with patch(
+            "apps.library.importing.ensure_platform_root"
+        ), patch("apps.library.importing.scan_root"), patch(
+            "apps.library.importing.DatVerifier", return_value=verifier
+        ):
+            first = import_source(sources[0], self.game)
+            second = import_source(sources[1], self.game)
+
+        self.assertEqual(len(first.written), 1)
+        self.assertEqual(len(second.written), 1)
+        self.assertTrue((self.library / "Great Game (USA) (Disc 1).chd").exists())
+        self.assertTrue((self.library / "Great Game (USA) (Disc 2).chd").exists())
+        self.assertTrue((self.library / "Great Game.m3u").exists())
+
+
 class FolderImportTests(TestCase):
     def setUp(self):
         import tempfile as _tempfile

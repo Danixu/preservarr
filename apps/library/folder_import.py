@@ -78,6 +78,7 @@ def import_folder(
         "error": None,
         "errors": [],
         "warnings": [],
+        "playlists": [],
     }
     if not root.is_dir():
         result["error"] = "not_found"
@@ -138,7 +139,6 @@ def import_folder(
         )
 
     touched_platforms: set[int] = set()
-    imported_games: set[int] = set()
     for path in files:
         if cancel_check is not None and cancel_check():
             break
@@ -203,8 +203,6 @@ def import_folder(
                     message="The DAT game is not in the catalogue filters",
                 )
                 continue
-            if game.pk in imported_games:
-                continue
             try:
                 imported = import_source(
                     path,
@@ -224,10 +222,13 @@ def import_folder(
                     message=str(exc),
                 )
                 continue
+            for playlist in imported.playlists:
+                value = str(playlist)
+                if value not in result["playlists"]:
+                    result["playlists"].append(value)
             if imported.written:
                 result["imported"] += 1
                 result["warnings"].extend(imported.warnings)
-                imported_games.add(game.pk)
                 touched_platforms.add(platform_id)
                 emit(
                     path,
@@ -239,7 +240,6 @@ def import_folder(
             elif imported.skipped:
                 result["skipped"] += 1
                 result["warnings"].extend(imported.warnings)
-                imported_games.add(game.pk)
                 emit(path, "skipped", game=game, platform=platform)
             else:
                 result["unmatched"] += 1

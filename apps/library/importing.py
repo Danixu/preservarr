@@ -45,6 +45,7 @@ class ImportResult:
         self.skipped: list[Path] = []
         self.errors: list[str] = []
         self.warnings: list[str] = []
+        self.playlists: list[Path] = []
 
     def as_dict(self) -> dict:
         return {
@@ -52,6 +53,7 @@ class ImportResult:
             "skipped": [str(path) for path in self.skipped],
             "errors": self.errors,
             "warnings": self.warnings,
+            "playlists": [str(path) for path in self.playlists],
         }
 
 
@@ -61,13 +63,15 @@ def _safe_name(value: str) -> str:
 
 def _dat_lookup(platform):
     dat_file = getattr(platform, "dat_file", None)
+    by_full = {}
     by_name = {}
     by_loose = {}
     by_crc = {}
     if dat_file is None:
-        return by_name, by_loose, by_crc
+        return by_full, by_name, by_loose, by_crc
     for entry in DatGame.objects.filter(dat=dat_file).iterator():
         stem = Path(entry.rom_name or entry.name).stem
+        by_full.setdefault(_full_key(stem), entry)
         by_name.setdefault(normalize_dat_title(stem), entry)
         loose_key = normalize_loose_title(stem)
         if loose_key in by_loose and by_loose[loose_key] is not entry:
@@ -76,10 +80,22 @@ def _dat_lookup(platform):
             by_loose.setdefault(loose_key, entry)
         if entry.crc:
             by_crc.setdefault(entry.crc.upper(), entry)
-    return by_name, by_loose, by_crc
+    return by_full, by_name, by_loose, by_crc
 
 
-def _match_entry(payload: Path, by_name, by_loose, by_crc):
+def _full_key(value: str) -> str:
+    """Case/punctuation-insensitive key that keeps disc and version tags."""
+    return " ".join(
+        re.sub(r"[^a-z0-9]+", " ", str(value).casefold()).split()
+    )
+
+
+def _match_entry(payload: Path, by_full, by_name, by_loose, by_crc):
+    # Disc and side tags must survive this first pass, otherwise every disc
+    # would resolve to the first DAT entry with the same base title.
+    entry = by_full.get(_full_key(payload.stem))
+    if entry is not None:
+        return entry
     entry = by_name.get(normalize_dat_title(payload.stem))
     if entry is not None:
         return entry
@@ -342,7 +358,7 @@ def import_source(
     platform = game.platform
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
-    by_name, by_loose, by_crc = _dat_lookup(platform)
+    by_full, by_name, by_loose, by_crc = _dat_lookup(platform)
     game_index = build_game_index(platform)
     verifier = DatVerifier(platform)
 
@@ -361,7 +377,9 @@ def import_source(
                         f"{verification.note or 'CRC does not match the DAT.'}"
                     )
                     continue
-                entry = _match_entry(payload, by_name, by_loose, by_crc)
+                entry = _match_entry(
+                    payload, by_full, by_name, by_loose, by_crc
+                )
                 if restrict_to_game and not _payload_belongs_to_game(
                     payload, entry, game, game_index
                 ):
@@ -378,6 +396,16 @@ def import_source(
                 result.errors.append(f"{payload.name}: {exc}")
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
+
+    from apps.library.sets import ensure_playlist
+
+    playlist, warning = ensure_playlist(
+        game, result.written + result.skipped
+    )
+    if playlist is not None:
+        result.playlists.append(playlist)
+    if warning:
+        result.warnings.append(warning)
 
     if result.written and scan:
         root = ensure_platform_root(platform)

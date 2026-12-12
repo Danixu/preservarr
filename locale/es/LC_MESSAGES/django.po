@@ -3968,6 +3968,28 @@ msgstr "Selector de nombre de archivo HTML"
 msgid "Optional selector for the file name; defaults to the link."
 msgstr "Selector opcional para el nombre del archivo; por defecto se usa el enlace."
 
+#: apps/library/sets.py
+#, python-format
+msgid "%(game)s: only %(found)s of %(total)s discs are present."
+msgstr "%(game)s: solo están presentes %(found)s de %(total)s discos."
+
+#: apps/library/sets.py
+#, python-format
+msgid "%(game)s: playlist includes %(found)s of %(total)s discs."
+msgstr "%(game)s: la lista incluye %(found)s de %(total)s discos."
+
+#: apps/library/sets.py
+#, python-format
+msgid "%(game)s: could not write the .m3u playlist."
+msgstr "%(game)s: no se pudo escribir la lista .m3u."
+
+#: apps/core/tasks.py
+#, python-format
+msgid "%(count)s playlist created."
+msgid_plural "%(count)s playlists created."
+msgstr[0] "%(count)s lista creada."
+msgstr[1] "%(count)s listas creadas."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

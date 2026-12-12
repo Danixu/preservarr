@@ -1113,6 +1113,13 @@ def _run_folder_import(job_id: int) -> None:
                     "%(count)s warnings.",
                     warnings,
                 ) % {"count": warnings}
+            playlists = len(result.get("playlists") or [])
+            if playlists:
+                job.message += " " + ngettext(
+                    "%(count)s playlist created.",
+                    "%(count)s playlists created.",
+                    playlists,
+                ) % {"count": playlists}
         job.data = {**data, **result}
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)

@@ -501,7 +501,11 @@ that are missing.
   **hardlink**; move and hardlink keep the original file, and hardlink warns
   and falls back to a copy when the source and library are on different
   filesystems. Interrupted imports keep their processed-file list and resume
-  without hashing those files again.
+  without hashing those files again. Multi-disc games import every disc instead
+  of stopping at the first one; Preservarr detects the disc/side/part order,
+  lists CUE descriptors instead of their BIN tracks, generates an `.m3u`
+  playlist when two or more discs are present and warns when the imported
+  discs do not cover every DAT disc entry.
 - **Generic HTML scraper**: configure a search URL containing a `{query}`
   placeholder and CSS selectors for the result rows, title, link, optional size
   and optional filename. Preservarr fetches the page, resolves relative links
@@ -991,10 +995,9 @@ verification, notifications, background tasks and title normalisation.
 
 Natural ideas for continuing the project:
 
-1. **Advanced set detection**: complete sets, multi-disc games and auxiliary files.
-2. **Webhooks** and external notifications (Discord, Telegram, etc.).
-3. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
-4. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
+1. **Webhooks** and external notifications (Discord, Telegram, etc.).
+2. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
+3. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
 
 ## Notice
 

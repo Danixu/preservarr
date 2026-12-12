@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Multi-disc and multi-file sets are now detected during import. Every disc is
+  imported instead of only the first one, disc/side/part labels are sorted,
+  CUE/GDI descriptors are preferred over their BIN tracks, and an `.m3u`
+  playlist is generated when two or more discs are present. Imports warn when
+  the available discs do not cover all DAT entries.
 - **Generic HTML scrapers** are now available as an indexer type. Configure a
   search URL with a `{query}` placeholder and CSS selectors for result rows,
   title, link, size and filename. Preservarr resolves relative URLs, detects

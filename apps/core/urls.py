@@ -71,4 +71,5 @@ urlpatterns = [
         login_not_required(views.HealthView.as_view()),
         name="health",
     ),
+    path("live/stats/", views.live_stats, name="live_stats"),
 ]

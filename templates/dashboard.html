@@ -8,30 +8,30 @@
 {% endblock %}
 
 {% block content %}
-<div class="stat-grid">
+<div class="stat-grid" data-dashboard-live>
   <div class="stat-card">
     <div class="stat-label">{% include "includes/icon.html" with name="games" %}{% trans "Games" %}</div>
-    <div class="stat-value">{{ game_count }}</div>
-    <div class="stat-sub">{% blocktrans %}{{ monitored_count }} monitored{% endblocktrans %}</div>
+    <div class="stat-value" data-live-stat="game_count">{{ game_count }}</div>
+    <div class="stat-sub"><span data-live-stat="monitored_count">{{ monitored_count }}</span> {% trans "monitored" %}</div>
   </div>
   <div class="stat-card accent-success">
     <div class="stat-label">{% include "includes/icon.html" with name="files" %}{% trans "Owned" %}</div>
-    <div class="stat-value">{{ owned_count }}</div>
-    <div class="stat-sub">{% blocktrans count counter=file_count %}{{ counter }} ROM file{% plural %}{{ counter }} ROM files{% endblocktrans %}</div>
+    <div class="stat-value" data-live-stat="owned_count">{{ owned_count }}</div>
+    <div class="stat-sub"><span data-live-stat="file_count">{{ file_count }}</span> <span data-live-file-label>{% blocktrans count counter=file_count %}ROM file{% plural %}ROM files{% endblocktrans %}</span></div>
   </div>
   <div class="stat-card accent-warning">
     <div class="stat-label">{% include "includes/icon.html" with name="eye" %}{% trans "Monitored" %}</div>
-    <div class="stat-value">{{ monitored_missing_count }}</div>
+    <div class="stat-value" data-live-stat="monitored_missing_count">{{ monitored_missing_count }}</div>
     <div class="stat-sub">{% trans "monitored games missing from disk" %}</div>
   </div>
   <div class="stat-card accent-info">
     <div class="stat-label">{% include "includes/icon.html" with name="platforms" %}{% trans "Platforms" %}</div>
-    <div class="stat-value">{{ platform_count }}</div>
+    <div class="stat-value" data-live-stat="platform_count">{{ platform_count }}</div>
     <div class="stat-sub">{% trans "managed systems" %}</div>
   </div>
   <div class="stat-card">
     <div class="stat-label">{% include "includes/icon.html" with name="library" %}{% trans "Library size" %}</div>
-    <div class="stat-value">{{ library_size|human_bytes }}</div>
+    <div class="stat-value" data-live-stat="library_size">{{ library_size|human_bytes }}</div>
     <div class="stat-sub">{% trans "across destination folders" %}</div>
   </div>
 </div>
@@ -83,14 +83,14 @@
   <section class="panel">
     <div class="panel-head">
       <h2>{% trans "Library status" %}</h2>
-      <span class="muted">{% blocktrans count counter=game_count %}{{ counter }} game{% plural %}{{ counter }} games{% endblocktrans %}</span>
+      <span class="muted"><span data-live-stat="game_count">{{ game_count }}</span> <span data-live-games-label>{% blocktrans count counter=game_count %}game{% plural %}games{% endblocktrans %}</span></span>
     </div>
     <div class="status-list">
       {% for row in status_breakdown %}
-      <div class="status-row">
+      <div class="status-row" data-live-status="{{ row.value }}">
         <span>{{ row.label }}</span>
-        <span class="track"><span class="fill" style="width: {{ row.percent }}%"></span></span>
-        <strong>{{ row.count }}</strong>
+        <span class="track"><span class="fill" data-live-status-bar style="width: {{ row.percent }}%"></span></span>
+        <strong data-live-status-count>{{ row.count }}</strong>
       </div>
       {% endfor %}
     </div>

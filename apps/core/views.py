@@ -37,6 +37,39 @@ from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
 
 
+def dashboard_statistics() -> dict:
+    """Numeric dashboard totals, shared by the page and the live endpoint."""
+    status_counts = {
+        row["status"]: row["total"]
+        for row in Game.objects.values("status").annotate(total=Count("id"))
+    }
+    library_stats = GameFile.objects.aggregate(
+        files=Count("id"), size=Sum("size_bytes")
+    )
+    game_count = Game.objects.count()
+    missing_games = Game.objects.filter(status=Game.Status.MISSING)
+    monitored_missing = missing_games.filter(monitored=True).count()
+    unmonitored_missing = missing_games.filter(monitored=False).count()
+    statuses = {
+        "monitored": monitored_missing,
+        "missing": unmonitored_missing,
+        "downloading": status_counts.get(Game.Status.DOWNLOADING, 0),
+        "owned": status_counts.get(Game.Status.OWNED, 0),
+        "ignored": status_counts.get(Game.Status.IGNORED, 0),
+    }
+    return {
+        "status_counts": status_counts,
+        "statuses": statuses,
+        "game_count": game_count,
+        "monitored_count": Game.objects.filter(monitored=True).count(),
+        "owned_count": statuses["owned"],
+        "monitored_missing_count": monitored_missing,
+        "platform_count": Platform.objects.filter(managed=True).count(),
+        "file_count": library_stats["files"] or 0,
+        "library_size": library_stats["size"] or 0,
+    }
+
+
 class DashboardView(PageMixin, TemplateView):
     template_name = "dashboard.html"
     nav = "dashboard"
@@ -46,45 +79,35 @@ class DashboardView(PageMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        status_counts = {
-            row["status"]: row["total"]
-            for row in Game.objects.values("status").annotate(total=Count("id"))
-        }
-        library_stats = GameFile.objects.aggregate(
-            files=Count("id"), size=Sum("size_bytes")
-        )
-
-        game_count = Game.objects.count()
-        missing_games = Game.objects.filter(status=Game.Status.MISSING)
-        monitored_missing = missing_games.filter(monitored=True).count()
-        unmonitored_missing = missing_games.filter(monitored=False).count()
+        stats = dashboard_statistics()
         status_breakdown = [
             {
                 "value": "monitored",
                 "label": gettext_lazy("Monitored"),
-                "count": monitored_missing,
+                "count": stats["statuses"]["monitored"],
             },
             {
                 "value": "missing",
                 "label": gettext_lazy("Missing"),
-                "count": unmonitored_missing,
+                "count": stats["statuses"]["missing"],
             },
             {
                 "value": "downloading",
                 "label": gettext_lazy("Downloading"),
-                "count": status_counts.get(Game.Status.DOWNLOADING, 0),
+                "count": stats["statuses"]["downloading"],
             },
             {
                 "value": "owned",
                 "label": gettext_lazy("Owned"),
-                "count": status_counts.get(Game.Status.OWNED, 0),
+                "count": stats["statuses"]["owned"],
             },
             {
                 "value": "ignored",
                 "label": gettext_lazy("Ignored"),
-                "count": status_counts.get(Game.Status.IGNORED, 0),
+                "count": stats["statuses"]["ignored"],
             },
         ]
+        game_count = stats["game_count"]
         for row in status_breakdown:
             row["percent"] = (
                 round(row["count"] / game_count * 100) if game_count else 0
@@ -101,15 +124,15 @@ class DashboardView(PageMixin, TemplateView):
 
         context.update(
             {
-                "status_counts": status_counts,
+                "status_counts": stats["status_counts"],
                 "status_breakdown": status_breakdown,
                 "game_count": game_count,
-                "monitored_count": Game.objects.filter(monitored=True).count(),
-                "owned_count": status_counts.get(Game.Status.OWNED, 0),
-                "monitored_missing_count": monitored_missing,
-                "platform_count": Platform.objects.filter(managed=True).count(),
-                "file_count": library_stats["files"] or 0,
-                "library_size": library_stats["size"] or 0,
+                "monitored_count": stats["monitored_count"],
+                "owned_count": stats["owned_count"],
+                "monitored_missing_count": stats["monitored_missing_count"],
+                "platform_count": stats["platform_count"],
+                "file_count": stats["file_count"],
+                "library_size": stats["library_size"],
                 "root_folders": RootFolder.objects.select_related("platform")[:6],
                 "recent_games_page": recent_page,
                 "recent_games": recent_page.object_list,
@@ -555,6 +578,32 @@ class NotificationPollView(View):
 
     def get(self, request):
         return JsonResponse(notifications_snapshot(request))
+
+
+@login_required
+def live_stats(request):
+    """Cheap counters for the sidebar and dashboard live updates."""
+    close_old_connections()
+    from apps.library.models import GameFile
+
+    payload = {
+        "unmatched_files_count": GameFile.objects.filter(
+            game__isnull=True, ignored=False
+        ).count(),
+    }
+    if request.GET.get("dashboard") == "1":
+        stats = dashboard_statistics()
+        payload["dashboard"] = {
+            "game_count": stats["game_count"],
+            "monitored_count": stats["monitored_count"],
+            "owned_count": stats["owned_count"],
+            "monitored_missing_count": stats["monitored_missing_count"],
+            "platform_count": stats["platform_count"],
+            "file_count": stats["file_count"],
+            "library_size": stats["library_size"],
+            "statuses": stats["statuses"],
+        }
+    return JsonResponse(payload)
 
 
 @login_required

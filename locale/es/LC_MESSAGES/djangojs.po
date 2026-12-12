@@ -42,6 +42,18 @@ msgstr "Conexión perdida; reintentando…"
 msgid "Delete"
 msgstr "Eliminar"
 
+msgid "ROM file"
+msgstr "archivo ROM"
+
+msgid "ROM files"
+msgstr "archivos ROM"
+
+msgid "game"
+msgstr "juego"
+
+msgid "games"
+msgstr "juegos"
+
 msgid "Direct"
 msgstr "Directa"
 

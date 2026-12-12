@@ -116,6 +116,58 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertEqual(response.json()["status"], "ok")
         self.assertTrue(response.json()["database"])
 
+    def test_live_stats_returns_sidebar_and_dashboard_counts(self):
+        from apps.games.models import Game
+        from apps.library.models import GameFile, RootFolder
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.create(name="Live Stats")
+        Game.objects.create(
+            title="Owned Game",
+            platform=platform,
+            status=Game.Status.OWNED,
+        )
+        Game.objects.create(
+            title="Missing Game",
+            platform=platform,
+            status=Game.Status.MISSING,
+            monitored=True,
+        )
+        root = RootFolder.objects.create(path="/tmp/live-stats")
+        GameFile.objects.create(
+            root=root,
+            relative_path="unmatched.rom",
+            file_name="unmatched.rom",
+        )
+        GameFile.objects.create(
+            root=root,
+            relative_path="ignored.rom",
+            file_name="ignored.rom",
+            ignored=True,
+        )
+
+        response = self.client.get(
+            reverse("core:live_stats"), {"dashboard": "1"}
+        )
+
+        payload = response.json()
+        self.assertEqual(payload["unmatched_files_count"], 1)
+        dashboard = payload["dashboard"]
+        self.assertEqual(dashboard["game_count"], 2)
+        self.assertEqual(dashboard["owned_count"], 1)
+        self.assertEqual(dashboard["monitored_missing_count"], 1)
+        self.assertEqual(dashboard["statuses"]["owned"], 1)
+        self.assertEqual(dashboard["statuses"]["monitored"], 1)
+        self.assertEqual(dashboard["file_count"], 2)
+
+    def test_dashboard_exposes_live_update_targets(self):
+        response = self.client.get(reverse("core:home"))
+
+        self.assertContains(response, "data-live-stats-url")
+        self.assertContains(response, "data-dashboard-live")
+        self.assertContains(response, 'data-live-stat="game_count"')
+        self.assertContains(response, "data-unmatched-count")
+
 
 class LanguageTests(AuthenticatedTestCase):
     def setUp(self):

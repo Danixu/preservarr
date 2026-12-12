@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The sidebar and dashboard now refresh their counters automatically without
+  reloading the page. The **Unmatched files** badge and the dashboard stat
+  cards and status breakdown update every few seconds while the tab is
+  visible, so scans, imports and deletions are reflected immediately.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

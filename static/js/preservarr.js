@@ -3210,3 +3210,108 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (event.key === "Escape" && !modal.hidden) close();
   });
 })();
+
+(function () {
+  "use strict";
+
+  const url = document.body.getAttribute("data-live-stats-url");
+  if (!url) return;
+
+  const dashboard = document.querySelector("[data-dashboard-live]");
+  const endpoint = dashboard
+    ? url + (url.indexOf("?") === -1 ? "?" : "&") + "dashboard=1"
+    : url;
+  const POLL_MS = 5000;
+  let timer = null;
+  let refreshing = false;
+
+  function formatBytes(value) {
+    const size = Number(value || 0);
+    if (!size) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    let amount = size;
+    while (amount >= 1024 && index < units.length - 1) {
+      amount /= 1024;
+      index += 1;
+    }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  }
+
+  function updateSidebar(data) {
+    const count = Number(data.unmatched_files_count || 0);
+    document.querySelectorAll("[data-unmatched-count]").forEach(function (el) {
+      el.textContent = count > 99 ? "99+" : String(count);
+      el.classList.toggle("is-hidden", count === 0);
+    });
+  }
+
+  function updateDashboard(stats) {
+    if (!stats) return;
+
+    document.querySelectorAll("[data-live-stat]").forEach(function (el) {
+      const key = el.getAttribute("data-live-stat");
+      if (!(key in stats)) return;
+      el.textContent =
+        key === "library_size"
+          ? formatBytes(stats[key])
+          : String(stats[key]);
+    });
+
+    const fileLabel = document.querySelector("[data-live-file-label]");
+    if (fileLabel) {
+      fileLabel.textContent =
+        Number(stats.file_count) === 1
+          ? window.PreservarrT("ROM file")
+          : window.PreservarrT("ROM files");
+    }
+    const gamesLabel = document.querySelector("[data-live-games-label]");
+    if (gamesLabel) {
+      gamesLabel.textContent =
+        Number(stats.game_count) === 1
+          ? window.PreservarrT("game")
+          : window.PreservarrT("games");
+    }
+
+    const total = Number(stats.game_count || 0);
+    const statuses = stats.statuses || {};
+    document.querySelectorAll("[data-live-status]").forEach(function (row) {
+      const key = row.getAttribute("data-live-status");
+      const count = Number(statuses[key] || 0);
+      const countEl = row.querySelector("[data-live-status-count]");
+      const bar = row.querySelector("[data-live-status-bar]");
+      if (countEl) countEl.textContent = String(count);
+      if (bar) bar.style.width = (total ? Math.round((count / total) * 100) : 0) + "%";
+    });
+  }
+
+  async function refresh() {
+    if (!document.hidden && !refreshing) {
+      refreshing = true;
+      try {
+        const response = await fetch(endpoint, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          updateSidebar(data);
+          if (data.dashboard) updateDashboard(data.dashboard);
+        }
+      } catch (error) {
+        /* Keep the last good values; the next poll will retry. */
+      } finally {
+        refreshing = false;
+      }
+    }
+    timer = window.setTimeout(refresh, POLL_MS);
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      window.clearTimeout(timer);
+      refresh();
+    }
+  });
+
+  refresh();
+})();

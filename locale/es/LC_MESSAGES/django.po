@@ -813,6 +813,9 @@ msgstr "Tu biblioteca de preservación de juegos de un vistazo"
 msgid "Monitored"
 msgstr "Monitorizado"
 
+msgid "monitored"
+msgstr "monitorizados"
+
 #: apps/core/views.py:69 apps/games/models.py:15
 #: templates/games/platform_games.html:94 templates/platforms/detail.html:107
 msgid "Missing"

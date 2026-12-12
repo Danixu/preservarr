@@ -9,7 +9,7 @@
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
 </head>
-<body>
+<body{% if user.is_authenticated %} data-live-stats-url="{% url 'core:live_stats' %}"{% endif %}>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="{% url 'core:home' %}">
@@ -35,7 +35,7 @@
           <span class="nav-icon">{% include "includes/icon.html" with name="files" %}</span>{% trans "Files" %}
         </a>
         <a class="nav-link {% exact_nav_class 'unmatched' %}" href="{% url 'library:unmatched' %}">
-          <span class="nav-icon">{% include "includes/icon.html" with name="cancel" %}</span>{% trans "Unmatched files" %}{% if unmatched_files_count %}<span class="pill">{{ unmatched_files_count }}</span>{% endif %}
+          <span class="nav-icon">{% include "includes/icon.html" with name="cancel" %}</span>{% trans "Unmatched files" %}<span class="pill{% if not unmatched_files_count %} is-hidden{% endif %}" data-unmatched-count>{{ unmatched_files_count }}</span>
         </a>
         <a class="nav-link {% exact_nav_class 'scans' %}" href="{% url 'library:scans' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="scans" %}</span>{% trans "Scans" %}

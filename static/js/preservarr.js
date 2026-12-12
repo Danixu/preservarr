@@ -730,40 +730,6 @@
     initPlatformImportOptions;
   window.PreservarrInitPlatformImportOptions();
 
-  const metadataProvider = document.getElementById("id_metadata_provider");
-  if (metadataProvider) {
-    const updateProvider = function () {
-      const provider = metadataProvider.value;
-      document
-        .querySelectorAll("[data-screen-scraper-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "screenscraper");
-        });
-      document
-        .querySelectorAll("[data-romm-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "romm");
-        });
-      document
-        .querySelectorAll("[data-igdb-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "igdb");
-        });
-      document
-        .querySelectorAll("[data-thegamesdb-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "thegamesdb");
-        });
-      document
-        .querySelectorAll("[data-mobygames-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "mobygames");
-        });
-    };
-    metadataProvider.addEventListener("change", updateProvider);
-    updateProvider();
-  }
-
   function initRegionOverride(scope) {
     const root = scope || document;
     const globalToggle = root.querySelector("#id_use_global_one_game_one_rom");

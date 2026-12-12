@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Transmission** is now available as a download client alongside
+  qBittorrent. Preservarr talks to its JSON-RPC endpoint, handles the
+  session-id handshake and maps Transmission torrents to the same queue,
+  selective-file and completed-import flow. Both clients share the path
+  mapping, retry and queue features.
 - Folder imports can now use **copy**, **move** or **hardlink** mode. Move and
   hardlink preserve the original file instead of recompressing it; hardlink
   verifies that source and library share a filesystem, warns and falls back to

@@ -5,12 +5,12 @@
 <div class="connection-test">
   <p class="muted">
     <strong>{% trans "Path mapping:" %}</strong>
-    {% trans "If qBittorrent saves to /downloads but Preservarr sees that folder as /data/downloads, set both paths above." %}
+    {% trans "If the download client saves to /downloads but Preservarr sees that folder as /data/downloads, set both paths above." %}
     {% trans "Leave both empty when they are already the same path." %}
   </p>
   <button class="btn btn-ghost" type="submit" name="_test_connection" value="1">
     {% trans "Test connection" %}
   </button>
-  <span class="muted">{% trans "Saves the settings and asks qBittorrent for its version." %}</span>
+  <span class="muted">{% trans "Saves the settings and asks the selected client for its version." %}</span>
 </div>
 {% endblock %}

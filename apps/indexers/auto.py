@@ -136,7 +136,7 @@ def verify_release(game, release: Release) -> ReleaseDecision:
         client = (
             DownloadClient.objects.filter(
                 enabled=True,
-                implementation=DownloadClient.Implementation.QBITTORRENT,
+                protocol=DownloadClient.Protocol.TORRENT,
             )
             .order_by("priority", "name")
             .first()

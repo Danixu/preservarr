@@ -54,10 +54,13 @@ class QBittorrentTests(TestCase):
             password="secret",
         )
 
-    def test_only_qbittorrent_is_a_valid_client(self):
+    def test_supported_download_clients(self):
         self.assertEqual(
             list(DownloadClient.Implementation.choices),
-            [("qbittorrent", "qBittorrent")],
+            [
+                ("qbittorrent", "qBittorrent"),
+                ("transmission", "Transmission"),
+            ],
         )
         self.assertEqual(
             list(DownloadClient.Protocol.choices), [("torrent", "Torrent")]

@@ -13,6 +13,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from apps.downloadclients.models import DownloadClient, DownloadItem
+from apps.downloadclients.factory import client_for
 from apps.downloadclients.qbittorrent import (
     STOP_AFTER_METADATA,
     QBittorrentClient,
@@ -97,7 +98,7 @@ def fetch_torrents(
         if cache_is_usable and time.time() - fetched_at < _cache_seconds():
             return list((state.get("torrents") or {}).values())
 
-    torrent_client = QBittorrentClient(client)
+    torrent_client = client_for(client)
     try:
         if needs_full_list:
             fresh = torrent_client.torrents()
@@ -286,7 +287,7 @@ def _prepare_pending_item(item, torrent: dict, torrent_client=None) -> bool:
         return False
     try:
         if torrent_client is None:
-            torrent_client = QBittorrentClient(item.client)
+            torrent_client = client_for(item.client)
         if not int(torrent.get("size") or 0):
             state = torrent.get("state") or ""
             if not item.selective and state in {"pausedDL", "stoppedDL"}:
@@ -392,7 +393,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                 # The batch could not add it (for example qBittorrent was
                 # briefly unreachable). Retry instead of showing an error.
                 if pending_client is None:
-                    pending_client = QBittorrentClient(client)
+                    pending_client = client_for(client)
                 try:
                     pending_client.add_torrent(
                         item.release_url,
@@ -437,7 +438,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
             continue
         if not item.prepared:
             if pending_client is None:
-                pending_client = QBittorrentClient(client)
+                pending_client = client_for(client)
             _prepare_pending_item(item, torrent, pending_client)
             if not item.prepared:
                 # Metadata is still being fetched. Do not import or purge it.

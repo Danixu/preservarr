@@ -18,13 +18,8 @@ to the changelog.
 - [ ] Add a remote catalogue to calculate missing games per platform.
 - [ ] Add synchronisation with an existing RomM instance.
 
-## Improvements
-
-- [ ] Add more download clients besides qBittorrent.
-
 ## Known limitations
 
-- qBittorrent is the only download client.
 - The job queue runs in-process and recovers interrupted jobs after a restart.
 
 ## Technical status

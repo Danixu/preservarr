@@ -4,7 +4,7 @@
 
 **Preservarr** is a ROM manager and game library built with the same philosophy as the *arr* family (Sonarr, Radarr, Lidarr): a self-hosted web application that centralises your catalogue, sources, downloads and collection status.
 
-> It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent integration, a REST API and Docker deployment.
+> It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent and Transmission integration, a REST API and Docker deployment.
 
 See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
@@ -30,7 +30,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. Scans are incremental and only read new or changed files; a separate **Full scan** action re-verifies the whole platform. It runs automatically every day.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
-- **qBittorrent** as the download client, with a connection test from its settings.
+- **qBittorrent or Transmission** as the download client, with a connection test from its settings.
 - **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
 - **Mandatory authentication** across the entire web interface (login/logout).
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
@@ -221,12 +221,12 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
-| `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout for qBittorrent Web API calls |
+| `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout for download client API calls |
 | `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Seconds the torrent listing is reused before being queried again |
 | `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Maximum time a batch waits for magnet metadata |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Maximum timeout for a direct download |
-| `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the qBittorrent queue in Docker |
-| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Seconds between qBittorrent polls |
+| `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the download client queue in Docker |
+| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Seconds between download client polls |
 | `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
 | `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
 | `PRESERVARR_PORT` | `8787` | Reference port |
@@ -503,27 +503,28 @@ that are missing.
   filesystems. Interrupted imports keep their processed-file list and resume
   without hashing those files again.
 - **Torznab and RSS** are queried directly: Torznab uses its `/api` endpoint,
-  and RSS reads the configured feed. Magnet/torrent links are sent to
-  qBittorrent.
+  and RSS reads the configured feed. Magnet/torrent links are sent to the
+  configured download client.
 - Newznab and generic HTML scrapers were removed because they had no real
   support; for those cases, use Prowlarr as a bridge.
 
-Only **qBittorrent** is available in **Download clients**. Configure host,
-port, SSL, credentials, category and download paths. You can use a username
-and password, or a **qBittorrent 5.2+ API Key**; if you provide an API Key,
-Preservarr sends it as `Authorization: Bearer` and skips the cookie login:
+**Download clients** supports **qBittorrent** and **Transmission**. Configure
+host, port, SSL and credentials. qBittorrent additionally accepts an optional
+category and a **qBittorrent 5.2+ API Key** (sent as `Authorization: Bearer`,
+skipping the cookie login). Transmission uses HTTP Basic authentication and its
+JSON-RPC endpoint; Preservarr handles the session-id handshake automatically.
 
-- **qBittorrent path**: the path as qBittorrent sees it, for example
+- **Remote path**: the path as the download client sees it, for example
   `/downloads`.
 - **Preservarr path**: the same folder as Preservarr sees it, for example
   `/data/downloads` in Docker or `./data/downloads` locally.
 
-Both fields form the mapping and must be filled in together. If qBittorrent and
-Preservarr see exactly the same path, leave them empty.
+Both fields form the mapping and must be filled in together. If the download
+client and Preservarr see exactly the same path, leave them empty.
 
-Use **Test connection** to check access to its Web API.
+Use **Test connection** to check access to the selected client.
 
-qBittorrent does not offer callbacks, so Preservarr polls its API periodically
+Neither client offers callbacks, so Preservarr polls them periodically
 (`sync_downloads`, every 5 s in Docker). The queue moves from *Queued* to
 *Downloading* and then to *Completed*. When finished, the content is copied to
 the platform folder and scanned automatically.
@@ -538,14 +539,16 @@ single job with per-ROM progress and a single notification when finished.
 
 Downloads are handled without fighting the user:
 
-- If the torrent is already in qBittorrent, Preservarr only raises the
+- If the torrent is already in the client, Preservarr only raises the
   requested file to priority 1 and starts it. It never pauses, re-adds or
   changes the other files of a torrent it did not create.
-- A new magnet is added with qBittorrent's `MetadataReceived` stop condition.
-  qBittorrent fetches the metadata and pauses the torrent by itself; Preservarr
-  then disables the unused files, enables the requested one and starts the
-  download. It does not repeatedly resume or pause the torrent.
-- A file is only imported once qBittorrent reports the torrent as completed,
+- With qBittorrent, a new magnet is added with the `MetadataReceived` stop
+  condition so it pauses itself as soon as the file list is known. With
+  Transmission, the paused magnet is started only long enough to resolve its
+  metadata, then stopped before the requested file is selected. In both cases
+  the unused files are disabled, the requested one is enabled and the download
+  starts.
+- A file is only imported once the client reports the torrent as completed,
   verified and with nothing left to download, so an incomplete ZIP is never
   processed.
 
@@ -557,8 +560,7 @@ In the queue, items in the **Failed** state have an individual **Retry** button
 and the **Retry failed (N)** button retries all failed items at once, without
 having to search for them again. Failures are also retried automatically with
 progressive backoff (1 min, 5 min, 15 min, 1 h and then every 6 h), so a
-temporary qBittorrent or network error does not leave a download blocked
-forever.
+temporary client or network error does not leave a download blocked forever.
 
 You can also force a synchronisation with:
 
@@ -977,8 +979,8 @@ python manage.py test
 They cover authentication, the initial administrator, the RomM catalogue,
 adding/removing platforms, DAT synchronisation, catalogue game population,
 dashboard, settings, platform browsing, poster/table views, search and direct
-downloads, qBittorrent, the API, library scanning and verification,
-notifications, background tasks and title normalisation.
+downloads, qBittorrent and Transmission, the API, library scanning and
+verification, notifications, background tasks and title normalisation.
 
 ## Roadmap
 

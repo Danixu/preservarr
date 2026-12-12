@@ -5,10 +5,25 @@ from apps.downloadclients.models import DownloadClient, DownloadItem
 
 
 class DownloadClientForm(StyledModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["implementation"].required = False
+        self.fields["implementation"].help_text = (
+            "qBittorrent or Transmission. Both use the host, port and "
+            "optional HTTP credentials below."
+        )
+        self.fields["api_key"].help_text = (
+            "Optional qBittorrent API key (v5.2+). Not used by Transmission."
+        )
+        self.fields["category"].help_text = (
+            "Optional qBittorrent category. Transmission ignores it."
+        )
+
     class Meta:
         model = DownloadClient
         fields = [
             "name",
+            "implementation",
             "host",
             "port",
             "use_ssl",
@@ -30,6 +45,12 @@ class DownloadClientForm(StyledModelForm):
             ),
         }
 
+    def clean_implementation(self):
+        return (
+            self.cleaned_data.get("implementation")
+            or DownloadClient.Implementation.QBITTORRENT
+        )
+
     def clean(self):
         cleaned = super().clean()
         remote = (cleaned.get("remote_path") or "").strip()
@@ -37,7 +58,7 @@ class DownloadClientForm(StyledModelForm):
         if bool(remote) != bool(local):
             raise forms.ValidationError(
                 "Fill in both path mapping fields, or leave both empty if "
-                "qBittorrent and Preservarr use the same path."
+                "the download client and Preservarr use the same path."
             )
         cleaned["remote_path"] = remote
         cleaned["local_path"] = local

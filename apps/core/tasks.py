@@ -1128,9 +1128,9 @@ def _prepare_torrent_item(
     With ``wait=False`` the preparation is finished by the download sync on a
     later pass, which keeps a platform batch from blocking on slow magnets.
     """
+    from apps.downloadclients.factory import client_for
     from apps.downloadclients.models import DownloadItem
     from apps.downloadclients.qbittorrent import (
-        QBittorrentClient,
         QBittorrentError,
         QBittorrentUnavailable,
     )
@@ -1144,7 +1144,7 @@ def _prepare_torrent_item(
     filename = release.filename or release.title
     try:
         if torrent_client is None:
-            torrent_client = QBittorrentClient(client)
+            torrent_client = client_for(client)
         torrent_hash = torrent_client._hash_from_url(release.url)
         if not wait and not torrent_hash:
             # Without a hash we cannot select files: add it normally.
@@ -1309,10 +1309,10 @@ def _run_download_batch(job_id: int) -> None:
     close_old_connections()
     tracker = ProgressTracker(job_id)
     try:
+        from apps.downloadclients.factory import client_for
         from apps.downloadclients.models import DownloadItem
         from apps.downloadclients.qbittorrent import (
             STOP_AFTER_METADATA,
-            QBittorrentClient,
             QBittorrentError,
             QBittorrentUnavailable,
         )
@@ -1359,7 +1359,7 @@ def _run_download_batch(job_id: int) -> None:
                         raise RuntimeError("The queue item no longer exists.")
                     torrent_client = torrent_clients.get(item.client_id)
                     if torrent_client is None:
-                        torrent_client = QBittorrentClient(item.client)
+                        torrent_client = client_for(item.client)
                         torrent_clients[item.client_id] = torrent_client
                     prepared = _prepare_torrent_item(
                         item,
@@ -1473,7 +1473,7 @@ def _run_download_batch(job_id: int) -> None:
                 for client_id, group in by_client.items():
                     torrent_client = torrent_clients.get(client_id)
                     if torrent_client is None:
-                        torrent_client = QBittorrentClient(group[0].client)
+                        torrent_client = client_for(group[0].client)
                         torrent_clients[client_id] = torrent_client
                     try:
                         torrents = torrent_client.torrents(

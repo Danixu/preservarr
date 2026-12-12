@@ -3846,6 +3846,76 @@ msgid_plural "%(count)s warnings."
 msgstr[0] "%(count)s aviso."
 msgstr[1] "%(count)s avisos."
 
+#: apps/downloadclients/models.py
+msgid "Transmission"
+msgstr "Transmission"
+
+#: apps/downloadclients/views.py
+msgid "Download clients used by Preservarr"
+msgstr "Clientes de descarga usados por Preservarr"
+
+#: apps/downloadclients/views.py
+msgid "Connect a torrent client"
+msgstr "Conectar un cliente de torrents"
+
+#: apps/downloadclients/forms.py
+msgid "qBittorrent or Transmission. Both use the host, port and optional HTTP credentials below."
+msgstr "qBittorrent o Transmission. Ambos usan el host, el puerto y las credenciales HTTP opcionales de abajo."
+
+#: apps/downloadclients/forms.py
+msgid "Optional qBittorrent API key (v5.2+). Not used by Transmission."
+msgstr "Clave API opcional de qBittorrent (v5.2+). Transmission no la usa."
+
+#: apps/downloadclients/forms.py
+msgid "Optional qBittorrent category. Transmission ignores it."
+msgstr "Categoría opcional de qBittorrent. Transmission la ignora."
+
+#: apps/downloadclients/forms.py
+msgid "Fill in both path mapping fields, or leave both empty if the download client and Preservarr use the same path."
+msgstr "Rellena los dos campos de mapeo de rutas o déjalos vacíos si el cliente de descarga y Preservarr usan la misma ruta."
+
+#: templates/downloadclients/form.html
+msgid "If the download client saves to /downloads but Preservarr sees that folder as /data/downloads, set both paths above."
+msgstr "Si el cliente de descarga guarda en /downloads pero Preservarr ve esa carpeta como /data/downloads, configura ambas rutas arriba."
+
+#: templates/downloadclients/form.html
+msgid "Saves the settings and asks the selected client for its version."
+msgstr "Guarda la configuración y pregunta al cliente seleccionado por su versión."
+
+#: apps/downloadclients/views.py
+#, python-format
+msgid "Could not connect to %(client)s: %(error)s"
+msgstr "No se pudo conectar con %(client)s: %(error)s"
+
+#: apps/downloadclients/views.py
+#, python-format
+msgid "Connected to %(client)s %(version)s."
+msgstr "Conectado a %(client)s %(version)s."
+
+#: apps/downloadclients/views.py
+#, python-format
+msgid "%(count)s torrent could not be deleted from the download client."
+msgid_plural "%(count)s torrents could not be deleted from the download client."
+msgstr[0] "No se pudo eliminar %(count)s torrent del cliente de descarga."
+msgstr[1] "No se pudieron eliminar %(count)s torrents del cliente de descarga."
+
+#: apps/downloadclients/views.py
+#, python-format
+msgid "Removed from the queue, but the download client could not delete the torrent: %(error)s"
+msgstr "Eliminado de la cola, pero el cliente de descarga no pudo borrar el torrent: %(error)s"
+
+#: templates/downloads/queue.html
+msgid "Downloads sent to the download client or queued directly will appear here."
+msgstr "Las descargas enviadas al cliente o puestas en cola directamente aparecerán aquí."
+
+#: templates/downloads/queue.html
+msgid "If this item is linked to a torrent, the torrent and its downloaded files will also be deleted."
+msgstr "Si este elemento está vinculado a un torrent, también se borrarán el torrent y sus archivos descargados."
+
+#: templates/downloads/queue.html
+msgid "If these items are linked to torrents, the torrents and their downloaded files will also be deleted."
+msgstr "Si estos elementos están vinculados a torrents, también se borrarán los torrents y sus archivos descargados."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

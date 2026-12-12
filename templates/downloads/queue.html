@@ -101,7 +101,7 @@
   <div class="empty-state {% if object_list %}is-hidden{% endif %}" data-queue-empty>
     <div class="empty-icon">{% include "includes/icon.html" with name="queue" %}</div>
     <h3>{% if search_query %}No matches{% else %}The download queue is empty{% endif %}</h3>
-    <p>{% if search_query %}No queue items match “{{ search_query }}”.{% else %}Downloads sent to qBittorrent or queued directly will appear here.{% endif %}</p>
+    <p>{% if search_query %}No queue items match “{{ search_query }}”.{% else %}Downloads sent to the download client or queued directly will appear here.{% endif %}</p>
   </div>
 
   <div class="pagination{% if not is_paginated %} is-hidden{% endif %}" data-queue-pagination>
@@ -128,7 +128,7 @@
         <button class="modal-close" type="button" data-queue-delete-close aria-label="{% trans "Close" %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">{% trans "If this item is linked to a qBittorrent torrent, the torrent and its downloaded files will also be deleted." %}</p>
+        <p class="muted">{% trans "If this item is linked to a torrent, the torrent and its downloaded files will also be deleted." %}</p>
       </div>
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>
@@ -154,7 +154,7 @@
         <button class="modal-close" type="button" data-queue-bulk-delete-close aria-label="{% trans 'Close' %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">{% trans "If these items are linked to qBittorrent torrents, the torrents and their downloaded files will also be deleted." %}</p>
+        <p class="muted">{% trans "If these items are linked to torrents, the torrents and their downloaded files will also be deleted." %}</p>
       </div>
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">{% trans "Delete" %}</button>

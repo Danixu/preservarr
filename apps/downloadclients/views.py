@@ -21,12 +21,12 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.sse import snapshot_stream, sse_response
+from apps.downloadclients.factory import client_for, test_connection
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
     QBittorrentClient,
     QBittorrentError,
-    test_connection,
 )
 from apps.downloadclients.sync import reconcile_game_statuses, sync_all
 
@@ -35,7 +35,7 @@ class DownloadClientListView(SearchListView):
     model = DownloadClient
     nav = "downloads"
     page_title = gettext_lazy("Download clients")
-    page_subtitle = gettext_lazy("qBittorrent used by Preservarr")
+    page_subtitle = gettext_lazy("Download clients used by Preservarr")
     search_fields = ["name", "host", "implementation"]
     add_url_name = "downloads:client_add"
     add_label = gettext_lazy("Add client")
@@ -69,14 +69,20 @@ class DownloadClientTestMixin:
             except QBittorrentError as exc:
                 messages.error(
                     self.request,
-                    _("Could not connect to qBittorrent: %(error)s")
-                    % {"error": exc},
+                    _("Could not connect to %(client)s: %(error)s")
+                    % {
+                        "client": self.object.get_implementation_display(),
+                        "error": exc,
+                    },
                 )
             else:
                 messages.success(
                     self.request,
-                    _("Connected to qBittorrent %(version)s.")
-                    % {"version": version},
+                    _("Connected to %(client)s %(version)s.")
+                    % {
+                        "client": self.object.get_implementation_display(),
+                        "version": version,
+                    },
                 )
             return redirect("downloads:client_edit", pk=self.object.pk)
         return response
@@ -87,7 +93,7 @@ class DownloadClientCreateView(DownloadClientTestMixin, PreservarrCreateView):
     form_class = DownloadClientForm
     nav = "downloads"
     page_title = gettext_lazy("Add download client")
-    page_subtitle = gettext_lazy("Connect qBittorrent")
+    page_subtitle = gettext_lazy("Connect a torrent client")
     template_name = "downloadclients/form.html"
     cancel_url_name = "downloads:clients"
     success_url = reverse_lazy("downloads:clients")
@@ -334,7 +340,7 @@ class DownloadQueueBulkDeleteView(View):
                 continue
             deleted_hashes.add(key)
             try:
-                QBittorrentClient(item.client).delete_torrent(
+                client_for(item.client).delete_torrent(
                     torrent_hash, delete_files=True
                 )
             except QBittorrentError:
@@ -356,8 +362,8 @@ class DownloadQueueBulkDeleteView(View):
             messages.warning(
                 request,
                 ngettext(
-                    "%(count)s torrent could not be deleted from qBittorrent.",
-                    "%(count)s torrents could not be deleted from qBittorrent.",
+                    "%(count)s torrent could not be deleted from the download client.",
+                    "%(count)s torrents could not be deleted from the download client.",
                     torrent_errors,
                 ) % {"count": torrent_errors},
             )
@@ -415,14 +421,14 @@ class DownloadItemDeleteView(PreservarrDeleteView):
         torrent_hash = (item.external_id or "").lower()
         if item.client_id and re.fullmatch(r"[a-f0-9]{40}", torrent_hash):
             try:
-                QBittorrentClient(item.client).delete_torrent(
+                client_for(item.client).delete_torrent(
                     torrent_hash, delete_files=True
                 )
             except QBittorrentError as exc:
                 messages.warning(
                     self.request,
                     _(
-                        "Removed from the queue, but qBittorrent could not "
+                        "Removed from the queue, but the download client could not "
                         "delete the torrent: %(error)s"
                     )
                     % {"error": exc},

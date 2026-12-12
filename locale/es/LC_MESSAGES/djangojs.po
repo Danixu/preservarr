@@ -15,6 +15,18 @@ msgstr "%(count)s ausentes"
 msgid "Add this file to the existing torrent"
 msgstr "Añadir este archivo al torrent existente"
 
+msgid "Add file to existing torrent"
+msgstr "Añadir archivo al torrent existente"
+
+msgid "This torrent is already in the download queue."
+msgstr "Este torrent ya está en la cola de descargas."
+
+msgid "This torrent is already in the download queue for"
+msgstr "Este torrent ya está en la cola de descargas para"
+
+msgid "Add this file to it instead of creating a new torrent."
+msgstr "Añade este archivo a él en lugar de crear un torrent nuevo."
+
 msgid "Already in queue"
 msgstr "Ya está en cola"
 
@@ -44,6 +56,9 @@ msgstr "Descargar"
 
 msgid "In torrent:"
 msgstr "En el torrent:"
+
+msgid "Console:"
+msgstr "Consola:"
 
 msgid "Interactive search"
 msgstr "Búsqueda interactiva"

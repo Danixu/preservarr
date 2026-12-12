@@ -1,4 +1,5 @@
-from unittest.mock import patch
+from datetime import timedelta
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -9,8 +10,10 @@ from apps.core.models import (
     AppSetting,
     BackgroundJob,
     Notification,
+    ScheduledTask,
     UserProfile,
 )
+from apps.core.scheduler import run_due_tasks
 
 
 class AuthenticatedTestCase(TestCase):
@@ -675,6 +678,118 @@ class SQLiteConcurrencySettingsTests(TestCase):
                 cursor.fetchone()[0],
                 settings.PRESERVARR_SQLITE_TIMEOUT * 1000,
             )
+
+
+class SchedulerTests(TestCase):
+    def setUp(self):
+        ScheduledTask.objects.all().delete()
+
+    def test_defaults_are_staggered(self):
+        from apps.core.scheduler import ensure_default_tasks
+
+        tasks = ensure_default_tasks()
+        self.assertEqual(len(tasks), 2)
+        dat_sync, library_scan = tasks
+        self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
+        self.assertEqual(library_scan.kind, ScheduledTask.Kind.LIBRARY_SCAN)
+        self.assertLess(
+            dat_sync.next_run_at, library_scan.next_run_at
+        )
+
+    @patch("apps.core.tasks.start_library_scan_all")
+    @patch("apps.core.tasks.start_dat_sync")
+    def test_due_task_is_queued_and_moved_forward(
+        self, start_dat_sync, start_library_scan_all
+    ):
+        start_dat_sync.return_value = (Mock(), True)
+        start_library_scan_all.return_value = []
+        now = timezone.now()
+        task = ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.DAT_SYNC,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 1)
+        start_dat_sync.assert_called_once_with(None)
+        task.refresh_from_db()
+        self.assertEqual(task.last_status, ScheduledTask.Status.SUCCESS)
+        self.assertIsNotNone(task.last_run_at)
+        self.assertEqual(
+            task.next_run_at, now + timedelta(hours=24)
+        )
+
+    @patch("apps.core.tasks.start_library_scan_all")
+    @patch("apps.core.tasks.start_dat_sync")
+    def test_future_task_is_not_queued(
+        self, start_dat_sync, start_library_scan_all
+    ):
+        now = timezone.now()
+        ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.DAT_SYNC,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now + timedelta(hours=1),
+        )
+
+        self.assertEqual(run_due_tasks(now), 0)
+        start_dat_sync.assert_not_called()
+        start_library_scan_all.assert_not_called()
+
+    @patch("apps.core.tasks.start_library_scan_all")
+    @patch("apps.core.tasks.start_dat_sync")
+    def test_disabled_task_is_skipped(
+        self, start_dat_sync, start_library_scan_all
+    ):
+        now = timezone.now()
+        ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.DAT_SYNC,
+            enabled=False,
+            interval_hours=24,
+            next_run_at=now - timedelta(hours=1),
+        )
+
+        self.assertEqual(run_due_tasks(now), 0)
+        start_dat_sync.assert_not_called()
+
+
+class ScheduledTaskSettingsTests(AuthenticatedTestCase):
+    def test_settings_page_lists_the_schedule(self):
+        response = self.client.get(reverse("core:settings"))
+
+        self.assertContains(response, "Scheduled tasks")
+        self.assertContains(response, "DAT update")
+
+    def test_schedule_can_be_updated(self):
+        task = ScheduledTask.objects.get(kind=ScheduledTask.Kind.DAT_SYNC)
+        response = self.client.post(
+            reverse("core:scheduled_tasks"),
+            {
+                f"enabled_{task.pk}": "on",
+                f"interval_{task.pk}": "48",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        task.refresh_from_db()
+        self.assertTrue(task.enabled)
+        self.assertEqual(task.interval_hours, 48)
+        self.assertGreater(task.next_run_at, timezone.now())
+
+    def test_disabling_clears_next_run(self):
+        task = ScheduledTask.objects.get(kind=ScheduledTask.Kind.DAT_SYNC)
+        response = self.client.post(
+            reverse("core:scheduled_tasks"),
+            {f"interval_{task.pk}": "24"},
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        task.refresh_from_db()
+        self.assertFalse(task.enabled)
+        self.assertIsNone(task.next_run_at)
 
 
 class SpanishCatalogTests(TestCase):

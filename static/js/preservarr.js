@@ -1087,6 +1087,28 @@ window.PreservarrReleaseSearchView = function (root, config) {
     });
   }
 
+  function queueStatus(item) {
+    if (!item) return window.PreservarrT("Already in queue");
+    const label = item.status_label || item.status || "";
+    if (item.status === "downloading" && item.progress) {
+      return label + " · " + item.progress + "%";
+    }
+    return label;
+  }
+
+  function queueTooltip(item) {
+    if (!item || !item.game) {
+      return window.PreservarrT("This torrent is already in the download queue.");
+    }
+    return (
+      window.PreservarrT("This torrent is already in the download queue for") +
+      " " +
+      item.game +
+      ". " +
+      window.PreservarrT("Add this file to it instead of creating a new torrent.")
+    );
+  }
+
   function buildRow(release) {
     const tr = document.createElement("tr");
 
@@ -1110,6 +1132,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
     filename.textContent = release.filename;
     releaseCell.appendChild(title);
     releaseCell.appendChild(filename);
+    if (release.platform) {
+      const platformLabel = document.createElement("div");
+      platformLabel.className = "cell-sub";
+      platformLabel.textContent =
+        window.PreservarrT("Console:") + " " + release.platform;
+      releaseCell.appendChild(platformLabel);
+    }
     if (release.source_path) {
       const source = document.createElement("div");
       source.className = "cell-sub release-path";
@@ -1139,19 +1168,33 @@ window.PreservarrReleaseSearchView = function (root, config) {
     actionsCell.className = "actions";
     const hash = torrentHash(release.url);
     const existingFiles = existingByHash.get(hash) || [];
+    const sameFileItem = existingFiles.find(function (item) {
+      return baseName(item.target_file) === baseName(release.filename);
+    });
+    const queueItem =
+      existingFiles.find(function (item) {
+        return item.status === "downloading";
+      }) ||
+      existingFiles.find(function (item) {
+        return item.status === "queued";
+      }) ||
+      sameFileItem ||
+      existingFiles[0];
     const alreadyQueued =
-      release.protocol === "torrent" &&
-      existingFiles.some(function (item) {
-        return baseName(item.target_file) === baseName(release.filename);
-      });
+      release.protocol === "torrent" && Boolean(sameFileItem);
     const canReuse =
       release.protocol === "torrent" &&
       !alreadyQueued &&
       existingFiles.length > 0;
     if (alreadyQueued) {
       const badge = document.createElement("span");
-      badge.className = "badge badge-warning";
-      badge.textContent = window.PreservarrT("Already in queue");
+      badge.className =
+        "badge " +
+        (sameFileItem.status === "completed"
+          ? "badge-success"
+          : "badge-info");
+      badge.textContent = queueStatus(sameFileItem);
+      badge.title = queueTooltip(sameFileItem);
       actionsCell.appendChild(badge);
       tr.appendChild(releaseCell);
       tr.appendChild(indexerCell);
@@ -1159,6 +1202,16 @@ window.PreservarrReleaseSearchView = function (root, config) {
       tr.appendChild(typeCell);
       tr.appendChild(actionsCell);
       return tr;
+    }
+    const actions = document.createElement("div");
+    actions.className = "table-actions";
+    if (canReuse) {
+      const badge = document.createElement("span");
+      badge.className =
+        "badge " + (queueItem.status === "downloading" ? "badge-info" : "badge-muted");
+      badge.textContent = queueStatus(queueItem);
+      badge.title = queueTooltip(queueItem);
+      actions.appendChild(badge);
     }
     const form = document.createElement("form");
     form.method = "post";
@@ -1183,7 +1236,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
     button.type = "submit";
     button.className = "btn btn-primary btn-sm";
     button.textContent = canReuse
-      ? window.PreservarrT("Reuse existing torrent")
+      ? window.PreservarrT("Add file to existing torrent")
       : release.protocol === "torrent"
         ? window.PreservarrT("Send to qBittorrent")
         : window.PreservarrT("Download");
@@ -1193,7 +1246,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
       );
     }
     form.appendChild(button);
-    actionsCell.appendChild(form);
+    actions.appendChild(form);
+    actionsCell.appendChild(actions);
 
     tr.appendChild(releaseCell);
     tr.appendChild(indexerCell);
@@ -1228,8 +1282,9 @@ window.PreservarrReleaseSearchView = function (root, config) {
     updateStatuses(data.statuses, data.indexers);
 
     const existingDownloads = data.existing_downloads || [];
+    const torrentDownloads = data.torrent_downloads || existingDownloads;
     existingByHash = new Map();
-    existingDownloads.forEach(function (item) {
+    torrentDownloads.forEach(function (item) {
       if (!item.hash) return;
       const items = existingByHash.get(item.hash) || [];
       items.push(item);

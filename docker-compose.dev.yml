@@ -9,8 +9,6 @@ services:
       - "${PRESERVARR_DEV_PORT:-8787}:8787"
     environment:
       DJANGO_DEBUG: "true"
-      PRESERVARR_DAT_SYNC: "false"
-      PRESERVARR_LIBRARY_SCAN: "false"
       PRESERVARR_LIBRARY_PATH: /data/library
     volumes:
       # Live code: Django's autoreloader picks up Python changes and templates

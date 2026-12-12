@@ -12,6 +12,14 @@ from apps.dats.parsers import parse_clone_list, parse_dat
 from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file, sync_platform_dat
 from apps.games.models import Game
+from apps.games.titles import (
+    clean_title,
+    normalize_dat_title,
+    normalize_regional_title,
+    normalize_variant_title,
+    version_rank,
+)
+from apps.library.matching import build_game_index
 from apps.platforms.models import Platform
 
 TEXT_DAT = """clrmamepro (
@@ -126,12 +134,13 @@ class DatImportTests(TestCase):
         entry = DatGame.objects.get(dat=dat_file, name="Super Mario World (USA)")
         self.assertEqual(entry.crc, "5A9E3B79")
         self.assertEqual(entry.variant_group, "Super Mario World")
-        # 1G1R is a hard filter: only the USA release of Mario World is stored.
+        # 1G1R is a hard filter: only the USA release of Mario World is stored,
+        # under its clean title.
         self.assertEqual(Game.objects.filter(platform=self.platform).count(), 2)
         self.assertTrue(
             Game.objects.filter(
                 platform=self.platform,
-                title="Super Mario World (USA)",
+                title="Super Mario World",
                 status=Game.Status.MISSING,
             ).exists()
         )
@@ -175,11 +184,11 @@ game (
                 "title", flat=True
             )
         )
-        self.assertIn("Ms. Pac-Man (USA) (Namco)", titles)
-        self.assertIn("Ms. Pac-Man (USA) (Tengen)", titles)
+        self.assertIn("Ms. Pac-Man (Namco)", titles)
+        self.assertIn("Ms. Pac-Man (Tengen)", titles)
         self.assertEqual(
             {title for title in titles if "Namco" in title},
-            {"Ms. Pac-Man (USA) (Namco)"},
+            {"Ms. Pac-Man (Namco)"},
         )
 
     def _ten_yard_dat(self):
@@ -222,14 +231,13 @@ game (
                 "title", flat=True
             )
         )
-        # 1G1R selects the best region for each regional group. Revision
-        # tags are left for the separate version-grouping filter.
+        # 1G1R selects the best region for each regional group and version
+        # grouping keeps the highest revision, displayed with a clean title.
         self.assertEqual(
             titles,
             {
-                "10-Yard Fight (Japan) (En) (Rev 1)",
-                "10-Yard Fight (USA) (Retro-Bit Generations)",
-                "10-Yard Fight (USA, Europe)",
+                "10-Yard Fight",
+                "10-Yard Fight (Retro-Bit Generations)",
             },
         )
 
@@ -237,12 +245,15 @@ game (
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["removed"], 0)
         self.assertEqual(
-            Game.objects.filter(platform=self.platform).count(), 3
+            Game.objects.filter(platform=self.platform).count(), 2
         )
 
     def test_platform_can_disable_grouping_for_every_release(self):
         self.platform.group_variants = False
-        self.platform.save(update_fields=["group_variants"])
+        self.platform.group_game_versions = False
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
 
         import_dat_file(self.platform, self._ten_yard_dat())
 
@@ -324,14 +335,17 @@ game (
             titles,
             {
                 "Version Game (USA)",
-                "Version Game (Europe) (Proto 1)",
+                "Version Game (Europe)",
                 "Version Game (USA) (Retro-Bit Generations)",
             },
         )
 
     def test_version_grouping_can_be_disabled(self):
         self.platform.group_variants = False
-        self.platform.save(update_fields=["group_variants"])
+        self.platform.group_game_versions = False
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
 
         import_dat_file(self.platform, self._version_dat())
 
@@ -341,7 +355,10 @@ game (
 
     def test_platform_can_keep_every_release_without_grouping(self):
         self.platform.group_variants = False
-        self.platform.save(update_fields=["group_variants"])
+        self.platform.group_game_versions = False
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
         dat_path = self._write("test.dat", TEXT_DAT)
         clone_path = self._write("clones.json", CLONE_LIST)
 
@@ -367,7 +384,7 @@ game (
         dat_path = self._write("test.dat", TEXT_DAT)
         import_dat_file(self.platform, dat_path)
         game = Game.objects.get(
-            platform=self.platform, title="Chrono Trigger (USA)"
+            platform=self.platform, title="Chrono Trigger"
         )
         game.status = Game.Status.OWNED
         game.save(update_fields=["status"])
@@ -433,7 +450,9 @@ game (
         )
         self.assertFalse(
             Game.objects.filter(
-                platform=self.platform, title="Super Mario World (Japan)"
+                platform=self.platform,
+                title="Super Mario World",
+                region=Game.Region.JAPAN,
             ).exists()
         )
 
@@ -448,20 +467,16 @@ game (
 
         result = sync_games_from_dat(self.platform)
 
-        self.assertGreaterEqual(result["removed"], 1)
-        self.assertTrue(
-            Game.objects.filter(
-                platform=self.platform, title="Super Mario World (Japan)"
-            ).exists()
-        )
-        self.assertFalse(
-            Game.objects.filter(
-                platform=self.platform, title="Super Mario World (USA)"
-            ).exists()
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(
+            Game.objects.get(
+                platform=self.platform, title="Super Mario World"
+            ).region,
+            Game.Region.JAPAN,
         )
         self.assertTrue(
             Game.objects.filter(
-                platform=self.platform, title="Chrono Trigger (USA)"
+                platform=self.platform, title="Chrono Trigger"
             ).exists()
         )
 
@@ -584,6 +599,15 @@ class DatSyncTests(TestCase):
             )
         )
 
+        zxs = source_for("zxs")
+        self.assertIsNotNone(zxs)
+        self.assertEqual(zxs.source, "tosec")
+        self.assertTrue(
+            zxs.dat_url.endswith(
+                "/metadat/tosec/Sinclair%20-%20ZX%20Spectrum.dat"
+            )
+        )
+
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(
             platform=self.platform,
@@ -607,3 +631,166 @@ class DatSyncTests(TestCase):
         self.assertEqual(result["status"], "manual")
         self.assertEqual(result["entries"], 42)
         request.assert_not_called()
+
+
+TOSEC_DAT = """clrmamepro (
+    name "Sinclair - ZX Spectrum"
+    version "2026.11.14"
+)
+
+game (
+    name "Bubble Bobble (+3)"
+    rom ( name "Bubble Bobble (1987)(Firebird)(+3).dsk" size 78080 crc AAAAAAAA )
+)
+
+game (
+    name "Bubble Bobble (128K)"
+    rom ( name "Bubble Bobble (1987)(Firebird)(128K).z80" size 46536 crc BBBBBBBB )
+)
+
+game (
+    name "Bubble Bobble (48K-128K)[a]"
+    rom ( name "Bubble Bobble (1987)(Firebird)(48K-128K)[a].tap" size 53224 crc CCCCCCCC )
+)
+
+game (
+    name "Bubble Bobble (Side A)"
+    rom ( name "Bubble Bobble (1987)(Firebird)(Side A).tzx" size 40000 crc DDDDDDDD )
+)
+
+game (
+    name "Bubble Bobble (128K)[h Hack]"
+    rom ( name "Bubble Bobble (1987)(Hacker)(128K)[h Hack].z80" size 46536 crc EEEEEEEE )
+)
+
+game (
+    name "Bubble Bobble 2 (128K)"
+    rom ( name "Bubble Bobble 2 (1988)(Firebird)(128K).z80" size 46536 crc FFFFFFFF )
+)
+"""
+
+
+class TOSECTitleGroupingTests(TestCase):
+    def test_technical_tags_are_ignored_for_grouping(self):
+        self.assertEqual(
+            normalize_variant_title("Bubble Bobble (128K)[a]"),
+            normalize_variant_title("Bubble Bobble (+3)"),
+        )
+        self.assertEqual(
+            normalize_regional_title("Bubble Bobble (48K-128K)"),
+            normalize_regional_title("Bubble Bobble (Side A)"),
+        )
+        self.assertEqual(
+            normalize_dat_title("Game (Spain) (Tape 1 of 2 Side A)[m tzxtools]"),
+            normalize_dat_title("Game"),
+        )
+
+    def test_tosec_formats_collapse_to_one_game_and_match(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(DATA_DIR=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        platform = Platform.objects.get(slug="zxs")
+        Game.objects.filter(platform=platform).delete()
+        DatFile.objects.filter(platform=platform).delete()
+        dat_path = Path(tmp.name) / "zxs.dat"
+        dat_path.write_text(TOSEC_DAT, encoding="utf-8")
+        import_dat_file(platform, dat_path, source="tosec")
+
+        games = Game.objects.filter(platform=platform)
+        self.assertEqual(games.count(), 2)
+        self.assertEqual(
+            set(games.values_list("title", flat=True)),
+            {"Bubble Bobble", "Bubble Bobble 2"},
+        )
+
+        index = build_game_index(platform)
+        for variant in (
+            "Bubble Bobble (+3)",
+            "Bubble Bobble (128K)",
+            "Bubble Bobble (48K-128K)[a]",
+            "Bubble Bobble (Side A)",
+            "Bubble Bobble (128K)[h Hack]",
+        ):
+            self.assertIsNotNone(
+                index.match_dat_entry(variant), variant
+            )
+
+    def test_clean_title_keeps_edition_qualifiers(self):
+        self.assertEqual(
+            clean_title("Bubble Bobble (128K)[h Hack]"), "Bubble Bobble"
+        )
+        self.assertEqual(
+            clean_title("After the War (Spain) (Disk 1)[tr ru]"),
+            "After the War",
+        )
+        self.assertEqual(
+            clean_title("Ms. Pac-Man (USA) (Namco) (Rev 2)"),
+            "Ms. Pac-Man (Namco)",
+        )
+        self.assertEqual(
+            clean_title("Game (Europe) (Proto 2)", keep_region=True),
+            "Game (Europe)",
+        )
+
+    def test_version_ranking_prefers_newest_build(self):
+        # Lower rank is better.
+        self.assertLess(
+            version_rank("Game (v1.10)"), version_rank("Game (v1.9)")
+        )
+        self.assertLess(
+            version_rank("Game (Rev 3)"), version_rank("Game (Rev 1)")
+        )
+        self.assertLess(
+            version_rank("Game (Proto 3)"), version_rank("Game (Proto 1)")
+        )
+        self.assertLess(version_rank("Game"), version_rank("Game (Rev 3)"))
+        self.assertLess(
+            version_rank("Game (Rev 3)"), version_rank("Game (Proto 3)")
+        )
+        self.assertLess(
+            version_rank("Game (128K)"),
+            version_rank("Game (128K)[h Hack]"),
+        )
+        self.assertLess(
+            version_rank("Game (128K)[!]"),
+            version_rank("Game (128K)[b]"),
+        )
+
+    def test_selection_keeps_best_revision_and_complete_regions(self):
+        from apps.dats.game_sync import _selected_dat_entry_names
+
+        dat = parse_dat(
+            """clrmamepro (
+    name "Ranking Test"
+)
+
+game (
+    name "Rank Game (USA) (Rev 1)"
+    region "USA"
+    rom ( name "rank1.z80" size 1 crc 11111111 )
+)
+
+game (
+    name "Rank Game (USA) (Rev 3)"
+    region "USA"
+    rom ( name "rank3.z80" size 1 crc 33333333 )
+)
+
+game (
+    name "Spain Only (Spain)"
+    region "Spain"
+    rom ( name "spain.z80" size 1 crc 22222222 )
+)
+"""
+        )
+
+        selected = _selected_dat_entry_names(
+            dat.entries, ["usa", "europe", "world", "japan"], True
+        )
+
+        self.assertEqual(
+            selected, {"Rank Game (USA) (Rev 3)", "Spain Only (Spain)"}
+        )

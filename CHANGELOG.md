@@ -5,10 +5,54 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-12
 
 ### Added
 
+- Automatic ROM search now identifies the console before grabbing a release.
+  It reads the torrent path (`No-Intro/Nintendo - …`, TOSEC folders), the
+  indexer's console field, or a console tag in the title, and rejects a
+  release that confidently belongs to another platform. MiNERVA searches send
+  the matching console and a DAT-based maximum size, and read the ROM detail
+  page to confirm its console and real size. The expected size uses the median
+  DAT entry (not the sum of every region), so a correct regional file is not
+  mistaken for a huge pack. Releases with implausible sizes are discarded, and
+  if every result is for another console the automatic search reports no
+  suitable release instead of downloading the wrong game. Interactive results
+  also show the detected console; releases clearly from another platform are
+  hidden, while ones whose console is unknown remain visible but sorted after
+  the matching-platform results.
+- Interactive search now detects torrents already present in the download
+  queue, including ones queued for another game. Rows show their real state and
+  progress (for example *Downloading · 42 %*), and the action adds the new file
+  to the existing torrent instead of creating a duplicate. Selecting the same
+  file again shows it as already queued.
+- Library scans are now incremental: files that are already indexed and keep
+  the same size are not read or verified again, so a scan only processes new
+  ROMs. A file whose size changed is verified again, and files left unlinked by
+  an interrupted import are re-matched by title without hashing. A new **Full
+  scan** action in the platform's more-actions menu (and `scan_library --full`)
+  re-verifies every file and refreshes its CRC, for example after changing the
+  platform DAT. Catalogue resets always use a full scan.
+- ZX Spectrum now downloads the full TOSEC catalogue instead of the
+  No-Intro "+3" disk subset, which only contained about 130 games. TOSEC
+  format markers (`+3`, `16K`, `48K`, `128K`, `Side A`, `Disk 1`, `[a]`,
+  `[h …]`…) are grouped as one game per title, so a library dump in any
+  format still matches the catalogue entry.
+- Game versions are grouped like RomM by default: one catalogue entry per
+  game with a clean title, choosing the best build. A final release wins over
+  a revision, a revision over a prototype and a prototype over a hacked or
+  translated dump; the highest `Rev`/`Proto`/`v` number wins (`v1.10` over
+  `v1.9`, `Rev 3` over `Rev 1`, `Proto 3` over `Proto 1`); and clean or
+  verified dumps win over `[a]`, `[t]`, `[h …]`, `[tr …]` or `[b]` variants.
+  Disable **Group game versions** on a platform to restore the complete
+  library with every hack, translation and prototype as its own game.
+- In-process scheduler for periodic maintenance. DAT updates and library scans
+  now run every 24 hours by default, staggered, without needing Celery, Redis
+  or the old shell loops in the container entrypoint. They are queued on the
+  normal background worker, so they show progress and notifications, and their
+  enabled state and interval can be changed from **Settings → Scheduled
+  tasks**.
 - Arcade platforms now download the consolidated MAME catalogue from the
   libretro mirror automatically, including the hashes needed to verify ROM
   sets. Amstrad CPC and GX4000 use their current TOSEC catalogues.

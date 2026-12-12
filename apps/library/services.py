@@ -7,6 +7,7 @@ game by title.  Archives are inspected without extracting them to disk.
 
 import shutil
 import zlib
+from collections import Counter
 from pathlib import Path
 
 from django.conf import settings
@@ -110,10 +111,17 @@ def scan_root(
     root: RootFolder,
     compute_hashes: bool = True,
     fetch_covers: bool = True,
+    full: bool = False,
     progress=None,
     cancel_check=None,
 ) -> LibraryScan:
-    """Walk ``root.path`` and keep the indexed ROM files in sync with disk."""
+    """Walk ``root.path`` and keep the indexed ROM files in sync with disk.
+
+    By default only new files, and files whose size changed, are verified.
+    Already indexed files are left untouched because a ROM that did not change
+    cannot produce a different CRC. Pass ``full=True`` to re-read and verify
+    every file, for example after changing the platform DAT.
+    """
     from apps.core.models import AppSetting
     from apps.games.covers import fetch_cover_for_game
 
@@ -136,12 +144,6 @@ def scan_root(
     # their chance, and looking up the whole platform on every scan can take
     # hours on a large collection.
     cover_games: dict[int, Game] = {}
-    validation_counts = {
-        "valid": 0,
-        "invalid": 0,
-        "unverified": 0,
-        "unsupported": 0,
-    }
 
     try:
         if not path.is_dir():
@@ -164,19 +166,68 @@ def scan_root(
             progress.set_total(len(file_paths))
 
         game_index = build_game_index(root.platform)
-        verifier = DatVerifier(root.platform) if compute_hashes else None
+        # Incremental scans reuse the stored CRC and validation of every file
+        # that is still there and keeps the same size. A ROM does not change
+        # on its own, so re-reading it on every scan only wastes hours.
+        existing_files = {}
+        if not full:
+            existing_files = {
+                game_file.relative_path: game_file
+                for game_file in GameFile.objects.filter(root=root).only(
+                    "pk",
+                    "relative_path",
+                    "size_bytes",
+                    "validated_at",
+                    "game_id",
+                )
+            }
+        verifier = None
+
+        def get_verifier():
+            nonlocal verifier
+            if verifier is None and compute_hashes:
+                verifier = DatVerifier(root.platform)
+            return verifier
+
         seen_ids = []
         for file_path in file_paths:
             if cancel_check is not None and cancel_check():
                 cancelled = True
                 break
             relative = file_path.relative_to(path)
+            size_bytes = file_path.stat().st_size
+            existing = existing_files.get(str(relative))
+            if (
+                existing is not None
+                and existing.size_bytes == size_bytes
+                and (existing.validated_at is not None or not compute_hashes)
+            ):
+                # Already indexed and unchanged: keep its CRC, validation and
+                # game link. A full scan re-verifies these files on demand.
+                seen_ids.append(existing.pk)
+                files_found += 1
+                if existing.game_id is None:
+                    # A previous import may have left the file unlinked. A
+                    # title match is cheap and does not need a new CRC.
+                    game = game_index.match_loose_title(file_path.stem)
+                    if game is not None:
+                        GameFile.objects.filter(pk=existing.pk).update(
+                            game=game
+                        )
+                        if game.status != Game.Status.OWNED:
+                            Game.objects.filter(pk=game.pk).update(
+                                status=Game.Status.OWNED
+                            )
+                if progress is not None:
+                    progress.advance()
+                continue
+
             verification = None
-            if verifier is not None:
-                verification = verifier.verify(
+            file_verifier = get_verifier()
+            if file_verifier is not None:
+                verification = file_verifier.verify(
                     file_path, file_path.suffix
                 )
-                validation_counts[verification.validation] += 1
 
             dat_name = (
                 verification.dat_entry_name if verification else ""
@@ -191,7 +242,7 @@ def scan_root(
             defaults = {
                 "file_name": file_path.name,
                 "extension": file_path.suffix.lower(),
-                "size_bytes": file_path.stat().st_size,
+                "size_bytes": size_bytes,
             }
             if verification is not None:
                 defaults.update(
@@ -269,7 +320,15 @@ def scan_root(
             total_space=usage.total,
         )
         validation_message = ""
-        if verifier is not None:
+        if compute_hashes:
+            # Count the stored validations for the whole root, not only the
+            # files verified in this run, so an incremental scan still reports
+            # the real state of the library.
+            validation_counts = Counter(
+                GameFile.objects.filter(root=root).values_list(
+                    "validation", flat=True
+                )
+            )
             parts = [
                 f"{validation_counts['valid']} valid",
                 f"{validation_counts['invalid']} invalid",
@@ -326,10 +385,15 @@ def scan_platform(
     platform,
     compute_hashes: bool = True,
     fetch_covers: bool = True,
+    full: bool = False,
     progress=None,
     cancel_check=None,
 ) -> dict:
-    """Refresh every root folder of a platform."""
+    """Refresh every root folder of a platform.
+
+    Incremental by default: only new or changed files are verified. Pass
+    ``full=True`` to re-verify every indexed file.
+    """
     result = {
         "roots": 0,
         "files_found": 0,
@@ -343,6 +407,7 @@ def scan_platform(
             root,
             compute_hashes=compute_hashes,
             fetch_covers=fetch_covers,
+            full=full,
             progress=progress,
             cancel_check=cancel_check,
         )

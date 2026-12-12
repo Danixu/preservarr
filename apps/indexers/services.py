@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, replace
+from functools import lru_cache
 from pathlib import Path
+from statistics import median
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -14,7 +19,9 @@ from django.conf import settings
 from django.db.models import Max
 
 from apps.dats.models import DatGame
+from apps.games.titles import normalize_release_title
 from apps.indexers.models import Indexer
+from apps.indexers.platforms import best_console, platform_match
 from apps.library.services import normalize_title
 
 USER_AGENT = "Preservarr/1.0 (self-hosted ROM manager)"
@@ -35,6 +42,7 @@ class Release:
     protocol: str = Indexer.Protocol.DIRECT
     info_url: str = ""
     source_path: str = ""
+    platform: str = ""
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -173,24 +181,46 @@ def _allowed_extensions(game) -> set[str]:
     return extensions or {".zip", ".7z"}
 
 
-def _max_release_size(game) -> int | None:
+def _base_title(title: str) -> str:
+    """The title before edition qualifiers, used as a cheap DAT prefix."""
+    return str(title or "").split(" (", 1)[0].strip() or str(title or "")
+
+
+def expected_size(game) -> int | None:
+    """Typical size of one dump of ``game`` according to its DAT.
+
+    A game can have several regional entries (or discs) with the same title.
+    The median avoids inflating the expected size by summing every region,
+    which would make a correct file look suspiciously small.
+    """
+    dat_file = getattr(game.platform, "dat_file", None)
+    if dat_file is None:
+        return None
+
+    target = normalize_release_title(game.title)
+    if not target:
+        return None
+    entries = DatGame.objects.filter(
+        dat=dat_file, name__istartswith=_base_title(game.title)
+    ).values_list("name", "size")[:1000]
+    sizes = [
+        size
+        for name, size in entries
+        if size and normalize_release_title(name) == target
+    ]
+    if not sizes:
+        return None
+    return int(median(sizes))
+
+
+def _max_release_size(game, expected: int | None = None) -> int | None:
     """Upper bound inferred from the game's DAT entries."""
     dat_file = getattr(game.platform, "dat_file", None)
     if dat_file is None:
         return None
 
-    target = normalize_title(game.title)
-    entries = DatGame.objects.filter(
-        dat=dat_file, name__istartswith=game.title
-    ).values_list("name", "size")[:500]
-    expected = [
-        size
-        for name, size in entries
-        if size and normalize_title(name) == target
-    ]
-    if expected:
-        raw_size = sum(expected)
-    else:
+    raw_size = expected if expected is not None else expected_size(game)
+    if not raw_size:
         raw_size = (
             DatGame.objects.filter(dat=dat_file).aggregate(Max("size"))[
                 "size__max"
@@ -199,7 +229,26 @@ def _max_release_size(game) -> int | None:
         )
     if not raw_size:
         return None
+    # Archives are normally smaller, so anything well above the dump size is
+    # a pack or a release for another platform. Keep a generous margin for
+    # multi-file or multi-disc releases.
     return int(raw_size * 2 + 10 * 1024 * 1024)
+
+
+def size_is_plausible(
+    game, release, expected: int | None = None
+) -> bool:
+    """Whether a known release size fits the DAT for this game.
+
+    Unknown sizes are accepted: only a confident mismatch is rejected, so
+    indexers that do not report a size keep working.
+    """
+    if expected is None:
+        expected = expected_size(game)
+    if not release.size or not expected:
+        return True
+    ratio = release.size / expected
+    return 0.02 <= ratio <= 2.5
 
 
 def _size_is_plausible(release: Release, limit: int | None) -> bool:
@@ -215,8 +264,8 @@ def _game_titles(game) -> list[str]:
     target = normalize_title(game.title)
     if dat_file is not None:
         entries = dat_file.entries.filter(
-            name__istartswith=game.title
-        ).values_list("name", "rom_name")[:50]
+            name__istartswith=_base_title(game.title)
+        ).values_list("name", "rom_name")[:200]
         for name, rom_name in entries:
             if normalize_title(name) != target:
                 continue
@@ -338,6 +387,52 @@ def search_archive_org(indexer: Indexer, game) -> list[Release]:
     return [release for _score, release in candidates[:10]]
 
 
+@lru_cache(maxsize=8)
+def _minerva_consoles(base: str) -> tuple[str, ...]:
+    """Console names MiNERVA accepts as a server-side search filter."""
+    try:
+        data = _fetch_json(f"{base}/v1/api/rom/filters")
+    except IndexerError:
+        return ()
+    if not isinstance(data, dict):
+        return ()
+    return tuple(
+        str(name) for name in data.get("consoles") or [] if name
+    )
+
+
+_MINERVA_ROM_DATA_RE = re.compile(
+    r'<script id="rom-data" type="application/json">(.*?)</script>',
+    re.DOTALL,
+)
+
+
+@lru_cache(maxsize=2048)
+def _minerva_details(base: str, rom_id: int) -> dict:
+    """Size, console and hashes shown on a MiNERVA ROM detail page.
+
+    The search endpoint only returns the path and magnet; the detail page
+    embeds the rest as JSON. Fetching a few of these makes it possible to
+    reject releases for another platform or with an impossible size.
+    """
+    try:
+        with urlopen(
+            _request(f"{base}/rom?id={rom_id}"),
+            timeout=settings.PRESERVARR_INDEXER_TIMEOUT,
+        ) as response:
+            text = response.read().decode("utf-8", "replace")
+    except (HTTPError, URLError, OSError):
+        return {}
+    match = _MINERVA_ROM_DATA_RE.search(text)
+    if match is None:
+        return {}
+    try:
+        data = json.loads(html.unescape(match.group(1)))
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def search_minerva(indexer: Indexer, game) -> list[Release]:
     base = (indexer.base_url or "https://minerva-archive.org").rstrip("/")
     titles = _game_titles(game)
@@ -346,10 +441,17 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         if candidate and candidate not in queries:
             queries.append(candidate)
 
+    console = best_console(game.platform, _minerva_consoles(base))
+    max_size = _max_release_size(game)
+
     data = None
     last_error: IndexerError | None = None
     for query in queries:
         params = [("query", query), ("offset", "0")]
+        if console:
+            params.append(("console", console))
+        if max_size:
+            params.append(("max_size", str(max_size)))
         try:
             data = _fetch_json(
                 f"{base}/v1/api/rom/search?{urlencode(params)}"
@@ -369,7 +471,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         raise IndexerError("MiNERVA returned an unexpected response.")
 
     allowed = _allowed_extensions(game)
-    releases: list[Release] = []
+    candidates: list[tuple[int, Release, int | None]] = []
     seen: set[tuple[str, str]] = set()
     for item in data:
         full_path = str(item.get("full_path") or "")
@@ -389,30 +491,66 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         if key in seen:
             continue
         seen.add(key)
-        releases.append(
-            Release(
-                indexer_id=indexer.pk,
-                indexer_name=indexer.name,
-                title=filename,
-                url=magnet,
-                filename=filename,
-                size=_int(
-                    item.get("size")
-                    or item.get("size_bytes")
-                    or item.get("file_size")
-                ),
-                protocol=Indexer.Protocol.TORRENT,
-                info_url=(
-                    f"{base}/rom?id={item.get('id')}"
-                    if item.get("id") is not None
-                    else ""
-                ),
-                source_path=full_path.removeprefix("./"),
-            )
+        release = Release(
+            indexer_id=indexer.pk,
+            indexer_name=indexer.name,
+            title=filename,
+            url=magnet,
+            filename=filename,
+            size=_int(
+                item.get("size")
+                or item.get("size_bytes")
+                or item.get("file_size")
+            ),
+            protocol=Indexer.Protocol.TORRENT,
+            info_url=(
+                f"{base}/rom?id={item.get('id')}"
+                if item.get("id") is not None
+                else ""
+            ),
+            source_path=full_path.removeprefix("./"),
         )
-        if len(releases) >= 20:
+        # Prefer candidates whose path already names the right platform, then
+        # unknown ones. Detail pages are only fetched for the top candidates.
+        match = platform_match(game, release)
+        priority = 0 if match > 0 else (1 if match == 0 else 2)
+        candidates.append((priority, release, item.get("id")))
+        if len(candidates) >= 40:
             break
 
+    if not candidates:
+        return []
+
+    candidates.sort(key=lambda value: value[0])
+    selected = candidates[:8]
+
+    def enrich(entry):
+        priority, release, rom_id = entry
+        if rom_id is None:
+            return priority, release
+        details = _minerva_details(base, int(rom_id))
+        if not details:
+            return priority, release
+        return priority, replace(
+            release,
+            size=_int(details.get("size")) or release.size,
+            platform=str(
+                details.get("console") or details.get("platform") or ""
+            ),
+        )
+
+    with ThreadPoolExecutor(max_workers=min(4, len(selected))) as executor:
+        enriched = list(executor.map(enrich, selected))
+
+    releases: list[Release] = []
+    for priority, release in sorted(enriched, key=lambda value: value[0]):
+        if platform_match(game, release) < 0:
+            continue
+        if not size_is_plausible(game, release):
+            continue
+        releases.append(release)
+        if len(releases) >= 20:
+            break
     return releases
 
 
@@ -553,11 +691,14 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
     else:
         raise IndexerError("Unsupported indexer implementation.")
 
-    limit = _max_release_size(game)
+    expected = expected_size(game)
+    limit = _max_release_size(game, expected)
     return [
         release
         for release in releases
-        if _size_is_plausible(release, limit)
+        if platform_match(game, release) >= 0
+        and _size_is_plausible(release, limit)
+        and size_is_plausible(game, release, expected)
         and not is_headerless_release(release)
     ]
 

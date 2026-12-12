@@ -29,6 +29,14 @@ class Command(BaseCommand):
             help="Do not look up cover art for matched games.",
         )
         parser.add_argument(
+            "--full",
+            action="store_true",
+            help=(
+                "Re-verify every indexed file instead of only new or changed "
+                "files."
+            ),
+        )
+        parser.add_argument(
             "--due",
             action="store_true",
             help="Only scan roots without a completed scan in the last interval.",
@@ -71,6 +79,7 @@ class Command(BaseCommand):
                 root,
                 compute_hashes=not options["no_hash"],
                 fetch_covers=not options["no_covers"],
+                full=options["full"],
             )
             style = self.style.SUCCESS if scan.status == "completed" else self.style.ERROR
             self.stdout.write(style(f"  {scan.get_status_display()}: {scan.message}"))

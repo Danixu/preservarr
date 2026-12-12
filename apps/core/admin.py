@@ -1,6 +1,12 @@
 from django.contrib import admin
 
-from apps.core.models import ApiKey, AppSetting, BackgroundJob, Notification
+from apps.core.models import (
+    ApiKey,
+    AppSetting,
+    BackgroundJob,
+    Notification,
+    ScheduledTask,
+)
 
 
 @admin.register(AppSetting)
@@ -22,6 +28,19 @@ class BackgroundJobAdmin(admin.ModelAdmin):
     list_filter = ("kind", "status")
     search_fields = ("message", "platform__name")
     readonly_fields = ("created_at", "finished_at")
+
+
+@admin.register(ScheduledTask)
+class ScheduledTaskAdmin(admin.ModelAdmin):
+    list_display = (
+        "kind",
+        "enabled",
+        "interval_hours",
+        "next_run_at",
+        "last_run_at",
+        "last_status",
+    )
+    list_filter = ("enabled", "last_status")
 
 
 @admin.register(Notification)

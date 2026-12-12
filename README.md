@@ -19,15 +19,15 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Game catalogue from DAT files**: each platform shows all of its games, marking those not present on disk as *Missing*, with a table view by default and a Posters/Table toggle that remembers your choice across platforms.
 - **1G1R as a hard filter**: only one variant per game is stored according to the region priority (global or per platform); changing it recalculates the catalogue automatically.
 - **Selective monitoring**: when adding a platform, you choose whether to monitor all of its games and whether to use them as search targets. In the table view you can enable or disable each game with an icon next to its name. Monitored games that are missing are shown as **Monitored**.
-- **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Interactive search remains available for manual selection.
+- **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Releases that confidently name another console, or whose size does not fit the DAT, are discarded before choosing. Interactive search remains available for manual selection.
 - **Automatic local cover art**: covers are downloaded to `data/media/covers/` and converted to WebP when a game is added, when the library is scanned or through **Update covers**. Broken images are validated and covers can be forced from the game page.
 - **Metadata from ScreenScraper or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
-- **Task queue and notifications**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished.
+- **Task queue, notifications and scheduler**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished. A built-in scheduler queues DAT updates and library scans every 24 hours by default, staggered and configurable from *Settings*, without Celery or Redis.
 - **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
 - **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
 - **Configurable destination folder** in *Settings*: each managed platform automatically uses its official RomM subfolder.
 - **Per-platform import format**: choose one format for regular ROMs and another for optical disc images (ZIP, 7z, CSO, ZSO or CHD), with a compression level, a CHD codec and DAT-based renaming.
-- **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. It runs automatically every day.
+- **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. Scans are incremental and only read new or changed files; a separate **Full scan** action re-verifies the whole platform. It runs automatically every day.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
 - **qBittorrent** as the download client, with a connection test from its settings.
@@ -236,14 +236,15 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_FETCH_COVERS` | `true` | Download covers from Libretro thumbnails |
 | `PRESERVARR_VALIDATE_COVERS` | `true` | Verify that covers return a real image |
 | `PRESERVARR_COVER_TIMEOUT` | `10` | Timeout in seconds for cover lookup |
-| `PRESERVARR_LIBRARY_SCAN` | `true` | Daily library scan in Docker |
-| `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Hours between automatic scans of a folder |
+| `PRESERVARR_LIBRARY_SCAN` | `true` | Default state of the scheduled library scan |
+| `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Default hours between automatic scans |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Days of scan history shown in the interface |
 | `PRESERVARR_WORKERS` | `2` | Number of background tasks that can run in parallel |
 | `PRESERVARR_SEARCH_WORKERS` | `4` | Concurrent game searches within a platform search |
 | `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Worker heartbeat frequency and basis for recovering orphaned tasks |
-| `PRESERVARR_DAT_SYNC` | `true` | Daily DAT catalogue synchronisation |
-| `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Hours between checks of the same catalogue |
+| `PRESERVARR_DAT_SYNC` | `true` | Default state of the scheduled DAT synchronisation |
+| `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Default hours between checks of the same catalogue |
+| `PRESERVARR_SCHEDULER` | `true` | Set to `false` to disable the in-process scheduler |
 | `PRESERVARR_DAT_TIMEOUT` | `60` | Timeout in seconds for downloading a DAT |
 | `PRESERVARR_ADMIN_USERNAME` | `admin` | Administrator user created by migrations |
 | `PRESERVARR_ADMIN_PASSWORD` | `preservarr` | Initial password; change it in production |
@@ -253,6 +254,29 @@ Configuration is read from environment variables (see `.env.example`):
 | `SCREENSCRAPER_SOFTNAME` | `preservarr` | Software name registered with ScreenScraper |
 
 Instance settings (name, theme, language, renaming, etc.) are edited from **Settings** in the interface.
+
+### Scheduled tasks
+
+Preservarr includes a lightweight scheduler for periodic maintenance
+(`apps/core/scheduler.py`). It does not need Celery, Redis or an external
+cron: a daemon thread in the Django process checks due tasks every 30 seconds
+and adds the work to the same background queue used by the web UI. The queue
+keeps progress, cancellation and notifications, and a file lock makes sure
+only one process runs the check when several Gunicorn workers are active.
+
+Two tasks are available out of the box:
+
+| Task | Default interval | What it does |
+| --- | --- | --- |
+| DAT update | 24 h | Refreshes the catalogue of every managed platform |
+| Library scan | 24 h | Scans every managed platform folder for new or deleted ROMs |
+
+Both start with a staggered first run (5 and 20 minutes after the database is
+created) and can be enabled, disabled or assigned a different interval in
+**Settings → Scheduled tasks**. Changes are saved in the database and affect
+the next run; the panel also shows the next and last run. Set
+`PRESERVARR_SCHEDULER=false` to turn the thread off, for example when an
+external cron already drives the management commands.
 
 ### Language
 
@@ -361,26 +385,33 @@ In each platform's **Edit** screen you can clear
 
 The catalogue listing applies the platform filters in this order:
 
-1. **1G1R** (when enabled): releases from regions outside the configured
-   priority list are excluded, and only the winning regional release of each
-   game is kept. Region and language tags are ignored when grouping, but
-   revision and edition tags are kept for the next step.
-2. **Group game versions** (when enabled): the remaining releases are grouped
-   by game title and only one build is kept, preferring a final release over a
-   revision, a revision over a prototype, and a build with files on disk over
-   a missing one.
+1. **1G1R** (when enabled): for each game, the release from the highest
+   region in the priority list is kept. Region and language tags are ignored
+   when grouping, but revision and edition tags are kept for the next step.
+2. **Group game versions** (when enabled, the default): all releases of the
+   same game become one catalogue entry with a clean title (`Bubble Bobble`,
+   not `Bubble Bobble (+3)`), and the best build is kept. The order is:
+   - a final release over a revision, a revision over a prototype and a
+     prototype over an alternate/hacked build;
+   - the highest revision (`Rev 3` over `Rev 1`) and the highest prototype
+     (`Proto 3` over `Proto 1`);
+   - the highest version (`v1.10` over `v1.9`);
+   - a clean or verified dump (`[!]`) over one with `[a]`, `[t]`, `[h …]`,
+     `[tr …]`, `[b]`, `[o]`, `[u]` or `[p]`;
+   - the region priority, then the title, as tie-breakers.
 
-With both filters active, each game has a single visible entry: the best
-region according to the priority list and a single revision of that release.
-Edition qualifiers such as `(Retro-Bit Generations)`, `(Namco)` or `(Tengen)`
-remain separate.
+With version grouping active the priority list only decides which regional
+release represents a game; it does not drop games released only outside those
+regions, so the catalogue stays complete. Edition qualifiers such as
+`(Retro-Bit Generations)`, `(Namco)` or `(Tengen)` remain separate.
 
 The filters are enabled or disabled with **Enforce 1G1R (hard filter)** in
 **Settings** and with two independent per-platform checkboxes in the platform
 **Edit** screen:
 
 - **Group regional variants (1G1R)**.
-- **Group game versions**.
+- **Group game versions**. Disable it to keep every DAT release, including
+  hacks, translations, prototypes and alternate dumps, as its own game.
 
 Changing the region priority or either checkbox recalculates the catalogue
 immediately. Games with files on disk are never deleted from the database; if
@@ -429,18 +460,31 @@ only apply to CUE/CD images.
 
 **Automatic search** finds and chooses the best release without intervention.
 It scores title, region, torrent path/console and expected size according to
-the DAT, penalising protos, hacks, betas and unwanted variants. It is available
-on the game page and in the platform listing. From the platform you can also
-run **Auto search** to search for all monitored games that are missing.
+the DAT, penalising protos, hacks, betas and unwanted variants. The platform is
+read from the torrent path, the indexer's console field or a console tag in the
+title; a release that confidently belongs to another console is rejected, and
+so is one whose size is far from the DAT entry. If every result is for another
+console the search reports no suitable release instead of downloading the wrong
+game. Interactive search hides releases clearly meant for another console and
+lists results with an unknown console after the ones that match the platform.
+It also detects torrents already in the download queue, even when they belong
+to another game: their row shows the real state and progress, and the button
+adds the new file to that torrent instead of creating a duplicate.
+It is available on the game page and in the platform listing. From the
+platform you can also run **Auto search** to search for all monitored games
+that are missing.
 
 - **Internet Archive** is the main direct provider: it searches by title and
   DAT regional variants, and only accepts files whose normalised name matches
   exactly to avoid romhacks or sequels.
-- **MiNERVA** searches its API and returns magnet links. Torrents are sent to
+- **MiNERVA** searches its API and returns magnet links. The search asks for
+  the matching console and a plausible maximum size, and the ROM detail page
+  is read to confirm its console and real size. Torrents are sent to
   qBittorrent and appear in **Download queue**.
 - **Prowlarr**: from the indexer list, **Import from Prowlarr** reads its API
   and creates a local indexer for each Prowlarr indexer. Searches are delegated
   to Prowlarr (`/api/v1/search`) and torrent results are sent to qBittorrent.
+  Console tags in the release title are also used to reject another platform.
   This lets you reuse the modules/scrapers you already have in Prowlarr
   without reimplementing them.
 - **Importer**: from the indexer list, **Importer** walks a mixed folder and
@@ -604,13 +648,18 @@ python manage.py scan_library --root 3
 python manage.py scan_library --no-hash
 # without looking for covers during the scan
 python manage.py scan_library --no-covers
+# re-verify every indexed file instead of only new or changed files
+python manage.py scan_library --full
 # only folders without a recent scan
 python manage.py scan_library --due
 ```
 
 You can also start a platform scan from its game listing with the **Refresh**
 button. The job runs in the background and notifies you through the
-notification bell when finished.
+notification bell when finished. Scans are incremental by default: files that
+are already indexed with the same size are not read again, because their CRC
+cannot change. Use the **Full scan** entry in the platform's more-actions menu
+to re-verify every file, for example after changing the platform DAT.
 
 Preservarr creates one subfolder per platform inside the destination, using
 RomM's folder name. If you change the destination or the subfolder, paths are
@@ -626,6 +675,8 @@ The scanner:
 
   A NES, for example, accepts `.zip` and `.7z` but not `.chd` or `.zso`, because
   it does not work with ISO images.
+- Skips files that are already indexed and keep the same size, so a normal scan
+  only reads new ROMs. A file whose size changed is verified again.
 - Records each file as a `GameFile` with its size and CRC32.
 - Verifies the **actual ROM CRC** against the platform DAT:
   - For normal files (including ISO) it calculates the CRC of the ROM itself.
@@ -653,9 +704,13 @@ The scanner:
   automatically. Existing games are not looked up again on every scan; use
   **Update covers** for that.
 
-In Docker, the container runs `scan_library --due` every hour and only scans
-folders whose last successful scan is older than the configured interval.
-Outside Docker you can use cron:
+The in-process scheduler queues a scan for every managed platform by default
+every 24 hours. The interval and the enabled state are configured in
+**Settings → Scheduled tasks**; the task runs on the same background queue as
+manual scans. The older environment variables
+(`PRESERVARR_LIBRARY_SCAN`, `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS`) only seed
+the initial values on a new database. Outside Docker, the command remains
+available for cron if you prefer to drive it yourself:
 
 ```cron
 30 3 * * * cd /path/to/preservarr && .venv/bin/python manage.py scan_library --due
@@ -785,6 +840,10 @@ downloaded.
   run `import_dat` to add it.
 - **Redump** (<http://redump.org/dats/>): official DAT files for disc-based
   systems. They can also be imported manually with `import_dat`.
+- **TOSEC** (<https://www.tosecdev.org/>): used for systems that No-Intro does
+  not cover completely, such as Amstrad CPC and ZX Spectrum. Its format tags
+  (`+3`, `48K`, `128K`, `Side A`, `Disk 1`, `[a]`, `[h …]`…) are grouped so the
+  catalogue keeps one game per title while any dump format can match it.
 - **Retool clone lists**
   (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): parent/clone
   regional variant groups that are downloaded alongside the DAT and stored in
@@ -792,6 +851,11 @@ downloaded.
   priority.
 
 No ROM is downloaded or distributed: only metadata and hashes.
+
+For ZX Spectrum the automatic source is TOSEC, not No-Intro: No-Intro only
+publishes the `+3` disk subset (around 130 entries), while TOSEC covers tape,
+16K/48K/128K and `+3` releases. The format and dump markers are removed when
+grouping the catalogue, so a single game entry covers all of its formats.
 
 ### Cache and updates
 
@@ -837,8 +901,11 @@ python manage.py import_dat --platform psx --file "Sony - PlayStation.dat" \
   --clone-list "Sony - PlayStation (Redump).json"
 ```
 
-In Docker, the container starts an hourly checker that runs `sync_dats --due`
-when `PRESERVARR_DAT_SYNC=true`. Outside Docker you can use cron:
+The in-process scheduler queues a DAT update every 24 hours by default,
+staggered from the library scan so both do not start at once. Its enabled
+state and interval live in **Settings → Scheduled tasks**; the environment
+variables only provide the initial values. Outside Docker you can still use
+cron if you prefer:
 
 ```cron
 0 3 * * * cd /path/to/preservarr && .venv/bin/python manage.py sync_dats --due

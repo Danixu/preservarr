@@ -10,16 +10,19 @@ from __future__ import annotations
 from django.utils.text import slugify
 
 from apps.games.models import Game
-from apps.games.titles import (
-    normalize_dat_title,
-    variant_group_key,
-    version_group_key,
-    version_rank,
-)
 from apps.games.regions import (
     apply_game_filters,
     effective_region_priority,
     one_game_one_rom_enabled,
+)
+from apps.games.titles import (
+    clean_title,
+    normalize_dat_title,
+    normalize_release_title,
+    release_group_key,
+    variant_group_key,
+    version_group_key,
+    version_rank,
 )
 
 REGION_MAP = {
@@ -66,7 +69,7 @@ def _unique_slug(title: str, used: set[str]) -> str:
     return slug
 
 
-def _selected_dat_entry_names(entries, priority) -> set[str]:
+def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[str]:
     """Entry names that win 1G1R for their variant group.
 
     Entries are grouped by Retool's ``variant_group`` plus the normalised
@@ -74,30 +77,56 @@ def _selected_dat_entry_names(entries, priority) -> set[str]:
     Region, language and revision tags are ignored by that key; edition
     qualifiers are kept, so ``(USA)`` and ``(Europe)`` collapse but
     ``(Retro-Bit Generations)`` stays separate.
+
+    With ``group_versions`` the key also ignores prototypes, hacks, demos and
+    dump formats, so one entry remains per game. The retained entry is the
+    best region, then the best build: a final release, then the highest
+    revision, then the highest prototype.
     """
     best: dict[str, tuple] = {}
     for entry in entries:
         region = map_region(entry.region)
-        if region not in priority:
-            # 1G1R only keeps the regions the user selected.
+        if region in priority:
+            region_rank = priority.index(region)
+        elif group_versions:
+            # Version grouping builds the complete catalogue: the priority
+            # list only decides which regional release represents a game, it
+            # does not drop games released only outside those regions.
+            region_rank = len(priority)
+        else:
+            # 1G1R without version grouping keeps its historical hard filter.
             continue
-        group = variant_group_key(entry.variant_group, entry.name)
-        rank = priority.index(region)
-        key = (rank, _sort_title(entry.name), entry.name)
+        group = (
+            release_group_key(entry.variant_group, entry.name)
+            if group_versions
+            else variant_group_key(entry.variant_group, entry.name)
+        )
+        if group_versions:
+            rank = version_rank(entry.name)
+            key = (
+                rank[0],
+                rank[1],
+                region_rank,
+                rank[2],
+                _sort_title(entry.name),
+                entry.name,
+            )
+        else:
+            key = (region_rank, _sort_title(entry.name), entry.name)
         current = best.get(group)
         if current is None or key < current[0]:
             best[group] = (key, entry.name)
     return {value[1] for value in best.values()}
 
 
-def _prune_games_not_in_dat(platform, dat_names: set[str]) -> int:
+def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
     """Delete games whose title is no longer present in the DAT.
 
     The DAT is the catalogue source of truth. Linked files are kept and
     become unmatched (the foreign key is ``SET_NULL``) so a later scan can
     relink them when the DAT contains the corresponding entry.
     """
-    if not dat_names:
+    if not dat_keys:
         return 0
     from apps.games.covers import delete_cover_file
 
@@ -106,7 +135,7 @@ def _prune_games_not_in_dat(platform, dat_names: set[str]) -> int:
         for game_id, title, cover_path in Game.objects.filter(
             platform=platform
         ).values_list("id", "title", "cover_path")
-        if title not in dat_names
+        if key(title) not in dat_keys
     ]
     if not stale:
         return 0
@@ -140,10 +169,14 @@ def _selected_version_entry_names(entries, allowed_names) -> set[str]:
 def sync_games_from_dat(platform, dat_file=None) -> dict:
     """Create missing Game rows for the platform's DAT entries.
 
-    When the hard 1G1R filter is enabled and the platform groups variants, only
-    the winning release of each variant group is stored, and games that stopped
-    matching the filter are removed. Platforms with grouping disabled keep
-    every distinct DAT release as its own game.
+    With **Group game versions** enabled (the default) every release that
+    shares a base title becomes one Game with a clean display title, and the
+    best build is chosen by region priority, release kind (final, revision,
+    prototype, hack) and version number. With it disabled every distinct DAT
+    release is kept as its own game.
+
+    With the hard 1G1R filter enabled and regional grouping active, the best
+    region represents each game, and games that stopped matching are removed.
     """
     if dat_file is None:
         dat_file = getattr(platform, "dat_file", None)
@@ -154,30 +187,39 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         return {"created": 0, "dat_entries": 0, "removed": 0}
 
     group_versions = getattr(platform, "group_game_versions", False)
+    group_variants = getattr(platform, "group_variants", True)
     priority = (
         effective_region_priority(platform)
-        if one_game_one_rom_enabled()
-        and getattr(platform, "group_variants", True)
+        if one_game_one_rom_enabled() and group_variants
         else []
     )
     entries = list(dat_file.entries.all().order_by("pk"))
     if priority:
-        selected_names = _selected_dat_entry_names(entries, priority)
+        selected_names = _selected_dat_entry_names(
+            entries, priority, group_versions
+        )
     elif group_versions:
-        selected_names = {entry.name for entry in entries}
+        selected_names = _selected_version_entry_names(
+            entries, {entry.name for entry in entries}
+        )
     else:
         selected_names = None
-    if group_versions and selected_names is not None:
-        selected_names = _selected_version_entry_names(
-            entries, selected_names
-        )
+    # A grouped catalogue stores a clean display title. The region can be
+    # dropped only when 1G1R already picked the preferred one.
+    use_clean_title = group_versions and selected_names is not None
+    keep_region = not priority
 
     existing_by_title: dict[str, list[Game]] = {}
     existing_by_key: dict[tuple[str, str], list[Game]] = {}
+    existing_by_release: dict[str, list[Game]] = {}
     for game in Game.objects.filter(platform=platform):
         existing_by_title.setdefault(game.title, []).append(game)
         key = (normalize_dat_title(game.title), game.region)
         existing_by_key.setdefault(key, []).append(game)
+        if use_clean_title:
+            existing_by_release.setdefault(
+                normalize_release_title(game.title), []
+            ).append(game)
     used_slugs = set(Game.objects.values_list("slug", flat=True))
 
     # Pair selected entries first so an out-of-priority regional variant does
@@ -217,6 +259,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         # Prefer an exact title match so revisions and editions keep their own
         # game. Only reuse a region/title match when it is unambiguous.
         game = take_game(existing_by_title.get(entry.name, []))
+        if game is None and use_clean_title:
+            candidates = existing_by_release.get(
+                normalize_release_title(entry.name), []
+            )
+            if len(candidates) == 1:
+                game = take_game(candidates)
         if game is None:
             key = (normalize_dat_title(entry.name), map_region(entry.region))
             candidates = existing_by_key.get(key, [])
@@ -226,17 +274,35 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
             # Pair the DAT entry with an existing game (for example a demo
             # game or one imported before the DAT was available) instead of
             # creating a duplicate.
+            changed = False
             if entry.variant_group and game.variant_group != entry.variant_group:
                 game.variant_group = entry.variant_group
+                changed = True
+            if use_clean_title:
+                title = clean_title(entry.name, keep_region=keep_region)
+                if game.title != title:
+                    game.title = title
+                    game.sort_title = _sort_title(title)
+                    changed = True
+                region = map_region(entry.region)
+                if game.region != region:
+                    game.region = region
+                    changed = True
+            if changed:
                 to_update.append(game)
             continue
         if selected_names is not None and entry.name not in selected_names:
             continue
+        title = (
+            clean_title(entry.name, keep_region=keep_region)
+            if use_clean_title
+            else entry.name
+        )
         to_create.append(
             Game(
-                title=entry.name,
-                sort_title=_sort_title(entry.name),
-                slug=_unique_slug(entry.name, used_slugs),
+                title=title,
+                sort_title=_sort_title(title),
+                slug=_unique_slug(title, used_slugs),
                 platform=platform,
                 region=map_region(entry.region),
                 monitored=platform.monitored,
@@ -248,14 +314,24 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     if to_create:
         Game.objects.bulk_create(to_create, batch_size=1000)
     if to_update:
-        Game.objects.bulk_update(to_update, ["variant_group"], batch_size=1000)
+        Game.objects.bulk_update(
+            to_update,
+            ["title", "sort_title", "region", "variant_group"],
+            batch_size=1000,
+        )
 
     removed = (
         apply_game_filters(platform) if selected_names is not None else 0
     )
-    removed += _prune_games_not_in_dat(
-        platform, {entry.name for entry in entries}
-    )
+    if selected_names is not None:
+        dat_keys = {normalize_release_title(entry.name) for entry in entries}
+        removed += _prune_games_not_in_dat(
+            platform, dat_keys, normalize_release_title
+        )
+    else:
+        removed += _prune_games_not_in_dat(
+            platform, {entry.name for entry in entries}, lambda title: title
+        )
     return {
         "created": len(to_create),
         "dat_entries": len(seen),

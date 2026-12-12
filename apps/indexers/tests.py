@@ -20,10 +20,12 @@ from apps.games.models import Game
 from apps.indexers.auto import choose_best_release, score_release
 from apps.indexers.downloads import download_release
 from apps.indexers.models import Indexer
+from apps.indexers.platforms import platform_match
 from apps.indexers.prowlarr import import_indexers
 from apps.indexers.services import (
     IndexerError,
     Release,
+    expected_size,
     search_archive_org,
     search_indexer,
     search_minerva,
@@ -480,6 +482,65 @@ class IndexerSearchTests(TestCase):
             choose_best_release(self.game, [wrong, correct]), correct
         )
 
+    def test_auto_selection_never_grabs_a_wrong_console(self):
+        wrong = Release(
+            indexer_id=1,
+            indexer_name="MiNERVA",
+            title="Super Mario World (USA).zip",
+            url="magnet:?xt=urn:btih:bbbb",
+            filename="Super Mario World (USA).zip",
+            size=1024 * 1024,
+            source_path=(
+                "No-Intro/Nintendo - Game Boy/"
+                "Super Mario World (USA).zip"
+            ),
+        )
+
+        self.assertIsNone(choose_best_release(self.game, [wrong]))
+
+    def test_console_tags_in_the_title_are_detected(self):
+        correct = Release(
+            indexer_id=1,
+            indexer_name="Tracker",
+            title="Super Mario World (SNES)",
+            url="magnet:?xt=urn:btih:aaaa",
+            filename="Super Mario World.zip",
+        )
+        wrong = Release(
+            indexer_id=1,
+            indexer_name="Tracker",
+            title="Super Mario World (Genesis)",
+            url="magnet:?xt=urn:btih:bbbb",
+            filename="Super Mario World.zip",
+        )
+
+        self.assertEqual(platform_match(self.game, correct), 1)
+        self.assertEqual(platform_match(self.game, wrong), -1)
+
+    def test_expected_size_uses_the_median_and_edition_prefix(self):
+        for region, size in (
+            ("USA", 2 * 1024**2),
+            ("Europe", 2 * 1024**2),
+            ("Japan", 2 * 1024**2),
+        ):
+            DatGame.objects.create(
+                dat=self.dat,
+                name=f"Super Mario World ({region})",
+                size=size,
+            )
+        self.assertEqual(expected_size(self.game), 2 * 1024**2)
+
+        edition = Game.objects.create(
+            title="Super Mario World (Retro-Bit Generations)",
+            platform=self.platform,
+        )
+        DatGame.objects.create(
+            dat=self.dat,
+            name="Super Mario World (USA) (Retro-Bit Generations)",
+            size=1024**2,
+        )
+        self.assertEqual(expected_size(edition), 1024**2)
+
     def test_torznab_search_parses_torrent_releases(self):
         indexer = Indexer.objects.create(
             name="Torznab",
@@ -564,8 +625,10 @@ class IndexerSearchTests(TestCase):
                 "magnet": "magnet:?xt=urn:btih:def456",
             },
         ]
-        with patch(
-            "apps.indexers.services._fetch_json", return_value=payload
+        with (
+            patch("apps.indexers.services._minerva_consoles", return_value=()),
+            patch("apps.indexers.services._minerva_details", return_value={}),
+            patch("apps.indexers.services._fetch_json", return_value=payload),
         ):
             releases = search_minerva(minerva, self.game)
 
@@ -599,13 +662,86 @@ class IndexerSearchTests(TestCase):
                 "magnet": "magnet:?xt=urn:btih:abc123",
             }
         ]
-        with patch(
-            "apps.indexers.services._fetch_json",
-            side_effect=[IndexerError("HTTP 404 on test"), payload],
+        with (
+            patch("apps.indexers.services._minerva_consoles", return_value=()),
+            patch("apps.indexers.services._minerva_details", return_value={}),
+            patch(
+                "apps.indexers.services._fetch_json",
+                side_effect=[IndexerError("HTTP 404 on test"), payload],
+            ),
         ):
             releases = search_minerva(minerva, self.game)
 
         self.assertEqual(len(releases), 1)
+
+    def test_minerva_uses_console_and_size_filters(self):
+        minerva = Indexer.objects.create(
+            name="MiNERVA filters",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        with (
+            patch(
+                "apps.indexers.services._minerva_consoles",
+                return_value=("Super Nintendo Entertainment System",),
+            ),
+            patch(
+                "apps.indexers.services._fetch_json", return_value=[]
+            ) as fetch,
+        ):
+            search_minerva(minerva, self.game)
+
+        url = str(fetch.call_args.args[0])
+        self.assertIn(
+            "console=Super+Nintendo+Entertainment+System", url
+        )
+        self.assertIn("max_size=", url)
+
+    def test_minerva_details_reject_wrong_console_and_size(self):
+        minerva = Indexer.objects.create(
+            name="MiNERVA details",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        payload = [
+            {
+                "id": 1,
+                "full_path": "./Unknown/Super Mario World (USA).zip",
+                "magnet": "magnet:?xt=urn:btih:wrong",
+            },
+            {
+                "id": 2,
+                "full_path": "./Unknown/Super Mario World (USA).zip",
+                "magnet": "magnet:?xt=urn:btih:right",
+            },
+        ]
+
+        def details(_base, rom_id):
+            if rom_id == 1:
+                return {"console": "Sony PlayStation", "size": 600 * 1024**2}
+            return {
+                "console": "Super Nintendo Entertainment System",
+                "size": 2 * 1024**2,
+            }
+
+        with (
+            patch("apps.indexers.services._minerva_consoles", return_value=()),
+            patch(
+                "apps.indexers.services._fetch_json", return_value=payload
+            ),
+            patch(
+                "apps.indexers.services._minerva_details",
+                side_effect=details,
+            ),
+        ):
+            releases = search_minerva(minerva, self.game)
+
+        self.assertEqual(len(releases), 1)
+        self.assertEqual(releases[0].url, "magnet:?xt=urn:btih:right")
+        self.assertEqual(releases[0].platform, "Super Nintendo Entertainment System")
+        self.assertEqual(releases[0].size, 2 * 1024**2)
 
     def test_minerva_host_is_not_confused_with_archive_org(self):
         Indexer.objects.create(
@@ -621,8 +757,11 @@ class IndexerSearchTests(TestCase):
             _releases, errors = search_releases(self.game)
 
         urls = [str(call.args[0]) for call in fetch.call_args_list]
-        self.assertTrue(urls)
-        self.assertTrue(all("/v1/api/rom/search" in url for url in urls))
+        search_urls = [url for url in urls if "/v1/api/rom/search" in url]
+        self.assertTrue(search_urls)
+        self.assertTrue(
+            all("/v1/api/rom/" in url for url in urls)
+        )
         self.assertFalse(any("advancedsearch" in url for url in urls))
         self.assertEqual(errors, [])
 
@@ -724,6 +863,56 @@ class IndexerSearchTests(TestCase):
         self.assertEqual(len(job.data["releases"]), 1)
         self.assertEqual(job.data["statuses"][str(indexer.pk)], "done")
         self.assertEqual(job.progress_current, 1)
+
+    @patch("apps.indexers.services.search_indexer")
+    def test_indexer_search_shows_unknown_console_after_matches(self, search):
+        indexer = Indexer.objects.create(
+            name="Ordering indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        unknown = Release(
+            indexer_id=indexer.pk,
+            indexer_name=indexer.name,
+            title="Super Mario World (Unknown).zip",
+            url="magnet:?xt=urn:btih:unknown",
+            filename="Super Mario World (Unknown).zip",
+            size=1024,
+        )
+        correct = Release(
+            indexer_id=indexer.pk,
+            indexer_name=indexer.name,
+            title="Super Mario World (USA).zip",
+            url="magnet:?xt=urn:btih:correct",
+            filename="Super Mario World (USA).zip",
+            size=1024,
+            source_path=(
+                "No-Intro/Nintendo - Super Nintendo Entertainment System/"
+                "Super Mario World (USA).zip"
+            ),
+        )
+        search.return_value = [unknown, correct]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "game_id": self.game.pk,
+                "indexers": [{"id": indexer.pk, "name": indexer.name}],
+            },
+        )
+
+        _run_indexer_search(job.pk)
+
+        job.refresh_from_db()
+        filenames = [
+            release["filename"] for release in job.data["releases"]
+        ]
+        self.assertEqual(
+            filenames,
+            ["Super Mario World (USA).zip", "Super Mario World (Unknown).zip"],
+        )
 
 
     @patch("apps.indexers.auto.queue_release_download", return_value=(None, "torrent_new"))

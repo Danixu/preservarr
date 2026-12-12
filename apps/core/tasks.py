@@ -871,6 +871,7 @@ def _run_library_scan(job_id: int) -> None:
             return
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
+        full = bool((job.data or {}).get("full"))
         job.status = BackgroundJob.Status.RUNNING
         job.message = _("Scanning library for %(platform)s…") % {
             "platform": platform.name
@@ -886,6 +887,7 @@ def _run_library_scan(job_id: int) -> None:
         result = scan_platform(
             platform,
             fetch_covers=False,
+            full=full,
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
         )
@@ -908,7 +910,7 @@ def _run_library_scan(job_id: int) -> None:
                 else Notification.Level.SUCCESS
             )
 
-        job.data = result
+        job.data = {**result, "full": full}
         job.finished_at = timezone.now()
         job.save(
             update_fields=["status", "message", "data", "finished_at"]
@@ -1850,6 +1852,7 @@ def _run_indexer_search(job_id: int) -> None:
     try:
         from apps.games.models import Game
         from apps.indexers.models import Indexer
+        from apps.indexers.platforms import platform_match
         from apps.indexers.services import search_indexer
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
@@ -1875,6 +1878,22 @@ def _run_indexer_search(job_id: int) -> None:
         statuses: dict[str, str] = {
             str(entry["id"]): "pending" for entry in indexer_entries
         }
+
+        def sorted_release_dicts() -> list[dict]:
+            """Correct console first, then releases whose console is unknown."""
+            def rank(release):
+                match = platform_match(game, release)
+                return (
+                    0 if match > 0 else (1 if match == 0 else 2),
+                    release.title.casefold(),
+                    release.indexer_name.casefold(),
+                )
+
+            return [
+                release.as_dict()
+                for release in sorted(release_objects, key=rank)
+            ]
+
         data.update(
             {
                 "releases": releases,
@@ -1947,13 +1966,11 @@ def _run_indexer_search(job_id: int) -> None:
                         statuses[key] = "error"
                     elif found:
                         release_objects.extend(found)
-                        releases.extend(
-                            release.as_dict() for release in found
-                        )
                         statuses[key] = "done"
                     else:
                         statuses[key] = "empty"
 
+                    releases = sorted_release_dicts()
                     data["releases"] = releases
                     data["errors"] = errors
                     data["statuses"] = statuses
@@ -2347,8 +2364,14 @@ def start_platform_auto_search(platform, user) -> tuple[BackgroundJob, bool]:
     return job, True
 
 
-def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:
-    """Queue a disk scan for a platform."""
+def start_library_scan(
+    platform, user, full: bool = False
+) -> tuple[BackgroundJob, bool]:
+    """Queue a disk scan for a platform.
+
+    Incremental by default. ``full=True`` re-verifies every indexed file,
+    which is useful after changing the platform DAT.
+    """
     _expire_stale_jobs(platform, BackgroundJob.Kind.SCAN)
     active = active_job(platform, BackgroundJob.Kind.SCAN)
     if active is not None:
@@ -2360,10 +2383,30 @@ def start_library_scan(platform, user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to scan %(platform)s…") % {"platform": platform.name},
+        data={"full": full},
     )
     ensure_cover_worker()
     _worker_wakeup.set()
     return job, True
+
+
+def start_library_scan_all(user=None) -> list[BackgroundJob]:
+    """Queue a scan for every managed platform.
+
+    Used by the scheduler.  Returns only the platforms whose scan was newly
+    queued, so an already running scan is not reported twice.
+    """
+    from apps.platforms.models import Platform
+
+    jobs = []
+    platforms = Platform.objects.filter(managed=True).order_by(
+        "sort_order", "name"
+    )
+    for platform in platforms:
+        job, started = start_library_scan(platform, user)
+        if started:
+            jobs.append(job)
+    return jobs
 
 
 def _run_dat_sync(job_id: int) -> None:
@@ -2553,6 +2596,7 @@ def _run_catalogue_reset(job_id: int) -> None:
                 platform,
                 compute_hashes=True,
                 fetch_covers=False,
+                full=True,
             )
             tracker.advance()
         tracker.stop()

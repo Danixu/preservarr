@@ -30,6 +30,11 @@ urlpatterns = [
         name="job_cancel",
     ),
     path("settings/", views.SettingsView.as_view(), name="settings"),
+    path(
+        "settings/schedule/",
+        views.ScheduledTasksView.as_view(),
+        name="scheduled_tasks",
+    ),
     path("profile/", views.ProfileView.as_view(), name="profile"),
     path(
         "language/",

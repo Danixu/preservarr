@@ -8,6 +8,7 @@ from apps.games.models import Game
 from apps.games.regions import filtered_game_ids
 from apps.games.titles import (
     normalize_loose_title,
+    normalize_release_title,
     normalize_variant_title,
 )
 
@@ -18,6 +19,7 @@ class GameIndex:
 
     exact: dict[str, Game]
     normalized: dict[str, list[Game]]
+    releases: dict[str, list[Game]]
     variants: dict[str, Game]
     loose: dict[str, list[Game]]
 
@@ -30,6 +32,10 @@ class GameIndex:
         normalised title only when there is a single candidate. Editions such
         as ``(Retro-Bit Generations)`` keep their own normalised key and never
         fall back to the retail game.
+
+        A final fallback ignores region, revision and dump-format tags so a
+        ``(+3)``, ``(128K)`` or ``[h Hack]`` dump still resolves to the clean
+        catalogue title chosen for the game.
         """
         game = self.exact.get(name)
         if game is None and variant_group:
@@ -42,6 +48,10 @@ class GameIndex:
             candidates = self.normalized.get(
                 normalize_variant_title(name), []
             )
+            if len(candidates) == 1:
+                game = candidates[0]
+        if game is None:
+            candidates = self.releases.get(normalize_release_title(name), [])
             if len(candidates) == 1:
                 game = candidates[0]
         return game
@@ -60,6 +70,7 @@ def build_game_index(platform) -> GameIndex:
     """Build the catalogue indexes for one platform."""
     exact: dict[str, Game] = {}
     normalized: dict[str, list[Game]] = {}
+    releases: dict[str, list[Game]] = {}
     variants: dict[str, Game] = {}
     loose: dict[str, list[Game]] = {}
     if platform is not None:
@@ -68,12 +79,15 @@ def build_game_index(platform) -> GameIndex:
             normalized.setdefault(
                 normalize_variant_title(game.title), []
             ).append(game)
+            releases.setdefault(
+                normalize_release_title(game.title), []
+            ).append(game)
             loose.setdefault(normalize_loose_title(game.title), []).append(
                 game
             )
             if game.variant_group:
                 variants.setdefault(game.variant_group, game)
-    return GameIndex(exact, normalized, variants, loose)
+    return GameIndex(exact, normalized, releases, variants, loose)
 
 
 def game_is_allowed(platform, game: Game, allowed_ids=None) -> bool:

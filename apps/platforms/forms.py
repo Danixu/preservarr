@@ -122,10 +122,12 @@ class PlatformForm(StyledModelForm):
                 "separate game."
             ),
             "group_game_versions": _(
-                "Keep a single catalogue entry for releases that differ only "
-                "by prototype, beta, demo, revision or alternate-build tags, "
-                "such as Proto 1, Proto 2 and Proto 3. Regions and editions "
-                "stay separate."
+                "Keep one catalogue entry per game, labelled with the clean "
+                "title, and choose the best build: a final release over a "
+                "revision, the highest revision or prototype, and a clean "
+                "dump over hacks or translations. Disable it to keep every "
+                "DAT release, including hacks and translations, as its own "
+                "game."
             ),
             "use_global_one_game_one_rom": _(
                 "Uncheck to configure a different region order for this platform."

@@ -577,6 +577,46 @@ class GameViewTests(TestCase):
             reverse("games:release_download", args=[self.game.pk]),
         )
 
+    def test_release_search_payload_shares_torrents_with_other_games(self):
+        client = DownloadClient.objects.create(
+            name="qBittorrent", host="localhost", port=8080
+        )
+        other = Game.objects.create(
+            title="Another Game", platform=self.platform
+        )
+        item = DownloadItem.objects.create(
+            client=client,
+            game=other,
+            title="Collection",
+            target_file="Another Game.rom",
+            external_id="ABC123",
+            status=DownloadItem.Status.DOWNLOADING,
+            progress=42,
+        )
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            data={"game_id": self.game.pk, "releases": [], "errors": []},
+        )
+
+        response = self.client.get(
+            reverse(
+                "games:release_search_status",
+                args=[self.game.pk, job.pk],
+            )
+        )
+
+        payload = response.json()
+        self.assertEqual(payload["existing_downloads"], [])
+        torrent = payload["torrent_downloads"][0]
+        self.assertEqual(torrent["id"], item.pk)
+        self.assertEqual(torrent["hash"], "abc123")
+        self.assertEqual(torrent["status"], "downloading")
+        self.assertEqual(torrent["progress"], 42)
+        self.assertEqual(torrent["game"], "Another Game")
+
     def test_release_search_status_returns_partial_results(self):
         client = DownloadClient.objects.create(
             name="qBittorrent", host="localhost", port=8080
@@ -1042,7 +1082,30 @@ class GameViewTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("games:platform", args=[self.platform.pk]))
-        start_scan.assert_called_once_with(self.platform, self.user)
+        start_scan.assert_called_once_with(
+            self.platform, self.user, full=False
+        )
+
+    @patch("apps.games.views.start_library_scan")
+    def test_platform_full_scan_reverifies_files(self, start_scan):
+        from apps.core.models import BackgroundJob
+
+        start_scan.return_value = (
+            BackgroundJob(kind=BackgroundJob.Kind.SCAN),
+            True,
+        )
+
+        response = self.client.post(
+            reverse("games:platform_scan", args=[self.platform.pk]),
+            {"full": "1"},
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        start_scan.assert_called_once_with(
+            self.platform, self.user, full=True
+        )
 
     @patch("apps.games.views.start_cover_update")
     def test_platform_cover_button_updates_whole_platform(self, start_update):
@@ -1447,6 +1510,8 @@ class GameCoverViewTests(TestCase):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom
 
+        self.platform.group_game_versions = False
+        self.platform.save(update_fields=["group_game_versions"])
         app_settings = AppSetting.get_solo()
         app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
         app_settings.save(update_fields=["one_game_one_rom_regions"])
@@ -1480,6 +1545,8 @@ class GameCoverViewTests(TestCase):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom
 
+        self.platform.group_game_versions = False
+        self.platform.save(update_fields=["group_game_versions"])
         app_settings = AppSetting.get_solo()
         app_settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
         app_settings.save(update_fields=["one_game_one_rom_regions"])
@@ -1519,6 +1586,8 @@ class GameCoverViewTests(TestCase):
         from apps.games.regions import apply_one_game_one_rom
         from apps.library.models import GameFile, RootFolder
 
+        self.platform.group_game_versions = False
+        self.platform.save(update_fields=["group_game_versions"])
         app_settings = AppSetting.get_solo()
         app_settings.one_game_one_rom_regions = ["spain"]
         app_settings.save(update_fields=["one_game_one_rom_regions"])

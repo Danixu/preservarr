@@ -477,6 +477,9 @@ def _download_summary(item):
         "target_file": item.target_file or item.title,
         "status": item.status,
         "status_label": item.get_status_display(),
+        "progress": item.progress,
+        "game": item.game.title if item.game_id else "",
+        "hash": (item.external_id or "").lower(),
     }
 
 
@@ -493,6 +496,20 @@ def release_search_payload(job: BackgroundJob) -> dict:
         if game is not None
         else []
     )
+    # Torrents already in the queue, even for another game. Matching releases
+    # can reuse them instead of adding a duplicate torrent, and the user sees
+    # their real state (queued, downloading, progress).
+    torrent_items = list(
+        DownloadItem.objects.exclude(
+            status__in=[
+                DownloadItem.Status.FAILED,
+                DownloadItem.Status.SKIPPED,
+            ]
+        )
+        .exclude(external_id="")
+        .select_related("game")
+        .order_by("-added_at")[:200]
+    )
     return {
         "status": job.status,
         "message": job.message,
@@ -507,11 +524,10 @@ def release_search_payload(job: BackgroundJob) -> dict:
             _download_summary(existing_items[0]) if existing_items else None
         ),
         "existing_downloads": [
-            {
-                **_download_summary(item),
-                "hash": (item.external_id or "").lower(),
-            }
-            for item in existing_items
+            _download_summary(item) for item in existing_items
+        ],
+        "torrent_downloads": [
+            _download_summary(item) for item in torrent_items
         ],
     }
 
@@ -979,16 +995,20 @@ class PlatformScanView(View):
 
     def post(self, request, pk):
         platform = get_object_or_404(Platform, pk=pk, managed=True)
-        job, started = start_library_scan(platform, request.user)
+        full = request.POST.get("full") == "1"
+        job, started = start_library_scan(platform, request.user, full=full)
         if started:
-            messages.success(
-                request,
-                _(
+            if full:
+                message = _(
+                    "Running a full scan of %(platform)s in the background. "
+                    "Every indexed file will be verified again."
+                ) % {"platform": platform.name}
+            else:
+                message = _(
                     "Scanning the library folder of %(platform)s in the "
                     "background. You will be notified when it finishes."
-                )
-                % {"platform": platform.name},
-            )
+                ) % {"platform": platform.name}
+            messages.success(request, message)
         else:
             messages.info(
                 request,

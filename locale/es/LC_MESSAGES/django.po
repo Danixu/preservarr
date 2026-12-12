@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 18:28+0000\n"
+"POT-Creation-Date: 2026-12-12 06:25+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -21,7 +21,7 @@ msgstr "Mantén la sesión iniciada en este navegador después de cerrarlo. Desm
 msgid "Add"
 msgstr "Añadir"
 
-#: apps/core/mixins.py:37 apps/core/tests.py:130
+#: apps/core/mixins.py:37 apps/core/tests.py:133
 #: templates/crud/confirm_delete.html:14 templates/crud/list.html:73
 #: templates/crud/list.html:131 templates/downloads/queue.html:90
 #: templates/downloads/queue.html:134 templates/downloads/queue.html:160
@@ -83,167 +83,190 @@ msgstr "%(name)s actualizado."
 msgid "Entry deleted."
 msgstr "Entrada eliminada."
 
-#: apps/core/models.py:21
+#: apps/core/models.py:22
 msgid "Dark"
 msgstr "Oscuro"
 
-#: apps/core/models.py:22
+#: apps/core/models.py:23
 msgid "Light"
 msgstr "Claro"
 
-#: apps/core/models.py:25
+#: apps/core/models.py:26
 msgid "Debug"
 msgstr "Depuración"
 
-#: apps/core/models.py:26 apps/core/models.py:329
+#: apps/core/models.py:27 apps/core/models.py:366
 msgid "Info"
 msgstr "Información"
 
-#: apps/core/models.py:27 apps/core/models.py:331
+#: apps/core/models.py:28 apps/core/models.py:368
 msgid "Warning"
 msgstr "Advertencia"
 
-#: apps/core/models.py:28 apps/core/models.py:236 apps/core/models.py:332
-#: apps/downloadclients/views.py:219 templates/downloads/queue.html:54
+#: apps/core/models.py:29 apps/core/models.py:237 apps/core/models.py:308
+#: apps/core/models.py:369 apps/downloadclients/views.py:219
+#: templates/downloads/queue.html:54 templates/settings.html:169
 msgid "Error"
 msgstr "Error"
 
-#: apps/core/models.py:48 apps/core/models.py:82 apps/core/models.py:312
+#: apps/core/models.py:49 apps/core/models.py:83 apps/core/models.py:349
 msgid "English"
 msgstr "Inglés"
 
-#: apps/core/models.py:48 apps/core/models.py:313
+#: apps/core/models.py:49 apps/core/models.py:350
 msgid "Español"
 msgstr "Español"
 
-#: apps/core/models.py:72
+#: apps/core/models.py:73
 msgid "ScreenScraper"
 msgstr "ScreenScraper"
 
-#: apps/core/models.py:73
+#: apps/core/models.py:74
 msgid "RomM"
 msgstr "RomM"
 
-#: apps/core/models.py:74
+#: apps/core/models.py:75
 msgid "Demo metadata (development)"
 msgstr "Metadatos de demostración (desarrollo)"
 
-#: apps/core/models.py:83
+#: apps/core/models.py:84
 msgid "Spanish"
 msgstr "Español"
 
-#: apps/core/models.py:84
+#: apps/core/models.py:85
 msgid "French"
 msgstr "Francés"
 
-#: apps/core/models.py:85
+#: apps/core/models.py:86
 msgid "German"
 msgstr "Alemán"
 
-#: apps/core/models.py:86
+#: apps/core/models.py:87
 msgid "Italian"
 msgstr "Italiano"
 
-#: apps/core/models.py:87
+#: apps/core/models.py:88
 msgid "Portuguese"
 msgstr "Portugués"
 
-#: apps/core/models.py:88
+#: apps/core/models.py:89
 msgid "Japanese"
 msgstr "Japonés"
 
-#: apps/core/models.py:89
+#: apps/core/models.py:90
 msgid "Russian"
 msgstr "Ruso"
 
-#: apps/core/models.py:90
+#: apps/core/models.py:91
 msgid "Dutch"
 msgstr "Neerlandés"
 
-#: apps/core/models.py:91
+#: apps/core/models.py:92
 msgid "Polish"
 msgstr "Polaco"
 
-#: apps/core/models.py:92
+#: apps/core/models.py:93
 msgid "Chinese"
 msgstr "Chino"
 
-#: apps/core/models.py:93
+#: apps/core/models.py:94
 msgid "Korean"
 msgstr "Coreano"
 
-#: apps/core/models.py:94
+#: apps/core/models.py:95
 msgid "Turkish"
 msgstr "Turco"
 
-#: apps/core/models.py:95
+#: apps/core/models.py:96
 msgid "Swedish"
 msgstr "Sueco"
 
-#: apps/core/models.py:96
+#: apps/core/models.py:97
 msgid "Danish"
 msgstr "Danés"
 
-#: apps/core/models.py:97
+#: apps/core/models.py:98
 msgid "Finnish"
 msgstr "Finlandés"
 
-#: apps/core/models.py:98
+#: apps/core/models.py:99
 msgid "Norwegian"
 msgstr "Noruego"
 
-#: apps/core/models.py:221
+#: apps/core/models.py:222
 msgid "Cover update"
 msgstr "Actualización de carátulas"
 
-#: apps/core/models.py:222
+#: apps/core/models.py:223
 msgid "Metadata update"
 msgstr "Actualización de metadatos"
 
-#: apps/core/models.py:223
+#: apps/core/models.py:224 apps/core/models.py:304
 msgid "Library scan"
 msgstr "Escaneo de biblioteca"
 
-#: apps/core/models.py:224
+#: apps/core/models.py:225
 msgid "Game download"
 msgstr "Descarga de juego"
 
-#: apps/core/models.py:225
+#: apps/core/models.py:226
 msgid "Indexer search"
 msgstr "Búsqueda en indexadores"
 
-#: apps/core/models.py:226 templates/games/detail.html:22
+#: apps/core/models.py:227 templates/games/detail.html:22
 msgid "Automatic search"
 msgstr "Búsqueda automática"
 
-#: apps/core/models.py:227
+#: apps/core/models.py:228
 msgid "Folder import"
 msgstr "Importación de carpeta"
 
-#: apps/core/models.py:228
+#: apps/core/models.py:229 apps/core/models.py:303
 msgid "DAT update"
 msgstr "Actualización de DAT"
 
-#: apps/core/models.py:229
+#: apps/core/models.py:230
 msgid "Catalogue reset"
 msgstr "Reinicio del catálogo"
 
-#: apps/core/models.py:232 apps/downloadclients/models.py:87
+#: apps/core/models.py:233 apps/downloadclients/models.py:87
 #: apps/library/models.py:57
 msgid "Queued"
 msgstr "En cola"
 
-#: apps/core/models.py:233 apps/library/models.py:58
+#: apps/core/models.py:234 apps/library/models.py:58
 msgid "Running"
 msgstr "En ejecución"
 
-#: apps/core/models.py:234 apps/core/models.py:330
+#: apps/core/models.py:235 apps/core/models.py:307 apps/core/models.py:367
 msgid "Success"
 msgstr "Éxito"
 
-#: apps/core/models.py:235 apps/library/models.py:60
+#: apps/core/models.py:236 apps/library/models.py:60
 msgid "Cancelled"
 msgstr "Cancelado"
+
+#: apps/core/scheduler.py:144
+msgid "DAT update queued."
+msgstr "Actualización de DAT en cola."
+
+#: apps/core/scheduler.py:145
+msgid "A DAT update was already active."
+msgstr "Ya hay una actualización de DAT activa."
+
+#: apps/core/scheduler.py:151
+msgid "%(count)s library scan queued."
+msgid_plural "%(count)s library scans queued."
+msgstr[0] "%(count)s escaneo de biblioteca en cola."
+msgstr[1] "%(count)s escaneos de biblioteca en cola."
+
+#: apps/core/scheduler.py:155
+msgid "There are no managed platforms to scan."
+msgstr "No hay plataformas gestionadas que escanear."
+
+#: apps/core/scheduler.py:157
+msgid "Unknown scheduled task."
+msgstr "Tarea programada desconocida."
 
 #: apps/core/tasks.py:119
 #, python-format
@@ -500,7 +523,7 @@ msgid_plural "Processing %(count)s downloads…"
 msgstr[0] "Procesando %(count)s descarga…"
 msgstr[1] "Procesando %(count)s descargas…"
 
-#: apps/core/tasks.py:1368 apps/core/tests.py:169
+#: apps/core/tasks.py:1368 apps/core/tests.py:172
 #, python-format
 msgid "Processing downloads… %(index)s/%(total)s"
 msgstr "Procesando descargas… %(index)s/%(total)s"
@@ -668,17 +691,17 @@ msgstr "Esperando para buscar en indexadores para %(game)s…"
 msgid "Searching %(count)s missing games…"
 msgstr "Buscando %(count)s juegos faltantes…"
 
-#: apps/core/tasks.py:2218 apps/core/tests.py:132
+#: apps/core/tasks.py:2218 apps/core/tests.py:135
 #, python-format
 msgid "Searching %(game)s…"
 msgstr "Buscando %(game)s…"
 
-#: apps/core/tasks.py:2282 apps/core/tests.py:153
+#: apps/core/tasks.py:2282 apps/core/tests.py:156
 #, python-format
 msgid "Automatic search finished: %(grabbed)s queued, %(queued)s already queued, %(missing)s without results, %(errors)s errors."
 msgstr "Búsqueda automática finalizada: %(grabbed)s en cola, %(queued)s ya en cola, %(missing)s sin resultados, %(errors)s errores."
 
-#: apps/core/tasks.py:2298 apps/core/tests.py:150
+#: apps/core/tasks.py:2298 apps/core/tests.py:153
 #, python-format
 msgid "Automatic search finished: %(platform)s"
 msgstr "Búsqueda automática finalizada: %(platform)s"
@@ -702,176 +725,188 @@ msgstr "Esperando para buscar juegos faltantes de %(platform)s…"
 msgid "Waiting to scan %(platform)s…"
 msgstr "Esperando para escanear %(platform)s…"
 
-#: apps/core/tasks.py:2378
+#: apps/core/tasks.py:2397
 msgid "Updating DAT catalogues…"
 msgstr "Actualizando catálogos DAT…"
 
-#: apps/core/tasks.py:2403
+#: apps/core/tasks.py:2422
 #, python-format
 msgid "Updating DATs: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Actualizando DATs: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:2423
+#: apps/core/tasks.py:2442
 msgid "No managed platforms to update."
 msgstr "No hay plataformas gestionadas que actualizar."
 
-#: apps/core/tasks.py:2428
+#: apps/core/tasks.py:2447
 #, python-format
 msgid "DAT sync finished with %(errors)s error(s): %(updated)s updated, %(unchanged)s unchanged."
 msgstr "Sincronización DAT finalizada con %(errors)s error(es): %(updated)s actualizados, %(unchanged)s sin cambios."
 
-#: apps/core/tasks.py:2439
+#: apps/core/tasks.py:2458
 #, python-format
 msgid "DAT sync finished: %(updated)s updated, %(unchanged)s unchanged, %(unsupported)s without source."
 msgstr "Sincronización DAT finalizada: %(updated)s actualizados, %(unchanged)s sin cambios, %(unsupported)s sin fuente."
 
-#: apps/core/tasks.py:2460
+#: apps/core/tasks.py:2479
 msgid "DAT update finished"
 msgstr "Actualización de DAT finalizada"
 
-#: apps/core/tasks.py:2474
+#: apps/core/tasks.py:2493
 #, python-format
 msgid "DAT update failed: %(error)s"
 msgstr "Error al actualizar DAT: %(error)s"
 
-#: apps/core/tasks.py:2479
+#: apps/core/tasks.py:2498
 msgid "DAT update failed"
 msgstr "Error al actualizar DAT"
 
-#: apps/core/tasks.py:2498
+#: apps/core/tasks.py:2517
 msgid "Waiting to update DAT catalogues…"
 msgstr "Esperando para actualizar los catálogos DAT…"
 
-#: apps/core/tasks.py:2514
+#: apps/core/tasks.py:2533
 msgid "Resetting the game catalogue…"
 msgstr "Reiniciando el catálogo de juegos…"
 
-#: apps/core/tasks.py:2544
+#: apps/core/tasks.py:2563
 #, python-format
 msgid "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Reconstruyendo catálogo: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:2590
+#: apps/core/tasks.py:2609
 msgid "No managed platforms to reset."
 msgstr "No hay plataformas gestionadas que reiniciar."
 
-#: apps/core/tasks.py:2595
+#: apps/core/tasks.py:2614
 #, python-format
 msgid "Catalogue reset finished: %(platforms)s platforms, %(games)s games."
 msgstr "Reinicio del catálogo finalizado: %(platforms)s plataformas, %(games)s juegos."
 
-#: apps/core/tasks.py:2612
+#: apps/core/tasks.py:2631
 msgid "Catalogue reset finished"
 msgstr "Reinicio del catálogo finalizado"
 
-#: apps/core/tasks.py:2626
+#: apps/core/tasks.py:2645
 #, python-format
 msgid "Catalogue reset failed: %(error)s"
 msgstr "Error al reiniciar el catálogo: %(error)s"
 
-#: apps/core/tasks.py:2633
+#: apps/core/tasks.py:2652
 msgid "Catalogue reset failed"
 msgstr "Error al reiniciar el catálogo"
 
-#: apps/core/tasks.py:2652
+#: apps/core/tasks.py:2671
 msgid "Waiting to reset the game catalogue…"
 msgstr "Esperando para reiniciar el catálogo de juegos…"
 
-#: apps/core/views.py:42 templates/base.html:26
+#: apps/core/views.py:43 templates/base.html:26
 msgid "Dashboard"
 msgstr "Panel"
 
-#: apps/core/views.py:43
+#: apps/core/views.py:44
 msgid "Your game preservation library at a glance"
 msgstr "Tu biblioteca de preservación de juegos de un vistazo"
 
-#: apps/core/views.py:63 apps/games/models.py:112 templates/dashboard.html:23
+#: apps/core/views.py:64 apps/games/models.py:112 templates/dashboard.html:23
 #: templates/platforms/detail.html:24
 msgid "Monitored"
 msgstr "Monitorizado"
 
-#: apps/core/views.py:68 apps/games/models.py:15
+#: apps/core/views.py:69 apps/games/models.py:15
 #: templates/games/platform_games.html:94 templates/platforms/detail.html:107
 msgid "Missing"
 msgstr "Faltante"
 
-#: apps/core/views.py:73 apps/downloadclients/models.py:88
+#: apps/core/views.py:74 apps/downloadclients/models.py:88
 #: apps/games/models.py:13 templates/games/platform_games.html:95
 msgid "Downloading"
 msgstr "Descargando"
 
-#: apps/core/views.py:78 apps/games/models.py:14 templates/dashboard.html:18
+#: apps/core/views.py:79 apps/games/models.py:14 templates/dashboard.html:18
 #: templates/games/platform_games.html:93
 msgid "Owned"
 msgstr "En biblioteca"
 
-#: apps/core/views.py:83 apps/games/models.py:16
+#: apps/core/views.py:84 apps/games/models.py:16
 msgid "Ignored"
 msgstr "Ignorado"
 
-#: apps/core/views.py:147 templates/base.html:63
+#: apps/core/views.py:148 templates/base.html:63
 msgid "Settings"
 msgstr "Ajustes"
 
-#: apps/core/views.py:148
+#: apps/core/views.py:149
 msgid "Instance preferences and system information"
 msgstr "Preferencias de la instancia e información del sistema"
 
-#: apps/core/views.py:182 apps/platforms/views.py:249
+#: apps/core/views.py:183 apps/platforms/views.py:249
 #, python-format
 msgid "1G1R catalogue updated: %(created)s added, %(removed)s removed."
 msgstr "Catálogo 1G1R actualizado: %(created)s añadidos, %(removed)s eliminados."
 
-#: apps/core/views.py:207
+#: apps/core/views.py:208
 #, python-format
 msgid "Metadata language set to %(language)s. Refresh queued for %(count)s platform."
 msgid_plural "Metadata language set to %(language)s. Refresh queued for %(count)s platforms."
 msgstr[0] "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataforma."
 msgstr[1] "Idioma de metadatos establecido en %(language)s. Actualización en cola para %(count)s plataformas."
 
-#: apps/core/views.py:222
+#: apps/core/views.py:223
 msgid "Metadata language saved, but the selected metadata provider is not configured yet."
 msgstr "Se guardó el idioma de los metadatos, pero el proveedor seleccionado aún no está configurado."
 
-#: apps/core/views.py:227
+#: apps/core/views.py:228
 msgid "Settings saved."
 msgstr "Ajustes guardados."
 
-#: apps/core/views.py:241
+#: apps/core/views.py:242
 #, python-format
 msgid "Metadata connection failed: %(error)s"
 msgstr "Error de conexión de metadatos: %(error)s"
 
-#: apps/core/views.py:285
+#: apps/core/views.py:293
+msgid "Invalid interval for %(task)s."
+msgstr "Intervalo no válido para %(task)s."
+
+#: apps/core/views.py:306
+msgid "Schedule updated."
+msgstr "Programación actualizada."
+
+#: apps/core/views.py:308
+msgid "The schedule was already up to date."
+msgstr "La programación ya estaba actualizada."
+
+#: apps/core/views.py:329
 msgid "Unsupported language."
 msgstr "Idioma no compatible."
 
-#: apps/core/views.py:293
+#: apps/core/views.py:337
 msgid "Language updated."
 msgstr "Idioma actualizado."
 
-#: apps/core/views.py:300
+#: apps/core/views.py:344
 msgid "Your profile"
 msgstr "Tu perfil"
 
-#: apps/core/views.py:301
+#: apps/core/views.py:345
 msgid "Personal preferences for this account"
 msgstr "Preferencias personales para esta cuenta"
 
-#: apps/core/views.py:362 templates/includes/notifications.html:4
+#: apps/core/views.py:406 templates/includes/notifications.html:4
 #: templates/includes/notifications.html:11
 msgid "Notifications"
 msgstr "Notificaciones"
 
-#: apps/core/views.py:363
+#: apps/core/views.py:407
 msgid "Background tasks and system messages"
 msgstr "Tareas en segundo plano y mensajes del sistema"
 
-#: apps/core/views.py:440
+#: apps/core/views.py:484
 msgid "Cancelled."
 msgstr "Cancelado."
 
-#: apps/core/views.py:455
+#: apps/core/views.py:499
 #, python-format
 msgid "Cancelled %(count)s task."
 msgid_plural "Cancelled %(count)s tasks."
@@ -1369,6 +1404,11 @@ msgstr "Ya hay una actualización de carátulas en curso para %(platform)s."
 #, python-format
 msgid "Scanning the library folder of %(platform)s in the background. You will be notified when it finishes."
 msgstr "Escaneando la carpeta de biblioteca de %(platform)s en segundo plano. Se te notificará al terminar."
+
+#: apps/games/views.py:982
+#, python-format
+msgid "Running a full scan of %(platform)s in the background. Every indexed file will be verified again."
+msgstr "Ejecutando un escaneo completo de %(platform)s en segundo plano. Todos los archivos indexados se verificarán de nuevo."
 
 #: apps/games/views.py:995
 #, python-format
@@ -1926,8 +1966,8 @@ msgid "Merge regional releases of the same game using the region priority. Disab
 msgstr "Fusiona los lanzamientos regionales del mismo juego según la prioridad regional. Desactívalo para mantener cada variante regional como un juego separado."
 
 #: apps/platforms/forms.py:125
-msgid "Keep a single catalogue entry for releases that differ only by prototype, beta, demo, revision or alternate-build tags, such as Proto 1, Proto 2 and Proto 3. Regions and editions stay separate."
-msgstr "Mantén una sola entrada en el catálogo para los lanzamientos que solo difieren en etiquetas de prototipo, beta, demo, revisión o build alternativo, como Proto 1, Proto 2 y Proto 3. Las regiones y ediciones permanecen separadas."
+msgid "Keep one catalogue entry per game, labelled with the clean title, and choose the best build: a final release over a revision, the highest revision or prototype, and a clean dump over hacks or translations. Disable it to keep every DAT release, including hacks and translations, as its own game."
+msgstr "Mantén una entrada del catálogo por juego, con el título limpio, y elige la mejor versión: un lanzamiento final antes que una revisión, la revisión o prototipo de número más alto y un volcado limpio antes que hacks o traducciones. Desactívalo para mantener cada lanzamiento del DAT, incluidos hacks y traducciones, como un juego independiente."
 
 #: apps/platforms/forms.py:131
 msgid "Uncheck to configure a different region order for this platform."
@@ -2668,12 +2708,20 @@ msgid "Scanning library…"
 msgstr "Escaneando la biblioteca…"
 
 #: templates/games/platform_games.html:20
-msgid "Scan the platform folder: add new ROMs and remove files that disappeared"
-msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido"
+msgid "Scan the platform folder: add new ROMs and remove files that disappeared. Already indexed files are not verified again"
+msgstr "Escanear la carpeta de la plataforma: añadir nuevas ROM y eliminar los archivos que hayan desaparecido. Los archivos ya indexados no se verifican de nuevo"
 
 #: templates/games/platform_games.html:20
 msgid "Refresh"
 msgstr "Actualizar"
+
+#: templates/games/platform_games.html:69
+msgid "Full scan"
+msgstr "Escaneo completo"
+
+#: templates/games/platform_games.html:70
+msgid "Re-verify every indexed ROM and refresh its CRC. Use it after changing the DAT."
+msgstr "Vuelve a verificar todas las ROM indexadas y actualiza su CRC. Úsalo después de cambiar el DAT."
 
 #: templates/games/platform_games.html:28
 msgid "Covers queued…"
@@ -3597,7 +3645,8 @@ msgstr "Información del sistema"
 msgid "Debug mode"
 msgstr "Modo depuración"
 
-#: templates/settings.html:130 templates/settings.html:149
+#: templates/settings.html:130 templates/settings.html:165
+#: templates/settings.html:192
 msgid "Disabled"
 msgstr "Desactivado"
 
@@ -3618,30 +3667,58 @@ msgid "/health/"
 msgstr "Salud"
 
 #: templates/settings.html:140
+msgid "Scheduled tasks"
+msgstr "Tareas programadas"
+
+#: templates/settings.html:146
+msgid "Maintenance jobs run in the background and are staggered so they do not start at the same time. Changes apply from the next run."
+msgstr "Las tareas de mantenimiento se ejecutan en segundo plano y se escalonan para no empezar a la vez. Los cambios se aplican desde la próxima ejecución."
+
+#: templates/settings.html:157
+msgid "Every"
+msgstr "Cada"
+
+#: templates/settings.html:159
+msgid "hours"
+msgstr "horas"
+
+#: templates/settings.html:163
+msgid "Next run:"
+msgstr "Próxima ejecución:"
+
+#: templates/settings.html:168
+msgid "Last run:"
+msgstr "Última ejecución:"
+
+#: templates/settings.html:176
+msgid "Save schedule"
+msgstr "Guardar programación"
+
+#: templates/settings.html:183
 msgid "API keys"
 msgstr "Claves API"
 
-#: templates/settings.html:141
+#: templates/settings.html:184
 msgid "Create key"
 msgstr "Crear clave"
 
-#: templates/settings.html:149
+#: templates/settings.html:192
 msgid "Active"
 msgstr "Activo"
 
-#: templates/settings.html:157
+#: templates/settings.html:200
 msgid "No API keys yet. Create one in the admin to access"
 msgstr "Aún no hay claves API. Cree una en el panel de administración para acceder"
 
-#: templates/settings.html:158
+#: templates/settings.html:201
 msgid "Create API key"
 msgstr "Crear clave API"
 
-#: templates/settings.html:162
+#: templates/settings.html:205
 msgid "Send keys as an"
 msgstr "Enviar teclas como"
 
-#: templates/settings.html:162
+#: templates/settings.html:205
 msgid "header. The API requires a key (or a staff session) for every request."
 msgstr "encabezado. La API requiere una clave (o una sesión de personal) para cada solicitud."
 

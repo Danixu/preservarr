@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from apps.dats.models import DatGame
 from apps.indexers.models import Indexer
-from apps.indexers.services import Release
+from apps.indexers.platforms import platform_match
+from apps.indexers.services import (
+    Release,
+    expected_size,
+    size_is_plausible,
+)
 from apps.library.services import normalize_title
 
 
@@ -21,22 +25,9 @@ def _torrent_hash(url: str) -> str:
     return match.group(1).lower() if match else ""
 
 
-def _expected_size(game) -> int | None:
-    dat_file = getattr(game.platform, "dat_file", None)
-    if dat_file is None:
-        return None
-    target = normalize_title(game.title)
-    sizes = [
-        size
-        for name, size in DatGame.objects.filter(
-            dat=dat_file, name__istartswith=game.title
-        ).values_list("name", "size")[:500]
-        if size and normalize_title(name) == target
-    ]
-    return sum(sizes) if sizes else None
-
-
-def score_release(game, release: Release) -> int:
+def score_release(
+    game, release: Release, expected: int | None = None
+) -> int:
     score = 0
     title = release.title.casefold()
     normalized = normalize_title(release.title)
@@ -52,29 +43,29 @@ def score_release(game, release: Release) -> int:
         score += 15
 
     path = normalize_title(release.source_path)
+    match = platform_match(game, release)
+    if match > 0:
+        score += 40
+    elif match < 0:
+        # Another console has a game with the same title. Never let it win
+        # against a release that names the right platform.
+        score -= 80
     if path:
-        platform_name = normalize_title(game.platform.name)
-        dat_name = normalize_title(
-            getattr(getattr(game.platform, "dat_file", None), "name", "")
-        )
-        if (platform_name and platform_name in path) or (
-            dat_name and dat_name in path
-        ):
-            score += 40
         if "no intro" in path or "redump" in path:
             score += 15
         if "tosec" in path:
             score -= 5
 
-    expected = _expected_size(game)
+    if expected is None:
+        expected = expected_size(game)
     if release.size and expected:
         ratio = release.size / expected
-        if 0.4 <= ratio <= 1.2:
-            score += 15
-        elif ratio <= 2:
+        if 0.4 <= ratio <= 1.5:
+            score += 20
+        elif ratio <= 2.5:
             score += 5
         else:
-            score -= 25
+            score -= 60
 
     game_title = game.title.casefold()
     for tag in (
@@ -95,10 +86,22 @@ def score_release(game, release: Release) -> int:
 def choose_best_release(game, releases: list[Release]) -> Release | None:
     if not releases:
         return None
+    # A confidently detected different platform, or an impossible size, is
+    # never a valid automatic match. If every result is wrong, return nothing
+    # instead of downloading the wrong console's game.
+    expected = expected_size(game)
+    candidates = [
+        release
+        for release in releases
+        if platform_match(game, release) >= 0
+        and size_is_plausible(game, release, expected)
+    ]
+    if not candidates:
+        return None
     return min(
-        releases,
+        candidates,
         key=lambda release: (
-            -score_release(game, release),
+            -score_release(game, release, expected),
             release.size or 10**18,
         ),
     )

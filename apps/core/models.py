@@ -1,4 +1,5 @@
 import secrets
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -293,6 +294,42 @@ class BackgroundJob(models.Model):
             100,
             round(self.progress_current / self.progress_total * 100),
         )
+
+
+class ScheduledTask(models.Model):
+    """Periodic maintenance task handled by the in-process scheduler."""
+
+    class Kind(models.TextChoices):
+        DAT_SYNC = "dat_sync", _("DAT update")
+        LIBRARY_SCAN = "library_scan", _("Library scan")
+
+    class Status(models.TextChoices):
+        SUCCESS = "success", _("Success")
+        ERROR = "error", _("Error")
+
+    kind = models.CharField(max_length=30, unique=True, choices=Kind.choices)
+    enabled = models.BooleanField(default=True)
+    interval_hours = models.PositiveIntegerField(default=24)
+    next_run_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_status = models.CharField(
+        max_length=20, choices=Status.choices, blank=True
+    )
+    last_message = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind"]
+        verbose_name = "scheduled task"
+        verbose_name_plural = "scheduled tasks"
+
+    def __str__(self) -> str:
+        return self.get_kind_display()
+
+    def schedule_next(self, now=None) -> None:
+        """Move ``next_run_at`` one interval ahead of the current moment."""
+        now = now or timezone.now()
+        self.next_run_at = now + timedelta(hours=self.interval_hours)
 
 
 class UserProfile(models.Model):

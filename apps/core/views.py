@@ -25,6 +25,7 @@ from apps.core.models import (
     AppSetting,
     BackgroundJob,
     Notification,
+    ScheduledTask,
     UserProfile,
 )
 from apps.core.sse import snapshot_stream, sse_response
@@ -260,9 +261,52 @@ class SettingsView(PageMixin, UpdateView):
                 "selected_regions": normalize_region_priority(
                     self.object.one_game_one_rom_regions
                 ),
+                "scheduled_tasks": ScheduledTask.objects.all(),
             }
         )
         return context
+
+
+class ScheduledTasksView(View):
+    """Update the maintenance schedule shown on the settings page."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.scheduler import (
+            MAX_INTERVAL_HOURS,
+            reschedule_task,
+        )
+
+        changed = 0
+        for task in ScheduledTask.objects.all():
+            enabled = f"enabled_{task.pk}" in request.POST
+            raw_interval = request.POST.get(f"interval_{task.pk}")
+            if raw_interval is None:
+                interval = task.interval_hours
+            else:
+                try:
+                    interval = int(raw_interval)
+                except (TypeError, ValueError):
+                    messages.error(
+                        request,
+                        _("Invalid interval for %(task)s.") % {
+                            "task": task.get_kind_display()
+                        },
+                    )
+                    continue
+            interval = max(1, min(interval, MAX_INTERVAL_HOURS))
+            if task.enabled != enabled or task.interval_hours != interval:
+                task.enabled = enabled
+                task.interval_hours = interval
+                reschedule_task(task)
+                changed += 1
+
+        if changed:
+            messages.success(request, _("Schedule updated."))
+        else:
+            messages.info(request, _("The schedule was already up to date."))
+        return redirect("core:settings")
 
 
 def _safe_next(request, fallback: str) -> str:

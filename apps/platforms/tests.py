@@ -526,7 +526,7 @@ game (
         self.assertEqual(dat_file.entry_count, 1)
         self.assertTrue(
             Game.objects.filter(
-                platform=self.platform, title="Pac-Man (World)"
+                platform=self.platform, title="Pac-Man"
             ).exists()
         )
 

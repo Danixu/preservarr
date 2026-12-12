@@ -1,6 +1,7 @@
 import shutil
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,6 +60,60 @@ class ScanServiceTests(TestCase):
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
+
+    def test_incremental_scan_skips_unchanged_files(self):
+        rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
+        original = b"demo-rom-data" * 100
+        rom.write_bytes(original)
+        scan_root(self.root)
+        game_file = GameFile.objects.get()
+        old = timezone.now() - timedelta(days=1)
+        GameFile.objects.filter(pk=game_file.pk).update(
+            crc32="deadbeef", validated_at=old
+        )
+
+        # Same path and same size: the scanner must not read the file again.
+        rom.write_bytes(b"x" * len(original))
+        scan = scan_root(self.root)
+
+        game_file.refresh_from_db()
+        self.assertEqual(scan.files_found, 1)
+        self.assertEqual(scan.files_imported, 0)
+        self.assertEqual(game_file.crc32, "deadbeef")
+        self.assertEqual(game_file.validated_at, old)
+
+    def test_full_scan_reverifies_unchanged_files(self):
+        rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
+        rom.write_bytes(b"demo-rom-data" * 100)
+        scan_root(self.root)
+        game_file = GameFile.objects.get()
+        old = timezone.now() - timedelta(days=1)
+        GameFile.objects.filter(pk=game_file.pk).update(
+            crc32="deadbeef", validated_at=old
+        )
+
+        scan_root(self.root, full=True)
+
+        game_file.refresh_from_db()
+        self.assertNotEqual(game_file.crc32, "deadbeef")
+        self.assertGreater(game_file.validated_at, old)
+
+    def test_incremental_scan_rechecks_files_whose_size_changed(self):
+        rom = Path(self.tmp.name) / "Super Mario World (USA).sfc"
+        rom.write_bytes(b"a" * 100)
+        scan_root(self.root)
+        game_file = GameFile.objects.get()
+        old = timezone.now() - timedelta(days=1)
+        GameFile.objects.filter(pk=game_file.pk).update(
+            crc32="deadbeef", validated_at=old
+        )
+
+        rom.write_bytes(b"a" * 200)
+        scan_root(self.root)
+
+        game_file.refresh_from_db()
+        self.assertNotEqual(game_file.crc32, "deadbeef")
+        self.assertGreater(game_file.validated_at, old)
 
     def test_scan_preserves_the_ignored_flag(self):
         rom = Path(self.tmp.name) / "Completely Unknown.sfc"
@@ -283,6 +338,44 @@ class ScanJobTests(TestCase):
         self.assertFalse(scan_platform.call_args.kwargs["fetch_covers"])
         start_cover_update.assert_called_once_with(
             self.platform, self.user, only_missing=True
+        )
+
+    @patch("apps.core.tasks.start_cover_update")
+    @patch("apps.library.services.scan_platform")
+    def test_worker_passes_full_scan_flag(
+        self, scan_platform, start_cover_update
+    ):
+        from apps.core.tasks import _run_library_scan
+
+        self.job.data = {"full": True}
+        self.job.save(update_fields=["data"])
+        scan_platform.return_value = {
+            "roots": 1,
+            "files_found": 10,
+            "files_imported": 0,
+            "files_removed": 0,
+            "failed": 0,
+        }
+
+        _run_library_scan(self.job.pk)
+
+        self.assertTrue(scan_platform.call_args.kwargs["full"])
+        self.assertTrue(self.job.data["full"])
+
+    def test_full_scan_job_stores_the_mode(self):
+        from apps.core.tasks import start_library_scan
+
+        self.job.delete()
+        job, started = start_library_scan(
+            self.platform, self.user, full=True
+        )
+
+        self.assertTrue(started)
+        self.assertTrue(job.data["full"])
+        self.assertTrue(
+            BackgroundJob.objects.filter(
+                pk=job.pk, data__full=True
+            ).exists()
         )
 
 

@@ -17,7 +17,7 @@
   {% else %}
   <form method="post" action="{% url 'games:platform_scan' platform.pk %}">
     {% csrf_token %}
-    <button class="btn btn-ghost btn-icon" type="submit" data-tooltip="{% trans "Scan the platform folder: add new ROMs and remove files that disappeared" %}" aria-label="{% trans "Refresh" %}">
+    <button class="btn btn-ghost btn-icon" type="submit" data-tooltip="{% trans "Scan the platform folder: add new ROMs and remove files that disappeared. Already indexed files are not verified again" %}" aria-label="{% trans "Refresh" %}">
       {% include "includes/icon.html" with name="scans" %}
     </button>
   </form>
@@ -65,6 +65,16 @@
         <button class="action-menu-item" type="submit">
           <span>{% trans "Update metadata" %}</span>
           <small>{% trans "Download description, developer, publisher, genre and year." %}</small>
+        </button>
+      </form>
+      {% endif %}
+      {% if not scan_job %}
+      <form method="post" action="{% url 'games:platform_scan' platform.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="full" value="1">
+        <button class="action-menu-item" type="submit">
+          <span>{% trans "Full scan" %}</span>
+          <small>{% trans "Re-verify every indexed ROM and refresh its CRC. Use it after changing the DAT." %}</small>
         </button>
       </form>
       {% endif %}

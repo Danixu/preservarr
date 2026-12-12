@@ -100,7 +100,10 @@ DAT_SOURCES: dict[str, DatSource] = {
     "amstrad-gx4000": DatSource(
         "metadat/tosec/Amstrad - GX4000.dat", "tosec"
     ),
-    "zxs": _no_intro("Sinclair - ZX Spectrum +3"),
+    # No-Intro only publishes the "+3" disk subset for this system (about 130
+    # entries). TOSEC covers the whole ZX Spectrum library, including tape,
+    # 48K/128K and +3 dumps; the title normaliser groups their format tags.
+    "zxs": DatSource("metadat/tosec/Sinclair - ZX Spectrum.dat", "tosec"),
     "msx": _no_intro("Microsoft - MSX"),
     "msx2": _no_intro("Microsoft - MSX2"),
     "tg16": _no_intro("NEC - PC Engine - TurboGrafx 16"),

@@ -9,3 +9,6 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         from apps.core import signals  # noqa: F401
+        from apps.core.scheduler import maybe_start_scheduler
+
+        maybe_start_scheduler()

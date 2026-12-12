@@ -12,4 +12,6 @@ after every `migrate`. Add new entries here and they will be created as
 available (unmanaged) platforms on the next migration.
 
 Platform icons live in `static/platforms/icons/`; see the attribution file in
-that directory. Platforms without a dedicated icon use a generated initial.
+that directory. The complete RomM SVG/PNG set is included, ICO files were
+converted to PNG, and platforms without an official asset use a generated SVG
+with their initials and name.

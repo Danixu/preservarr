@@ -15,7 +15,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Platform browsing**: the *Games* section shows a grid of consoles with the progress of each collection and its artwork.
 - **Per-platform catalogue** with **All / Owned / Missing / Downloading** filters and search within the platform.
 - **Predefined RomM-compatible catalogue**: all 454 platforms supported by RomM are available with their official name, slug and folder. Only the platforms you choose are managed, and custom platforms cannot be created.
-- **Platform artwork**: console icons are included for the most common platforms, with a generated initial as a fallback.
+- **Platform artwork**: every catalogue platform has an icon, using the RomM asset set where available and a generated SVG with the platform initials otherwise.
 - **Game catalogue from DAT files**: each platform shows all of its games, marking those not present on disk as *Missing*, with a table view by default and a Posters/Table toggle that remembers your choice across platforms.
 - **1G1R as a hard filter**: only one variant per game is stored according to the region priority (global or per platform); changing it recalculates the catalogue automatically.
 - **Selective monitoring**: when adding a platform, you choose whether to monitor all of its games and whether to use them as search targets. In the table view you can enable or disable each game with an icon next to its name. Monitored games that are missing are shown as **Monitored**.

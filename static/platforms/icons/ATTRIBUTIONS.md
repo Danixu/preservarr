@@ -58,3 +58,10 @@ ps5.ico was created by Zacksly (Licensed under CC BY 3.0) - https://zacksly.itch
 
 The RomM Project
 July 28, 2024
+
+---
+
+Some RomM icons published as ICO files were converted to 256×256 PNG for the
+web interface. Platforms without an icon in the RomM set use a generated SVG
+with their initials and name; those generated files are original Preservarr
+artwork.

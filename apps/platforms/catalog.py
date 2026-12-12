@@ -35,8 +35,13 @@ def normalize_platform_name(value: str) -> str:
 def load_catalog() -> tuple[dict, ...]:
     entries = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     for entry in entries:
-        icon = f"platforms/icons/{entry['slug']}.svg"
-        entry["icon"] = icon if (ICON_DIR / f"{entry['slug']}.svg").exists() else ""
+        icon = ""
+        for extension in (".svg", ".png", ".webp", ".ico"):
+            candidate = f"platforms/icons/{entry['slug']}{extension}"
+            if (ICON_DIR / f"{entry['slug']}{extension}").exists():
+                icon = candidate
+                break
+        entry["icon"] = icon
     return tuple(entries)
 
 

@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Every platform in the catalogue now has artwork. The complete RomM icon set
+  is included (ICO images converted to PNG), and platforms without an official
+  asset get a generated SVG with their initials and name instead of a bare
+  letter.
 - **Transmission** is now available as a download client alongside
   qBittorrent. Preservarr talks to its JSON-RPC endpoint, handles the
   session-id handshake and maps Transmission torrents to the same queue,

@@ -1506,6 +1506,62 @@ class GameCoverViewTests(TestCase):
         self.assertRedirects(response, self.game.get_absolute_url())
         fetch_cover.assert_called_once_with(self.game, force=True)
 
+    def test_1g1r_excludes_regions_outside_priority_with_version_grouping(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import filtered_game_ids
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = True
+        app_settings.one_game_one_rom_regions = [
+            "spain",
+            "europe",
+            "world",
+            "usa",
+        ]
+        app_settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        self.platform.group_variants = True
+        self.platform.group_game_versions = True
+        self.platform.use_global_one_game_one_rom = True
+        self.platform.save(
+            update_fields=[
+                "group_variants",
+                "group_game_versions",
+                "use_global_one_game_one_rom",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        for region in (
+            Game.Region.SPAIN,
+            Game.Region.EUROPE,
+            Game.Region.WORLD,
+            Game.Region.USA,
+            Game.Region.JAPAN,
+            Game.Region.FRANCE,
+            Game.Region.ITALY,
+            Game.Region.BRAZIL,
+            Game.Region.KOREA,
+            Game.Region.AUSTRALIA,
+        ):
+            Game.objects.create(
+                title=f"Game {region}", platform=self.platform, region=region
+            )
+
+        allowed = set(filtered_game_ids(self.platform))
+        regions = set(
+            Game.objects.filter(pk__in=allowed).values_list(
+                "region", flat=True
+            )
+        )
+
+        self.assertEqual(
+            regions, {"spain", "europe", "world", "usa"}
+        )
+
     def test_one_game_one_rom_prunes_stored_games(self):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom

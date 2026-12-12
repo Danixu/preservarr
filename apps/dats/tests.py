@@ -759,7 +759,7 @@ class TOSECTitleGroupingTests(TestCase):
             version_rank("Game (128K)[b]"),
         )
 
-    def test_selection_keeps_best_revision_and_complete_regions(self):
+    def test_selection_keeps_best_revision_and_drops_other_regions(self):
         from apps.dats.game_sync import _selected_dat_entry_names
 
         dat = parse_dat(
@@ -791,6 +791,4 @@ game (
             dat.entries, ["usa", "europe", "world", "japan"], True
         )
 
-        self.assertEqual(
-            selected, {"Rank Game (USA) (Rev 3)", "Spain Only (Spain)"}
-        )
+        self.assertEqual(selected, {"Rank Game (USA) (Rev 3)"})

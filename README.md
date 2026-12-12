@@ -404,10 +404,10 @@ The catalogue listing applies the platform filters in this order:
      `[tr …]`, `[b]`, `[o]`, `[u]` or `[p]`;
    - the region priority, then the title, as tie-breakers.
 
-With version grouping active the priority list only decides which regional
-release represents a game; it does not drop games released only outside those
-regions, so the catalogue stays complete. Edition qualifiers such as
-`(Retro-Bit Generations)`, `(Namco)` or `(Tengen)` remain separate.
+With version grouping active, the priority list still acts as a hard filter:
+games released only outside those regions are excluded. Version grouping only
+chooses the best build inside each kept regional group. Edition qualifiers such
+as `(Retro-Bit Generations)`, `(Namco)` or `(Tengen)` remain separate.
 
 The filters are enabled or disabled with **Enforce 1G1R (hard filter)** in
 **Settings** and with two independent per-platform checkboxes in the platform

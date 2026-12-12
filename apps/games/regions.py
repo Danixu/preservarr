@@ -174,21 +174,15 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     rows = Game.objects.filter(platform=platform).values(
         "id", "variant_group", "region", "sort_title", "title", "status"
     )
-    # With version grouping the catalogue keeps every game; region priority
-    # only ranks its releases. Without it, 1G1R keeps its historical hard
-    # filter that drops games released outside the chosen regions.
-    complete_catalogue = bool(
-        getattr(platform, "group_game_versions", False)
-    )
     best_by_group: dict[str, tuple] = {}
     for row in rows:
         region = (row["region"] or "").lower()
-        if region in priority:
-            rank = priority.index(region)
-        elif complete_catalogue:
-            rank = len(priority)
-        else:
+        if region not in priority:
+            # 1G1R is a hard filter, even when version grouping is enabled:
+            # games from regions outside the list are not part of the
+            # catalogue.
             continue
+        rank = priority.index(region)
         group = variant_group_key(row["variant_group"], row["title"])
         key = (
             rank,

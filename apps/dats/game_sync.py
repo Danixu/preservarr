@@ -86,16 +86,11 @@ def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[st
     best: dict[str, tuple] = {}
     for entry in entries:
         region = map_region(entry.region)
-        if region in priority:
-            region_rank = priority.index(region)
-        elif group_versions:
-            # Version grouping builds the complete catalogue: the priority
-            # list only decides which regional release represents a game, it
-            # does not drop games released only outside those regions.
-            region_rank = len(priority)
-        else:
-            # 1G1R without version grouping keeps its historical hard filter.
+        if region not in priority:
+            # 1G1R is a hard filter: a game released only outside the chosen
+            # regions is not part of the catalogue.
             continue
+        region_rank = priority.index(region)
         group = (
             release_group_key(entry.variant_group, entry.name)
             if group_versions

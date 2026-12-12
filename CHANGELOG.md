@@ -40,6 +40,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   debug mode it is removed from the settings form and an existing demo choice
   falls back to ScreenScraper.
 
+### Fixed
+
+- **1G1R is enforced again** when version grouping is enabled. Games from
+  regions outside the configured priority list are excluded from the listing
+  and pruned from the stored catalogue; version grouping only chooses the best
+  build among the kept regions. Previously the complete-catalogue fallback
+  leaked Japan, France, Italy, Brazil, Korea and Australia into catalogues
+  whose priority was Spain, Europe, World and USA.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

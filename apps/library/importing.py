@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import re
 import shutil
 import tempfile
@@ -9,10 +11,13 @@ import zipfile
 from pathlib import Path
 
 from django.conf import settings
+from django.utils.translation import gettext as _
 
 from apps.dats.models import DatGame
+from apps.games.titles import normalize_dat_title, normalize_loose_title
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import build_game_index
+from apps.library.models import GameFile
 from apps.library.packing import (
     PackingError,
     pack_7z,
@@ -21,8 +26,6 @@ from apps.library.packing import (
     pack_zip,
     pack_zso,
 )
-from apps.games.titles import normalize_dat_title, normalize_loose_title
-from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
     platform_library_path,
@@ -41,12 +44,14 @@ class ImportResult:
         self.written: list[Path] = []
         self.skipped: list[Path] = []
         self.errors: list[str] = []
+        self.warnings: list[str] = []
 
     def as_dict(self) -> dict:
         return {
             "written": [str(path) for path in self.written],
             "skipped": [str(path) for path in self.skipped],
             "errors": self.errors,
+            "warnings": self.warnings,
         }
 
 
@@ -227,9 +232,49 @@ def _write_payload(
     destination_dir: Path,
     entry,
     result: ImportResult,
+    mode: str = "copy",
 ) -> None:
     stem, member = _destination(platform, payload, entry)
     disc_image = is_disc_image(payload.suffix)
+
+    # Hardlinks and moves keep the original file, so they cannot also apply
+    # the platform's compression or disc conversion. They are only used for
+    # plain files; disc descriptors and images keep the normal import path.
+    if mode in {"hardlink", "move"} and not disc_image:
+        target = destination_dir / f"{stem}{payload.suffix.lower()}"
+        if target.exists():
+            result.skipped.append(target)
+            return
+        if mode == "hardlink":
+            try:
+                os.link(payload, target)
+            except OSError as exc:
+                reason = (
+                    "different filesystem"
+                    if exc.errno == errno.EXDEV
+                    else str(exc)
+                )
+                shutil.copy2(payload, target)
+                result.warnings.append(
+                    _(
+                        "%(file)s: hardlink not possible (%(reason)s); "
+                        "copied instead."
+                    )
+                    % {"file": payload.name, "reason": reason}
+                )
+        else:
+            shutil.move(str(payload), target)
+        result.written.append(target)
+        return
+    if mode in {"hardlink", "move"} and disc_image:
+        result.warnings.append(
+            _(
+                "%(file)s: %(mode)s is not supported for disc images; "
+                "stored with the platform format instead."
+            )
+            % {"file": payload.name, "mode": mode}
+        )
+
     level = (
         platform.disc_compression_level
         if disc_image
@@ -284,8 +329,15 @@ def import_source(
     *,
     restrict_to_game: bool = True,
     scan: bool = True,
+    mode: str = "copy",
 ) -> ImportResult:
-    """Import one downloaded file or directory into the library."""
+    """Import one downloaded file or directory into the library.
+
+    ``mode`` can be ``copy`` (normal, compressed per platform settings),
+    ``move`` (move the original file, no re-compression) or ``hardlink``
+    (link the original file when source and destination share a filesystem,
+    falling back to a copy with a warning otherwise).
+    """
     result = ImportResult()
     platform = game.platform
     destination_dir = platform_library_path(platform)
@@ -315,7 +367,12 @@ def import_source(
                 ):
                     continue
                 _write_payload(
-                    payload, platform, destination_dir, entry, result
+                    payload,
+                    platform,
+                    destination_dir,
+                    entry,
+                    result,
+                    mode=mode,
                 )
             except (PackingError, DiscImageError, OSError, ValueError) as exc:
                 result.errors.append(f"{payload.name}: {exc}")

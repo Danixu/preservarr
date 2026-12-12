@@ -172,7 +172,9 @@ class FolderImportView(PageMixin, View):
         form = FolderImportForm(request.POST)
         if form.is_valid():
             job = start_folder_import(
-                form.cleaned_data["path"], request.user
+                form.cleaned_data["path"],
+                request.user,
+                mode=form.cleaned_data.get("mode") or "copy",
             )
             messages.success(
                 request,

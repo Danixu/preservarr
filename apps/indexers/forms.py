@@ -36,6 +36,13 @@ class ProwlarrImportForm(forms.Form):
         return value
 
 
+IMPORT_MODES = [
+    ("copy", _("Copy")),
+    ("move", _("Move")),
+    ("hardlink", _("Hardlink")),
+]
+
+
 class FolderImportForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -76,6 +83,20 @@ class FolderImportForm(forms.Form):
         if not path.is_dir():
             raise forms.ValidationError(_("That folder does not exist."))
         return str(path)
+
+    mode = forms.ChoiceField(
+        label=_("Import mode"),
+        choices=IMPORT_MODES,
+        required=False,
+        initial="copy",
+        widget=forms.Select(attrs={"class": "select"}),
+        help_text=_(
+            "Copy keeps the normal compression. Move moves the original file "
+            "and Hardlink links it when the source and library are on the "
+            "same filesystem. Move and Hardlink keep the original format; "
+            "disc images always use the platform format."
+        ),
+    )
 
 
 class IndexerForm(StyledModelForm):

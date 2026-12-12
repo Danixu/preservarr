@@ -70,13 +70,43 @@ class FolderImportViewTests(TestCase):
             f"{reverse('importer:index')}?job={job.pk}",
             fetch_redirect_response=False,
         )
-        start.assert_called_once_with(self.tmp.name, self.user)
+        start.assert_called_once_with(
+            self.tmp.name, self.user, mode="copy"
+        )
         resume.assert_called_once_with()
         page = self.client.get(
             reverse("importer:index"), {"job": job.pk}
         )
         self.assertContains(page, "data-import-live")
         self.assertContains(page, "data-import-submit")
+
+    @patch("apps.indexers.views.resume_background_workers")
+    @patch("apps.indexers.views.start_folder_import")
+    def test_import_view_passes_the_selected_mode(self, start, resume):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            data={"items": []},
+        )
+        start.return_value = job
+
+        response = self.client.post(
+            reverse("importer:index"),
+            {"path": self.tmp.name, "mode": "hardlink"},
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('importer:index')}?job={job.pk}",
+            fetch_redirect_response=False,
+        )
+        start.assert_called_once_with(
+            self.tmp.name, self.user, mode="hardlink"
+        )
+        resume.assert_called_once_with()
 
     @patch("apps.indexers.views.resume_background_workers")
     @patch("apps.indexers.views.start_folder_import")

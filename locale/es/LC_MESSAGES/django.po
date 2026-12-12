@@ -3804,6 +3804,48 @@ msgstr "Crea una aplicación de Twitch en dev.twitch.tv/console/apps y copia su 
 msgid "IGDB descriptions and genres are only available in English. Titles and other fields are still useful for matching the catalogue."
 msgstr "Las descripciones y los géneros de IGDB solo están disponibles en inglés. Los títulos y otros campos siguen siendo útiles para hacer coincidir el catálogo."
 
+#: apps/indexers/forms.py
+msgid "Import mode"
+msgstr "Modo de importación"
+
+#: apps/indexers/forms.py
+msgid "Copy"
+msgstr "Copiar"
+
+#: apps/indexers/forms.py
+msgid "Move"
+msgstr "Mover"
+
+#: apps/indexers/forms.py
+msgid "Hardlink"
+msgstr "Hardlink"
+
+#: apps/indexers/forms.py
+msgid "Copy keeps the normal compression. Move moves the original file and Hardlink links it when the source and library are on the same filesystem. Move and Hardlink keep the original format; disc images always use the platform format."
+msgstr "Copiar mantiene la compresión normal. Mover mueve el archivo original y Hardlink lo enlaza cuando el origen y la biblioteca están en el mismo sistema de archivos. Mover y Hardlink conservan el formato original; las imágenes de disco siempre usan el formato de la plataforma."
+
+#: apps/library/importing.py
+#, python-format
+msgid "%(file)s: hardlink not possible (%(reason)s); copied instead."
+msgstr "%(file)s: no se pudo crear el hardlink (%(reason)s); se copió en su lugar."
+
+#: apps/library/importing.py
+#, python-format
+msgid "%(file)s: %(mode)s is not supported for disc images; stored with the platform format instead."
+msgstr "%(file)s: %(mode)s no es compatible con imágenes de disco; se guardó con el formato de la plataforma."
+
+#: apps/core/tasks.py
+#, python-format
+msgid "Resuming import from %(path)s…"
+msgstr "Reanudando la importación desde %(path)s…"
+
+#: apps/core/tasks.py
+#, python-format
+msgid "%(count)s warning."
+msgid_plural "%(count)s warnings."
+msgstr[0] "%(count)s aviso."
+msgstr[1] "%(count)s avisos."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

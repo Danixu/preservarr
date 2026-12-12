@@ -495,8 +495,13 @@ that are missing.
   calculates the CRC of each ROM, archive or disc image. It looks up that CRC
   in the DAT files of all managed platforms and imports it into the matching
   platform folder, without having to separate files by console. It applies the
-  active 1G1R and version filters before copying: a file whose DAT entry is not
-  part of the current catalogue is reported as unmatched and is not imported.
+  active 1G1R and version filters before importing: a file whose DAT entry is
+  not part of the current catalogue is reported as unmatched and is not
+  imported. The import mode can be **copy** (normal compression), **move** or
+  **hardlink**; move and hardlink keep the original file, and hardlink warns
+  and falls back to a copy when the source and library are on different
+  filesystems. Interrupted imports keep their processed-file list and resume
+  without hashing those files again.
 - **Torznab and RSS** are queried directly: Torznab uses its `/api` endpoint,
   and RSS reads the configured feed. Magnet/torrent links are sent to
   qBittorrent.
@@ -980,7 +985,7 @@ notifications, background tasks and title normalisation.
 Natural ideas for continuing the project:
 
 1. **HTML scrapers**: generic integration or through Prowlarr.
-2. **Automatic imports**: hardlinks and advanced set detection.
+2. **Advanced set detection**: complete sets, multi-disc games and auxiliary files.
 3. **Webhooks** and external notifications (Discord, Telegram, etc.).
 4. **Roles and permissions** (administrator, guest) and per-user API keys.
 5. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.

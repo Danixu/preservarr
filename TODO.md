@@ -12,7 +12,7 @@ to the changelog.
 ## Features
 
 - [ ] Add generic HTML scrapers.
-- [ ] Support automatic imports with hardlinks and advanced set detection.
+- [ ] Add advanced set detection for complete sets and multi-disc games.
 - [ ] Add webhooks and external notifications (Discord, Telegram, etc.).
 - [ ] Add roles and permissions (administrator, guest) and per-user API keys.
 - [ ] Add a remote catalogue to calculate missing games per platform.

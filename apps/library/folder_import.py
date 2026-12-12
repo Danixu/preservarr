@@ -60,7 +60,12 @@ def _match_sort_key(item):
 
 
 def import_folder(
-    root, progress=None, cancel_check=None, on_item=None
+    root,
+    progress=None,
+    cancel_check=None,
+    on_item=None,
+    mode: str = "copy",
+    skip_paths: set[str] | None = None,
 ) -> dict:
     """Scan ``root`` and import every payload whose CRC exists in a DAT."""
     root = Path(root)
@@ -72,6 +77,7 @@ def import_folder(
         "failed": 0,
         "error": None,
         "errors": [],
+        "warnings": [],
     }
     if not root.is_dir():
         result["error"] = "not_found"
@@ -139,6 +145,9 @@ def import_folder(
         result["checked"] += 1
         if progress is not None:
             progress.advance()
+        if skip_paths and str(path) in skip_paths:
+            result["skipped"] += 1
+            continue
         extension = path.suffix.lower()
         try:
             payloads = _payloads_for(path, extension)
@@ -198,7 +207,11 @@ def import_folder(
                 continue
             try:
                 imported = import_source(
-                    path, game, restrict_to_game=True, scan=False
+                    path,
+                    game,
+                    restrict_to_game=True,
+                    scan=False,
+                    mode=mode,
                 )
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1
@@ -213,11 +226,19 @@ def import_folder(
                 continue
             if imported.written:
                 result["imported"] += 1
+                result["warnings"].extend(imported.warnings)
                 imported_games.add(game.pk)
                 touched_platforms.add(platform_id)
-                emit(path, "imported", game=game, platform=platform)
+                emit(
+                    path,
+                    "imported",
+                    game=game,
+                    platform=platform,
+                    message="; ".join(imported.warnings),
+                )
             elif imported.skipped:
                 result["skipped"] += 1
+                result["warnings"].extend(imported.warnings)
                 imported_games.add(game.pk)
                 emit(path, "skipped", game=game, platform=platform)
             else:

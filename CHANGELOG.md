@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Folder imports can now use **copy**, **move** or **hardlink** mode. Move and
+  hardlink preserve the original file instead of recompressing it; hardlink
+  verifies that source and library share a filesystem, warns and falls back to
+  a copy otherwise. Imports are resumable: processed paths are stored in the
+  job, so an interrupted import continues without hashing those files again.
 - **IGDB** is now available as a metadata provider. Configure a Twitch
   application's Client ID and Client Secret in **Settings → Metadata**;
   Preservarr caches the app token, maps the platform automatically and imports

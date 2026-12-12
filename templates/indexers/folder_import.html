@@ -26,6 +26,12 @@
           {% if import_job and import_job.is_active %}disabled{% endif %}
         >{% trans "Import folder" %}</button>
       </div>
+      <div class="field {% if form.mode.errors %}has-error{% endif %}">
+        <label for="{{ form.mode.id_for_label }}">{{ form.mode.label }}</label>
+        {{ form.mode }}
+        {% if form.mode.help_text %}<p class="help">{{ form.mode.help_text }}</p>{% endif %}
+        {% for error in form.mode.errors %}<p class="error">{{ error }}</p>{% endfor %}
+      </div>
       {% if import_job and import_job.is_active %}
       <p class="muted">{% trans "An import is already running." %}</p>
       {% endif %}

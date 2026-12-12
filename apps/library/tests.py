@@ -1,3 +1,4 @@
+import errno
 import shutil
 import tempfile
 import unittest
@@ -882,7 +883,7 @@ class ImportFormatTests(TestCase):
             title="Super Mario World", platform=self.platform
         )
 
-    def _import(self, source: Path):
+    def _import(self, source: Path, **kwargs):
         from types import SimpleNamespace
 
         from apps.library.importing import import_source
@@ -901,7 +902,7 @@ class ImportFormatTests(TestCase):
             "apps.library.importing.DatVerifier",
             return_value=fake_verifier,
         ):
-            return import_source(source, self.game)
+            return import_source(source, self.game, **kwargs)
 
     def test_invalid_crc_payload_is_not_written(self):
         import zipfile
@@ -940,6 +941,48 @@ class ImportFormatTests(TestCase):
             self.assertEqual(
                 archive.read("Super Mario World (USA).sfc"), b"rom-data"
             )
+
+    def test_hardlink_mode_links_the_original_payload(self):
+        source = self.base / "whatever.sfc"
+        source.write_bytes(b"rom-data")
+
+        result = self._import(source, mode="hardlink")
+
+        target = self.library / "snes" / "Super Mario World (USA).sfc"
+        self.assertEqual(result.written, [target])
+        self.assertTrue(source.exists())
+        self.assertTrue(target.exists())
+        self.assertEqual(
+            source.stat().st_ino, target.stat().st_ino
+        )
+
+    def test_move_mode_moves_the_original_payload(self):
+        source = self.base / "whatever.sfc"
+        source.write_bytes(b"rom-data")
+
+        result = self._import(source, mode="move")
+
+        target = self.library / "snes" / "Super Mario World (USA).sfc"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(source.exists())
+        self.assertTrue(target.exists())
+
+    def test_hardlink_falls_back_to_copy_across_filesystems(self):
+        source = self.base / "whatever.sfc"
+        source.write_bytes(b"rom-data")
+
+        with patch(
+            "apps.library.importing.os.link",
+            side_effect=OSError(errno.EXDEV, "cross-device link"),
+        ):
+            result = self._import(source, mode="hardlink")
+
+        target = self.library / "snes" / "Super Mario World (USA).sfc"
+        self.assertEqual(result.written, [target])
+        self.assertTrue(source.exists())
+        self.assertTrue(target.exists())
+        self.assertTrue(result.warnings)
+        self.assertIn("hardlink not possible", result.warnings[0])
 
     def test_zip_member_name_matches_game_without_a_dat_crc(self):
         import zipfile
@@ -1373,6 +1416,21 @@ class FolderImportTests(TestCase):
         self.assertFalse(
             Game.objects.filter(platform=platform, title=title).exists()
         )
+
+    def test_import_folder_skips_processed_paths(self):
+        from apps.library.folder_import import import_folder
+
+        skipped = self.incoming / "NES Game (USA).nes"
+
+        result = import_folder(
+            self.incoming, skip_paths={str(skipped)}
+        )
+
+        self.assertEqual(result["checked"], 3)
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(result["imported"], 1)
+        self.assertFalse(self.games[0].files.exists())
+        self.assertTrue(self.games[1].files.exists())
 
 
 class FileListViewTests(TestCase):

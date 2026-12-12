@@ -965,6 +965,8 @@ def _run_folder_import(job_id: int) -> None:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
         data = job.data or {}
         path = Path(str(data.get("path") or ""))
+        mode = data.get("mode") or "copy"
+        processed = set(data.get("processed") or [])
         if not path.is_dir():
             job.status = BackgroundJob.Status.ERROR
             job.message = _("The import folder does not exist.")
@@ -972,19 +974,25 @@ def _run_folder_import(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
-        # A requeued import restarts from scratch, so drop the partial items
-        # from the interrupted run instead of appending duplicates.
-        data["items"] = []
+        # Keep the items already recorded by an interrupted run so a resumed
+        # import does not start from zero. The processed paths let the scanner
+        # skip files that were already finished.
+        data.setdefault("items", [])
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.message = _("Importing files from %(path)s…") % {
-            "path": path
-        }
+        job.message = (
+            _("Resuming import from %(path)s…") % {"path": path}
+            if processed
+            else _("Importing files from %(path)s…") % {"path": path}
+        )
         job.data = data
         job.save(update_fields=["status", "started_at", "message", "data"])
 
         def on_item(item):
             data.setdefault("items", []).append(item)
+            if item.get("status") != "failed":
+                processed.add(item["path"])
+                data["processed"] = sorted(processed)
             job.data = data
             job.message = _("Importing %(file)s…") % {
                 "file": item["file"]
@@ -997,6 +1005,8 @@ def _run_folder_import(job_id: int) -> None:
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
             on_item=on_item,
+            mode=mode,
+            skip_paths=set(processed),
         )
         tracker.stop()
         if _job_cancelled(job_id):
@@ -1023,6 +1033,13 @@ def _run_folder_import(job_id: int) -> None:
                 "unmatched": result["unmatched"],
                 "failed": result["failed"],
             }
+            warnings = len(result.get("warnings") or [])
+            if warnings:
+                job.message += " " + ngettext(
+                    "%(count)s warning.",
+                    "%(count)s warnings.",
+                    warnings,
+                ) % {"count": warnings}
         job.data = {**data, **result}
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)
@@ -1074,7 +1091,9 @@ def _run_folder_import(job_id: int) -> None:
         close_old_connections()
 
 
-def start_folder_import(path: str, user) -> BackgroundJob:
+def start_folder_import(
+    path: str, user, mode: str = "copy"
+) -> BackgroundJob:
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.IMPORT,
         user=user,
@@ -1082,7 +1101,7 @@ def start_folder_import(path: str, user) -> BackgroundJob:
         message=_("Waiting to import files from %(path)s…") % {
             "path": path
         },
-        data={"path": path},
+        data={"path": path, "mode": mode},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

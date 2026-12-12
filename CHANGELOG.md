@@ -18,6 +18,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   API key in **Settings → Metadata**; Preservarr caches the platform, genre,
   developer and publisher tables, matches games by name and platform, and
   imports the overview, companies, genre and release year.
+- **MobyGames** is now available as a metadata provider. Configure its API key
+  in **Settings → Metadata**; Preservarr caches the platform list, matches
+  games by title and platform, and imports the description, genres and release
+  year. The games endpoint does not expose companies, so developer and
+  publisher are left unchanged. Requests are throttled to the documented
+  one-per-second limit.
 - The sidebar and dashboard now refresh their counters automatically without
   reloading the page. The **Unmatched files** badge and the dashboard stat
   cards and status breakdown update every few seconds while the tab is

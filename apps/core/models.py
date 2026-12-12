@@ -73,6 +73,7 @@ class AppSetting(models.Model):
             ("screenscraper", _("ScreenScraper")),
             ("igdb", _("IGDB")),
             ("thegamesdb", _("TheGamesDB")),
+            ("mobygames", _("MobyGames")),
             ("romm", _("RomM")),
             ("demo", _("Demo metadata (development)")),
         ],
@@ -141,6 +142,12 @@ class AppSetting(models.Model):
         blank=True,
         verbose_name="TheGamesDB API key",
         help_text="API key from your TheGamesDB account.",
+    )
+    mobygames_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="MobyGames API key",
+        help_text="API key from your MobyGames account.",
     )
     romm_url = models.CharField(
         max_length=255,

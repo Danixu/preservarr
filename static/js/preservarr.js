@@ -754,6 +754,11 @@
         .forEach(function (element) {
           element.classList.toggle("is-hidden", provider !== "thegamesdb");
         });
+      document
+        .querySelectorAll("[data-mobygames-config]")
+        .forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== "mobygames");
+        });
     };
     metadataProvider.addEventListener("change", updateProvider);
     updateProvider();

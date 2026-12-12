@@ -11,7 +11,6 @@ to the changelog.
 
 ## Features
 
-- [ ] Add more metadata providers: MobyGames.
 - [ ] Add generic HTML scrapers.
 - [ ] Support automatic imports with hardlinks and advanced set detection.
 - [ ] Replace the in-process queue with a persistent task queue

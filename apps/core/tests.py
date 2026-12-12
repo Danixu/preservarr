@@ -281,6 +281,8 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertContains(response, "igdb_client_secret")
         self.assertContains(response, "TheGamesDB API key")
         self.assertContains(response, "thegamesdb_api_key")
+        self.assertContains(response, "MobyGames API key")
+        self.assertContains(response, "mobygames_api_key")
 
     def test_settings_update(self):
         response = self.client.post(
@@ -344,6 +346,27 @@ class SettingsTests(AuthenticatedTestCase):
         settings_obj = AppSetting.get_solo()
         self.assertEqual(settings_obj.metadata_provider, "thegamesdb")
         self.assertEqual(settings_obj.thegamesdb_api_key, "tgdb-key")
+
+    def test_settings_save_mobygames_api_key(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "My Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "metadata_provider": "mobygames",
+                "metadata_language": "en",
+                "mobygames_api_key": "moby-key",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        settings_obj = AppSetting.get_solo()
+        self.assertEqual(settings_obj.metadata_provider, "mobygames")
+        self.assertEqual(settings_obj.mobygames_api_key, "moby-key")
 
     @patch(
         "apps.games.metadata.test_metadata_provider",

@@ -38,6 +38,9 @@ IGDB_REQUEST_INTERVAL = 0.27
 THEGAMESDB_API_ROOT = "https://api.thegamesdb.net/"
 THEGAMESDB_CACHE_HOURS = 24 * 7
 THEGAMESDB_REQUEST_INTERVAL = 0.25
+MOBYGAMES_API_ROOT = "https://api.mobygames.com/v1/"
+MOBYGAMES_CACHE_HOURS = 24 * 7
+MOBYGAMES_REQUEST_INTERVAL = 1.05
 SYSTEMS_CACHE_HOURS = 24 * 7
 REQUEST_TIMEOUT = 20
 MATCH_THRESHOLD = 0.75
@@ -47,6 +50,8 @@ _igdb_token: dict | None = None
 _igdb_last_request = 0.0
 _thegamesdb_last_request = 0.0
 _thegamesdb_tables_cache: dict | None = None
+_mobygames_last_request = 0.0
+_mobygames_platforms_cache: list[dict] | None = None
 
 # RomM slug -> names ScreenScraper uses for the same system.
 SYSTEM_ALIASES = {
@@ -215,6 +220,19 @@ def thegamesdb_configured() -> bool:
     return bool(thegamesdb_settings())
 
 
+def mobygames_settings() -> str:
+    from apps.core.models import AppSetting
+
+    app_settings = AppSetting.get_solo()
+    return (
+        settings.MOBYGAMES_API_KEY or app_settings.mobygames_api_key
+    ).strip()
+
+
+def mobygames_configured() -> bool:
+    return bool(mobygames_settings())
+
+
 def metadata_provider_configured() -> bool:
     provider = metadata_provider()
     if provider == "demo":
@@ -225,6 +243,8 @@ def metadata_provider_configured() -> bool:
         return igdb_configured()
     if provider == "thegamesdb":
         return thegamesdb_configured()
+    if provider == "mobygames":
+        return mobygames_configured()
     return screen_scraper_configured()
 
 
@@ -1032,6 +1052,223 @@ def update_game_metadata_thegamesdb(
     )
 
 
+def _mobygames_request(path: str, params: dict | None = None) -> dict:
+    """GET a MobyGames endpoint, respecting its one-request-per-second limit."""
+    global _mobygames_last_request
+    api_key = mobygames_settings()
+    if not api_key:
+        raise MetadataError("The MobyGames API key is not configured.")
+
+    wait = MOBYGAMES_REQUEST_INTERVAL - (
+        time.monotonic() - _mobygames_last_request
+    )
+    if wait > 0:
+        time.sleep(wait)
+    _mobygames_last_request = time.monotonic()
+
+    query = urlencode({"api_key": api_key, **(params or {})}, doseq=True)
+    request = Request(
+        f"{MOBYGAMES_API_ROOT}{path.lstrip('/')}?{query}",
+        headers={
+            "Accept": "application/json",
+            "User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}",
+        },
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            payload = response.read()
+    except HTTPError as exc:
+        raise MetadataError(
+            f"MobyGames request failed: HTTP {exc.code}"
+        ) from exc
+    except (URLError, TimeoutError) as exc:
+        raise MetadataError(f"MobyGames request failed: {exc}") from exc
+    try:
+        data = json.loads(payload.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise MetadataError("MobyGames did not return JSON.") from exc
+    if not isinstance(data, dict):
+        raise MetadataError("MobyGames returned an unexpected response.")
+    code = data.get("code")
+    if code is not None and str(code).isdigit() and int(code) >= 400:
+        raise MetadataError(
+            str(data.get("message") or data.get("error") or f"HTTP {code}")
+        )
+    return data
+
+
+def _mobygames_platforms_cache_path() -> Path:
+    return Path(settings.DATA_DIR) / "mobygames_platforms.json"
+
+
+def _load_mobygames_platforms() -> list[dict] | None:
+    path = _mobygames_platforms_cache_path()
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if time.time() - cached.get("saved_at", 0) > MOBYGAMES_CACHE_HOURS * 3600:
+        return None
+    platforms = cached.get("platforms")
+    return platforms if isinstance(platforms, list) else None
+
+
+def _save_mobygames_platforms(platforms: list[dict]) -> None:
+    path = _mobygames_platforms_cache_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"saved_at": time.time(), "platforms": platforms}),
+            encoding="utf-8",
+        )
+    except OSError:
+        logger.debug("Could not cache the MobyGames platforms list")
+
+
+def _mobygames_platforms() -> list[dict]:
+    global _mobygames_platforms_cache
+    if _mobygames_platforms_cache is not None:
+        return _mobygames_platforms_cache
+    cached = _load_mobygames_platforms()
+    if cached is not None:
+        _mobygames_platforms_cache = cached
+        return cached
+    data = _mobygames_request("platforms")
+    platforms = [
+        item
+        for item in data.get("platforms") or []
+        if isinstance(item, dict)
+    ]
+    _mobygames_platforms_cache = platforms
+    if platforms:
+        _save_mobygames_platforms(platforms)
+    return platforms
+
+
+def mobygames_platform_id(platform) -> str | None:
+    """Find the MobyGames platform id for a Preservarr Platform."""
+    wanted = _platform_wanted_names(platform)
+    platforms = _mobygames_platforms()
+    for item in platforms:
+        name = _normalize(item.get("platform_name") or "")
+        if name and name in wanted:
+            return str(item.get("platform_id") or "")
+    for item in platforms:
+        name = _normalize(item.get("platform_name") or "")
+        if not name:
+            continue
+        if any(
+            len(candidate) >= 3
+            and (name in candidate or candidate in name)
+            for candidate in wanted
+        ):
+            return str(item.get("platform_id") or "")
+    return None
+
+
+def _mobygames_game_names(payload: dict) -> list[str]:
+    names = []
+    title = _clean_text(payload.get("title"))
+    if title:
+        names.append(title)
+    for item in payload.get("alternate_titles") or []:
+        text = _clean_text(item.get("title") if isinstance(item, dict) else item)
+        if text:
+            names.append(text)
+    return names
+
+
+def _pick_mobygames_game(results: list[dict], title: str) -> dict | None:
+    normalized_title = _normalize(title)
+    best = None
+    best_score = 0.0
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        names = _mobygames_game_names(result) or [title]
+        score = max(
+            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            for name in names
+        )
+        if score > best_score:
+            best = result
+            best_score = score
+    if best is not None and best_score >= MATCH_THRESHOLD:
+        return best
+    return None
+
+
+def _mobygames_search_games(title: str, platform_id: str) -> list[dict]:
+    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = re.sub(r"\s+", " ", clean_title).strip()
+    data = _mobygames_request(
+        "games",
+        {
+            "title": clean_title,
+            "platform": platform_id,
+            "format": "normal",
+            "limit": 100,
+        },
+    )
+    return [
+        game for game in data.get("games") or [] if isinstance(game, dict)
+    ]
+
+
+def _mobygames_year(payload: dict, platform_id: str) -> int | None:
+    platforms = [
+        item for item in payload.get("platforms") or [] if isinstance(item, dict)
+    ]
+    preferred = [
+        item
+        for item in platforms
+        if str(item.get("platform_id") or "") == str(platform_id)
+    ]
+    for item in preferred or platforms:
+        match = re.search(
+            r"(19|20)\d{2}", str(item.get("first_release_date") or "")
+        )
+        if match:
+            return int(match.group(0))
+    return None
+
+
+def extract_mobygames_metadata(
+    payload: dict, platform_id: str = ""
+) -> dict:
+    """Build a Preservarr metadata dict from a MobyGames game.
+
+    The game endpoint does not expose companies, so developer and publisher
+    are left untouched rather than overwritten with empty values.
+    """
+    genres = payload.get("genres") or []
+    genre = ", ".join(
+        text
+        for text in (
+            _clean_text(item.get("genre_name") if isinstance(item, dict) else item)
+            for item in genres
+        )
+        if text
+    )
+    return {
+        "description": _clean_text(payload.get("description"))[:2000],
+        "genre": genre[:100],
+        "release_year": _mobygames_year(payload, platform_id),
+    }
+
+
+def update_game_metadata_mobygames(
+    game: Game, platform_id: str, language: str = "en"
+) -> bool:
+    results = _mobygames_search_games(game.title, platform_id)
+    payload = _pick_mobygames_game(results, game.title)
+    if payload is None:
+        return False
+    return _apply_metadata(
+        game, extract_mobygames_metadata(payload, platform_id)
+    )
+
+
 def _systems_cache_path() -> Path:
     return Path(settings.DATA_DIR) / "screenscraper_systems.json"
 
@@ -1306,6 +1543,13 @@ def test_metadata_provider() -> str:
             "Connected to TheGamesDB "
             f"({len(tables.get('platforms') or {})} platforms)."
         )
+    if provider == "mobygames":
+        if not mobygames_configured():
+            raise MetadataError(
+                "Set the MobyGames API key before testing the connection."
+            )
+        platforms = _mobygames_platforms()
+        return f"Connected to MobyGames ({len(platforms)} platforms)."
     if not screen_scraper_configured():
         raise MetadataError(
             "ScreenScraper credentials are not configured."
@@ -1405,6 +1649,33 @@ def update_platform_metadata(platform, progress=None) -> dict:
             except Exception:
                 logger.exception(
                     "Could not update TheGamesDB metadata for game %s",
+                    game.pk,
+                )
+                result["failed"] += 1
+            if progress is not None:
+                progress.advance()
+        return result
+
+    if provider == "mobygames":
+        try:
+            platform_id = mobygames_platform_id(platform)
+        except MetadataError as exc:
+            result["error"] = str(exc)
+            return result
+        if not platform_id:
+            result["error"] = "unsupported"
+            return result
+        for game in games:
+            try:
+                if update_game_metadata_mobygames(
+                    game, platform_id, language
+                ):
+                    result["updated"] += 1
+            except MetadataError:
+                result["failed"] += 1
+            except Exception:
+                logger.exception(
+                    "Could not update MobyGames metadata for game %s",
                     game.pk,
                 )
                 result["failed"] += 1

@@ -1567,8 +1567,14 @@ def test_metadata_provider() -> str:
     )
 
 
-def update_platform_metadata(platform, progress=None) -> dict:
-    """Refresh metadata for every game on a platform."""
+def update_platform_metadata(
+    platform, progress=None, skip_ids: set[int] | None = None, on_game=None
+) -> dict:
+    """Refresh metadata for every game on a platform.
+
+    ``skip_ids`` and ``on_game`` allow an interrupted job to resume without
+    processing the games that already finished.
+    """
     from apps.core.models import AppSetting
 
     result = {"checked": 0, "updated": 0, "failed": 0, "error": None}
@@ -1577,7 +1583,11 @@ def update_platform_metadata(platform, progress=None) -> dict:
         result["error"] = "not_configured"
         return result
 
-    games = list(Game.objects.filter(platform=platform).order_by("pk"))
+    games = [
+        game
+        for game in Game.objects.filter(platform=platform).order_by("pk")
+        if not skip_ids or game.pk not in skip_ids
+    ]
     result["checked"] = len(games)
     if progress is not None:
         progress.set_total(len(games))
@@ -1605,6 +1615,8 @@ def update_platform_metadata(platform, progress=None) -> dict:
                     "Could not update RomM metadata for game %s", game.pk
                 )
                 result["failed"] += 1
+            if on_game is not None:
+                on_game(game.pk)
             if progress is not None:
                 progress.advance()
         return result
@@ -1629,6 +1641,8 @@ def update_platform_metadata(platform, progress=None) -> dict:
                     "Could not update IGDB metadata for game %s", game.pk
                 )
                 result["failed"] += 1
+            if on_game is not None:
+                on_game(game.pk)
             if progress is not None:
                 progress.advance()
         return result
@@ -1656,6 +1670,8 @@ def update_platform_metadata(platform, progress=None) -> dict:
                     game.pk,
                 )
                 result["failed"] += 1
+            if on_game is not None:
+                on_game(game.pk)
             if progress is not None:
                 progress.advance()
         return result
@@ -1683,6 +1699,8 @@ def update_platform_metadata(platform, progress=None) -> dict:
                     game.pk,
                 )
                 result["failed"] += 1
+            if on_game is not None:
+                on_game(game.pk)
             if progress is not None:
                 progress.advance()
         return result
@@ -1711,6 +1729,8 @@ def update_platform_metadata(platform, progress=None) -> dict:
         except Exception:
             logger.exception("Could not update metadata for game %s", game.pk)
             result["failed"] += 1
+        if on_game is not None:
+            on_game(game.pk)
         if progress is not None:
             progress.advance()
     return result

@@ -1788,6 +1788,8 @@ class CoverBackgroundJobTests(TestCase):
             verify_existing=True,
             progress=ANY,
             cancel_check=ANY,
+            skip_ids=set(),
+            on_game=ANY,
         )
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, BackgroundJob.Status.SUCCESS)

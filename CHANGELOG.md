@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Long-running background jobs now checkpoint their progress in the database
+  and resume after a restart instead of starting over. This covers covers,
+  metadata, library scans, DAT updates, indexer searches, platform automatic
+  searches, download batches, folder imports and catalogue resets. Interrupted
+  jobs keep their processed-item lists and progress, and retry only the
+  remaining work.
 - Every platform in the catalogue now has artwork. The complete RomM icon set
   is included (ICO images converted to PNG), and platforms without an official
   asset get a generated SVG with their initials and name instead of a bare

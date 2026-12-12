@@ -174,18 +174,39 @@ def _run_cover_update(job_id: int) -> None:
         tracker.start()
         from apps.games.covers import update_platform_covers
 
-        only_missing = bool((job.data or {}).get("only_missing"))
+        data = dict(job.data or {})
+        only_missing = bool(data.get("only_missing"))
+        done = set(data.get("done_ids") or [])
+        previous = dict(data.get("counts") or {})
+
+        def checkpoint(game_id):
+            done.add(game_id)
+            data["done_ids"] = sorted(done)
+            job.data = data
+            job.save(update_fields=["data"])
+
         result = update_platform_covers(
             platform,
             only_missing=only_missing,
             verify_existing=not only_missing,
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
+            skip_ids=done,
+            on_game=checkpoint,
         )
         tracker.stop()
 
         if _job_cancelled(job_id) or result.get("error") == "cancelled":
             return
+
+        for key in ("updated", "repaired", "broken", "failed"):
+            result[key] = result.get(key, 0) + int(previous.get(key) or 0)
+        result["checked"] = max(result.get("checked", 0), len(done))
+        data.update(result)
+        data["counts"] = {
+            key: result.get(key, 0)
+            for key in ("updated", "repaired", "broken", "failed")
+        }
 
         if result.get("error") == "unsupported":
             job.status = BackgroundJob.Status.ERROR
@@ -208,7 +229,7 @@ def _run_cover_update(job_id: int) -> None:
             job.message = _cover_result_message(result)
             level = Notification.Level.SUCCESS
 
-        job.data = result
+        job.data = data
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)
         job.finished_at = timezone.now()
@@ -475,9 +496,6 @@ def recover_orphaned_jobs() -> int:
     if count:
         orphaned.update(
             status=BackgroundJob.Status.QUEUED,
-            progress_current=0,
-            progress_total=0,
-            started_at=None,
             heartbeat_at=None,
             message="Resuming the interrupted task…",
         )
@@ -744,8 +762,31 @@ def _run_metadata_update(job_id: int) -> None:
         tracker.start()
         from apps.games.metadata import update_platform_metadata
 
-        result = update_platform_metadata(platform, progress=tracker)
+        data = dict(job.data or {})
+        done = set(data.get("done_ids") or [])
+        previous = dict(data.get("counts") or {})
+
+        def checkpoint(game_id):
+            done.add(game_id)
+            data["done_ids"] = sorted(done)
+            job.data = data
+            job.save(update_fields=["data"])
+
+        result = update_platform_metadata(
+            platform,
+            progress=tracker,
+            skip_ids=done,
+            on_game=checkpoint,
+        )
         tracker.stop()
+
+        for key in ("updated", "failed"):
+            result[key] = result.get(key, 0) + int(previous.get(key) or 0)
+        result["checked"] = max(result.get("checked", 0), len(done))
+        data.update(result)
+        data["counts"] = {
+            key: result.get(key, 0) for key in ("updated", "failed")
+        }
 
         error = result.get("error")
         if error == "not_configured":
@@ -772,7 +813,7 @@ def _run_metadata_update(job_id: int) -> None:
             job.message = _metadata_result_message(result)
             level = Notification.Level.SUCCESS
 
-        job.data = result
+        job.data = data
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)
         job.finished_at = timezone.now()
@@ -872,6 +913,9 @@ def _run_library_scan(job_id: int) -> None:
         if job.status == BackgroundJob.Status.QUEUED:
             job.started_at = timezone.now()
         full = bool((job.data or {}).get("full"))
+        data = dict(job.data or {})
+        done_roots = set(data.get("done_roots") or [])
+        previous = dict(data.get("counts") or {})
         job.status = BackgroundJob.Status.RUNNING
         job.message = _("Scanning library for %(platform)s…") % {
             "platform": platform.name
@@ -880,6 +924,12 @@ def _run_library_scan(job_id: int) -> None:
 
         tracker.start()
         from apps.library.services import scan_platform
+
+        def checkpoint(root_id):
+            done_roots.add(root_id)
+            data["done_roots"] = sorted(done_roots)
+            job.data = data
+            job.save(update_fields=["data"])
 
         # Cover downloads can take minutes and used to keep the scan job
         # "running" long after every file had been indexed. The scan only
@@ -890,10 +940,32 @@ def _run_library_scan(job_id: int) -> None:
             full=full,
             progress=tracker,
             cancel_check=lambda: _job_cancelled(job_id),
+            skip_root_ids=done_roots,
+            on_root=checkpoint,
         )
         tracker.stop()
         if _job_cancelled(job_id) or result.get("cancelled"):
             return
+
+        for key in (
+            "roots",
+            "files_found",
+            "files_imported",
+            "files_removed",
+            "failed",
+        ):
+            result[key] = result.get(key, 0) + int(previous.get(key) or 0)
+        data.update(result)
+        data["counts"] = {
+            key: result.get(key, 0)
+            for key in (
+                "roots",
+                "files_found",
+                "files_imported",
+                "files_removed",
+                "failed",
+            )
+        }
 
         if result["roots"] and result["failed"] == result["roots"]:
             job.status = BackgroundJob.Status.ERROR
@@ -910,7 +982,8 @@ def _run_library_scan(job_id: int) -> None:
                 else Notification.Level.SUCCESS
             )
 
-        job.data = {**result, "full": full}
+        data["full"] = full
+        job.data = data
         job.finished_at = timezone.now()
         job.save(
             update_fields=["status", "message", "data", "finished_at"]
@@ -1323,12 +1396,28 @@ def _run_download_batch(job_id: int) -> None:
             pk=job_id
         )
         entries = list((job.data or {}).get("items") or [])
+        data = dict(job.data or {})
+        next_index = max(1, int(data.get("next_index") or 1))
+        counts = {
+            "queued": 0,
+            "downloaded": 0,
+            "pending": 0,
+            "failed": 0,
+            **dict(data.get("counts") or {}),
+        }
+        queued = int(counts.get("queued") or 0)
+        downloaded = int(counts.get("downloaded") or 0)
+        pending = int(counts.get("pending") or 0)
+        errors: list[str] = list(data.get("errors") or [])
+        pending_ids: set[int] = set(data.get("pending_ids") or [])
         tracker.set_total(len(entries))
+        tracker.advance(next_index - 1)
         tracker.start()
         torrent_clients: dict[int, object] = {}
 
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
+        job.progress_current = max(job.progress_current, next_index - 1)
         job.message = ngettext(
             "Processing %(count)s download…",
             "Processing %(count)s downloads…",
@@ -1336,10 +1425,9 @@ def _run_download_batch(job_id: int) -> None:
         ) % {"count": len(entries)}
         job.save(update_fields=["status", "started_at", "message"])
 
-        queued = downloaded = pending = 0
-        pending_ids: set[int] = set()
-        errors: list[str] = []
         for index, entry in enumerate(entries, start=1):
+            if index < next_index:
+                continue
             if _job_cancelled(job_id):
                 return
             mode = entry.get("mode") or (
@@ -1390,7 +1478,25 @@ def _run_download_batch(job_id: int) -> None:
                 "index": index,
                 "total": len(entries),
             }
-            job.save(update_fields=["message"])
+            next_index = index + 1
+            data.update(
+                {
+                    "next_index": next_index,
+                    "counts": {
+                        "queued": queued,
+                        "downloaded": downloaded,
+                        "pending": len(pending_ids),
+                        "failed": len(errors),
+                    },
+                    "errors": errors,
+                    "pending_ids": sorted(pending_ids),
+                }
+            )
+            job.data = data
+            job.progress_current = index
+            job.save(
+                update_fields=["message", "data", "progress_current"]
+            )
             tracker.advance()
 
         # Notify as soon as the releases have been added/direct downloads have
@@ -1559,13 +1665,15 @@ def _run_download_batch(job_id: int) -> None:
                                 )
                                 pending_ids.discard(item.pk)
                 remaining = len(pending_ids)
+                data["pending_ids"] = sorted(pending_ids)
+                job.data = data
                 job.message = _(
                     "Waiting for torrent metadata… %(done)s/%(total)s"
                 ) % {
                     "done": initial_pending - remaining,
                     "total": initial_pending,
                 }
-                job.save(update_fields=["message"])
+                job.save(update_fields=["data", "message"])
                 if pending_ids:
                     time.sleep(2)
             pending = len(pending_ids)
@@ -1574,7 +1682,8 @@ def _run_download_batch(job_id: int) -> None:
         failed = len(errors)
         completed = queued + downloaded
         job.data = {
-            **(job.data or {}),
+            **data,
+            "next_index": len(entries),
             "counts": {
                 "queued": queued,
                 "downloaded": downloaded,
@@ -1582,6 +1691,7 @@ def _run_download_batch(job_id: int) -> None:
                 "failed": failed,
             },
             "errors": errors,
+            "pending_ids": sorted(pending_ids),
         }
         job.status = (
             BackgroundJob.Status.ERROR
@@ -1872,7 +1982,7 @@ def _run_indexer_search(job_id: int) -> None:
         from apps.games.models import Game
         from apps.indexers.models import Indexer
         from apps.indexers.platforms import platform_match
-        from apps.indexers.services import search_indexer
+        from apps.indexers.services import Release, search_indexer
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -1891,12 +2001,23 @@ def _run_indexer_search(job_id: int) -> None:
             return
 
         indexer_entries = data.get("indexers") or []
-        releases: list[dict] = []
-        release_objects = []
-        errors: list[str] = []
         statuses: dict[str, str] = {
             str(entry["id"]): "pending" for entry in indexer_entries
         }
+        statuses.update(dict(data.get("statuses") or {}))
+        releases = list(data.get("releases") or [])
+        release_objects = [
+            Release(**release)
+            for release in releases
+            if isinstance(release, dict)
+        ]
+        errors = list(data.get("errors") or [])
+        pending_entries = [
+            entry
+            for entry in indexer_entries
+            if statuses.get(str(entry["id"])) not in {"done", "empty"}
+        ]
+        finished = len(indexer_entries) - len(pending_entries)
 
         def sorted_release_dicts() -> list[dict]:
             """Correct console first, then releases whose console is unknown."""
@@ -1926,7 +2047,7 @@ def _run_indexer_search(job_id: int) -> None:
         job.message = _("Searching indexers for %(game)s…") % {
             "game": game.title
         }
-        job.progress_current = 0
+        job.progress_current = finished
         job.progress_total = len(indexer_entries)
         job.data = data
         job.save(
@@ -1967,11 +2088,11 @@ def _run_indexer_search(job_id: int) -> None:
                 int(getattr(settings, "PRESERVARR_SEARCH_WORKERS", 4)),
             ),
         )
-        if indexer_entries:
+        if pending_entries:
             with ThreadPoolExecutor(max_workers=workers) as executor:
                 futures = {
                     executor.submit(search_entry, entry): entry
-                    for entry in indexer_entries
+                    for entry in pending_entries
                 }
                 for future in as_completed(futures):
                     if _job_cancelled(job_id):
@@ -2175,13 +2296,29 @@ def _run_platform_auto_search(job_id: int) -> None:
         indexers = list(
             Indexer.objects.filter(enabled=True).order_by("priority", "name")
         )
-        counts = {"grabbed": 0, "no_release": 0, "queued": 0, "error": 0}
-        batch_entries: list[dict] = []
+        data = dict(job.data or {})
+        done = set(data.get("done_ids") or [])
+        counts = {
+            "grabbed": 0,
+            "no_release": 0,
+            "queued": 0,
+            "error": 0,
+            **dict(data.get("counts") or {}),
+        }
+        batch_entries: list[dict] = list(data.get("batch_entries") or [])
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.progress_current = 0
+        job.progress_current = len(done)
         job.progress_total = len(games)
-        job.data = {"counts": counts, "current": ""}
+        data.update(
+            {
+                "counts": counts,
+                "current": "",
+                "batch_entries": batch_entries,
+                "done_ids": sorted(done),
+            }
+        )
+        job.data = data
         job.message = _("Searching %(count)s missing games…") % {
             "count": len(games)
         }
@@ -2206,12 +2343,20 @@ def _run_platform_auto_search(job_id: int) -> None:
             .values_list("pk", flat=True)
         )
         counts["queued"] += sum(
-            1 for game in games if game.pk in busy_ids or game.pk in owned_ids
+            1
+            for game in games
+            if game.pk not in done
+            and (game.pk in busy_ids or game.pk in owned_ids)
         )
+        done |= busy_ids | owned_ids
+        data["done_ids"] = sorted(done)
+        job.data = data
         search_games = [
             game
             for game in games
-            if game.pk not in busy_ids and game.pk not in owned_ids
+            if game.pk not in done
+            and game.pk not in busy_ids
+            and game.pk not in owned_ids
         ]
 
         def search_game(candidate):
@@ -2304,13 +2449,21 @@ def _run_platform_auto_search(job_id: int) -> None:
                                 counts["error"] += 1
 
                     job.data["counts"] = counts
-                    job.progress_current += 1
+                    done.add(game.pk)
+                    job.data["done_ids"] = sorted(done)
+                    job.data["batch_entries"] = batch_entries
+                    job.progress_current = max(
+                        job.progress_current, len(done)
+                    )
                     job.save(
                         update_fields=["data", "progress_current"]
                     )
 
-        if batch_entries:
+        if batch_entries and not data.get("batch_started"):
             # One shared job for every release from this platform search.
+            data["batch_started"] = True
+            job.data = data
+            job.save(update_fields=["data"])
             start_download_batch(batch_entries, job.user, platform)
 
         job.status = BackgroundJob.Status.SUCCESS
@@ -2448,19 +2601,25 @@ def _run_dat_sync(job_id: int) -> None:
                 "sort_order", "name"
             )
         )
+        data = dict(job.data or {})
+        done = set(data.get("done_ids") or [])
         counts = {
             "updated": 0,
             "unchanged": 0,
             "unsupported": 0,
             "manual": 0,
             "error": 0,
+            **dict(data.get("counts") or {}),
         }
         tracker.set_total(len(platforms))
+        tracker.advance(len(done))
         tracker.start()
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
                 tracker.stop()
                 return
+            if platform.pk in done:
+                continue
             job.message = _(
                 "Updating DATs: %(platform)s (%(current)s/%(total)s)…"
             ) % {
@@ -2472,6 +2631,11 @@ def _run_dat_sync(job_id: int) -> None:
             result = sync_platform_dat(platform)
             status = result.get("status", "error")
             counts[status] = counts.get(status, 0) + 1
+            done.add(platform.pk)
+            data["done_ids"] = sorted(done)
+            data["counts"] = counts
+            job.data = data
+            job.save(update_fields=["data"])
             tracker.advance()
         tracker.stop()
         if _job_cancelled(job_id):
@@ -2479,7 +2643,8 @@ def _run_dat_sync(job_id: int) -> None:
 
         job.progress_current = len(platforms)
         job.progress_total = len(platforms)
-        job.data = {"counts": counts}
+        data["counts"] = counts
+        job.data = data
         if not platforms:
             job.status = BackgroundJob.Status.SUCCESS
             job.message = _("No managed platforms to update.")
@@ -2587,21 +2752,40 @@ def _run_catalogue_reset(job_id: int) -> None:
             )
         )
         platform_ids = [platform.pk for platform in platforms]
-        # Keep cover files and restore them by title after the rebuild.
+        data = dict(job.data or {})
+        if not data.get("covers"):
+            data["covers"] = [
+                {
+                    "platform_id": game.platform_id,
+                    "title": game.title,
+                    "cover_path": game.cover_path,
+                }
+                for game in Game.objects.filter(
+                    platform_id__in=platform_ids
+                ).exclude(cover_path="")
+            ]
+            job.data = data
+            job.save(update_fields=["data"])
+        if not data.get("cleared"):
+            Game.objects.filter(platform_id__in=platform_ids).delete()
+            data["cleared"] = True
+            job.data = data
+            job.save(update_fields=["data"])
         covers = {
-            (game.platform_id, game.title): game.cover_path
-            for game in Game.objects.filter(
-                platform_id__in=platform_ids
-            ).exclude(cover_path="")
+            (item["platform_id"], item["title"]): item["cover_path"]
+            for item in data.get("covers") or []
         }
-        Game.objects.filter(platform_id__in=platform_ids).delete()
+        done = set(data.get("done_ids") or [])
 
         tracker.set_total(len(platforms))
+        tracker.advance(len(done))
         tracker.start()
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
                 tracker.stop()
                 return
+            if platform.pk in done:
+                continue
             job.message = _(
                 "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
             ) % {
@@ -2617,6 +2801,10 @@ def _run_catalogue_reset(job_id: int) -> None:
                 fetch_covers=False,
                 full=True,
             )
+            done.add(platform.pk)
+            data["done_ids"] = sorted(done)
+            job.data = data
+            job.save(update_fields=["data"])
             tracker.advance()
         tracker.stop()
         if _job_cancelled(job_id):

@@ -545,9 +545,9 @@ class BackgroundJobRecoveryTests(TestCase):
 
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
-        self.assertEqual(job.progress_current, 0)
-        self.assertEqual(job.progress_total, 0)
-        self.assertIsNone(job.started_at)
+        self.assertEqual(job.progress_current, 5)
+        self.assertEqual(job.progress_total, 10)
+        self.assertIsNotNone(job.started_at)
         self.assertIn("Resuming", job.message)
 
     def test_stale_queued_job_is_closed_instead_of_blocking(self):
@@ -567,6 +567,38 @@ class BackgroundJobRecoveryTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.ERROR)
         self.assertIn("interrupted", job.message)
+
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_dat_sync_resumes_processed_platforms(self, sync_platform):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_dat_sync
+        from apps.platforms.models import Platform
+
+        Platform.objects.update(managed=False)
+        first = Platform.objects.create(
+            name="Resume Platform A", slug="resume-platform-a", managed=True
+        )
+        second = Platform.objects.create(
+            name="Resume Platform B", slug="resume-platform-b", managed=True
+        )
+        sync_platform.return_value = {"status": "unchanged"}
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DAT_SYNC,
+            status=BackgroundJob.Status.RUNNING,
+            data={"done_ids": [first.pk], "counts": {"updated": 1}},
+        )
+
+        _run_dat_sync(job.pk)
+
+        sync_platform.assert_called_once_with(second)
+        job.refresh_from_db()
+        self.assertEqual(
+            job.data["done_ids"], [first.pk, second.pk]
+        )
+        self.assertEqual(job.data["counts"]["updated"], 1)
+        self.assertEqual(job.data["counts"]["unchanged"], 1)
+        self.assertEqual(job.progress_current, 2)
+        self.assertEqual(job.progress_total, 2)
 
     def test_resume_starts_the_queue_and_recovers_orphans(self):
         from apps.core.models import BackgroundJob

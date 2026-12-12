@@ -18,12 +18,8 @@ to the changelog.
 - [ ] Add a remote catalogue to calculate missing games per platform.
 - [ ] Add synchronisation with an existing RomM instance.
 
-## Known limitations
-
-- The job queue runs in-process and recovers interrupted jobs after a restart.
-
 ## Technical status
 
-- Test suite: 394 tests passing.
+- Test suite: 432 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

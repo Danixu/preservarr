@@ -571,12 +571,15 @@ def update_platform_covers(
     verify_existing: bool = True,
     progress=None,
     cancel_check=None,
+    skip_ids: set[int] | None = None,
+    on_game=None,
 ) -> dict:
     """Download local covers for every game on a platform.
 
     Existing local files are validated on disk. External URLs from older
     versions are downloaded and converted to local files. ``progress`` may
-    implement ``set_total``/``advance`` to report live status.
+    implement ``set_total``/``advance`` to report live status. ``skip_ids``
+    and ``on_game`` let a resumed job continue where it stopped.
     """
     result = {
         "checked": 0,
@@ -595,7 +598,11 @@ def update_platform_covers(
         result["error"] = "unsupported"
         return result
 
-    games = list(Game.objects.filter(platform=platform))
+    games = [
+        game
+        for game in Game.objects.filter(platform=platform)
+        if not skip_ids or game.pk not in skip_ids
+    ]
     if only_missing:
         games = [game for game in games if not game.cover_path]
         verify_existing = False
@@ -613,6 +620,8 @@ def update_platform_covers(
                 continue
             if local_cover_is_valid(game.cover_path):
                 valid_existing += 1
+                if on_game is not None:
+                    on_game(game.pk)
             else:
                 delete_cover_file(game.cover_path)
                 game.cover_path = ""
@@ -698,6 +707,8 @@ def update_platform_covers(
                         result["failed"] += 1
                 else:
                     result["failed"] += 1
+                if on_game is not None:
+                    on_game(game.pk)
                 if progress is not None:
                     progress.advance()
     return result

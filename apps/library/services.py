@@ -388,11 +388,14 @@ def scan_platform(
     full: bool = False,
     progress=None,
     cancel_check=None,
+    skip_root_ids: set[int] | None = None,
+    on_root=None,
 ) -> dict:
     """Refresh every root folder of a platform.
 
     Incremental by default: only new or changed files are verified. Pass
-    ``full=True`` to re-verify every indexed file.
+    ``full=True`` to re-verify every indexed file. ``skip_root_ids`` and
+    ``on_root`` let an interrupted scan resume from the next folder.
     """
     result = {
         "roots": 0,
@@ -403,6 +406,8 @@ def scan_platform(
         "cancelled": False,
     }
     for root in RootFolder.objects.filter(platform=platform).order_by("pk"):
+        if skip_root_ids and root.pk in skip_root_ids:
+            continue
         scan = scan_root(
             root,
             compute_hashes=compute_hashes,
@@ -420,4 +425,6 @@ def scan_platform(
             break
         if scan.status != LibraryScan.Status.COMPLETED:
             result["failed"] += 1
+        if on_root is not None:
+            on_root(root.pk)
     return result

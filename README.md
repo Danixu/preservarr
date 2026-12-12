@@ -817,7 +817,7 @@ optional.
   showing a message with the result.
 - Demo mode generates descriptions and local data, without network access or
   credentials, to test the queue, progress and interface during development. It
-  must not be used in production.
+  is only selectable when `DEBUG=true` and is never used outside debug mode.
 - **Metadata language** selects the language for synopses and genres. If a game
   has no translation, English is used and, if that is also missing, the only
   available text.

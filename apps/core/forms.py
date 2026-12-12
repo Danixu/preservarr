@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm
 from django.utils.translation import gettext_lazy as _
 
@@ -55,6 +56,12 @@ class AppSettingForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["metadata_language"].required = False
         self.fields["metadata_provider"].required = False
+        if not settings.DEBUG:
+            self.fields["metadata_provider"].choices = [
+                choice
+                for choice in self.fields["metadata_provider"].choices
+                if choice[0] != "demo"
+            ]
         for name in (
             "screenscraper_devpassword",
             "screenscraper_password",
@@ -124,6 +131,11 @@ class AppSettingForm(StyledModelForm):
         for name, text in field_help.items():
             if name in self.fields:
                 self.fields[name].help_text = text
+        if not settings.DEBUG:
+            self.fields["metadata_provider"].help_text = _(
+                "Choose ScreenScraper, IGDB, TheGamesDB, MobyGames or an "
+                "existing RomM instance."
+            )
         if not self.is_bound and self.instance.pk:
             self.fields["regions_order"].initial = ",".join(
                 normalize_region_priority(self.instance.one_game_one_rom_regions)

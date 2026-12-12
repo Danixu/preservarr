@@ -29,6 +29,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   cards and status breakdown update every few seconds while the tab is
   visible, so scans, imports and deletions are reflected immediately.
 
+### Changed
+
+- The **Demo metadata** provider is only available when `DEBUG=true`. Outside
+  debug mode it is removed from the settings form and an existing demo choice
+  falls back to ScreenScraper.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

@@ -128,6 +128,7 @@ class MetadataPlatformTests(TestCase):
         self.assertIn("Connected to ScreenScraper", message)
         request_json.assert_called_once_with("systemesListe.php", {})
 
+    @override_settings(DEBUG=True)
     @patch("apps.games.metadata._request_json")
     def test_demo_provider_needs_no_credentials(self, request_json):
         app_settings = AppSetting.get_solo()
@@ -157,6 +158,14 @@ class MetadataPlatformTests(TestCase):
         result = metadata.update_platform_metadata(self.platform)
 
         self.assertEqual(result["error"], "not_configured")
+
+    @override_settings(DEBUG=False)
+    def test_demo_provider_is_ignored_outside_debug(self):
+        app_settings = AppSetting.get_solo()
+        app_settings.metadata_provider = "demo"
+        app_settings.save(update_fields=["metadata_provider"])
+
+        self.assertEqual(metadata.metadata_provider(), "screenscraper")
 
     @patch("apps.games.metadata.screen_scraper_system_id", return_value=None)
     def test_unsupported_platform_is_reported(self, system_id):

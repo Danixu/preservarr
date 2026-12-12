@@ -143,7 +143,11 @@ DEMO_TEXT = {
 def metadata_provider() -> str:
     from apps.core.models import AppSetting
 
-    return AppSetting.get_solo().metadata_provider or "screenscraper"
+    provider = AppSetting.get_solo().metadata_provider or "screenscraper"
+    if provider == "demo" and not settings.DEBUG:
+        # Demo metadata is a development aid and must never run in production.
+        return "screenscraper"
+    return provider
 
 
 def screen_scraper_configured() -> bool:

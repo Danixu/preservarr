@@ -129,6 +129,9 @@ msgstr "RomM"
 msgid "Demo metadata (development)"
 msgstr "Metadatos de demostración (desarrollo)"
 
+msgid "Choose ScreenScraper, IGDB, TheGamesDB, MobyGames or an existing RomM instance."
+msgstr "Elige ScreenScraper, IGDB, TheGamesDB, MobyGames o una instancia de RomM existente."
+
 #: apps/core/models.py:84
 msgid "Spanish"
 msgstr "Español"

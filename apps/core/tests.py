@@ -2,7 +2,7 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -283,6 +283,47 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertContains(response, "thegamesdb_api_key")
         self.assertContains(response, "MobyGames API key")
         self.assertContains(response, "mobygames_api_key")
+
+    @override_settings(DEBUG=False)
+    def test_demo_metadata_option_is_hidden_when_debug_is_off(self):
+        response = self.client.get(reverse("core:settings"))
+
+        choices = dict(
+            response.context["form"].fields["metadata_provider"].choices
+        )
+        self.assertNotIn("demo", choices)
+        self.assertNotContains(response, 'value="demo"')
+
+    @override_settings(DEBUG=True)
+    def test_demo_metadata_option_is_available_with_debug(self):
+        response = self.client.get(reverse("core:settings"))
+
+        choices = dict(
+            response.context["form"].fields["metadata_provider"].choices
+        )
+        self.assertIn("demo", choices)
+        self.assertContains(response, 'value="demo"')
+
+    @override_settings(DEBUG=False)
+    def test_demo_provider_cannot_be_saved_when_debug_is_off(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "metadata_provider": "demo",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("metadata_provider", response.context["form"].errors)
+        self.assertNotEqual(
+            AppSetting.get_solo().metadata_provider, "demo"
+        )
 
     def test_settings_update(self):
         response = self.client.post(

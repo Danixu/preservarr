@@ -3,12 +3,6 @@
 Actionable backlog for the project. Completed items should be removed or moved
 to the changelog.
 
-## Immediate
-
-- [ ] Decide whether the live sidebar/dashboard updates ship as `0.3.1` or
-      wait for the next planned release.
-- [ ] Publish the pending live-update work after review.
-
 ## Features
 
 - [ ] Add webhooks and external notifications (Discord, Telegram, etc.).

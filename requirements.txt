@@ -7,3 +7,4 @@ gunicorn>=23.0,<24.0
 Pillow>=11.0,<13.0
 py7zr>=0.22,<1.0
 lz4>=4.3,<5.0
+beautifulsoup4>=4.12,<5.0

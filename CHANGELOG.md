@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Generic HTML scrapers** are now available as an indexer type. Configure a
+  search URL with a `{query}` placeholder and CSS selectors for result rows,
+  title, link, size and filename. Preservarr resolves relative URLs, detects
+  magnet links and feeds the results into the same manual and automatic search
+  flow as the other indexers.
 - Long-running background jobs now checkpoint their progress in the database
   and resume after a restart instead of starting over. This covers covers,
   metadata, library scans, DAT updates, indexer searches, platform automatic

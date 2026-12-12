@@ -17,6 +17,7 @@ class Indexer(models.Model):
         PROWLARR = "prowlarr", _("Prowlarr indexer")
         TORZNAB = "torznab", _("Torznab")
         RSS = "rss", _("RSS feed")
+        HTML = "html", _("Generic HTML scraper")
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(
@@ -36,6 +37,45 @@ class Indexer(models.Model):
         default=list,
         blank=True,
         help_text='JSON list of category IDs, e.g. [1000, 4050].',
+    )
+    html_search_url = models.CharField(
+        max_length=1024,
+        blank=True,
+        verbose_name="HTML search URL",
+        help_text=(
+            "Search URL template with a {query} placeholder, for example "
+            "https://example.com/search?q={query}."
+        ),
+    )
+    html_result_selector = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="HTML result selector",
+        help_text="CSS selector for each result row.",
+    )
+    html_title_selector = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="HTML title selector",
+        help_text="Selector for the release title inside a result row.",
+    )
+    html_link_selector = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="HTML link selector",
+        help_text="Selector for the download link or magnet inside a result row.",
+    )
+    html_size_selector = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="HTML size selector",
+        help_text="Optional selector for a human-readable file size.",
+    )
+    html_filename_selector = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="HTML filename selector",
+        help_text="Optional selector for the file name; defaults to the link.",
     )
     enabled = models.BooleanField(default=True)
     priority = models.PositiveSmallIntegerField(

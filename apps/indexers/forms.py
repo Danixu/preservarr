@@ -103,13 +103,15 @@ class IndexerForm(StyledModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["implementation"].help_text = (
-            "Internet Archive downloads directly. MiNERVA, Torznab and RSS "
-            "return torrents or feeds. Prowlarr indexers are imported from "
-            "the Prowlarr button on the indexer list."
+            "Internet Archive downloads directly. MiNERVA, Torznab, RSS and "
+            "the generic HTML scraper return torrents or direct links. "
+            "Prowlarr indexers are imported from the Prowlarr button on the "
+            "indexer list."
         )
         self.fields["base_url"].help_text = (
             "Provider root URL. Use https://archive.org/ for Internet Archive, "
-            "https://minerva-archive.org/ for MiNERVA, or your Prowlarr URL."
+            "https://minerva-archive.org/ for MiNERVA, or your Prowlarr URL. "
+            "For an HTML scraper it resolves relative links."
         )
         self.fields["categories"].help_text = (
             "Optional Torznab/RSS category IDs."
@@ -122,6 +124,28 @@ class IndexerForm(StyledModelForm):
             cleaned["protocol"] = self._meta.model.Protocol.DIRECT
         elif implementation == self._meta.model.Implementation.MINERVA:
             cleaned["protocol"] = self._meta.model.Protocol.TORRENT
+        elif implementation == self._meta.model.Implementation.HTML:
+            search_url = (cleaned.get("html_search_url") or "").strip()
+            result_selector = (
+                cleaned.get("html_result_selector") or ""
+            ).strip()
+            if not search_url:
+                self.add_error(
+                    "html_search_url",
+                    "Enter the search URL with a {query} placeholder.",
+                )
+            elif "{query}" not in search_url:
+                self.add_error(
+                    "html_search_url",
+                    "The search URL must contain a {query} placeholder.",
+                )
+            if not result_selector:
+                self.add_error(
+                    "html_result_selector",
+                    "Enter a CSS selector for the result rows.",
+                )
+            cleaned["html_search_url"] = search_url
+            cleaned["html_result_selector"] = result_selector
         return cleaned
 
     class Meta:
@@ -133,6 +157,12 @@ class IndexerForm(StyledModelForm):
             "base_url",
             "api_key",
             "categories",
+            "html_search_url",
+            "html_result_selector",
+            "html_title_selector",
+            "html_link_selector",
+            "html_size_selector",
+            "html_filename_selector",
             "enabled",
             "priority",
         ]

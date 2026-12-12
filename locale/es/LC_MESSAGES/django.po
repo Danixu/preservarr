@@ -3916,6 +3916,58 @@ msgstr "Si este elemento está vinculado a un torrent, también se borrarán el 
 msgid "If these items are linked to torrents, the torrents and their downloaded files will also be deleted."
 msgstr "Si estos elementos están vinculados a torrents, también se borrarán los torrents y sus archivos descargados."
 
+#: apps/indexers/models.py
+msgid "Generic HTML scraper"
+msgstr "Scraper HTML genérico"
+
+#: apps/indexers/models.py
+msgid "HTML search URL"
+msgstr "URL de búsqueda HTML"
+
+#: apps/indexers/models.py
+msgid "Search URL template with a {query} placeholder, for example https://example.com/search?q={query}."
+msgstr "Plantilla de URL de búsqueda con un marcador {query}, por ejemplo https://example.com/search?q={query}."
+
+#: apps/indexers/models.py
+msgid "HTML result selector"
+msgstr "Selector de resultados HTML"
+
+#: apps/indexers/models.py
+msgid "CSS selector for each result row."
+msgstr "Selector CSS para cada fila de resultados."
+
+#: apps/indexers/models.py
+msgid "HTML title selector"
+msgstr "Selector de título HTML"
+
+#: apps/indexers/models.py
+msgid "Selector for the release title inside a result row."
+msgstr "Selector del título del lanzamiento dentro de una fila de resultados."
+
+#: apps/indexers/models.py
+msgid "HTML link selector"
+msgstr "Selector de enlace HTML"
+
+#: apps/indexers/models.py
+msgid "Selector for the download link or magnet inside a result row."
+msgstr "Selector del enlace de descarga o magnet dentro de una fila de resultados."
+
+#: apps/indexers/models.py
+msgid "HTML size selector"
+msgstr "Selector de tamaño HTML"
+
+#: apps/indexers/models.py
+msgid "Optional selector for a human-readable file size."
+msgstr "Selector opcional para un tamaño de archivo legible."
+
+#: apps/indexers/models.py
+msgid "HTML filename selector"
+msgstr "Selector de nombre de archivo HTML"
+
+#: apps/indexers/models.py
+msgid "Optional selector for the file name; defaults to the link."
+msgstr "Selector opcional para el nombre del archivo; por defecto se usa el enlace."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

@@ -12,9 +12,17 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import (
+    quote,
+    quote_plus,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+)
 from urllib.request import Request, urlopen
 
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.db.models import Max
 
@@ -661,6 +669,115 @@ def search_rss(indexer: Indexer, game) -> list[Release]:
     return releases[:50]
 
 
+SIZE_UNITS = {
+    "b": 1,
+    "byte": 1,
+    "bytes": 1,
+    "kb": 1024,
+    "kib": 1024,
+    "mb": 1024**2,
+    "mib": 1024**2,
+    "gb": 1024**3,
+    "gib": 1024**3,
+    "tb": 1024**4,
+    "tib": 1024**4,
+}
+
+
+def _parse_size(text: str) -> int | None:
+    match = re.search(
+        r"([\d.,]+)\s*(bytes?|[kmgt]i?b)\b", text or "", re.IGNORECASE
+    )
+    if not match:
+        return None
+    try:
+        value = float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    unit = match.group(2).casefold()
+    return int(value * SIZE_UNITS.get(unit, 1))
+
+
+def _html_text(node) -> str:
+    if node is None:
+        return ""
+    return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
+
+
+def search_html(indexer: Indexer, game) -> list[Release]:
+    """Search one user-configured HTML page using CSS selectors."""
+    template = (indexer.html_search_url or "").strip()
+    if not template:
+        raise IndexerError("The HTML search URL is empty.")
+    if "{query}" not in template:
+        raise IndexerError(
+            "The HTML search URL must contain a {query} placeholder."
+        )
+    search_url = urljoin(
+        indexer.base_url or "",
+        template.replace("{query}", quote_plus(game.title)),
+    )
+    html_text = _fetch_text(search_url)
+    result_selector = (indexer.html_result_selector or "").strip()
+    if not result_selector:
+        raise IndexerError("The HTML result selector is empty.")
+    try:
+        soup = BeautifulSoup(html_text, "html.parser")
+        rows = soup.select(result_selector)
+    except Exception as exc:
+        raise IndexerError(f"Could not parse the HTML page: {exc}") from exc
+
+    title_selector = (indexer.html_title_selector or "").strip()
+    link_selector = (indexer.html_link_selector or "").strip()
+    size_selector = (indexer.html_size_selector or "").strip()
+    filename_selector = (indexer.html_filename_selector or "").strip()
+    releases: list[Release] = []
+    for row in rows[:100]:
+        title_node = (
+            row.select_one(title_selector) if title_selector else None
+        )
+        title = _html_text(title_node) or _html_text(row)
+        if not title:
+            continue
+        if link_selector:
+            link_node = row.select_one(link_selector)
+        elif getattr(row, "name", "") == "a" and row.get("href"):
+            link_node = row
+        else:
+            link_node = row.select_one("a[href]")
+        href = (link_node.get("href") or "").strip() if link_node else ""
+        if not href:
+            continue
+        link = urljoin(search_url, href)
+        filename = ""
+        if filename_selector:
+            filename = _html_text(row.select_one(filename_selector))
+        if not filename:
+            path_name = unquote(urlsplit(link).path.rsplit("/", 1)[-1])
+            filename = path_name or title
+        size = None
+        if size_selector:
+            size = _parse_size(_html_text(row.select_one(size_selector)))
+        protocol = (
+            Indexer.Protocol.TORRENT
+            if link.startswith("magnet:") or indexer.protocol == Indexer.Protocol.TORRENT
+            else Indexer.Protocol.DIRECT
+        )
+        releases.append(
+            Release(
+                indexer_id=indexer.pk,
+                indexer_name=indexer.name,
+                title=title,
+                url=link,
+                filename=filename,
+                size=size,
+                protocol=protocol,
+                info_url=link if not link.startswith("magnet:") else "",
+            )
+        )
+    return releases
+
+
 def is_headerless_release(release: Release) -> bool:
     """Headerless dumps need headers before emulators can use them."""
     haystack = (
@@ -688,6 +805,8 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
         releases = search_torznab(indexer, game)
     elif implementation == Indexer.Implementation.RSS:
         releases = search_rss(indexer, game)
+    elif implementation == Indexer.Implementation.HTML:
+        releases = search_html(indexer, game)
     else:
         raise IndexerError("Unsupported indexer implementation.")
 
@@ -723,6 +842,7 @@ __all__ = [
     "Release",
     "is_headerless_release",
     "search_archive_org",
+    "search_html",
     "search_indexer",
     "search_minerva",
     "search_prowlarr",

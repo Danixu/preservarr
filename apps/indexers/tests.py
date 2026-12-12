@@ -27,6 +27,7 @@ from apps.indexers.services import (
     Release,
     expected_size,
     search_archive_org,
+    search_html,
     search_indexer,
     search_minerva,
     search_prowlarr,
@@ -631,6 +632,59 @@ class IndexerSearchTests(TestCase):
 
         self.assertEqual(len(releases), 1)
         self.assertEqual(releases[0].title, "Super Mario World (USA)")
+
+    def test_html_scraper_extracts_configured_fields(self):
+        indexer = Indexer.objects.create(
+            name="HTML indexer",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.HTML,
+            base_url="https://example.com/",
+            html_search_url="/search?q={query}",
+            html_result_selector="div.result",
+            html_title_selector="a.title",
+            html_link_selector="a.title",
+            html_size_selector="span.size",
+        )
+        page = """
+        <div class="result">
+          <a class="title" href="/download/rom.zip">
+            Super Mario World (USA).zip
+          </a>
+          <span class="size">1.5 MB</span>
+        </div>
+        <div class="result">
+          <a class="title" href="/download/other.zip">Other Game.zip</a>
+          <span class="size">2 GB</span>
+        </div>
+        """
+        with patch(
+            "apps.indexers.services._fetch_text", return_value=page
+        ) as fetch:
+            releases = search_html(indexer, self.game)
+
+        self.assertEqual(len(releases), 2)
+        release = releases[0]
+        self.assertEqual(release.title, "Super Mario World (USA).zip")
+        self.assertEqual(
+            release.url, "https://example.com/download/rom.zip"
+        )
+        self.assertEqual(release.filename, "rom.zip")
+        self.assertEqual(release.size, 1572864)
+        self.assertEqual(release.protocol, Indexer.Protocol.DIRECT)
+        self.assertIn("q=Super+Mario+World", fetch.call_args.args[0])
+
+    def test_html_scraper_requires_a_query_placeholder(self):
+        indexer = Indexer.objects.create(
+            name="Broken HTML indexer",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.HTML,
+            base_url="https://example.com/",
+            html_search_url="/search",
+            html_result_selector="div.result",
+        )
+
+        with self.assertRaises(IndexerError):
+            search_html(indexer, self.game)
 
     def test_minerva_returns_matching_torrents(self):
         minerva = Indexer.objects.create(

@@ -11,15 +11,13 @@ to the changelog.
 
 ## Features
 
-- [ ] Add generic HTML scrapers.
 - [ ] Add advanced set detection for complete sets and multi-disc games.
 - [ ] Add webhooks and external notifications (Discord, Telegram, etc.).
-- [ ] Add roles and permissions (administrator, guest) and per-user API keys.
 - [ ] Add a remote catalogue to calculate missing games per platform.
 - [ ] Add synchronisation with an existing RomM instance.
 
 ## Technical status
 
-- Test suite: 432 tests passing.
+- Test suite: 434 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

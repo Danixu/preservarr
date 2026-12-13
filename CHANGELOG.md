@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **DAT coverage** page showing each managed platform's source, freshness,
+  entry count and last check, plus a check for Libretro DAT files that are not
+  mapped to a platform yet. DAT update notifications now report how many games
+  were added or removed.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

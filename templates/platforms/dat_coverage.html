@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">
+    {% include "includes/icon.html" with name="arrow-left" %}{% trans "Managed platforms" %}
+  </a>
+  <a class="btn btn-ghost" href="?refresh=1">
+    {% include "includes/icon.html" with name="retry" %}{% trans "Check Libretro" %}
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "DAT coverage" %}</h2>
+      <span class="muted">{% blocktrans count counter=rows|length %}{{ counter }} managed platform{% plural %}{{ counter }} managed platforms{% endblocktrans %}</span>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-chip active">{% trans "Ready" %} <strong>{{ summary.ready }}</strong></span>
+      <span class="filter-chip">{% trans "Stale" %} <strong>{{ summary.stale }}</strong></span>
+      <span class="filter-chip">{% trans "Manual" %} <strong>{{ summary.manual }}</strong></span>
+      <span class="filter-chip">{% trans "Missing" %} <strong>{{ summary.missing }}</strong></span>
+      <span class="filter-chip">{% trans "No source" %} <strong>{{ summary.no_source }}</strong></span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Platform" %}</th>
+            <th>{% trans "Source" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Entries" %}</th>
+            <th>{% trans "Last checked" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <a class="cell-link" href="{% url 'platforms:detail' row.platform.pk %}">{{ row.platform.name }}</a>
+              <div class="cell-sub">{{ row.platform.slug }}</div>
+            </td>
+            <td>
+              {% if row.dat_file %}
+                {{ row.dat_file.get_source_display }}
+              {% elif row.automatic_source %}
+                {% trans "Automatic source" %}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              {% if row.status == "ready" %}
+                <span class="badge badge-success">{% trans "Up to date" %}</span>
+              {% elif row.status == "stale" %}
+                <span class="badge badge-warning">{% trans "Stale" %}</span>
+              {% elif row.status == "manual" %}
+                <span class="badge badge-info">{% trans "Manual" %}</span>
+              {% elif row.status == "missing" %}
+                <span class="badge badge-danger">{% trans "No DAT yet" %}</span>
+              {% else %}
+                <span class="badge badge-muted">{% trans "No automatic source" %}</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ row.entries }}</td>
+            <td class="nowrap">{{ row.checked_at|date:"M j, Y H:i"|default:"—" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No managed platforms." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Unmapped Libretro DATs" %}</h2>
+      <a href="?refresh=1">{% trans "Refresh check" %}</a>
+    </div>
+    <div class="panel-body">
+      {% if coverage_error %}
+        <p class="error">{% blocktrans %}Could not check the Libretro repository: {{ coverage_error }}{% endblocktrans %}</p>
+      {% elif not unmapped_checked %}
+        <p class="muted">{% trans "The Libretro repository has not been checked yet." %} <a href="?refresh=1">{% trans "Check now" %}</a></p>
+      {% elif unmapped %}
+        <p class="muted">{% trans "These DAT files exist in Libretro but are not mapped to a platform yet." %}</p>
+        <div class="key-list">
+          {% for item in unmapped %}
+          <div class="key-row">
+            <span class="key-name">{{ item.name }}</span>
+            <span class="mono muted">{{ item.path }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">{% trans "Every available Libretro DAT is already mapped." %}</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

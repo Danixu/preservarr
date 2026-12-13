@@ -156,6 +156,8 @@ def sync_platform_dat(
         "slug": platform.slug,
         "status": "unsupported",
         "entries": 0,
+        "games_created": 0,
+        "games_removed": 0,
         "error": None,
     }
     source = source_for(platform.slug)
@@ -186,8 +188,13 @@ def sync_platform_dat(
             _apply_clone_groups(dat_file)
         dat_file.checked_at = now
         dat_file.save()
-        sync_games_from_dat(platform, dat_file)
-        result.update(status="unchanged", entries=dat_file.entry_count)
+        game_result = sync_games_from_dat(platform, dat_file)
+        result.update(
+            status="unchanged",
+            entries=dat_file.entry_count,
+            games_created=game_result.get("created", 0),
+            games_removed=game_result.get("removed", 0),
+        )
         return result
 
     content = response["content"]
@@ -199,8 +206,13 @@ def sync_platform_dat(
         if include_clones and _sync_clone_list(platform, dat_file, source, force):
             _apply_clone_groups(dat_file)
         dat_file.save()
-        sync_games_from_dat(platform, dat_file)
-        result.update(status="unchanged", entries=dat_file.entry_count)
+        game_result = sync_games_from_dat(platform, dat_file)
+        result.update(
+            status="unchanged",
+            entries=dat_file.entry_count,
+            games_created=game_result.get("created", 0),
+            games_removed=game_result.get("removed", 0),
+        )
         return result
 
     try:
@@ -229,9 +241,14 @@ def sync_platform_dat(
         dat_file.updated_at = now
         dat_file.save()
         _replace_entries(dat_file, parsed)
-        sync_games_from_dat(platform, dat_file)
+        game_result = sync_games_from_dat(platform, dat_file)
 
-    result.update(status="updated", entries=len(parsed.entries))
+    result.update(
+        status="updated",
+        entries=len(parsed.entries),
+        games_created=game_result.get("created", 0),
+        games_removed=game_result.get("removed", 0),
+    )
     return result
 
 

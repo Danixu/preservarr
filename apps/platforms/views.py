@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.views.generic import DetailView, ListView, UpdateView
+from django.views.generic import DetailView, ListView, TemplateView, UpdateView
 
 from apps.core.mixins import (
     FormContextMixin,
@@ -22,6 +22,11 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import AppSetting
+from apps.dats.coverage import (
+    coverage_summary,
+    get_unmapped_dat_files,
+    platform_coverage,
+)
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file
@@ -133,6 +138,41 @@ class PlatformCatalogView(PageMixin, ListView):
                 "list_url": reverse("platforms:list"),
                 "sort": self.get_sort(),
                 "sort_choices": PLATFORM_SORT_CHOICES,
+            }
+        )
+        return context
+
+
+class PlatformDatCoverageView(PageMixin, TemplateView):
+    """Overview of DAT availability, freshness and unmapped Libretro files."""
+
+    template_name = "platforms/dat_coverage.html"
+    nav = "platforms"
+    page_title = gettext_lazy("DAT coverage")
+    page_subtitle = gettext_lazy(
+        "Catalogue sources and freshness for managed platforms"
+    )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        platforms = list(Platform.objects.managed().ordered())
+        rows = platform_coverage(platforms)
+        unmapped = None
+        error = ""
+        if self.request.GET.get("refresh") == "1":
+            try:
+                unmapped = get_unmapped_dat_files(refresh=True)
+            except Exception as exc:  # noqa: BLE001 - show the error in the UI
+                error = str(exc)
+        else:
+            unmapped = get_unmapped_dat_files()
+        context.update(
+            {
+                "rows": rows,
+                "summary": coverage_summary(rows),
+                "unmapped": unmapped,
+                "unmapped_checked": unmapped is not None,
+                "coverage_error": error,
             }
         )
         return context

@@ -2718,6 +2718,8 @@ def _run_dat_sync(job_id: int) -> None:
             "unsupported": 0,
             "manual": 0,
             "error": 0,
+            "games_created": 0,
+            "games_removed": 0,
             **dict(data.get("counts") or {}),
         }
         platform_ids = {platform.pk for platform in platforms}
@@ -2741,6 +2743,12 @@ def _run_dat_sync(job_id: int) -> None:
             result = sync_platform_dat(platform)
             status = result.get("status", "error")
             counts[status] = counts.get(status, 0) + 1
+            counts["games_created"] += int(
+                result.get("games_created") or 0
+            )
+            counts["games_removed"] += int(
+                result.get("games_removed") or 0
+            )
             done.add(platform.pk)
             data["done_ids"] = sorted(done)
             data["counts"] = counts
@@ -2780,6 +2788,18 @@ def _run_dat_sync(job_id: int) -> None:
                 "unsupported": counts["unsupported"],
             }
             level = Notification.Level.SUCCESS
+        if counts["games_created"]:
+            job.message += " " + ngettext(
+                "%(count)s new game added.",
+                "%(count)s new games added.",
+                counts["games_created"],
+            ) % {"count": counts["games_created"]}
+        if counts["games_removed"]:
+            job.message += " " + ngettext(
+                "%(count)s game removed.",
+                "%(count)s games removed.",
+                counts["games_removed"],
+            ) % {"count": counts["games_removed"]}
         job.finished_at = timezone.now()
         job.save(
             update_fields=[

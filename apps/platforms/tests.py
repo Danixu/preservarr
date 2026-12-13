@@ -375,6 +375,8 @@ class PlatformCatalogTests(TestCase):
             "slug": platform.slug,
             "status": "updated",
             "entries": 10,
+            "games_created": 3,
+            "games_removed": 1,
             "error": None,
         }
         job = BackgroundJob.objects.create(
@@ -388,6 +390,8 @@ class PlatformCatalogTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
         self.assertIn("1 updated", job.message)
+        self.assertIn("3 new games added", job.message)
+        self.assertIn("1 game removed", job.message)
         self.assertEqual(job.progress_current, job.progress_total)
         self.assertTrue(
             Notification.objects.filter(

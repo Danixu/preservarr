@@ -21,7 +21,7 @@ class AuthenticatedTestCase(TestCase):
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(
-            username="tester", password="secret"
+            username="tester", password="secret", is_staff=True
         )
         self.client.force_login(self.user)
 
@@ -207,6 +207,15 @@ class LanguageTests(AuthenticatedTestCase):
                 _("Searching %(game)s…") % {"game": "Super Mario World"},
                 "Buscando Super Mario World…",
             )
+
+    def test_settings_page_is_translated(self):
+        response = self.client.get(reverse("core:settings"))
+
+        self.assertContains(response, "Nombre de la instancia")
+        self.assertContains(response, "Modo de solo lectura")
+        self.assertContains(response, "Origen de metadatos")
+        self.assertContains(response, "URL base")
+        self.assertNotContains(response, ">Instance name<")
 
     def test_javascript_catalog_is_translated(self):
         response = self.client.get(reverse("core:javascript-catalog"))

@@ -59,6 +59,7 @@
     </form>
 
     <p class="auth-foot">
+      <a href="{% url 'core:password_reset' %}">{% trans "Forgot your password?" %}</a>
       <a href="{% url 'core:health' %}">{% trans "System health" %}</a>
       <span>v{{ preservarr_version }}</span>
     </p>

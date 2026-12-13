@@ -1,0 +1,313 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.core.models import ApiKey, AppSetting, UserProfile
+from apps.core.roles import is_admin, is_last_admin
+from apps.core.totp import generate_secret, totp_code
+from apps.history.models import HistoryEvent
+from apps.platforms.models import Platform
+
+User = get_user_model()
+
+
+class RoleTestCase(TestCase):
+    def make_user(self, username, role=UserProfile.Role.EDITOR, staff=False):
+        user = User.objects.create_user(
+            username=username, password="Sup3rSecret!", is_staff=staff
+        )
+        profile, _created = UserProfile.objects.get_or_create(user=user)
+        profile.role = role
+        profile.save(update_fields=["role"])
+        return user
+
+
+class RoleAccessTests(RoleTestCase):
+    def setUp(self):
+        self.platform = Platform.objects.create(name="Security test console")
+
+    def test_viewer_cannot_open_settings(self):
+        self.client.force_login(
+            self.make_user("viewer", UserProfile.Role.VIEWER)
+        )
+        response = self.client.get(reverse("core:settings"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_editor_can_open_library_but_not_settings(self):
+        self.client.force_login(
+            self.make_user("editor", UserProfile.Role.EDITOR)
+        )
+        self.assertEqual(
+            self.client.get(reverse("games:list")).status_code, 200
+        )
+        self.assertEqual(
+            self.client.get(reverse("core:settings")).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(reverse("core:users")).status_code, 403
+        )
+
+    def test_viewer_cannot_change_library(self):
+        self.client.force_login(
+            self.make_user("viewer", UserProfile.Role.VIEWER)
+        )
+        response = self.client.post(
+            reverse("games:bulk_monitor"),
+            {"game_ids": "1", "monitored": "1"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_read_only_mode_blocks_editors_but_not_admins(self):
+        app_settings = AppSetting.get_solo()
+        app_settings.read_only_mode = True
+        app_settings.save(update_fields=["read_only_mode"])
+
+        self.client.force_login(
+            self.make_user("editor", UserProfile.Role.EDITOR)
+        )
+        response = self.client.post(
+            reverse("platforms:enable", args=[self.platform.pk])
+        )
+        self.assertEqual(response.status_code, 403)
+
+        self.client.force_login(self.make_user("maintainer", staff=True))
+        response = self.client.post(
+            reverse("platforms:enable", args=[self.platform.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_staff_users_are_administrators(self):
+        user = self.make_user("staff", UserProfile.Role.VIEWER, staff=True)
+        self.assertTrue(is_admin(user))
+
+
+class UserManagementTests(RoleTestCase):
+    def setUp(self):
+        self.admin = self.make_user(
+            "manager", UserProfile.Role.ADMIN, staff=True
+        )
+        self.client.force_login(self.admin)
+
+    def test_user_list_is_available_to_admins(self):
+        response = self.client.get(reverse("core:users"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_new_users_default_to_viewer(self):
+        response = self.client.post(
+            reverse("core:user_add"),
+            {
+                "username": "new-viewer",
+                "first_name": "",
+                "last_name": "",
+                "email": "viewer@example.com",
+                "is_active": "on",
+                "role": UserProfile.Role.VIEWER,
+                "password1": "Sup3rSecret!",
+                "password2": "Sup3rSecret!",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        user = User.objects.get(username="new-viewer")
+        self.assertEqual(user.preservarr_profile.role, UserProfile.Role.VIEWER)
+        self.assertTrue(user.check_password("Sup3rSecret!"))
+
+    def test_created_user_form_defaults_to_viewer(self):
+        response = self.client.get(reverse("core:user_add"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].fields["role"].initial,
+            UserProfile.Role.VIEWER,
+        )
+
+    def test_edit_can_change_role(self):
+        user = self.make_user("promoted", UserProfile.Role.VIEWER)
+        response = self.client.post(
+            reverse("core:user_edit", args=[user.pk]),
+            {
+                "username": user.username,
+                "first_name": "",
+                "last_name": "",
+                "email": "",
+                "is_active": "on",
+                "role": UserProfile.Role.EDITOR,
+                "password1": "",
+                "password2": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertEqual(user.preservarr_profile.role, UserProfile.Role.EDITOR)
+
+    def test_last_admin_cannot_be_demoted(self):
+        profile = self.admin.preservarr_profile
+        profile.role = UserProfile.Role.ADMIN
+        profile.save(update_fields=["role"])
+        for other in User.objects.filter(is_active=True).exclude(pk=self.admin.pk):
+            other.is_active = False
+            other.save(update_fields=["is_active"])
+        self.assertTrue(is_last_admin(self.admin))
+
+        response = self.client.post(
+            reverse("core:user_edit", args=[self.admin.pk]),
+            {
+                "username": self.admin.username,
+                "first_name": "",
+                "last_name": "",
+                "email": "",
+                "is_active": "on",
+                "role": UserProfile.Role.EDITOR,
+                "password1": "",
+                "password2": "",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertTrue(is_admin(self.admin))
+
+
+class ApiKeyAdminTests(RoleTestCase):
+    def setUp(self):
+        self.admin = self.make_user(
+            "manager", UserProfile.Role.ADMIN, staff=True
+        )
+        self.client.force_login(self.admin)
+
+    def test_create_key_uses_requested_scope_and_expiry(self):
+        response = self.client.post(
+            reverse("core:api_key_create"),
+            {"name": "media", "scope": "read", "expires_days": "30"},
+        )
+        self.assertEqual(response.status_code, 200)
+        key = ApiKey.objects.get(name="media")
+        self.assertEqual(key.scopes, ["read"])
+        self.assertEqual(key.user, self.admin)
+        self.assertIsNotNone(key.expires_at)
+        self.assertGreater(key.expires_at, timezone.now())
+
+    def test_created_key_is_shown_once(self):
+        response = self.client.post(
+            reverse("core:api_key_create"),
+            {"name": "visible", "scope": "write", "expires_days": ""},
+        )
+        self.assertContains(response, ApiKey.objects.get(name="visible").key)
+
+    def test_admin_can_revoke_key(self):
+        key = ApiKey.objects.create(name="old", scopes=["read"])
+        response = self.client.post(
+            reverse("core:api_key_delete", args=[key.pk])
+        )
+        self.assertRedirects(response, reverse("core:settings"))
+        self.assertFalse(ApiKey.objects.filter(pk=key.pk).exists())
+
+
+class TwoFactorLoginTests(RoleTestCase):
+    def setUp(self):
+        self.user = self.make_user("twofactor", UserProfile.Role.EDITOR)
+        self.user.email = "twofactor@example.com"
+        self.user.save(update_fields=["email"])
+        self.secret = generate_secret()
+        profile = self.user.preservarr_profile
+        profile.totp_secret = self.secret
+        profile.totp_enabled = True
+        profile.save(update_fields=["totp_secret", "totp_enabled"])
+
+    def test_login_requires_a_second_step(self):
+        response = self.client.post(
+            reverse("core:login"),
+            {"username": "twofactor", "password": "Sup3rSecret!"},
+        )
+        self.assertRedirects(response, reverse("core:login_2fa"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        response = self.client.post(
+            reverse("core:login_2fa"), {"code": totp_code(self.secret)}
+        )
+        self.assertRedirects(response, reverse("core:home"))
+        self.assertEqual(
+            int(self.client.session["_auth_user_id"]), self.user.pk
+        )
+        self.assertTrue(
+            HistoryEvent.objects.filter(
+                user=self.user, event_type=HistoryEvent.EventType.LOGIN
+            ).exists()
+        )
+
+    def test_wrong_code_does_not_sign_in(self):
+        self.client.post(
+            reverse("core:login"),
+            {"username": "twofactor", "password": "Sup3rSecret!"},
+        )
+        response = self.client.post(
+            reverse("core:login_2fa"), {"code": "000000"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_recovery_code_can_be_used_once(self):
+        from apps.core.totp import (
+            generate_recovery_codes,
+            hash_recovery_codes,
+        )
+
+        codes = generate_recovery_codes(2)
+        profile = self.user.preservarr_profile
+        profile.totp_recovery_codes = hash_recovery_codes(codes)
+        profile.save(update_fields=["totp_recovery_codes"])
+
+        self.client.post(
+            reverse("core:login"),
+            {"username": "twofactor", "password": "Sup3rSecret!"},
+        )
+        response = self.client.post(
+            reverse("core:login_2fa"), {"code": codes[0]}
+        )
+        self.assertRedirects(response, reverse("core:home"))
+        profile.refresh_from_db()
+        self.assertEqual(len(profile.totp_recovery_codes), 1)
+
+    def test_profile_can_enable_two_factor(self):
+        profile = self.user.preservarr_profile
+        profile.totp_enabled = False
+        profile.totp_secret = ""
+        profile.save(update_fields=["totp_enabled", "totp_secret"])
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("core:profile"), {"action": "start_2fa"}
+        )
+        self.assertRedirects(response, reverse("core:profile"))
+        pending = self.client.session["preservarr_totp_secret"]
+
+        response = self.client.post(
+            reverse("core:profile"),
+            {"action": "enable_2fa", "code": totp_code(pending)},
+        )
+        self.assertRedirects(response, reverse("core:profile"))
+        profile.refresh_from_db()
+        self.assertTrue(profile.totp_enabled)
+        self.assertEqual(len(profile.totp_recovery_codes), 8)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+)
+class PasswordResetTests(RoleTestCase):
+    def test_reset_request_sends_email(self):
+        user = self.make_user("reset", UserProfile.Role.VIEWER)
+        user.email = "reset@example.com"
+        user.save(update_fields=["email"])
+
+        response = self.client.post(
+            reverse("core:password_reset"), {"email": "reset@example.com"}
+        )
+        self.assertRedirects(response, reverse("core:password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("password-reset", mail.outbox[0].body)
+
+    def test_reset_form_is_public(self):
+        response = self.client.get(reverse("core:password_reset"))
+        self.assertEqual(response.status_code, 200)

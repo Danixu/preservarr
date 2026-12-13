@@ -6,27 +6,136 @@
 {% endblock %}
 
 {% block content %}
-<section class="panel form-panel">
-  <div class="panel-body">
-    <p class="muted">{% trans "This language only affects your account. The server default is configured in Settings and is used for users who have no personal preference." %}</p>
-    <form method="post">
-      {% csrf_token %}
-      <div class="form-grid">
-        <div class="field">
-          <label for="profile-language">{% trans "Language" %}</label>
-          <select class="select" id="profile-language" name="language">
-            {% for code, label in language_choices %}
-            <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <p class="help">{% trans "English is the source language; other catalogs are optional translations." %}</p>
+<div class="stack">
+  {% if recovery_codes %}
+  <section class="panel" style="border-color:var(--warning);">
+    <div class="panel-head"><h2>{% trans "Recovery codes" %}</h2></div>
+    <div class="panel-body">
+      <p>{% trans "Store these codes in a safe place. Each one can be used once if you lose access to your authenticator app." %}</p>
+      <pre style="white-space:pre-wrap;font-size:14px;">{% for code in recovery_codes %}{{ code }}
+{% endfor %}</pre>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel form-panel">
+    <div class="panel-body">
+      <h2>{% trans "Preferences" %}</h2>
+      <p class="muted">{% trans "This language only affects your account. The server default is configured in Settings and is used for users who have no personal preference." %}</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="language">
+        <div class="form-grid">
+          <div class="field">
+            <label for="profile-language">{% trans "Language" %}</label>
+            <select class="select" id="profile-language" name="language">
+              {% for code, label in language_choices %}
+              <option value="{{ code }}" {% if profile.language == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="help">{% trans "English is the source language; other catalogs are optional translations." %}</p>
+          </div>
         </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{% trans "Save changes" %}</button>
+          <a class="btn btn-ghost" href="{% url 'core:home' %}">{% trans "Cancel" %}</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel form-panel">
+    <div class="panel-head">
+      <h2>{% trans "Two-factor authentication" %}</h2>
+      {% if profile.totp_enabled %}<span class="badge badge-success">{% trans "Enabled" %}</span>{% else %}<span class="badge badge-muted">{% trans "Disabled" %}</span>{% endif %}
+    </div>
+    <div class="panel-body">
+      {% if profile.totp_enabled %}
+      <p class="muted">{% trans "A six-digit code from your authenticator app is required when signing in." %}</p>
+      <p class="muted">{% trans "Recovery codes remaining:" %} <strong>{{ profile.totp_recovery_codes|length }}</strong></p>
+      <form method="post" style="margin-top:12px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="disable_2fa">
+        <div class="field">
+          <label for="disable-2fa-password">{% trans "Confirm your password to disable it" %}</label>
+          <input class="input" type="password" id="disable-2fa-password" name="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-danger btn-sm" type="submit">{% trans "Disable two-factor authentication" %}</button>
+      </form>
+      {% elif pending_secret %}
+      <p>{% trans "Add this secret to your authenticator app (Google Authenticator, Authy, 1Password, Bitwarden…)." %}</p>
+      <div class="field">
+        <label>{% trans "Secret" %}</label>
+        <code style="font-size:16px;letter-spacing:1px;">{{ pending_secret }}</code>
       </div>
-      <div class="form-actions">
-        <button class="btn btn-primary" type="submit">{% trans "Save changes" %}</button>
-        <a class="btn btn-ghost" href="{% url 'core:home' %}">{% trans "Cancel" %}</a>
+      <details class="settings-advanced">
+        <summary>{% trans "Setup link" %}</summary>
+        <code style="word-break:break-all;">{{ provisioning_uri }}</code>
+      </details>
+      <form method="post" style="margin-top:12px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="enable_2fa">
+        <div class="field">
+          <label for="enable-2fa-code">{% trans "Verification code" %}</label>
+          <input class="input" type="text" id="enable-2fa-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">{% trans "Enable two-factor authentication" %}</button>
+      </form>
+      {% else %}
+      <p class="muted">{% trans "Protect your account with a time-based one-time password from an authenticator app." %}</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start_2fa">
+        <button class="btn btn-primary btn-sm" type="submit">{% trans "Set up two-factor authentication" %}</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Active sessions" %}</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="revoke_sessions">
+        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Sign out other sessions" %}</button>
+      </form>
+    </div>
+    <div class="panel-body">
+      {% if sessions %}
+      <div class="key-list">
+        {% for session in sessions %}
+        <div class="key-row">
+          <span>
+            <span class="key-name">{% if session.current %}{% trans "This device" %}{% else %}{% trans "Other device" %}{% endif %}</span>
+            <span class="muted" style="margin-left:8px;">{% blocktrans with date=session.expire_date|date:"M j, Y H:i" %}expires {{ date }}{% endblocktrans %}</span>
+          </span>
+          {% if session.current %}<span class="badge badge-success">{% trans "Current" %}</span>{% endif %}
+        </div>
+        {% endfor %}
       </div>
-    </form>
-  </div>
-</section>
+      {% else %}
+      <p class="muted">{% trans "No active sessions were found." %}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{% trans "Recent sign-ins" %}</h2></div>
+    <div class="panel-body">
+      {% if recent_logins %}
+      <div class="key-list">
+        {% for event in recent_logins %}
+        <div class="key-row">
+          <span class="muted">{{ event.created_at|date:"M j, Y H:i" }}</span>
+          <span>{{ event.source|default:"—" }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">{% trans "No sign-ins recorded yet." %}</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
 {% endblock %}

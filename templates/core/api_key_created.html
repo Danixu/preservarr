@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-head"><h2>{% trans "API key created" %}</h2></div>
+  <div class="panel-body">
+    <p>{% trans "Copy this key now. It will not be shown again." %}</p>
+    <div class="field">
+      <label>{{ api_key.name }} · {{ api_key.scope_labels|join:", " }}</label>
+      <code style="display:block;padding:12px;word-break:break-all;font-size:15px;">{{ api_key.key }}</code>
+    </div>
+    <p class="muted">{% trans "Send it as the X-Api-Key header." %}</p>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="{% url 'core:settings' %}">{% trans "Done" %}</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

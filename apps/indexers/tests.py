@@ -869,11 +869,6 @@ class IndexerSearchTests(TestCase):
                     "magnetUrl": "magnet:?xt=urn:btih:abc",
                     "size": 1024,
                 },
-                {
-                    "protocol": "usenet",
-                    "title": "Super Mario World NZB",
-                    "downloadUrl": "http://example/nzb",
-                },
             ]
 
         with patch(

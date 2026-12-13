@@ -26,6 +26,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.core.context import reset_current_user, set_current_user
 from apps.core.models import AppSetting, BackgroundJob, Notification
 
 logger = logging.getLogger(__name__)
@@ -578,6 +579,7 @@ def _run_job(job_id: int) -> None:
         daemon=True,
     )
     heartbeat.start()
+    user_token = set_current_user(job.user)
     try:
         with translation.override(_user_language(job.user)):
             if job.kind == BackgroundJob.Kind.METADATA:
@@ -601,6 +603,7 @@ def _run_job(job_id: int) -> None:
             else:
                 _run_cover_update(job_id)
     finally:
+        reset_current_user(user_token)
         stop.set()
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)

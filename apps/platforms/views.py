@@ -550,12 +550,13 @@ class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
             _("%(platform)s added to managed platforms.")
             % {"platform": platform.name},
         )
-        # Land on the platform page: it shows the catalogue and the DAT
-        # import form, which is what a platform without an automatic source
-        # needs right after being added.
+        # Adding from the catalogue modal should keep the user in the
+        # catalogue so several platforms can be added in a row. A full-page
+        # add still lands on the platform page, where its catalogue and DAT
+        # import form are shown.
         detail_url = reverse("platforms:detail", args=[platform.pk])
         if _is_ajax(self.request):
-            return JsonResponse({"ok": True, "redirect": detail_url})
+            return JsonResponse({"ok": True, "close": True})
         return redirect(detail_url)
 
     def form_invalid(self, form):

@@ -1,16 +1,19 @@
+from datetime import timedelta
+
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.utils.translation import ngettext
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
+from django.contrib.sessions.models import Session
 from django.core.paginator import Paginator
 from django.db import close_old_connections, connection
 from django.db.models import Count, Sum
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -18,9 +21,20 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import ListView, TemplateView, UpdateView
 
-from apps.core.forms import AppSettingForm, PreservarrAuthenticationForm
+from apps.core.forms import (
+    ApiKeyCreateForm,
+    AppSettingForm,
+    PreservarrAuthenticationForm,
+    UserAdminForm,
+)
 from apps.core.middleware import LANGUAGE_SESSION_KEY
-from apps.core.mixins import PageMixin
+from apps.core.mixins import (
+    PageMixin,
+    PreservarrCreateView,
+    PreservarrDeleteView,
+    PreservarrUpdateView,
+    SearchListView,
+)
 from apps.core.models import (
     ApiKey,
     AppSetting,
@@ -29,7 +43,16 @@ from apps.core.models import (
     ScheduledTask,
     UserProfile,
 )
+from apps.core.roles import is_admin, is_last_admin, profile_for
 from apps.core.sse import snapshot_stream, sse_response
+from apps.core.totp import (
+    consume_recovery_code,
+    generate_recovery_codes,
+    generate_secret,
+    hash_recovery_codes,
+    provisioning_uri,
+    verify_totp,
+)
 from apps.downloadclients.models import DownloadItem
 from apps.games.models import Game
 from apps.games.regions import REGION_CHOICES, normalize_region_priority
@@ -160,12 +183,114 @@ class PreservarrLoginView(LoginView):
         return context
 
     def form_valid(self, form):
-        response = super().form_valid(form)
+        user = form.get_user()
+        remember = bool(form.cleaned_data.get("remember_me"))
+        profile = profile_for(user)
+        if profile.totp_enabled and profile.totp_secret:
+            # Do not authenticate yet: the second step verifies the code.
+            self.request.session["preservarr_2fa_user"] = user.pk
+            self.request.session["preservarr_2fa_next"] = self.get_success_url()
+            self.request.session["preservarr_2fa_remember"] = remember
+            return redirect("core:login_2fa")
+        return self.complete_login(user, remember)
+
+    def complete_login(self, user, remember: bool):
+        auth_login(self.request, user)
         # None uses SESSION_COOKIE_AGE; 0 expires when the browser closes.
-        self.request.session.set_expiry(
-            None if form.cleaned_data.get("remember_me") else 0
+        self.request.session.set_expiry(None if remember else 0)
+        self.record_login(user)
+        return redirect(self.get_success_url())
+
+    def record_login(self, user) -> None:
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.LOGIN,
+            _("Signed in."),
+            source="web",
+            user=user,
+            data={"username": user.get_username()},
         )
-        return response
+
+
+class Login2FAView(View):
+    """Second login step for users with TOTP enabled."""
+
+    template_name = "registration/login_2fa.html"
+
+    def get_user(self, request):
+        user_id = request.session.get("preservarr_2fa_user")
+        if not user_id:
+            return None
+        return get_user_model().objects.filter(pk=user_id, is_active=True).first()
+
+    def get(self, request):
+        if self.get_user(request) is None:
+            return redirect("core:login")
+        return render(
+            request,
+            self.template_name,
+            {"error": None, "next": request.session.get("preservarr_2fa_next", "")},
+        )
+
+    def post(self, request):
+        user = self.get_user(request)
+        if user is None:
+            return redirect("core:login")
+        profile = profile_for(user)
+        code = request.POST.get("code", "").strip()
+        remaining = None
+        valid = bool(profile.totp_secret) and verify_totp(
+            profile.totp_secret, code
+        )
+        if not valid:
+            remaining = consume_recovery_code(
+                profile.totp_recovery_codes, code
+            )
+            valid = remaining is not None
+        if not valid:
+            return render(
+                request,
+                self.template_name,
+                {
+                    "error": _("Invalid or expired code. Try again."),
+                    "next": request.session.get("preservarr_2fa_next", ""),
+                },
+            )
+        if remaining is not None:
+            profile.totp_recovery_codes = remaining
+            profile.save(update_fields=["totp_recovery_codes"])
+
+        remember = bool(request.session.get("preservarr_2fa_remember"))
+        next_url = request.session.get("preservarr_2fa_next") or str(
+            settings.LOGIN_REDIRECT_URL
+        )
+        for key in (
+            "preservarr_2fa_user",
+            "preservarr_2fa_next",
+            "preservarr_2fa_remember",
+        ):
+            request.session.pop(key, None)
+        auth_login(request, user)
+        request.session.set_expiry(None if remember else 0)
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.LOGIN,
+            _("Signed in with two-factor authentication."),
+            source="web",
+            user=user,
+            data={"username": user.get_username()},
+        )
+        if not url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            next_url = str(settings.LOGIN_REDIRECT_URL)
+        return redirect(next_url)
 
 
 class SettingsView(PageMixin, UpdateView):
@@ -255,6 +380,15 @@ class SettingsView(PageMixin, UpdateView):
                 )
 
         messages.success(self.request, _("Settings saved."))
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("Settings updated."),
+            source="web",
+            data={"changed": list(form.changed_data)},
+        )
         if "_test_metadata" in self.request.POST:
             from apps.games.metadata import (
                 MetadataError,
@@ -280,6 +414,7 @@ class SettingsView(PageMixin, UpdateView):
         context.update(
             {
                 "api_keys": ApiKey.objects.all(),
+                "api_key_form": ApiKeyCreateForm(),
                 "db_path": settings.DATABASES["default"]["NAME"],
                 "media_root": settings.MEDIA_ROOT,
                 "debug": settings.DEBUG,
@@ -367,36 +502,154 @@ class SetLanguageView(View):
         return redirect(_safe_next(request, reverse("core:home")))
 
 
+def _profile_sessions(user, current_key: str) -> list[dict]:
+    """List the database sessions that belong to ``user``."""
+    sessions = []
+    for session in Session.objects.filter(expire_date__gte=timezone.now()):
+        try:
+            data = session.get_decoded()
+        except Exception:
+            continue
+        if str(data.get("_auth_user_id")) != str(user.pk):
+            continue
+        sessions.append(
+            {
+                "key": session.session_key,
+                "expire_date": session.expire_date,
+                "current": session.session_key == current_key,
+            }
+        )
+    return sorted(sessions, key=lambda item: item["expire_date"], reverse=True)
+
+
 class ProfileView(PageMixin, View):
     template_name = "core/profile.html"
     nav = "profile"
     page_title = gettext_lazy("Your profile")
-    page_subtitle = gettext_lazy("Personal preferences for this account")
+    page_subtitle = gettext_lazy("Personal preferences and account security")
 
     def get(self, request):
-        from django.shortcuts import render
-
-        profile, _created = UserProfile.objects.get_or_create(
-            user=request.user
+        profile = profile_for(request.user)
+        pending_secret = request.session.get("preservarr_totp_secret", "")
+        recovery_codes = request.session.pop(
+            "preservarr_new_recovery_codes", None
         )
         return render(
             request,
             self.template_name,
             {
                 "profile": profile,
-                "language_choices": [("", "Server default"), ("en", "English"), ("es", "Español")],
+                "language_choices": [
+                    ("", _("Server default")),
+                    ("en", "English"),
+                    ("es", "Español"),
+                ],
                 "page_title": self.page_title,
                 "page_subtitle": self.page_subtitle,
+                "sessions": _profile_sessions(
+                    request.user, request.session.session_key
+                ),
+                "recent_logins": HistoryEvent.objects.filter(
+                    user=request.user,
+                    event_type=HistoryEvent.EventType.LOGIN,
+                )[:8],
+                "pending_secret": pending_secret,
+                "provisioning_uri": (
+                    provisioning_uri(
+                        pending_secret,
+                        request.user.get_username(),
+                        AppSetting.get_solo().instance_name,
+                    )
+                    if pending_secret
+                    else ""
+                ),
+                "recovery_codes": recovery_codes,
             },
         )
 
     def post(self, request):
-        profile, _created = UserProfile.objects.get_or_create(
-            user=request.user
-        )
+        profile = profile_for(request.user)
+        action = request.POST.get("action", "language")
+
+        if action == "start_2fa":
+            if profile.totp_enabled:
+                messages.info(request, _("Two-factor authentication is already enabled."))
+            else:
+                secret = generate_secret()
+                request.session["preservarr_totp_secret"] = secret
+                messages.info(
+                    request,
+                    _("Scan the secret in your authenticator app and confirm the code."),
+                )
+            return redirect("core:profile")
+
+        if action == "enable_2fa":
+            secret = request.session.get("preservarr_totp_secret", "")
+            code = request.POST.get("code", "").strip()
+            if not secret:
+                messages.error(request, _("Start the setup again to get a new secret."))
+            elif not verify_totp(secret, code):
+                messages.error(request, _("The code is not valid. Try again."))
+            else:
+                recovery = generate_recovery_codes()
+                profile.totp_secret = secret
+                profile.totp_enabled = True
+                profile.totp_recovery_codes = hash_recovery_codes(recovery)
+                profile.save(
+                    update_fields=[
+                        "totp_secret",
+                        "totp_enabled",
+                        "totp_recovery_codes",
+                    ]
+                )
+                request.session.pop("preservarr_totp_secret", None)
+                request.session["preservarr_new_recovery_codes"] = recovery
+                messages.success(
+                    request,
+                    _("Two-factor authentication enabled. Store the recovery codes."),
+                )
+            return redirect("core:profile")
+
+        if action == "disable_2fa":
+            password = request.POST.get("password", "")
+            if not request.user.check_password(password):
+                messages.error(request, _("The password is not correct."))
+            else:
+                profile.totp_secret = ""
+                profile.totp_enabled = False
+                profile.totp_recovery_codes = []
+                profile.save(
+                    update_fields=[
+                        "totp_secret",
+                        "totp_enabled",
+                        "totp_recovery_codes",
+                    ]
+                )
+                request.session.pop("preservarr_totp_secret", None)
+                messages.success(request, _("Two-factor authentication disabled."))
+            return redirect("core:profile")
+
+        if action == "revoke_sessions":
+            current_key = request.session.session_key
+            removed = 0
+            for item in _profile_sessions(request.user, current_key):
+                if not item["current"]:
+                    Session.objects.filter(session_key=item["key"]).delete()
+                    removed += 1
+            messages.success(
+                request,
+                ngettext(
+                    "Signed out %(count)s other session.",
+                    "Signed out %(count)s other sessions.",
+                    removed,
+                )
+                % {"count": removed},
+            )
+            return redirect("core:profile")
+
         language = request.POST.get("language", "").strip()
         if language not in {"", "en", "es"}:
-            messages.error(request, "Unsupported language.")
+            messages.error(request, _("Unsupported language."))
             return redirect("core:profile")
         profile.language = language
         profile.save(update_fields=["language"])
@@ -404,8 +657,213 @@ class ProfileView(PageMixin, View):
             request.session[LANGUAGE_SESSION_KEY] = language
         else:
             request.session.pop(LANGUAGE_SESSION_KEY, None)
-        messages.success(request, "Language updated.")
+        messages.success(request, _("Language updated."))
         return redirect("core:profile")
+
+
+class UserListView(SearchListView):
+    model = get_user_model()
+    nav = "users"
+    page_title = gettext_lazy("Users")
+    page_subtitle = gettext_lazy("Accounts and roles for this instance")
+    search_fields = ["username", "first_name", "last_name", "email"]
+    select_related = ["preservarr_profile"]
+    add_url_name = "core:user_add"
+    add_label = gettext_lazy("Add user")
+    edit_url_name = "core:user_edit"
+    delete_url_name = "core:user_delete"
+    empty_message = gettext_lazy("No users yet.")
+
+    def get_queryset(self):
+        return super().get_queryset().order_by("username")
+
+    columns = [
+        {"label": gettext_lazy("User"), "field": "username", "subfield": "email"},
+        {"label": gettext_lazy("Name"), "field": "first_name", "subfield": "last_name"},
+        {"label": gettext_lazy("Role"), "field": "preservarr_profile.role_label", "kind": "badge"},
+        {"label": gettext_lazy("Active"), "field": "is_active", "kind": "bool"},
+        {"label": gettext_lazy("Last sign in"), "field": "last_login", "kind": "datetime"},
+    ]
+
+
+class UserCreateView(PreservarrCreateView):
+    model = get_user_model()
+    form_class = UserAdminForm
+    nav = "users"
+    page_title = gettext_lazy("Add user")
+    page_subtitle = gettext_lazy("Create an account and choose its role")
+    cancel_url_name = "core:users"
+    success_url = reverse_lazy("core:users")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("User %(username)s created.") % {"username": self.object.username},
+            source="web",
+            data={"role": form.cleaned_data.get("role")},
+        )
+        return response
+
+
+class UserUpdateView(PreservarrUpdateView):
+    model = get_user_model()
+    form_class = UserAdminForm
+    nav = "users"
+    page_title = gettext_lazy("Edit user")
+    page_subtitle = gettext_lazy("Account details, role and password")
+    cancel_url_name = "core:users"
+    success_url = reverse_lazy("core:users")
+
+    def form_valid(self, form):
+        role = form.cleaned_data.get("role")
+        active = form.cleaned_data.get("is_active")
+        if is_last_admin(self.object) and (
+            role != UserProfile.Role.ADMIN or not active
+        ):
+            messages.error(
+                self.request,
+                _(
+                    "You cannot remove or deactivate the last administrator."
+                ),
+            )
+            return self.form_invalid(form)
+        response = super().form_valid(form)
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("User %(username)s updated.") % {"username": self.object.username},
+            source="web",
+            data={"role": role, "active": bool(active)},
+        )
+        return response
+
+
+class UserDeleteView(PreservarrDeleteView):
+    model = get_user_model()
+    nav = "users"
+    page_title = gettext_lazy("Delete user")
+    success_url = reverse_lazy("core:users")
+    success_message = gettext_lazy("User deleted.")
+
+    def form_valid(self, form):
+        if self.object.pk == self.request.user.pk:
+            messages.error(
+                self.request, _("You cannot delete your own account.")
+            )
+            return redirect("core:users")
+        if is_last_admin(self.object):
+            messages.error(
+                self.request,
+                _("You cannot delete the last administrator."),
+            )
+            return redirect("core:users")
+        username = self.object.username
+        response = super().form_valid(form)
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("User %(username)s deleted.") % {"username": username},
+            source="web",
+        )
+        return response
+
+
+class ApiKeyCreateView(View):
+    """Create an API key and show it once, after creation."""
+
+    def get(self, request):
+        return render(
+            request,
+            "crud/form.html",
+            {
+                "form": ApiKeyCreateForm(),
+                "nav": "settings",
+                "page_title": _("Create API key"),
+                "page_subtitle": _("Choose a name, scope and optional expiry"),
+                "submit_label": _("Create key"),
+                "cancel_url": reverse("core:settings"),
+            },
+        )
+
+    def post(self, request):
+        form = ApiKeyCreateForm(request.POST)
+        if not form.is_valid():
+            return render(
+                request,
+                "crud/form.html",
+                {
+                    "form": form,
+                    "nav": "settings",
+                    "page_title": _("Create API key"),
+                    "page_subtitle": _("Choose a name, scope and optional expiry"),
+                    "submit_label": _("Create key"),
+                    "cancel_url": reverse("core:settings"),
+                },
+            )
+        expires_days = form.cleaned_data.get("expires_days")
+        api_key = ApiKey.objects.create(
+            name=form.cleaned_data["name"],
+            scopes=[form.cleaned_data["scope"]],
+            expires_at=(
+                timezone.now() + timedelta(days=expires_days)
+                if expires_days
+                else None
+            ),
+            user=request.user,
+        )
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("API key %(name)s created.") % {"name": api_key.name},
+            source="web",
+            data={
+                "scopes": api_key.scopes,
+                "expires_at": api_key.expires_at.isoformat()
+                if api_key.expires_at
+                else None,
+            },
+        )
+        return render(
+            request,
+            "core/api_key_created.html",
+            {
+                "api_key": api_key,
+                "nav": "settings",
+                "page_title": _("API key created"),
+                "page_subtitle": _("Copy it now: it will not be shown again."),
+            },
+        )
+
+
+class ApiKeyDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        api_key = get_object_or_404(ApiKey, pk=pk)
+        name = api_key.name
+        api_key.delete()
+        messages.success(
+            request, _("API key “%(name)s” revoked.") % {"name": name}
+        )
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("API key %(name)s revoked.") % {"name": name},
+            source="web",
+        )
+        return redirect("core:settings")
 
 
 class HealthView(TemplateView):

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-body">
+    <h2>{% trans "Permission denied" %}</h2>
+    <p class="muted">{% trans "Your role does not allow this action. Ask an administrator if you need more access." %}</p>
+    <a class="btn btn-primary" href="{% url 'core:home' %}">{% trans "Back to dashboard" %}</a>
+  </div>
+</section>
+{% endblock %}

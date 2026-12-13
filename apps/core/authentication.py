@@ -24,6 +24,9 @@ class ApiKeyAuthentication(BaseAuthentication):
         except ApiKey.DoesNotExist as exc:
             raise AuthenticationFailed("Invalid API key.") from exc
 
+        if api_key.is_expired:
+            raise AuthenticationFailed("This API key has expired.")
+
         ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
         return (api_key.user, api_key)
 

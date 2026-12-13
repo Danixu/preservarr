@@ -15,6 +15,11 @@ def default_library_path() -> str:
     return str(Path(settings.DATA_DIR) / "library")
 
 
+def default_api_key_scopes() -> list[str]:
+    """Least-privilege default for newly created API keys."""
+    return ["read"]
+
+
 class AppSetting(models.Model):
     """Singleton row holding instance-wide preferences."""
 
@@ -28,17 +33,22 @@ class AppSetting(models.Model):
         WARNING = "warning", _("Warning")
         ERROR = "error", _("Error")
 
-    instance_name = models.CharField(max_length=100, default="Preservarr")
+    instance_name = models.CharField(
+        max_length=100,
+        default="Preservarr",
+        verbose_name=_("Instance name"),
+    )
     url_base = models.CharField(
         max_length=255,
         blank=True,
-        help_text="External URL, used for links in notifications.",
+        verbose_name=_("Base URL"),
+        help_text=_("External URL, used for links in notifications."),
     )
     library_path = models.CharField(
         max_length=1024,
         default=default_library_path,
-        verbose_name="Destination folder",
-        help_text=(
+        verbose_name=_("Destination folder"),
+        help_text=_(
             "Destination folder for ROMs. Each managed platform gets a "
             "subfolder named after its RomM folder."
         ),
@@ -46,25 +56,35 @@ class AppSetting(models.Model):
     language = models.CharField(
         max_length=10,
         default="en",
+        verbose_name=_("Language"),
         choices=[("en", _("English")), ("es", _("Español"))],
     )
     theme = models.CharField(
-        max_length=10, choices=Theme.choices, default=Theme.DARK
+        max_length=10,
+        choices=Theme.choices,
+        default=Theme.DARK,
+        verbose_name=_("Theme"),
     )
     log_level = models.CharField(
-        max_length=10, choices=LogLevel.choices, default=LogLevel.INFO
+        max_length=10,
+        choices=LogLevel.choices,
+        default=LogLevel.INFO,
+        verbose_name=_("Log level"),
     )
     rename_files = models.BooleanField(
         default=True,
-        help_text="Rename ROMs on import using the configured naming scheme.",
+        verbose_name=_("Rename files"),
+        help_text=_("Rename ROMs on import using the configured naming scheme."),
     )
     unmonitor_deleted = models.BooleanField(
         default=True,
-        help_text="Unmonitor games whose files are deleted from the library.",
+        verbose_name=_("Unmonitor deleted games"),
+        help_text=_("Unmonitor games whose files are deleted from the library."),
     )
     delete_empty_folders = models.BooleanField(
         default=True,
-        help_text="Remove empty platform folders after a library scan.",
+        verbose_name=_("Delete empty folders"),
+        help_text=_("Remove empty platform folders after a library scan."),
     )
     metadata_provider = models.CharField(
         max_length=20,
@@ -77,7 +97,7 @@ class AppSetting(models.Model):
             ("romm", _("RomM")),
             ("demo", _("Demo metadata (development)")),
         ],
-        verbose_name="Metadata provider",
+        verbose_name=_("Metadata provider"),
     )
     metadata_language = models.CharField(
         max_length=8,
@@ -101,70 +121,70 @@ class AppSetting(models.Model):
             ("fi", _("Finnish")),
             ("no", _("Norwegian")),
         ],
-        verbose_name="Metadata language",
+        verbose_name=_("Metadata language"),
     )
     screenscraper_devid = models.CharField(
-        max_length=120, blank=True, verbose_name="ScreenScraper dev ID"
+        max_length=120, blank=True, verbose_name=_("ScreenScraper dev ID")
     )
     screenscraper_devpassword = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="ScreenScraper dev password",
+        verbose_name=_("ScreenScraper dev password"),
     )
     screenscraper_softname = models.CharField(
         max_length=120,
         blank=True,
         default="preservarr",
-        verbose_name="ScreenScraper software name",
+        verbose_name=_("ScreenScraper software name"),
     )
     screenscraper_username = models.CharField(
-        max_length=120, blank=True, verbose_name="ScreenScraper username"
+        max_length=120, blank=True, verbose_name=_("ScreenScraper username")
     )
     screenscraper_password = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="ScreenScraper password",
+        verbose_name=_("ScreenScraper password"),
     )
     igdb_client_id = models.CharField(
         max_length=120,
         blank=True,
-        verbose_name="IGDB client ID",
-        help_text="Client ID of a Twitch application with IGDB access.",
+        verbose_name=_("IGDB client ID"),
+        help_text=_("Client ID of a Twitch application with IGDB access."),
     )
     igdb_client_secret = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="IGDB client secret",
-        help_text="Client secret of the same Twitch application.",
+        verbose_name=_("IGDB client secret"),
+        help_text=_("Client secret of the same Twitch application."),
     )
     thegamesdb_api_key = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="TheGamesDB API key",
-        help_text="API key from your TheGamesDB account.",
+        verbose_name=_("TheGamesDB API key"),
+        help_text=_("API key from your TheGamesDB account."),
     )
     mobygames_api_key = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="MobyGames API key",
-        help_text="API key from your MobyGames account.",
+        verbose_name=_("MobyGames API key"),
+        help_text=_("API key from your MobyGames account."),
     )
     romm_url = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="RomM URL",
-        help_text="Base URL of your RomM instance, e.g. http://romm:8080.",
+        verbose_name=_("RomM URL"),
+        help_text=_("Base URL of your RomM instance, e.g. http://romm:8080."),
     )
     romm_api_key = models.CharField(
         max_length=255,
         blank=True,
-        verbose_name="RomM API key",
-        help_text="API token with read access to platforms and ROMs.",
+        verbose_name=_("RomM API key"),
+        help_text=_("API token with read access to platforms and ROMs."),
     )
     romm_ignore_ssl = models.BooleanField(
         default=False,
-        verbose_name="Ignore RomM SSL certificate",
-        help_text=(
+        verbose_name=_("Ignore RomM SSL certificate"),
+        help_text=_(
             "Allow self-signed or otherwise untrusted HTTPS certificates. "
             "Only use this for a RomM server you control."
         ),
@@ -172,8 +192,8 @@ class AppSetting(models.Model):
     romm_library_path = models.CharField(
         max_length=1024,
         blank=True,
-        verbose_name="RomM library path",
-        help_text=(
+        verbose_name=_("RomM library path"),
+        help_text=_(
             "Path to RomM's library as seen by Preservarr. Used to resolve "
             "ROM files during the RomM sync; leave empty when the relative "
             "paths already match Preservarr's library."
@@ -181,8 +201,8 @@ class AppSetting(models.Model):
     )
     one_game_one_rom_enabled = models.BooleanField(
         default=True,
-        verbose_name="Enforce 1G1R (hard filter)",
-        help_text=(
+        verbose_name=_("Enforce 1G1R (hard filter)"),
+        help_text=_(
             "Store only one release per game variant group. Disable it to "
             "keep every regional variant in the database."
         ),
@@ -190,10 +210,18 @@ class AppSetting(models.Model):
     one_game_one_rom_regions = models.JSONField(
         default=default_region_priority,
         blank=True,
-        verbose_name="1G1R region priority",
-        help_text=(
+        verbose_name=_("1G1R region priority"),
+        help_text=_(
             "Ordered regions used to keep one release per game. "
             "The first region wins."
+        ),
+    )
+    read_only_mode = models.BooleanField(
+        default=False,
+        verbose_name=_("Read-only mode"),
+        help_text=_(
+            "Block changes from editors and viewers. Administrators can "
+            "still modify the instance. Useful during maintenance."
         ),
     )
     updated_at = models.DateTimeField(auto_now=True)
@@ -218,6 +246,11 @@ class AppSetting(models.Model):
 class ApiKey(models.Model):
     """API key used by external tools to talk to the Preservarr API."""
 
+    class Scope(models.TextChoices):
+        READ = "read", _("Read only")
+        WRITE = "write", _("Read and write")
+        ADMIN = "admin", _("Full administration")
+
     name = models.CharField(max_length=100, unique=True)
     key = models.CharField(max_length=64, unique=True, editable=False)
     user = models.ForeignKey(
@@ -227,6 +260,19 @@ class ApiKey(models.Model):
         blank=True,
         related_name="preservarr_api_keys",
         help_text="Optional User used to audit API requests.",
+    )
+    scopes = models.JSONField(
+        default=default_api_key_scopes,
+        blank=True,
+        help_text=(
+            "Scopes granted to this key: read, write or admin. "
+            "Admin includes write, and write includes read."
+        ),
+    )
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Optional expiry date. Leave empty for a key that never expires.",
     )
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -239,6 +285,34 @@ class ApiKey(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def is_expired(self) -> bool:
+        return bool(self.expires_at and self.expires_at <= timezone.now())
+
+    @property
+    def scope_values(self) -> list[str]:
+        if not isinstance(self.scopes, list):
+            return []
+        return [str(value) for value in self.scopes]
+
+    @property
+    def scope_labels(self) -> list[str]:
+        labels = dict(self.Scope.choices)
+        return [str(labels.get(value, value)) for value in self.scope_values]
+
+    def has_scope(self, required: str) -> bool:
+        """Return whether the key grants ``required`` (admin > write > read)."""
+        granted = set(self.scope_values)
+        if self.Scope.ADMIN in granted:
+            return True
+        if required == self.Scope.READ:
+            return bool(granted & {self.Scope.READ, self.Scope.WRITE})
+        if required == self.Scope.WRITE:
+            return self.Scope.WRITE in granted
+        if required == self.Scope.ADMIN:
+            return self.Scope.ADMIN in granted
+        return False
 
     def save(self, *args, **kwargs):
         if not self.key:
@@ -371,7 +445,12 @@ class ScheduledTask(models.Model):
 
 
 class UserProfile(models.Model):
-    """Per-user preferences that override the server defaults."""
+    """Per-user preferences, role and two-factor authentication."""
+
+    class Role(models.TextChoices):
+        ADMIN = "admin", _("Administrator")
+        EDITOR = "editor", _("Editor")
+        VIEWER = "viewer", _("Viewer")
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -388,6 +467,18 @@ class UserProfile(models.Model):
             ("es", _("Español")),
         ],
     )
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.EDITOR,
+        help_text=(
+            "Administrators manage settings and users, editors manage the "
+            "library and downloads, and viewers have read-only access."
+        ),
+    )
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_enabled = models.BooleanField(default=False)
+    totp_recovery_codes = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "user profile"
@@ -395,6 +486,25 @@ class UserProfile(models.Model):
 
     def __str__(self) -> str:
         return f"Profile for {self.user}"
+
+    @property
+    def role_label(self) -> str:
+        return self.get_role_display()
+
+    @property
+    def effective_role(self) -> str:
+        """Staff and superusers always act as administrators."""
+        if self.user.is_superuser or self.user.is_staff:
+            return self.Role.ADMIN
+        return self.role
+
+    @property
+    def is_admin(self) -> bool:
+        return self.effective_role == self.Role.ADMIN
+
+    @property
+    def can_edit(self) -> bool:
+        return self.effective_role in {self.Role.ADMIN, self.Role.EDITOR}
 
 
 class Notification(models.Model):

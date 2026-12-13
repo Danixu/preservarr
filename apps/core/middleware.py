@@ -1,6 +1,9 @@
 from django.contrib.auth.middleware import LoginRequiredMiddleware
+from django.core.exceptions import PermissionDenied
 from django.utils import translation
 
+from apps.core import access
+from apps.core.context import reset_current_user, set_current_user
 from apps.core.i18n import normalize_language
 
 LANGUAGE_SESSION_KEY = "preservarr_language"
@@ -49,6 +52,64 @@ class LanguagePreferenceMiddleware:
             return self.get_response(request)
         finally:
             translation.deactivate()
+
+
+class CurrentUserMiddleware:
+    """Expose the request user to services without passing it everywhere."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        token = set_current_user(
+            user if user is not None and user.is_authenticated else None
+        )
+        try:
+            return self.get_response(request)
+        finally:
+            reset_current_user(token)
+
+
+class RoleAccessMiddleware:
+    """Enforce the administrator, editor and viewer rules for web requests."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        from apps.core.roles import effective_role
+        from apps.core.models import AppSetting, UserProfile
+
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return None
+        if request.path.startswith(("/api/", "/admin/")):
+            return None
+
+        view_name = getattr(request.resolver_match, "view_name", "") or ""
+        role = effective_role(user)
+        is_safe = request.method in access.SAFE_METHODS
+        is_admin = role == UserProfile.Role.ADMIN
+
+        if view_name in access.ADMIN_ONLY_VIEWS and not is_admin:
+            raise PermissionDenied
+
+        if not is_safe and role == UserProfile.Role.VIEWER:
+            if view_name not in access.VIEWER_ALLOWED_WRITES:
+                raise PermissionDenied
+
+        if not is_safe and not is_admin:
+            try:
+                read_only = AppSetting.get_solo().read_only_mode
+            except Exception:
+                read_only = False
+            if read_only and view_name not in access.PERSONAL_VIEWS:
+                raise PermissionDenied
+        return None
 
 
 class PreservarrLoginRequiredMiddleware(LoginRequiredMiddleware):

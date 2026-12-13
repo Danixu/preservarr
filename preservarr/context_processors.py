@@ -20,7 +20,26 @@ def preservarr(request):
     unmatched_files_count = 0
     queue_active_count = 0
     user = getattr(request, "user", None)
+    user_role = "viewer"
+    user_role_label = "Viewer"
+    is_admin_role = False
+    can_edit = False
+    totp_enabled = False
     if user is not None and user.is_authenticated:
+        from apps.core.roles import effective_role
+
+        try:
+            user_role = effective_role(user)
+            is_admin_role = user_role == "admin"
+            can_edit = user_role in {"admin", "editor"}
+        except Exception:  # database not migrated yet
+            pass
+        try:
+            profile = user.preservarr_profile
+            user_role_label = profile.get_role_display()
+            totp_enabled = bool(profile.totp_enabled)
+        except Exception:  # profile not created yet
+            user_role_label = user_role.replace("_", " ").title()
         try:
             notifications = user.notifications.all()
             unread = notifications.filter(read_at__isnull=True)
@@ -60,6 +79,12 @@ def preservarr(request):
         except Exception:  # database not migrated yet
             pass
 
+    read_only_mode = bool(
+        app_settings and getattr(app_settings, "read_only_mode", False)
+    )
+    if read_only_mode and not is_admin_role:
+        can_edit = False
+
     return {
         "app_settings": app_settings,
         "unmatched_files_count": unmatched_files_count,
@@ -71,4 +96,10 @@ def preservarr(request):
         "active_jobs": active_jobs,
         "language_choices": available_languages(),
         "current_language": get_language() or "en",
+        "user_role": user_role,
+        "user_role_label": user_role_label,
+        "is_admin_role": is_admin_role,
+        "can_edit": can_edit,
+        "totp_enabled": totp_enabled,
+        "read_only_mode": read_only_mode,
     }

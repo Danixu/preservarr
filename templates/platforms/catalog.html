@@ -3,6 +3,7 @@
 {% load preservarr %}
 
 {% block page_actions %}
+  {% if can_edit %}
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -10,6 +11,7 @@
       {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
     </button>
   </form>
+  {% endif %}
   <a class="btn btn-ghost" href="{{ list_url }}">{% include "includes/icon.html" with name="platforms" %}{% trans "Managed platforms" %}</a>
 {% endblock %}
 

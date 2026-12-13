@@ -6,17 +6,42 @@ from apps.core.models import (
     BackgroundJob,
     Notification,
     ScheduledTask,
+    UserProfile,
 )
 
 
 @admin.register(AppSetting)
 class AppSettingAdmin(admin.ModelAdmin):
-    list_display = ("instance_name", "theme", "language", "log_level", "updated_at")
+    list_display = (
+        "instance_name",
+        "theme",
+        "language",
+        "log_level",
+        "read_only_mode",
+        "updated_at",
+    )
+
+
+@admin.register(UserProfile)
+class UserProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "role", "totp_enabled", "language")
+    list_filter = ("role", "totp_enabled")
+    search_fields = ("user__username", "user__email")
+    readonly_fields = ("totp_secret", "totp_recovery_codes")
 
 
 @admin.register(ApiKey)
 class ApiKeyAdmin(admin.ModelAdmin):
-    list_display = ("name", "masked_key", "enabled", "user", "last_used_at", "created_at")
+    list_display = (
+        "name",
+        "masked_key",
+        "enabled",
+        "scopes",
+        "expires_at",
+        "user",
+        "last_used_at",
+        "created_at",
+    )
     list_filter = ("enabled",)
     search_fields = ("name", "key")
     readonly_fields = ("key", "created_at", "last_used_at")

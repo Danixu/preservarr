@@ -8,7 +8,6 @@ class Indexer(models.Model):
 
     class Protocol(models.TextChoices):
         TORRENT = "torrent", _("Torrent")
-        USENET = "usenet", _("Usenet")
         DIRECT = "direct", _("Direct download")
 
     class Implementation(models.TextChoices):

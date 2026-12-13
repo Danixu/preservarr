@@ -19,6 +19,13 @@ router.register("apikeys", views.ApiKeyViewSet, basename="apikey")
 urlpatterns = [
     path("", views.api_root, name="root"),
     path("status/", views.system_status, name="status"),
+    path(
+        "settings/",
+        views.AppSettingViewSet.as_view(
+            {"get": "retrieve", "put": "update", "patch": "partial_update"}
+        ),
+        name="appsetting-singleton",
+    ),
     path("auth/", include("rest_framework.urls")),
     *router.urls,
 ]

@@ -88,7 +88,10 @@ class DownloadClientSerializer(serializers.ModelSerializer):
         model = DownloadClient
         fields = "__all__"
         read_only_fields = ["added_at", "updated_at"]
-        extra_kwargs = {"password": {"write_only": True, "required": False}}
+        extra_kwargs = {
+            "password": {"write_only": True, "required": False},
+            "api_key": {"write_only": True, "required": False},
+        }
 
 
 class DownloadItemSerializer(serializers.ModelSerializer):
@@ -118,10 +121,56 @@ class AppSettingSerializer(serializers.ModelSerializer):
         model = AppSetting
         fields = "__all__"
         read_only_fields = ["updated_at"]
+        # Never return credentials over the API. They can still be updated by
+        # an administrator, but reading the resource will not leak them.
+        extra_kwargs = {
+            "screenscraper_devpassword": {
+                "write_only": True,
+                "required": False,
+            },
+            "screenscraper_password": {
+                "write_only": True,
+                "required": False,
+            },
+            "igdb_client_secret": {
+                "write_only": True,
+                "required": False,
+            },
+            "thegamesdb_api_key": {
+                "write_only": True,
+                "required": False,
+            },
+            "mobygames_api_key": {
+                "write_only": True,
+                "required": False,
+            },
+            "romm_api_key": {
+                "write_only": True,
+                "required": False,
+            },
+        }
 
 
 class ApiKeySerializer(serializers.ModelSerializer):
+    scope_labels = serializers.ListField(
+        child=serializers.CharField(), read_only=True
+    )
+
+    is_expired = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = ApiKey
-        fields = "__all__"
-        read_only_fields = ["key", "created_at", "last_used_at"]
+        fields = [
+            "id",
+            "name",
+            "masked_key",
+            "scopes",
+            "scope_labels",
+            "expires_at",
+            "is_expired",
+            "enabled",
+            "user",
+            "created_at",
+            "last_used_at",
+        ]
+        read_only_fields = ["created_at", "last_used_at", "scope_labels"]

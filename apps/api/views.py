@@ -56,6 +56,7 @@ class RootFolderViewSet(SearchViewSet):
     queryset = RootFolder.objects.select_related("platform").all()
     serializer_class = RootFolderSerializer
     search_fields = ["path", "platform__name"]
+    required_scope = ApiKey.Scope.ADMIN
 
 
 class GameFileViewSet(SearchViewSet):
@@ -80,6 +81,7 @@ class IndexerViewSet(SearchViewSet):
     serializer_class = IndexerSerializer
     search_fields = ["name", "base_url"]
     filterset_fields = ["protocol", "enabled"]
+    required_scope = ApiKey.Scope.ADMIN
 
 
 class DownloadClientViewSet(SearchViewSet):
@@ -87,6 +89,7 @@ class DownloadClientViewSet(SearchViewSet):
     serializer_class = DownloadClientSerializer
     search_fields = ["name", "host"]
     filterset_fields = ["protocol", "enabled"]
+    required_scope = ApiKey.Scope.ADMIN
 
 
 class DownloadItemViewSet(SearchViewSet):
@@ -114,6 +117,7 @@ class AppSettingViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = AppSettingSerializer
+    required_scope = ApiKey.Scope.ADMIN
 
     def get_object(self):
         return AppSetting.get_solo()
@@ -123,6 +127,7 @@ class ApiKeyViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = ApiKey.objects.all()
     serializer_class = ApiKeySerializer
     search_fields = ["name"]
+    required_scope = ApiKey.Scope.ADMIN
 
 
 @api_view(["GET"])

@@ -572,7 +572,7 @@ class DatSyncTests(TestCase):
         self.assertEqual(result["entries"], 3)
 
     def test_platforms_without_source_are_unsupported(self):
-        platform = Platform.objects.get(slug="switch")
+        platform = Platform.objects.get(slug="playdate")
         DatFile.objects.filter(platform=platform).delete()
         result = sync_platform_dat(platform)
         self.assertEqual(result["status"], "unsupported")
@@ -605,6 +605,36 @@ class DatSyncTests(TestCase):
         self.assertTrue(
             zxs.dat_url.endswith(
                 "/metadat/tosec/Sinclair%20-%20ZX%20Spectrum.dat"
+            )
+        )
+
+    def test_additional_libretro_sources_are_available(self):
+        zx81 = source_for("zx81")
+        self.assertIsNotNone(zx81)
+        self.assertEqual(zx81.source, "libretro")
+        self.assertTrue(
+            zx81.dat_url.endswith("/dat/Sinclair%20-%20ZX%2081.dat")
+        )
+
+        casio = source_for("casio-loopy")
+        self.assertIsNotNone(casio)
+        self.assertEqual(casio.source, "no-intro")
+        self.assertTrue(casio.dat_url.endswith("/metadat/no-intro/Casio%20-%20Loopy.dat"))
+
+        pc98 = source_for("pc-9800-series")
+        self.assertIsNotNone(pc98)
+        self.assertEqual(pc98.source, "redump")
+
+        thomson = source_for("thomson-mo5")
+        self.assertIsNotNone(thomson)
+        self.assertEqual(thomson.source, "tosec")
+
+        switch = source_for("switch")
+        self.assertIsNotNone(switch)
+        self.assertEqual(switch.source, "libretro")
+        self.assertTrue(
+            switch.dat_url.endswith(
+                "/dat/Nintendo%20-%20Nintendo%20Switch.dat"
             )
         )
 

@@ -137,12 +137,7 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertJSONEqual(
             response.content,
-            {
-                "ok": True,
-                "redirect": reverse(
-                    "platforms:detail", args=[platform.pk]
-                ),
-            },
+            {"ok": True, "close": True},
         )
         platform.refresh_from_db()
         self.assertTrue(platform.managed)

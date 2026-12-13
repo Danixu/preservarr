@@ -1,0 +1,43 @@
+{% load i18n %}
+{% load static %}<!doctype html>
+<html lang="{{ current_language|default:'en' }}" data-theme="{{ app_settings.theme|default:'dark' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% blocktrans with name=app_settings.instance_name|default:"Preservarr" %}Two-factor authentication · {{ name }}{% endblocktrans %}</title>
+  <meta name="theme-color" content="#10131a">
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">P</span>
+      <span class="brand-text">
+        <strong>{{ app_settings.instance_name|default:"Preservarr" }}</strong>
+        <small>{% trans "ROM library" %}</small>
+      </span>
+    </div>
+    <h1>{% trans "Two-factor authentication" %}</h1>
+    <p class="auth-sub">{% trans "Enter the six-digit code from your authenticator app, or one of your recovery codes." %}</p>
+
+    {% if error %}
+    <div class="auth-alert auth-alert-error"><span>{{ error }}</span></div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+      <div class="field">
+        <label for="totp-code">{% trans "Code" %}</label>
+        <input class="input" id="totp-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus required>
+      </div>
+      <button type="submit" class="btn btn-primary">{% trans "Verify" %}</button>
+    </form>
+
+    <p class="auth-foot">
+      <a href="{% url 'core:login' %}">{% trans "Back to sign in" %}</a>
+      <span>v{{ preservarr_version }}</span>
+    </p>
+  </main>
+</body>
+</html>

@@ -56,6 +56,15 @@ def _redump(filename: str) -> DatSource:
     )
 
 
+def _tosec(filename: str) -> DatSource:
+    return DatSource(f"metadat/tosec/{filename}.dat", "tosec")
+
+
+def _libretro(filename: str) -> DatSource:
+    """DAT maintained directly by the Libretro database repository."""
+    return DatSource(f"dat/{filename}.dat", "libretro")
+
+
 DAT_SOURCES: dict[str, DatSource] = {
     "nes": _no_intro("Nintendo - Nintendo Entertainment System"),
     "fds": _no_intro("Nintendo - Family Computer Disk System"),
@@ -121,6 +130,82 @@ DAT_SOURCES: dict[str, DatSource] = {
     # clrmamepro format the parser already understands and provides the ROM
     # hashes needed to verify arcade sets.
     "arcade": DatSource("metadat/mame/MAME.dat", "mame"),
+    # --- Additional platforms available in the Libretro database ---------
+    # No-Intro catalogues.
+    "adventure-vision": _no_intro("Entex - Adventure Vision"),
+    "arcadia-2001": _no_intro("Emerson - Arcadia 2001"),
+    "arduboy": _no_intro("Arduboy Inc - Arduboy"),
+    "pocket-challenge-v2": _no_intro("Benesse - Pocket Challenge V2"),
+    "casio-loopy": _no_intro("Casio - Loopy"),
+    "casio-pv-1000": _no_intro("Casio - PV-1000"),
+    "c-plus-4": _no_intro("Commodore - Plus-4"),
+    "creativision": _no_intro("VTech - CreatiVision"),
+    "epoch-super-cassette-vision": _no_intro("Epoch - Super Cassette Vision"),
+    "fairchild-channel-f": _no_intro("Fairchild - Channel F"),
+    "super-acan": _no_intro("Funtech - Super Acan"),
+    "game-dot-com": _no_intro("Tiger - Game.com"),
+    "gp32": _no_intro("GamePark - GP32"),
+    "hartung": _no_intro("Hartung - Game Master"),
+    "interton-vc-4000": _no_intro("Interton - VC 4000"),
+    "vc-4000": _no_intro("Interton - VC 4000"),
+    "leapster": _no_intro("LeapFrog - Leapster Learning Game System"),
+    "odyssey-2": _no_intro("Magnavox - Odyssey2"),
+    "j2me": _no_intro("Mobile - J2ME"),
+    "palm-os": _no_intro("Mobile - Palm OS"),
+    "symbian": _no_intro("Mobile - Symbian"),
+    "zeebo": _no_intro("Mobile - Zeebo"),
+    "64dd": _no_intro("Nintendo - Nintendo 64DD"),
+    "nintendo-dsi": _no_intro("Nintendo - Nintendo DSi"),
+    "new-nintendo-3ds": _no_intro("Nintendo - New Nintendo 3DS"),
+    "satellaview": _no_intro("Nintendo - Satellaview"),
+    "sufami-turbo": _no_intro("Nintendo - Sufami Turbo"),
+    "e-reader-slash-card-e-reader": _no_intro("Nintendo - e-Reader"),
+    "pokemon-mini": _no_intro("Nintendo - Pokemon Mini"),
+    "rca-studio-ii": _no_intro("RCA - Studio II"),
+    "beena": _no_intro("Sega - Beena"),
+    "advanced-pico-beena": _no_intro("Sega - Beena"),
+    "sega-pico": _no_intro("Sega - PICO"),
+    "sc3000": _no_intro("Sega - SG-1000"),
+    "x1": _no_intro("Sharp - X1"),
+    "sharp-x68000": _no_intro("Sharp - X68000"),
+    "vectrex": _no_intro("GCE - Vectrex"),
+    "vsmile": _no_intro("VTech - V.Smile"),
+    "supervision": _no_intro("Watara - Supervision"),
+    "videopac-g7400": _no_intro("Philips - Videopac+"),
+    "atari800": _no_intro("Atari - 8-bit Family"),
+    "atari-xegs": _no_intro("Atari - 8-bit Family"),
+    # RomM exposes the Japanese names as separate platforms; the No-Intro
+    # catalogues include their Japanese releases.
+    "famicom": _no_intro("Nintendo - Nintendo Entertainment System"),
+    "sfam": _no_intro("Nintendo - Super Nintendo Entertainment System"),
+    # Redump catalogues.
+    "fm-towns": _redump("Fujitsu - FM Towns"),
+    "pc-9800-series": _redump("NEC - PC-98"),
+    "pc-fx": _redump("NEC - PC-FX"),
+    "neo-geo-cd": _redump("SNK - Neo Geo CD"),
+    "atari-jaguar-cd": _redump("Atari - Jaguar CD"),
+    "amiga-cd32": _redump("Commodore - CD32"),
+    "commodore-cdtv": _redump("Commodore - CDTV"),
+    # TOSEC catalogues.
+    "appleii": _tosec("Apple - II"),
+    "cpet": _tosec("Commodore - PET"),
+    "epoch-cassette-vision": _tosec("Epoch - Cassette Vision"),
+    "spectravideo": _tosec("Spectravideo - SVI-318 - SVI-328"),
+    "thomson-mo5": _tosec("Thomson - MOTO"),
+    "thomson-to": _tosec("Thomson - MOTO"),
+    # DATs maintained directly by the Libretro database.
+    "zx81": _libretro("Sinclair - ZX 81"),
+    "enterprise": _libretro("Enterprise - 128"),
+    "dos": _libretro("DOS"),
+    "scummvm": _libretro("ScummVM"),
+    "uzebox": _libretro("Uzebox"),
+    "wasm-4": _libretro("WASM-4"),
+    "psp-minis": _libretro("Sony - PlayStation Minis"),
+    "switch": _libretro("Nintendo - Nintendo Switch"),
+    "wiiu": _libretro("Nintendo - Wii U"),
+    "z-machine": _libretro("Infocom - Z-Machine"),
+    "handheld-electronic-lcd": _libretro("Handheld Electronic Game"),
+    "neogeomvs": _libretro("SNK - Neo Geo"),
 }
 
 

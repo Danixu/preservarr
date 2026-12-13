@@ -294,10 +294,46 @@ class PlatformDatSyncView(View):
         return redirect("platforms:list")
 
 
-class PlatformRommSyncView(View):
-    """Import platforms, games and owned files from RomM."""
+class PlatformRommSyncView(PageMixin, View):
+    """Configure and launch a one-way RomM synchronisation."""
 
-    http_method_names = ["post"]
+    template_name = "platforms/romm_sync.html"
+    nav = "platforms"
+    page_title = gettext_lazy("Sync from RomM")
+    page_subtitle = gettext_lazy(
+        "Import games and link files from your RomM instance"
+    )
+
+    def get(self, request):
+        from django.shortcuts import render
+
+        from apps.core.models import BackgroundJob
+        from apps.games.metadata import romm_configured
+
+        platforms = Platform.objects.filter(managed=True).order_by(
+            "sort_order", "name"
+        )
+        latest = (
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.ROMM_SYNC
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        selected = request.GET.get("platform") or ""
+        return render(
+            request,
+            self.template_name,
+            {
+                "nav": self.nav,
+                "page_title": self.page_title,
+                "page_subtitle": self.page_subtitle,
+                "platforms": platforms,
+                "selected_platform": selected,
+                "latest_job": latest,
+                "romm_configured": romm_configured(),
+            },
+        )
 
     def post(self, request):
         from apps.core.tasks import start_romm_sync
@@ -310,27 +346,33 @@ class PlatformRommSyncView(View):
                     "Set the RomM URL and API key in Settings before syncing."
                 ),
             )
+            return redirect("platforms:sync_romm")
+        options = {
+            "import_games": request.POST.get("import_games") == "on",
+            "link_files": request.POST.get("link_files") == "on",
+            "update_metadata": request.POST.get("update_metadata") == "on",
+            "dry_run": request.POST.get("dry_run") == "on",
+        }
+        platform_id = request.POST.get("platform") or None
+        _job, started = start_romm_sync(
+            request.user,
+            options=options,
+            platform_id=int(platform_id) if platform_id else None,
+        )
+        if started:
+            messages.success(
+                request,
+                _(
+                    "RomM synchronisation queued. You will be notified when "
+                    "it finishes."
+                ),
+            )
         else:
-            _job, started = start_romm_sync(request.user)
-            if started:
-                messages.success(
-                    request,
-                    _(
-                        "Synchronising games and files from RomM in the "
-                        "background. You will be notified when it finishes."
-                    ),
-                )
-            else:
-                messages.info(
-                    request,
-                    _("A RomM synchronisation is already running."),
-                )
-        target = request.POST.get("next")
-        if target and url_has_allowed_host_and_scheme(
-            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-        ):
-            return redirect(target)
-        return redirect("platforms:list")
+            messages.info(
+                request,
+                _("A RomM synchronisation is already running."),
+            )
+        return redirect("platforms:sync_romm")
 
 
 class PlatformImportDatView(View):

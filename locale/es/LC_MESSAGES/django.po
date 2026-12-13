@@ -4069,6 +4069,75 @@ msgstr "La conexión con RomM está siempre disponible porque se usa tanto como 
 msgid "Base URL and API key with read access to platforms and ROMs. The same connection is used for metadata and for importing games and owned files."
 msgstr "URL base y clave API con acceso de lectura a plataformas y ROMs. La misma conexión se usa para los metadatos y para importar juegos y archivos propios."
 
+#: templates/platforms/romm_sync.html
+msgid "One-way import from RomM"
+msgstr "Importación unidireccional desde RomM"
+
+#: templates/platforms/romm_sync.html
+msgid "All managed platforms"
+msgstr "Todas las plataformas gestionadas"
+
+#: templates/platforms/romm_sync.html
+msgid "Only platforms already managed in Preservarr are synchronised."
+msgstr "Solo se sincronizan las plataformas ya gestionadas en Preservarr."
+
+#: templates/platforms/romm_sync.html
+msgid "What to do"
+msgstr "Qué hacer"
+
+#: templates/platforms/romm_sync.html
+msgid "Create missing games"
+msgstr "Crear juegos que falten"
+
+#: templates/platforms/romm_sync.html
+msgid "Link local files and mark games as owned"
+msgstr "Enlazar archivos locales y marcar los juegos como propios"
+
+#: templates/platforms/romm_sync.html
+msgid "Dry run (preview only, do not change the database)"
+msgstr "Simulación (solo vista previa, sin cambiar la base de datos)"
+
+#: templates/platforms/romm_sync.html
+msgid "Start sync"
+msgstr "Iniciar sincronización"
+
+#: templates/platforms/romm_sync.html
+msgid "Last RomM sync"
+msgstr "Última sincronización con RomM"
+
+#: templates/platforms/romm_sync.html
+msgid "Files found locally"
+msgstr "Archivos encontrados localmente"
+
+#: templates/platforms/romm_sync.html
+msgid "RomM is not configured yet."
+msgstr "RomM aún no está configurado."
+
+#: templates/platforms/romm_sync.html
+msgid "Open Settings"
+msgstr "Abrir ajustes"
+
+#: templates/platforms/romm_sync.html
+msgid "to add the URL and API key."
+msgstr "para añadir la URL y la clave API."
+
+#: apps/platforms/views.py
+msgid "RomM synchronisation queued. You will be notified when it finishes."
+msgstr "Sincronización con RomM en cola. Se te notificará al terminar."
+
+#: templates/platforms/detail.html
+msgid "Import games and link owned files from RomM for this platform"
+msgstr "Importar juegos y enlazar archivos propios desde RomM para esta plataforma"
+
+#: apps/core/tasks.py
+#, python-format
+msgid "RomM dry run: %(platforms)s platforms, %(created)s games would be created, %(files)s files found locally."
+msgstr "Simulación de RomM: %(platforms)s plataformas, %(created)s juegos que se crearían, %(files)s archivos encontrados localmente."
+
+#: apps/core/tasks.py
+msgid "RomM dry run finished"
+msgstr "Simulación de RomM finalizada"
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

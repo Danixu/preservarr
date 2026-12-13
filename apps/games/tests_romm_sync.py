@@ -16,6 +16,14 @@ def _romm_rom(platform, title="Super Mario World"):
     file_name = f"{title} (USA).sfc"
     return {
         "id": 42,
+        "igdb_id": 1234,
+        "ss_id": 5678,
+        "moby_id": 9012,
+        "tgdb_id": 3456,
+        "launchbox_id": 7890,
+        "ra_id": 2468,
+        "hasheous_id": 1357,
+        "flashpoint_id": "fp-42",
         "name": title,
         "fs_name_no_ext": f"{title} (USA)",
         "summary": "Mario explores Dinosaur Land.",
@@ -91,12 +99,54 @@ class RommSyncTests(TestCase):
         self.assertEqual(result["files_linked"], 1)
         game = Game.objects.get(platform=self.platform)
         self.assertEqual(game.romm_id, 42)
+        self.assertEqual(game.igdb_id, 1234)
+        self.assertEqual(game.screenscraper_id, 5678)
+        self.assertEqual(game.mobygames_id, 9012)
+        self.assertEqual(game.thegamesdb_id, 3456)
+        self.assertEqual(game.launchbox_id, 7890)
+        self.assertEqual(game.retroachievements_id, 2468)
+        self.assertEqual(game.hasheous_id, 1357)
+        self.assertEqual(game.flashpoint_id, "fp-42")
         self.assertEqual(game.status, Game.Status.OWNED)
         self.assertEqual(game.description, "Mario explores Dinosaur Land.")
         game_file = GameFile.objects.get(game=game)
         self.assertEqual(game_file.size_bytes, 12)
         self.assertEqual(game_file.crc32, "aabbccdd")
         self.assertTrue(local.exists())
+
+    def test_dry_run_does_not_create_games_or_files(self):
+        rom = _romm_rom(self.platform)
+        self._write_local_file(rom)
+
+        with patch(
+            "apps.games.romm_sync._fetch_romm_roms",
+            return_value=[rom],
+        ):
+            result = sync_platform(
+                self.platform,
+                options={"dry_run": True},
+            )
+
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(result["files_found"], 1)
+        self.assertFalse(Game.objects.filter(platform=self.platform).exists())
+        self.assertFalse(GameFile.objects.exists())
+
+    def test_options_can_skip_game_creation(self):
+        rom = _romm_rom(self.platform)
+        self._write_local_file(rom)
+
+        with patch(
+            "apps.games.romm_sync._fetch_romm_roms",
+            return_value=[rom],
+        ):
+            result = sync_platform(
+                self.platform,
+                options={"import_games": False},
+            )
+
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(Game.objects.filter(platform=self.platform).exists())
 
     def test_sync_reuses_an_existing_game(self):
         game = Game.objects.create(

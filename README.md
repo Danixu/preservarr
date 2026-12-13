@@ -865,11 +865,23 @@ their initials as a fallback.
 ### RomM synchronisation
 
 With the RomM URL and API key configured, the **Sync from RomM** button on the
-**Platforms** page imports the games of every managed platform that also exists
-in RomM:
+**Platforms** page opens a dedicated sync page:
+
+- Choose **all managed platforms** or a single one.
+- Choose whether to **create missing games**, **update metadata**, **link
+  local files** and whether to run a **dry run**.
+- A dry run reports what would be created and which local files would match,
+  without changing the database.
+- The page shows the result of the last sync.
+
+The real sync:
 
 - Creates missing games and stores their RomM id, so later syncs update the
   same record.
+- Stores the external provider ids that RomM already knows: IGDB,
+  ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
+  Steam and Flashpoint. Metadata providers use these ids for an exact lookup
+  when switching provider.
 - Reuses the RomM description, developer, publisher, genre and release year.
 - Looks for each RomM file under the matching Preservarr platform folder and
   links it as a `GameFile` with its CRC/MD5/SHA1 and size.

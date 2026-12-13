@@ -9,6 +9,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- RomM sync now has its own page with a platform selector, options to create
+  games, update metadata or link files, and a **dry run** mode that previews
+  the result without changing the database. The page also shows the last sync
+  summary.
+- Games now store external provider ids imported from RomM: IGDB,
+  ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
+  Steam and Flashpoint. The metadata providers use those ids for an exact
+  lookup when available, instead of searching by title.
 - **RomM synchronisation**: the Platforms page now has **Sync from RomM**.
   It imports games for managed platforms, stores their RomM ids, reuses RomM
   metadata and links ROM files that already exist under the matching Preservarr

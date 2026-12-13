@@ -6,6 +6,9 @@
   <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platforms" %}</a>
   <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% include "includes/icon.html" with name="gamepad" %}{% trans "Browse games" %}</a>
   <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="settings" %}{% trans "Edit" %}</a>
+  <a class="btn btn-ghost" href="{% url 'platforms:sync_romm' %}?platform={{ object.pk }}" title="{% trans "Import games and link owned files from RomM for this platform" %}">
+    {% include "includes/icon.html" with name="downloads" %}{% trans "Sync from RomM" %}
+  </a>
   <a class="btn btn-ghost" href="#dat-import">{% include "includes/icon.html" with name="plus" %}{% trans "Import DAT" %}</a>
   <form method="post" action="{% url 'platforms:disable' object.pk %}">
     {% csrf_token %}

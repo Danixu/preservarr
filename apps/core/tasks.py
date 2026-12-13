@@ -2745,6 +2745,14 @@ def _run_romm_sync(job_id: int) -> None:
             )
         )
         data = dict(job.data or {})
+        platform_id = data.get("platform_id")
+        if platform_id:
+            platforms = [
+                platform
+                for platform in platforms
+                if platform.pk == int(platform_id)
+            ]
+        options = dict(data.get("options") or {})
         done = set(data.get("done_ids") or [])
         counts = {
             "platforms": 0,
@@ -2753,6 +2761,7 @@ def _run_romm_sync(job_id: int) -> None:
             "created": 0,
             "updated": 0,
             "files_linked": 0,
+            "files_found": 0,
             "skipped": 0,
             "errors": 0,
             **dict(data.get("counts") or {}),
@@ -2769,6 +2778,7 @@ def _run_romm_sync(job_id: int) -> None:
                 "created",
                 "updated",
                 "files_linked",
+                "files_found",
                 "skipped",
             ):
                 counts[key] += int(platform_result.get(key) or 0)
@@ -2790,12 +2800,14 @@ def _run_romm_sync(job_id: int) -> None:
             progress=tracker,
             skip_ids=set(done),
             on_platform=checkpoint,
+            options=options,
         )
         tracker.stop()
 
         data["counts"] = counts
         data["done_ids"] = sorted(done)
         data["errors"] = result.get("errors") or []
+        data["dry_run"] = bool(options.get("dry_run"))
         job.data = data
 
         if result.get("error") == "not_configured":
@@ -2812,16 +2824,27 @@ def _run_romm_sync(job_id: int) -> None:
             level = Notification.Level.WARNING
         else:
             job.status = BackgroundJob.Status.SUCCESS
-            job.message = _(
-                "RomM sync finished: %(platforms)s platforms, "
-                "%(created)s games created, %(updated)s updated, "
-                "%(files)s files linked."
-            ) % {
-                "platforms": counts["matched"],
-                "created": counts["created"],
-                "updated": counts["updated"],
-                "files": counts["files_linked"],
-            }
+            if options.get("dry_run"):
+                job.message = _(
+                    "RomM dry run: %(platforms)s platforms, "
+                    "%(created)s games would be created, "
+                    "%(files)s files found locally."
+                ) % {
+                    "platforms": counts["matched"],
+                    "created": counts["created"],
+                    "files": counts["files_found"],
+                }
+            else:
+                job.message = _(
+                    "RomM sync finished: %(platforms)s platforms, "
+                    "%(created)s games created, %(updated)s updated, "
+                    "%(files)s files linked."
+                ) % {
+                    "platforms": counts["matched"],
+                    "created": counts["created"],
+                    "updated": counts["updated"],
+                    "files": counts["files_linked"],
+                }
             level = Notification.Level.SUCCESS
 
         job.progress_current = len(platforms)
@@ -2839,7 +2862,9 @@ def _run_romm_sync(job_id: int) -> None:
         )
         notify(
             job.user,
-            _("RomM sync finished"),
+            _("RomM dry run finished")
+            if options.get("dry_run")
+            else _("RomM sync finished"),
             job.message,
             level=level,
             url=reverse("platforms:list"),
@@ -2868,15 +2893,21 @@ def _run_romm_sync(job_id: int) -> None:
         close_old_connections()
 
 
-def start_romm_sync(user) -> tuple[BackgroundJob, bool]:
+def start_romm_sync(
+    user, options: dict | None = None, platform_id: int | None = None
+) -> tuple[BackgroundJob, bool]:
     active = active_job(None, BackgroundJob.Kind.ROMM_SYNC)
     if active is not None:
         return active, False
+    data = {"options": dict(options or {})}
+    if platform_id is not None:
+        data["platform_id"] = int(platform_id)
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.ROMM_SYNC,
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to synchronise with RomM…"),
+        data=data,
     )
     ensure_cover_worker()
     _worker_wakeup.set()

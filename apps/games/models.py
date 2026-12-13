@@ -38,6 +38,33 @@ class Game(models.Model):
         db_index=True,
         help_text="RomM ROM id, used by the RomM synchronisation.",
     )
+    igdb_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    screenscraper_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    mobygames_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    thegamesdb_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    launchbox_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    retroachievements_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    hasheous_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    steam_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    flashpoint_id = models.CharField(
+        max_length=100, blank=True, db_index=True
+    )
     platform = models.ForeignKey(
         "platforms.Platform", on_delete=models.CASCADE, related_name="games"
     )

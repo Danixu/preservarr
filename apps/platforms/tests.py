@@ -675,3 +675,53 @@ class PlatformFormatTests(TestCase):
 
         self.assertEqual(platform.native_extension_list, [".nes", ".zip"])
         self.assertEqual(platform.extension_list, [".nes", ".zip", ".7z"])
+
+
+class PlatformRommSyncViewTests(TestCase):
+    def setUp(self):
+        from apps.core.models import AppSetting
+
+        self.user = get_user_model().objects.create_user(
+            username="romm-sync", password="secret"
+        )
+        self.client.force_login(self.user)
+        app_settings = AppSetting.get_solo()
+        app_settings.romm_url = "http://romm:8080"
+        app_settings.romm_api_key = "key"
+        app_settings.save(update_fields=["romm_url", "romm_api_key"])
+        self.platform = Platform.objects.get(slug="snes")
+        self.platform.managed = True
+        self.platform.save(update_fields=["managed"])
+
+    def test_sync_page_renders_the_options(self):
+        response = self.client.get(reverse("platforms:sync_romm"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Dry run")
+        self.assertContains(response, "Create missing games")
+        self.assertContains(response, "RomM synchronisation")
+
+    @patch("apps.core.tasks.start_romm_sync", return_value=(None, True))
+    def test_sync_page_passes_options_and_platform(self, start):
+        response = self.client.post(
+            reverse("platforms:sync_romm"),
+            {
+                "platform": str(self.platform.pk),
+                "import_games": "on",
+                "update_metadata": "on",
+                "link_files": "on",
+                "dry_run": "on",
+            },
+        )
+
+        self.assertRedirects(response, reverse("platforms:sync_romm"))
+        start.assert_called_once_with(
+            self.user,
+            options={
+                "import_games": True,
+                "update_metadata": True,
+                "link_files": True,
+                "dry_run": True,
+            },
+            platform_id=self.platform.pk,
+        )

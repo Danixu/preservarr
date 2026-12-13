@@ -236,7 +236,8 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Maximum time a batch waits for magnet metadata |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Maximum timeout for a direct download |
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the download client queue in Docker |
-| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Seconds between download client polls |
+| `PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL` | `10` | Poll interval while downloads are active |
+| `PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL` | `60` | Poll interval when the queue is idle |
 | `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
 | `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
 | `PRESERVARR_PORT` | `8787` | Reference port |
@@ -659,8 +660,9 @@ client and Preservarr see exactly the same path, leave them empty.
 Use **Test connection** to check access to the selected client.
 
 Neither client offers callbacks, so Preservarr runs an in-process background
-worker that polls at the configured interval. If no clients are enabled it
-returns immediately, and only one Gunicorn worker takes the polling lock. The queue moves from *Queued* to
+worker that polls faster while downloads are active and idles when the queue is
+empty. If no clients are enabled it returns immediately, and only one Gunicorn
+worker takes the polling lock. The queue moves from *Queued* to
 *Downloading* and then to *Completed*. When finished, the content is copied to
 the platform folder and scanned automatically.
 

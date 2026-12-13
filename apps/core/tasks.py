@@ -476,17 +476,33 @@ def _try_slot_lock(slot: int):
 
 def _download_sync_loop() -> None:
     """Poll download clients in one process, shared by all web workers."""
+    from apps.downloadclients.models import DownloadItem
     from apps.downloadclients.sync import sync_all
+    from apps.downloadclients.wakeup import wait_download_sync
 
     descriptor = None
-    interval = max(
-        1, int(getattr(settings, "PRESERVARR_DOWNLOAD_SYNC_INTERVAL", 5))
+    active_interval = max(
+        1,
+        int(
+            getattr(
+                settings, "PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL", 10
+            )
+        ),
     )
+    idle_interval = max(
+        active_interval,
+        int(getattr(settings, "PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL", 60)),
+    )
+    terminal_statuses = [
+        DownloadItem.Status.COMPLETED,
+        DownloadItem.Status.SKIPPED,
+        DownloadItem.Status.FAILED,
+    ]
     while True:
         if descriptor is None:
             descriptor = _try_lock("download_sync.lock")
             if descriptor is None:
-                time.sleep(interval)
+                wait_download_sync(active_interval)
                 continue
         try:
             close_old_connections()
@@ -495,7 +511,13 @@ def _download_sync_loop() -> None:
             logger.exception("Download sync worker failed")
         finally:
             close_old_connections()
-        time.sleep(interval)
+        try:
+            active = DownloadItem.objects.exclude(
+                status__in=terminal_statuses
+            ).exists()
+        except Exception:  # pragma: no cover - database shutting down
+            active = False
+        wait_download_sync(active_interval if active else idle_interval)
 
 
 def ensure_download_sync_worker() -> None:

@@ -269,6 +269,9 @@ class DownloadItemRetryView(View):
             Game.objects.filter(pk=item.game_id).update(
                 status=Game.Status.DOWNLOADING
             )
+        from apps.downloadclients.wakeup import wake_download_sync
+
+        wake_download_sync()
         messages.success(
             request, _("Retrying %(title)s.") % {"title": item.title}
         )
@@ -307,6 +310,9 @@ class DownloadQueueRetryAllView(View):
             Game.objects.filter(pk__in=game_ids).update(
                 status=Game.Status.DOWNLOADING
             )
+        from apps.downloadclients.wakeup import wake_download_sync
+
+        wake_download_sync()
         messages.success(
             request,
             ngettext(

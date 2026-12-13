@@ -55,8 +55,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   WhiteNoise and the Django media-serving route were removed from production.
 - Download synchronisation now runs as an in-process background worker started
   with the application, instead of a shell loop that launched a new Django
-  process every few seconds. A file lock ensures only one Gunicorn worker polls
-  the clients, and instances without download clients return immediately.
+  process every few seconds. It uses adaptive intervals (10 s while downloads
+  are active, 60 s when idle), wakes immediately when a new download is queued,
+  and a file lock ensures only one Gunicorn worker polls. Instances without
+  download clients return immediately.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
   and folder imports reuse the already-known platform instead of reloading it

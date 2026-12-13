@@ -6,3 +6,6 @@ class DownloadClientsConfig(AppConfig):
     name = "apps.downloadclients"
     label = "downloadclients"
     verbose_name = "Download clients"
+
+    def ready(self):
+        from apps.downloadclients import signals  # noqa: F401

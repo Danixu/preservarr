@@ -18,7 +18,7 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>General</h3>
+        <h3>{% trans "General" %}</h3>
         <p>{% trans "Instance name, folder layout, language and look of the web interface." %}</p>
       </div>
       <div class="form-grid">
@@ -59,7 +59,7 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata source{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% elif object.metadata_provider == "thegamesdb" %} <span class="badge badge-info">TheGamesDB</span>{% elif object.metadata_provider == "mobygames" %} <span class="badge badge-info">MobyGames</span>{% endif %}</h3>
+        <h3>{% trans "Metadata source" %}{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% elif object.metadata_provider == "thegamesdb" %} <span class="badge badge-info">TheGamesDB</span>{% elif object.metadata_provider == "mobygames" %} <span class="badge badge-info">MobyGames</span>{% endif %}</h3>
         <p>
           {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>,
           <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>,

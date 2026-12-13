@@ -2986,6 +2986,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
         const contentType = response.headers.get("content-type") || "";
         if (response.ok && contentType.indexOf("application/json") !== -1) {
           const payload = await response.json();
+          if (payload.close) {
+            close();
+            window.location.reload();
+            return;
+          }
           if (payload.redirect) {
             window.location.href = payload.redirect;
             return;

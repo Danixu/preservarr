@@ -78,58 +78,58 @@ class AppSettingForm(StyledModelForm):
                     attrs={"class": "input", "autocomplete": "new-password"},
                 )
         field_help = {
-            "metadata_provider": (
+            "metadata_provider": _(
                 "Choose ScreenScraper, IGDB, TheGamesDB, MobyGames, an "
                 "existing RomM instance, or the local demo provider."
             ),
-            "screenscraper_devid": (
+            "screenscraper_devid": _(
                 "Application developer ID issued by ScreenScraper. It is not "
                 "your member username and is not shown on the member page."
             ),
-            "screenscraper_devpassword": (
+            "screenscraper_devpassword": _(
                 "Application developer password. It is not your member password."
             ),
-            "screenscraper_softname": (
+            "screenscraper_softname": _(
                 "Name registered for the application. Usually supplied by the "
                 "Preservarr build."
             ),
-            "screenscraper_username": (
+            "screenscraper_username": _(
                 "Optional ScreenScraper member account. Signing in with your "
                 "own account raises the request quota."
             ),
-            "screenscraper_password": (
+            "screenscraper_password": _(
                 "Password of the optional ScreenScraper member account."
             ),
-            "igdb_client_id": (
+            "igdb_client_id": _(
                 "Client ID of a Twitch application with IGDB access. Create "
                 "it at dev.twitch.tv/console/apps."
             ),
-            "igdb_client_secret": (
+            "igdb_client_secret": _(
                 "Client secret of the same Twitch application. Stored as a "
                 "secret and used to obtain an app token automatically."
             ),
-            "thegamesdb_api_key": (
+            "thegamesdb_api_key": _(
                 "API key from your TheGamesDB account. Create or view it at "
                 "api.thegamesdb.net/key.php."
             ),
-            "mobygames_api_key": (
+            "mobygames_api_key": _(
                 "API key from your MobyGames account. Request access at "
                 "mobygames.com/api/."
             ),
-            "romm_url": (
+            "romm_url": _(
                 "Base URL of your RomM instance. Preservarr reads metadata "
                 "from its API instead of calling ScreenScraper directly."
             ),
-            "romm_api_key": (
+            "romm_api_key": _(
                 "RomM API key with read access. Stored as a secret and sent "
                 "as a Bearer token."
             ),
-            "romm_ignore_ssl": (
+            "romm_ignore_ssl": _(
                 "Skip certificate verification when connecting to RomM. "
                 "Useful for a self-signed certificate on a trusted local "
                 "server."
             ),
-            "romm_library_path": (
+            "romm_library_path": _(
                 "Optional path to RomM's library as seen by Preservarr. "
                 "Leave it empty when RomM file paths already match the "
                 "Preservarr library."

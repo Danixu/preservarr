@@ -58,8 +58,13 @@ class SearchListView(PageMixin, ListView):
     filter_label = ""
     filter_all_label = gettext_lazy("All")
 
-    def get_filter_choices(self):
+    def load_filter_choices(self):
         return []
+
+    def get_filter_choices(self):
+        if not hasattr(self, "_filter_choices_cache"):
+            self._filter_choices_cache = self.load_filter_choices()
+        return self._filter_choices_cache
 
     def get_filter_value(self) -> str:
         if not self.filter_param:
@@ -146,7 +151,11 @@ class SearchListView(PageMixin, ListView):
                 "bulk_secondary_title": self.bulk_secondary_title,
                 "bulk_secondary_warning": self.bulk_secondary_warning,
                 "empty_message": self.empty_message,
-                "total_count": self.get_queryset().count(),
+                "total_count": (
+                    context["paginator"].count
+                    if context.get("paginator") is not None
+                    else self.get_queryset().count()
+                ),
             }
         )
         return context

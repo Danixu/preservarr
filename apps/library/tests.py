@@ -1762,6 +1762,31 @@ class UnmatchedFileViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Ignore file"')
         self.assertNotContains(response, "Keep file, remove record")
 
+    def test_unmatched_list_avoids_platform_n_plus_one_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        for index in range(5):
+            GameFile.objects.create(
+                root=self.root,
+                relative_path=f"Extra Lost {index}.nes",
+                file_name=f"Extra Lost {index}.nes",
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("library:unmatched"))
+
+        self.assertEqual(response.status_code, 200)
+        platform_queries = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].lstrip().startswith(
+                'SELECT "platforms_platform"."id", '
+                '"platforms_platform"."name"'
+            )
+        ]
+        self.assertLessEqual(len(platform_queries), 1)
+
     def test_unmatched_delete_clears_platform_filter_when_last_entry_goes(self):
         next_url = (
             f"{reverse('library:unmatched')}?platform={self.platform.pk}"

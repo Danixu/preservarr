@@ -22,6 +22,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Editing a platform and changing the global 1G1R settings now queue a
   dedicated catalogue-filter job. The operation reports progress and finishes
   with a notification instead of blocking the request.
+- File and unmatched-file listings load the root platform with the rows, and
+  filter choices are cached for the duration of the request. The repeated
+  count query is also reused from the paginator, cutting the unmatched page
+  from 27 to 13 queries in a representative dataset.
 
 ## [0.5.1] - 2026-12-13
 

@@ -12,10 +12,6 @@ to the changelog.
 
 ### User experience
 
-- [ ] Add `root__platform` to the `select_related` of the file listings to
-  remove the N+1 query on Unmatched files.
-- [ ] Cache filter choices inside `SearchListView` during a request and avoid
-  recalculating the same `get_queryset().count()`.
 - [ ] Reduce dashboard and notification refresh work: longer intervals,
   change detection and avoiding full panel renders when nothing changed.
 
@@ -47,6 +43,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 497 tests passing.
+- Test suite: 498 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

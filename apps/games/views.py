@@ -1181,6 +1181,43 @@ class GameBulkMonitorView(View):
         return redirect("games:list")
 
 
+class GameBulkStatusView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        ids = [
+            int(value)
+            for value in request.POST.getlist("ids")
+            if str(value).isdigit()
+        ]
+        status = request.POST.get("status")
+        if status not in {Game.Status.IGNORED, Game.Status.MISSING}:
+            messages.error(request, _("Unknown status."))
+            return redirect("games:list")
+        games = Game.objects.filter(pk__in=ids)
+        count = games.count()
+        if count:
+            updates = {"status": status}
+            if status == Game.Status.IGNORED:
+                updates["monitored"] = False
+            games.update(**updates)
+            invalidate_catalogue_cache()
+            messages.success(
+                request,
+                _("Updated %(count)s games.") % {"count": count},
+            )
+        else:
+            messages.info(request, _("Select at least one game."))
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:list")
+
+
 class GameBulkDeleteView(View):
     http_method_names = ["post"]
 

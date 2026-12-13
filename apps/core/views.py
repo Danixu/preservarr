@@ -454,7 +454,21 @@ class MetricsView(PageMixin, TemplateView):
 
         context = super().get_context_data(**kwargs)
         context.update(metrics_context())
-        context["history"] = metric_history(30)
+        days_param = self.request.GET.get("days", "30")
+        try:
+            days = int(days_param)
+        except (TypeError, ValueError):
+            days = 30
+        if days not in {7, 30, 90, 365}:
+            days = 30
+        context["history"] = metric_history(days)
+        context["history_days"] = days
+        context["history_day_choices"] = [
+            (7, _("Last 7 days")),
+            (30, _("Last 30 days")),
+            (90, _("Last 90 days")),
+            (365, _("Last year")),
+        ]
         context["prometheus_enabled"] = settings.PRESERVARR_PROMETHEUS_ENABLED
         return context
 

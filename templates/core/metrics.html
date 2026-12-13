@@ -47,7 +47,14 @@
   <section class="panel">
     <div class="panel-head">
       <h2>{% trans "Library history" %}</h2>
-      <span class="muted" style="font-size:11.5px;">{% trans "Last 30 daily snapshots" %}</span>
+      <form method="get" class="sort-form">
+        <label class="sort-label" for="history-days">{% trans "Period" %}</label>
+        <select id="history-days" name="days" onchange="this.form.submit()">
+          {% for value, label in history_day_choices %}
+          <option value="{{ value }}"{% if value == history_days %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </form>
     </div>
     <div class="table-wrap">
       <table class="data-table">

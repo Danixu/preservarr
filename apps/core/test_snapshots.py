@@ -168,6 +168,15 @@ class MetricsHistoryViewTests(TestCase):
         self.assertContains(response, "Snapshot now")
         self.assertContains(response, "Prometheus export")
 
+    def test_metrics_history_period_can_be_changed(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("core:metrics"), {"days": "7"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["history_days"], 7)
+        self.assertContains(response, "Last 7 days")
+
     def test_snapshot_button_records_a_snapshot(self):
         self.client.force_login(self.admin)
 

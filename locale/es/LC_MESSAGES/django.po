@@ -5638,3 +5638,30 @@ msgstr "Vista guardada eliminada."
 
 msgid "Enter a name for the saved view."
 msgstr "Introduce un nombre para la vista guardada."
+
+msgid "Period"
+msgstr "Periodo"
+
+msgid "Last 7 days"
+msgstr "Últimos 7 días"
+
+msgid "Last 30 days"
+msgstr "Últimos 30 días"
+
+msgid "Last 90 days"
+msgstr "Últimos 90 días"
+
+msgid "Last year"
+msgstr "Último año"
+
+msgid "Mark missing"
+msgstr "Marcar como faltante"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Updated %(count)s games."
+msgstr "Se actualizaron %(count)s juegos."
+
+msgid "Unknown status."
+msgstr "Estado desconocido."

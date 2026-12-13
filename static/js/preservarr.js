@@ -2549,6 +2549,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
     "[data-games-bulk-monitor-form]"
   );
   const monitorIds = root.querySelector("[data-games-bulk-monitor-ids]");
+  const statusForm = root.querySelector("[data-games-bulk-status-form]");
+  const statusIds = root.querySelector("[data-games-bulk-status-ids]");
   const modal = document.querySelector("[data-games-bulk-delete-modal]");
   const modalForm = modal
     ? modal.querySelector("[data-games-bulk-delete-form]")
@@ -2610,6 +2612,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
   if (monitorForm && monitorIds) {
     monitorForm.addEventListener("submit", function () {
       window.PreservarrUtils.fillHiddenIds(monitorIds, selected);
+    });
+  }
+  if (statusForm && statusIds) {
+    statusForm.addEventListener("submit", function () {
+      window.PreservarrUtils.fillHiddenIds(statusIds, selected);
     });
   }
 

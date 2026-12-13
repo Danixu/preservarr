@@ -5,11 +5,6 @@ to the changelog.
 
 ## Low priority
 
-### User experience
-
-- [ ] More bulk actions by platform.
-- [ ] More filters in the metrics history.
-
 ### Integrations
 
 - [ ] Export metadata for EmulationStation/RetroArch.
@@ -18,6 +13,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 628 tests passing.
+- Test suite: 630 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

@@ -153,6 +153,16 @@
         <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="1">{% trans "Monitor" %}</button>
         <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="0">{% trans "Unmonitor" %}</button>
       </form>
+      <form method="post" action="{% url 'games:bulk_status' %}" data-games-bulk-status-form style="display:inline-flex;gap:4px;align-items:center;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div data-games-bulk-status-ids></div>
+        <select name="status" class="select" style="height:30px;">
+          <option value="ignored">{% trans "Ignore" %}</option>
+          <option value="missing">{% trans "Mark missing" %}</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Apply" %}</button>
+      </form>
       <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
     </div>
   </div>

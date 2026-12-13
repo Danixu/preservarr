@@ -1122,6 +1122,18 @@ also refresh every managed platform with the **Update DATs** button in the
 *Platforms* section; it queues a background task and shows its progress in the
 notification panel.
 
+**Platforms → DAT coverage** summarises the DAT source, freshness, entry count
+and last check for every managed platform. It also checks the Libretro
+repository for DAT files that are not yet mapped to a platform. The same check
+is available from the command line:
+
+```bash
+python manage.py check_dat_sources
+```
+
+DAT updates include the number of games added or removed in their completion
+notification.
+
 The DAT is the source of truth for the catalogue: games whose title is no
 longer present in the DAT are removed from the database. Their ROM files are
 kept, become unmatched and can be relinked by a later scan. The **Reset

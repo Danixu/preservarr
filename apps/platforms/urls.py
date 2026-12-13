@@ -8,6 +8,11 @@ urlpatterns = [
     path("", views.PlatformListView.as_view(), name="list"),
     path("catalog/", views.PlatformCatalogView.as_view(), name="catalog"),
     path(
+        "dat-coverage/",
+        views.PlatformDatCoverageView.as_view(),
+        name="dat_coverage",
+    ),
+    path(
         "sync-dats/",
         views.PlatformDatSyncView.as_view(),
         name="sync_dats",

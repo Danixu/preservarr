@@ -67,6 +67,7 @@ _SKIP_COMMANDS = {
     "optimize_covers",
     "apply_one_game_one_rom",
     "rebuild_search_index",
+    "check_dat_sources",
 }
 
 

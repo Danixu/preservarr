@@ -4791,3 +4791,67 @@ msgstr "Enviar solo notificaciones de este nivel o superior."
 
 msgid "Queued deliveries for this endpoint will be removed."
 msgstr "Se eliminarán las entregas en cola para este endpoint."
+
+msgid "DAT coverage"
+msgstr "Cobertura de DAT"
+
+msgid "Catalogue sources and freshness for managed platforms"
+msgstr "Fuentes de catálogo y actualización de las plataformas gestionadas"
+
+msgid "Check Libretro"
+msgstr "Comprobar Libretro"
+
+msgid "Ready"
+msgstr "Listas"
+
+msgid "Stale"
+msgstr "Desactualizadas"
+
+msgid "No source"
+msgstr "Sin fuente"
+
+msgid "Up to date"
+msgstr "Actualizado"
+
+msgid "No DAT yet"
+msgstr "Sin DAT todavía"
+
+msgid "No automatic source"
+msgstr "Sin fuente automática"
+
+msgid "Automatic source"
+msgstr "Fuente automática"
+
+msgid "Unmapped Libretro DATs"
+msgstr "DAT de Libretro sin asignar"
+
+msgid "Refresh check"
+msgstr "Actualizar comprobación"
+
+msgid "Could not check the Libretro repository: %(coverage_error)s"
+msgstr "No se pudo comprobar el repositorio de Libretro: %(coverage_error)s"
+
+msgid "The Libretro repository has not been checked yet."
+msgstr "El repositorio de Libretro todavía no se ha comprobado."
+
+msgid "Check now"
+msgstr "Comprobar ahora"
+
+msgid "These DAT files exist in Libretro but are not mapped to a platform yet."
+msgstr "Estos DAT existen en Libretro pero aún no están asignados a una plataforma."
+
+msgid "Every available Libretro DAT is already mapped."
+msgstr "Todos los DAT disponibles de Libretro ya están asignados."
+
+msgid "No managed platforms."
+msgstr "No hay plataformas gestionadas."
+
+msgid "%(count)s new game added."
+msgid_plural "%(count)s new games added."
+msgstr[0] "Se añadió %(count)s juego nuevo."
+msgstr[1] "Se añadieron %(count)s juegos nuevos."
+
+msgid "%(count)s game removed."
+msgid_plural "%(count)s games removed."
+msgstr[0] "Se eliminó %(count)s juego."
+msgstr[1] "Se eliminaron %(count)s juegos."

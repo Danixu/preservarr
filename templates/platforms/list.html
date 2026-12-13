@@ -16,6 +16,9 @@
       {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
     </button>
   </form>
+  <a class="btn btn-ghost" href="{% url 'platforms:dat_coverage' %}">
+    {% include "includes/icon.html" with name="scans" %}{% trans "DAT coverage" %}
+  </a>
   <a class="btn btn-primary" href="{{ catalog_url }}">
     {% include "includes/icon.html" with name="platforms" %}
     {% trans "Platform catalog" %}

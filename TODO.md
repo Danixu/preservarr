@@ -20,8 +20,6 @@ to the changelog.
 
 ### Additional opportunities
 
-- [ ] Audit REST API serializers and viewsets for N+1 queries, especially
-  related games, platforms, files and history resources.
 - [ ] Review the alphabetical platform navigation aggregate for very large
   catalogues and cache it if needed.
 - [ ] Add SQLite maintenance guidance: `ANALYZE`, database-size checks and
@@ -31,6 +29,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 508 tests passing.
+- Test suite: 513 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

@@ -74,6 +74,9 @@ class LibraryScanSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["started_at", "finished_at"]
 
+    def get_status_display(self, obj) -> str:
+        return obj.get_status_display()
+
 
 class IndexerSerializer(serializers.ModelSerializer):
     class Meta:

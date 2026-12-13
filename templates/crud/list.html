@@ -3,7 +3,7 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  {% if add_url %}
+  {% if show_add %}
     <a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>
   {% endif %}
 {% endblock %}
@@ -22,7 +22,7 @@
 
   {% if object_list %}
   <div class="table-wrap" data-bulk-root>
-    {% if bulk_actions %}
+    {% if show_bulk_actions %}
     <div class="queue-bulk-bar" data-bulk-bar hidden>
       <span><strong data-bulk-count>0</strong> {% trans "selected" %}</span>
       <div class="table-actions" style="margin-left:auto;">
@@ -44,15 +44,15 @@
     <table class="data-table">
       <thead>
         <tr>
-          {% if bulk_actions %}<th class="select-col"><input type="checkbox" data-bulk-select-all aria-label="{% trans "Select all" %}"></th>{% endif %}
+          {% if show_bulk_actions %}<th class="select-col"><input type="checkbox" data-bulk-select-all aria-label="{% trans "Select all" %}"></th>{% endif %}
           {% for col in columns %}<th>{{ col.label }}</th>{% endfor %}
-          {% if edit_url_name or delete_url_name %}<th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
+          {% if show_row_actions and edit_url_name or show_row_actions and delete_url_name %}<th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for obj in object_list %}
         <tr>
-          {% if bulk_actions %}<td class="select-col"><input type="checkbox" data-bulk-select value="{{ obj.pk }}" aria-label="{% trans "Select entry" %}"></td>{% endif %}
+          {% if show_bulk_actions %}<td class="select-col"><input type="checkbox" data-bulk-select value="{{ obj.pk }}" aria-label="{% trans "Select entry" %}"></td>{% endif %}
           {% for col in columns %}
           <td>
             {% if row_url_name %}
@@ -62,7 +62,7 @@
             {% endif %}
           </td>
           {% endfor %}
-          {% if edit_url_name or delete_url_name %}
+          {% if show_row_actions and edit_url_name or show_row_actions and delete_url_name %}
           <td class="actions">
             <span class="table-actions">
               {% if edit_url_name %}<a href="{% url edit_url_name obj.pk %}">{% trans "Edit" %}</a>{% endif %}
@@ -87,7 +87,7 @@
     <div class="empty-icon">{% include "includes/icon.html" with name="layers" %}</div>
     <h3>{% if search_query %}No matches{% else %}Nothing here yet{% endif %}</h3>
     <p>{% if search_query %}No results for “{{ search_query }}”. Try a different search.{% else %}{{ empty_message }}{% endif %}</p>
-    {% if add_url %}<a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
+    {% if show_add %}<a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
   </div>
   {% endif %}
 
@@ -136,7 +136,7 @@
 </div>
 {% endif %}
 
-{% if bulk_actions %}
+{% if show_bulk_actions %}
 <div class="modal" data-bulk-modal hidden>
   <div class="modal-backdrop" data-bulk-close></div>
   <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-delete-title">

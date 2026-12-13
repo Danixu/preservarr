@@ -122,6 +122,9 @@ PRESERVARR_DAT_SYNC_INTERVAL_HOURS = int(
     os.environ.get("PRESERVARR_DAT_SYNC_INTERVAL_HOURS", "24")
 )
 PRESERVARR_DAT_TIMEOUT = int(os.environ.get("PRESERVARR_DAT_TIMEOUT", "60"))
+PRESERVARR_API_THROTTLE_RATE = os.environ.get(
+    "PRESERVARR_API_THROTTLE_RATE", "240/min"
+)
 
 # --- Applications -------------------------------------------------------
 INSTALLED_APPS = [
@@ -152,8 +155,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.CurrentUserMiddleware",
     "apps.core.middleware.LanguagePreferenceMiddleware",
     "apps.core.middleware.PreservarrLoginRequiredMiddleware",
+    "apps.core.middleware.RoleAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -230,6 +235,22 @@ LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
 
+# --- Email (password resets and optional notifications) -----------------
+EMAIL_BACKEND = os.environ.get(
+    "DJANGO_EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("DJANGO_EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("DJANGO_EMAIL_PORT", "25"))
+EMAIL_HOST_USER = os.environ.get("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("DJANGO_EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("DJANGO_EMAIL_USE_SSL", False)
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DJANGO_DEFAULT_FROM_EMAIL", "preservarr@localhost"
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
 # --- Passwords ----------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -274,6 +295,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "apps.core.permissions.HasApiKeyOrStaff",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "apps.core.throttling.ApiKeyRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "api": PRESERVARR_API_THROTTLE_RATE,
+    },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
@@ -289,6 +316,27 @@ REST_FRAMEWORK = {
     ]
     + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
 }
+
+# --- Security -----------------------------------------------------------
+# Safe defaults for every deployment. HTTPS-only cookies and HSTS are opt-in
+# because most home instances start behind a plain HTTP reverse proxy.
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+PRESERVARR_HTTPS = env_bool("PRESERVARR_HTTPS", False)
+if PRESERVARR_HTTPS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = env_bool("PRESERVARR_SSL_REDIRECT", True)
+    SECURE_HSTS_SECONDS = int(
+        os.environ.get("PRESERVARR_HSTS_SECONDS", "31536000")
+    )
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- Logging ------------------------------------------------------------
 LOG_LEVEL = os.environ.get("PRESERVARR_LOG_LEVEL", "INFO").upper()

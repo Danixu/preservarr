@@ -1,9 +1,11 @@
 from django import forms
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import AppSetting
+from apps.core.models import ApiKey, AppSetting, UserProfile
 from apps.games.regions import normalize_region_priority
 
 
@@ -164,6 +166,7 @@ class AppSettingForm(StyledModelForm):
         model = AppSetting
         fields = [
             "instance_name",
+
             "url_base",
             "library_path",
             "language",
@@ -172,6 +175,7 @@ class AppSettingForm(StyledModelForm):
             "rename_files",
             "unmonitor_deleted",
             "delete_empty_folders",
+            "read_only_mode",
             "one_game_one_rom_enabled",
             "metadata_provider",
             "metadata_language",
@@ -189,3 +193,109 @@ class AppSettingForm(StyledModelForm):
             "romm_ignore_ssl",
             "romm_library_path",
         ]
+
+
+class UserAdminForm(forms.ModelForm):
+    """Create and edit users, their role and their password."""
+
+    role = forms.ChoiceField(
+        choices=UserProfile.Role.choices,
+        label=_("Role"),
+        help_text=(
+            "Administrators manage settings and users, editors manage the "
+            "library and downloads, and viewers have read-only access."
+        ),
+    )
+    password1 = forms.CharField(
+        required=False,
+        label=_("Password"),
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+        help_text=_("Leave empty to keep the current password when editing."),
+    )
+    password2 = forms.CharField(
+        required=False,
+        label=_("Confirm password"),
+        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+    )
+
+    class Meta:
+        model = get_user_model()
+        fields = ["username", "first_name", "last_name", "email", "is_active"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            widget = field.widget
+            if isinstance(widget, forms.CheckboxInput):
+                widget.attrs.setdefault("class", "checkbox")
+            elif isinstance(widget, forms.Select):
+                widget.attrs.setdefault("class", "select")
+            else:
+                widget.attrs.setdefault("class", "input")
+        if self.instance.pk:
+            try:
+                self.fields["role"].initial = self.instance.preservarr_profile.role
+            except UserProfile.DoesNotExist:
+                self.fields["role"].initial = UserProfile.Role.EDITOR
+        else:
+            self.fields["role"].initial = UserProfile.Role.VIEWER
+            self.fields["password1"].required = True
+            self.fields["password2"].required = True
+        self.fields["password1"].help_text = (
+            _("Leave empty to keep the current password when editing.")
+            if self.instance.pk
+            else _("Set the initial password for this user.")
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        password1 = cleaned.get("password1")
+        password2 = cleaned.get("password2")
+        if password1 or password2:
+            if password1 != password2:
+                self.add_error("password2", _("The passwords do not match."))
+            elif password1:
+                try:
+                    validate_password(password1, self.instance)
+                except forms.ValidationError as exc:
+                    self.add_error("password1", exc)
+        return cleaned
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        password = self.cleaned_data.get("password1")
+        if password:
+            user.set_password(password)
+        if commit:
+            user.save()
+            profile, _created = UserProfile.objects.get_or_create(user=user)
+            profile.role = self.cleaned_data["role"]
+            profile.save(update_fields=["role"])
+        return user
+
+
+class ApiKeyCreateForm(forms.Form):
+    name = forms.CharField(max_length=100, label=_("Name"))
+    scope = forms.ChoiceField(
+        choices=ApiKey.Scope.choices,
+        initial=ApiKey.Scope.READ,
+        label=_("Scope"),
+    )
+    expires_days = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=3650,
+        label=_("Expires in days"),
+        help_text=_("Leave empty for a key that never expires."),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "input")
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if ApiKey.objects.filter(name=name).exists():
+            raise forms.ValidationError(_("An API key with this name already exists."))
+        return name

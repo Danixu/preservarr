@@ -21,7 +21,7 @@ class AuthenticatedTestCase(TestCase):
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(
-            username="tester", password="secret"
+            username="tester", password="secret", is_staff=True
         )
         self.client.force_login(self.user)
 

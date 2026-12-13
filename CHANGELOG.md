@@ -9,6 +9,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Roles and multiuser security**: administrator, editor and viewer roles
+  with server-side enforcement; an administrator-only **Users** page; optional
+  TOTP two-factor authentication with single-use recovery codes; active
+  session listing and revocation; recent sign-in history; and password resets
+  by email.
+- API keys now support `read`, `write` and `admin` scopes, optional expiry,
+  per-key rate limiting and revocation from Settings. Existing keys migrate to
+  the `admin` scope so integrations keep working, while new keys default to
+  `read`.
+- Credentials in settings and download clients are write-only in the REST API
+  and are no longer returned by serializers.
+- **Read-only mode** in Settings blocks changes from editors and viewers
+  during maintenance, and safe security headers are enabled by default.
+
 - RomM sync now has its own page with a platform selector, options to create
   games, update metadata or link files, and a **dry run** mode that previews
   the result without changing the database. The page also shows the last sync

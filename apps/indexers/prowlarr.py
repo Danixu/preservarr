@@ -73,9 +73,12 @@ def import_indexers(base_url: str, api_key: str) -> dict:
         name = (remote.get("name") or "").strip()
         if not name:
             continue
-        protocol = remote.get("protocol") or "torrent"
+        # Preservarr only supports torrent indexers. Prowlarr can front other
+        # protocols, but those remote entries are intentionally skipped.
+        if (remote.get("protocol") or "torrent") != "torrent":
+            continue
         defaults = {
-            "protocol": protocol,
+            "protocol": Indexer.Protocol.TORRENT,
             "implementation": Indexer.Implementation.PROWLARR,
             "base_url": base_url,
             "api_key": api_key,

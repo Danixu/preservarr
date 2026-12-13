@@ -29,8 +29,13 @@ BADGE_MAP = {
     "ignored": "muted",
     "scanned": "accent",
     "torrent": "accent",
-    "usenet": "accent",
     "direct": "accent",
+    "login": "info",
+    "administrator": "accent",
+    "editor": "info",
+    "viewer": "muted",
+    "administrador": "accent",
+    "lector": "muted",
 }
 
 

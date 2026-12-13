@@ -15,6 +15,11 @@ def default_library_path() -> str:
     return str(Path(settings.DATA_DIR) / "library")
 
 
+def default_api_key_scopes() -> list[str]:
+    """Least-privilege default for newly created API keys."""
+    return ["read"]
+
+
 class AppSetting(models.Model):
     """Singleton row holding instance-wide preferences."""
 
@@ -196,6 +201,14 @@ class AppSetting(models.Model):
             "The first region wins."
         ),
     )
+    read_only_mode = models.BooleanField(
+        default=False,
+        verbose_name="Read-only mode",
+        help_text=(
+            "Block changes from editors and viewers. Administrators can "
+            "still modify the instance. Useful during maintenance."
+        ),
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -218,6 +231,11 @@ class AppSetting(models.Model):
 class ApiKey(models.Model):
     """API key used by external tools to talk to the Preservarr API."""
 
+    class Scope(models.TextChoices):
+        READ = "read", _("Read only")
+        WRITE = "write", _("Read and write")
+        ADMIN = "admin", _("Full administration")
+
     name = models.CharField(max_length=100, unique=True)
     key = models.CharField(max_length=64, unique=True, editable=False)
     user = models.ForeignKey(
@@ -227,6 +245,19 @@ class ApiKey(models.Model):
         blank=True,
         related_name="preservarr_api_keys",
         help_text="Optional User used to audit API requests.",
+    )
+    scopes = models.JSONField(
+        default=default_api_key_scopes,
+        blank=True,
+        help_text=(
+            "Scopes granted to this key: read, write or admin. "
+            "Admin includes write, and write includes read."
+        ),
+    )
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Optional expiry date. Leave empty for a key that never expires.",
     )
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -239,6 +270,34 @@ class ApiKey(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def is_expired(self) -> bool:
+        return bool(self.expires_at and self.expires_at <= timezone.now())
+
+    @property
+    def scope_values(self) -> list[str]:
+        if not isinstance(self.scopes, list):
+            return []
+        return [str(value) for value in self.scopes]
+
+    @property
+    def scope_labels(self) -> list[str]:
+        labels = dict(self.Scope.choices)
+        return [str(labels.get(value, value)) for value in self.scope_values]
+
+    def has_scope(self, required: str) -> bool:
+        """Return whether the key grants ``required`` (admin > write > read)."""
+        granted = set(self.scope_values)
+        if self.Scope.ADMIN in granted:
+            return True
+        if required == self.Scope.READ:
+            return bool(granted & {self.Scope.READ, self.Scope.WRITE})
+        if required == self.Scope.WRITE:
+            return self.Scope.WRITE in granted
+        if required == self.Scope.ADMIN:
+            return self.Scope.ADMIN in granted
+        return False
 
     def save(self, *args, **kwargs):
         if not self.key:
@@ -371,7 +430,12 @@ class ScheduledTask(models.Model):
 
 
 class UserProfile(models.Model):
-    """Per-user preferences that override the server defaults."""
+    """Per-user preferences, role and two-factor authentication."""
+
+    class Role(models.TextChoices):
+        ADMIN = "admin", _("Administrator")
+        EDITOR = "editor", _("Editor")
+        VIEWER = "viewer", _("Viewer")
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -388,6 +452,18 @@ class UserProfile(models.Model):
             ("es", _("Español")),
         ],
     )
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.EDITOR,
+        help_text=(
+            "Administrators manage settings and users, editors manage the "
+            "library and downloads, and viewers have read-only access."
+        ),
+    )
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_enabled = models.BooleanField(default=False)
+    totp_recovery_codes = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name = "user profile"
@@ -395,6 +471,25 @@ class UserProfile(models.Model):
 
     def __str__(self) -> str:
         return f"Profile for {self.user}"
+
+    @property
+    def role_label(self) -> str:
+        return self.get_role_display()
+
+    @property
+    def effective_role(self) -> str:
+        """Staff and superusers always act as administrators."""
+        if self.user.is_superuser or self.user.is_staff:
+            return self.Role.ADMIN
+        return self.role
+
+    @property
+    def is_admin(self) -> bool:
+        return self.effective_role == self.Role.ADMIN
+
+    @property
+    def can_edit(self) -> bool:
+        return self.effective_role in {self.Role.ADMIN, self.Role.EDITOR}
 
 
 class Notification(models.Model):

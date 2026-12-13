@@ -20,9 +20,54 @@ urlpatterns = [
         name="login",
     ),
     path(
+        "login/2fa/",
+        login_not_required(views.Login2FAView.as_view()),
+        name="login_2fa",
+    ),
+    path(
         "logout/",
         login_not_required(auth_views.LogoutView.as_view()),
         name="logout",
+    ),
+    path(
+        "password-reset/",
+        login_not_required(
+            auth_views.PasswordResetView.as_view(
+                template_name="registration/password_reset_form.html",
+                email_template_name="registration/password_reset_email.txt",
+                subject_template_name="registration/password_reset_subject.txt",
+                success_url="/password-reset/done/",
+            )
+        ),
+        name="password_reset",
+    ),
+    path(
+        "password-reset/done/",
+        login_not_required(
+            auth_views.PasswordResetDoneView.as_view(
+                template_name="registration/password_reset_done.html"
+            )
+        ),
+        name="password_reset_done",
+    ),
+    path(
+        "password-reset/<uidb64>/<token>/",
+        login_not_required(
+            auth_views.PasswordResetConfirmView.as_view(
+                template_name="registration/password_reset_confirm.html",
+                success_url="/password-reset/complete/",
+            )
+        ),
+        name="password_reset_confirm",
+    ),
+    path(
+        "password-reset/complete/",
+        login_not_required(
+            auth_views.PasswordResetCompleteView.as_view(
+                template_name="registration/password_reset_complete.html"
+            )
+        ),
+        name="password_reset_complete",
     ),
     path(
         "jobs/cancel/",
@@ -36,6 +81,28 @@ urlpatterns = [
         name="scheduled_tasks",
     ),
     path("profile/", views.ProfileView.as_view(), name="profile"),
+    path("users/", views.UserListView.as_view(), name="users"),
+    path("users/add/", views.UserCreateView.as_view(), name="user_add"),
+    path(
+        "users/<int:pk>/edit/",
+        views.UserUpdateView.as_view(),
+        name="user_edit",
+    ),
+    path(
+        "users/<int:pk>/delete/",
+        views.UserDeleteView.as_view(),
+        name="user_delete",
+    ),
+    path(
+        "settings/api-keys/add/",
+        views.ApiKeyCreateView.as_view(),
+        name="api_key_create",
+    ),
+    path(
+        "settings/api-keys/<int:pk>/delete/",
+        views.ApiKeyDeleteView.as_view(),
+        name="api_key_delete",
+    ),
     path(
         "language/",
         views.SetLanguageView.as_view(),

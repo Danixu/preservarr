@@ -40,6 +40,7 @@
         {% include "crud/_field.html" with field=form.rename_files %}
         {% include "crud/_field.html" with field=form.unmonitor_deleted %}
         {% include "crud/_field.html" with field=form.delete_empty_folders %}
+        {% include "crud/_field.html" with field=form.read_only_mode %}
       </div>
     </section>
 
@@ -222,7 +223,7 @@
     <section class="panel">
       <div class="panel-head">
         <h2>{% trans "API keys" %}</h2>
-        <a href="/admin/core/apikey/add/">{% trans "Create key" %}</a>
+        <a href="{% url 'core:api_key_create' %}">{% trans "Create key" %}</a>
       </div>
       {% if api_keys %}
       <div class="key-list">
@@ -230,20 +231,31 @@
         <div class="key-row">
           <span>
             <span class="key-name">{{ key.name }}</span>
-            {% if key.enabled %}<span class="badge badge-success" style="height:19px;margin-left:6px;">{% trans "Active" %}</span>{% else %}<span class="badge badge-danger" style="height:19px;margin-left:6px;">{% trans "Disabled" %}</span>{% endif %}
+            {% if key.is_expired %}
+              <span class="badge badge-danger" style="height:19px;margin-left:6px;">{% trans "Expired" %}</span>
+            {% elif key.enabled %}
+              <span class="badge badge-success" style="height:19px;margin-left:6px;">{% trans "Active" %}</span>
+            {% else %}
+              <span class="badge badge-danger" style="height:19px;margin-left:6px;">{% trans "Disabled" %}</span>
+            {% endif %}
+            <span class="badge badge-muted" style="height:19px;margin-left:4px;">{{ key.scope_labels|join:", " }}</span>
+            <span class="muted" style="margin-left:6px;">{{ key.masked_key }}</span>
+            {% if key.expires_at %}<span class="muted" style="margin-left:6px;">· {% blocktrans with date=key.expires_at|date:"M j, Y" %}expires {{ date }}{% endblocktrans %}</span>{% endif %}
           </span>
-          <span class="key-value">{{ key.masked_key }}</span>
+          <form method="post" action="{% url 'core:api_key_delete' key.pk %}" onsubmit="return confirm('{% trans "Revoke this API key?" %}');">
+            {% csrf_token %}
+            <button class="btn btn-ghost btn-sm danger" type="submit">{% trans "Revoke" %}</button>
+          </form>
         </div>
         {% endfor %}
       </div>
       {% else %}
       <div class="panel-body">
-        <p class="muted">{% trans "No API keys yet. Create one in the admin to access" %} <code>/api/v1/</code>.</p>
-        <a class="btn btn-ghost btn-sm mt-1" href="/admin/core/apikey/add/">{% trans "Create API key" %}</a>
+        <p class="muted">{% trans "No API keys yet. Create one to access" %} <code>/api/v1/</code>.</p>
       </div>
       {% endif %}
       <div class="panel-body" style="border-top:1px solid var(--border-soft);">
-        <p class="muted" style="font-size:11.5px;">{% trans "Send keys as an" %} <code>X-Api-Key</code> {% trans "header. The API requires a key (or a staff session) for every request." %}</p>
+        <p class="muted" style="font-size:11.5px;">{% trans "Send keys as an" %} <code>X-Api-Key</code> {% trans "header. Read keys can only list data; write keys can change games and downloads; admin keys manage settings and services." %}</p>
       </div>
     </section>
   </div>

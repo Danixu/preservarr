@@ -10,6 +10,7 @@
 {% endblock %}
 
 {% block page_actions %}
+  {% if can_edit %}
   {% if scan_job %}
     <span class="pill" title="{% trans "This runs in the background; you will be notified when it finishes." %}">
       {% if scan_job.status == "queued" %}{% trans "Scan queued…" %}{% else %}{% trans "Scanning library…" %}{% endif %}
@@ -80,6 +81,7 @@
       {% endif %}
     </div>
   </div>
+  {% endif %}
 {% endblock %}
 
 {% block content %}

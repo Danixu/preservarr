@@ -633,14 +633,11 @@ def search_torznab(indexer: Indexer, game) -> list[Release]:
     if categories:
         params.append(("cat", ",".join(categories)))
     root = _xml_root(_fetch_text(f"{endpoint}?{urlencode(params)}"))
-    protocol = (
-        Indexer.Protocol.TORRENT
-        if indexer.protocol == Indexer.Protocol.TORRENT
-        else Indexer.Protocol.USENET
-    )
     releases = []
     for item in root.iter("item"):
-        release = _release_from_feed_item(item, indexer, protocol)
+        release = _release_from_feed_item(
+            item, indexer, Indexer.Protocol.TORRENT
+        )
         if release is not None:
             releases.append(release)
     return releases[:50]

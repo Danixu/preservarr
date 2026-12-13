@@ -64,12 +64,21 @@ class SearchListView(PageMixin, ListView):
         return queryset
 
     def get_context_data(self, **kwargs):
+        from apps.core.roles import can_edit, is_admin
+
         context = super().get_context_data(**kwargs)
+        actions_require_admin = getattr(self, "actions_require_admin", False)
+        can_write = can_edit(self.request.user) and (
+            is_admin(self.request.user) or not actions_require_admin
+        )
         context.update(
             {
                 "columns": self.columns,
                 "search_query": self.request.GET.get("q", ""),
                 "search_enabled": bool(self.search_fields),
+                "show_add": bool(self.add_url_name) and can_write,
+                "show_row_actions": can_write,
+                "show_bulk_actions": bool(self.bulk_actions) and can_write,
                 "add_url": reverse(self.add_url_name) if self.add_url_name else None,
                 "add_label": self.add_label,
                 "row_url_name": self.row_url_name,

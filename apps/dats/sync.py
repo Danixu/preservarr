@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 from datetime import timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -19,7 +20,7 @@ from apps.dats.parsers import (
     apply_variant_groups,
     normalize_name,
     parse_clone_list,
-    parse_dat,
+    parse_dat_file,
 )
 from apps.dats.sources import source_for
 from apps.platforms.models import Platform
@@ -65,6 +66,20 @@ def _request(url: str, etag: str = "", last_modified: str = ""):
 def _save_file(path: Path, content: bytes) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_bytes(content)
+    temporary.replace(path)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _copy_file(source: Path, path: Path) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    shutil.copyfile(source, temporary)
     temporary.replace(path)
 
 
@@ -215,9 +230,15 @@ def sync_platform_dat(
         )
         return result
 
+    temp_path = dat_storage_path(platform).with_suffix(".dat.tmp")
     try:
-        parsed = parse_dat(content)
+        temp_path.write_bytes(content)
+        # Release the downloaded bytes before parsing the file incrementally.
+        response["content"] = None
+        del content
+        parsed = parse_dat_file(temp_path)
     except Exception as exc:
+        temp_path.unlink(missing_ok=True)
         result.update(status="error", error=f"Invalid DAT: {exc}")
         return result
 
@@ -225,7 +246,7 @@ def sync_platform_dat(
         _sync_clone_list(platform, dat_file, source, force)
         apply_variant_groups(parsed.entries, _load_clone_mapping(platform))
 
-    _save_file(dat_storage_path(platform), content)
+    temp_path.replace(dat_storage_path(platform))
 
     with transaction.atomic():
         dat_file.name = parsed.name or dat_file.name
@@ -260,9 +281,8 @@ def import_dat_file(
 ) -> dict:
     """Import a DAT downloaded manually (for example official P/C XML)."""
     path = Path(path)
-    content = path.read_bytes()
-    parsed = parse_dat(content)
-    checksum = hashlib.sha256(content).hexdigest()
+    parsed = parse_dat_file(path)
+    checksum = _sha256_file(path)
 
     dat_file = DatFile.objects.filter(platform=platform).first()
     if dat_file is None:
@@ -293,7 +313,7 @@ def import_dat_file(
         _replace_entries(dat_file, parsed)
         sync_games_from_dat(platform, dat_file)
 
-    _save_file(dat_storage_path(platform), content)
+    _copy_file(path, dat_storage_path(platform))
     if clone_content is not None:
         _save_file(clone_storage_path(platform), clone_content)
 

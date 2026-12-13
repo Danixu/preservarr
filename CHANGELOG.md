@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Import workflow**: a configurable watch folder that imports files as they
+  appear, preview reports before committing, CRC-based duplicate detection,
+  naming rules with an optional `{title}`/`{platform}`/`{region}`/`{dat}`/
+  `{original}` pattern, and per-platform import priority. Files imported in
+  copy mode are moved to a processed subfolder so they are not imported twice.
 - **Multiple DATs per platform**: a primary catalogue plus supplemental
   catalogues for digital releases, title updates, DLC, music and video. The
   catalogue builder merges all entries without pruning supplemental games,

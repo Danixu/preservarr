@@ -71,10 +71,64 @@ class AppSetting(models.Model):
         default=LogLevel.INFO,
         verbose_name=_("Log level"),
     )
+    class ImportNaming(models.TextChoices):
+        DAT = "dat", _("DAT file name")
+        TITLE = "title", _("Game title")
+        ORIGINAL = "original", _("Original file name")
+
+    class WatchMode(models.TextChoices):
+        COPY = "copy", _("Copy")
+        MOVE = "move", _("Move")
+
     rename_files = models.BooleanField(
         default=True,
         verbose_name=_("Rename files"),
         help_text=_("Rename ROMs on import using the configured naming scheme."),
+    )
+    import_naming = models.CharField(
+        max_length=20,
+        choices=ImportNaming.choices,
+        default=ImportNaming.DAT,
+        verbose_name=_("Renaming rule"),
+        help_text=(
+            "How imported files are named. A custom pattern overrides this."
+        ),
+    )
+    import_name_pattern = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=_("Custom name pattern"),
+        help_text=(
+            "Optional pattern with {title}, {platform}, {region}, {dat} and "
+            "{original} placeholders. The extension is added automatically."
+        ),
+    )
+    watch_folder_enabled = models.BooleanField(
+        default=False,
+        verbose_name=_("Watch folder"),
+        help_text=(
+            "Import new files from the watch folder automatically."
+        ),
+    )
+    watch_folder_path = models.CharField(
+        max_length=1024,
+        blank=True,
+        verbose_name=_("Watch folder path"),
+    )
+    watch_folder_mode = models.CharField(
+        max_length=10,
+        choices=WatchMode.choices,
+        default=WatchMode.COPY,
+        verbose_name=_("Watch folder mode"),
+    )
+    watch_folder_processed = models.CharField(
+        max_length=120,
+        default="_processed",
+        verbose_name=_("Processed subfolder"),
+        help_text=(
+            "Imported source files are moved here when copying from the "
+            "watch folder."
+        ),
     )
     unmonitor_deleted = models.BooleanField(
         default=True,

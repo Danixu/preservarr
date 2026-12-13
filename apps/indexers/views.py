@@ -171,14 +171,25 @@ class FolderImportView(PageMixin, View):
 
         form = FolderImportForm(request.POST)
         if form.is_valid():
+            dry_run = request.POST.get("action") == "preview"
+            options = {
+                "mode": form.cleaned_data.get("mode") or "copy",
+            }
+            if dry_run:
+                options["dry_run"] = True
             job = start_folder_import(
                 form.cleaned_data["path"],
                 request.user,
-                mode=form.cleaned_data.get("mode") or "copy",
+                **options,
             )
             messages.success(
                 request,
                 _(
+                    "Import preview queued. You will be notified when it "
+                    "finishes."
+                )
+                if dry_run
+                else _(
                     "Import queued. You will be notified when it finishes."
                 ),
             )
@@ -194,6 +205,8 @@ class FolderImportView(PageMixin, View):
 
 IMPORT_ITEMS_PER_PAGE = 100
 IMPORT_STATUS_CHOICES = [
+    ("ready", gettext_lazy("Ready")),
+    ("duplicate", gettext_lazy("Duplicate")),
     ("imported", gettext_lazy("Imported")),
     ("skipped", gettext_lazy("Skipped")),
     ("unmatched", gettext_lazy("Unmatched")),

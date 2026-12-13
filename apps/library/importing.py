@@ -19,6 +19,10 @@ from apps.games.titles import normalize_dat_title, normalize_loose_title
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import build_game_index
 from apps.library.models import GameFile
+from apps.library.naming import (
+    destination_names,
+    safe_name as _safe_name,
+)
 from apps.library.packing import (
     PackingError,
     pack_7z,
@@ -37,7 +41,6 @@ from apps.platforms.formats import is_disc_image
 
 ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
-INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
 
 
 class ImportResult:
@@ -63,10 +66,6 @@ class _DatLookupEntry:
     name: str
     rom_name: str
     variant_group: str
-
-
-def _safe_name(value: str) -> str:
-    return INVALID_NAME.sub("_", Path(value).name).strip() or "rom"
 
 
 def _dat_lookup(platform):
@@ -242,16 +241,8 @@ def _iter_payloads(source: Path, workspace: Path, platform):
             yield payload
 
 
-def _destination(platform, payload: Path, entry):
-    if entry is not None:
-        stem = Path(entry.rom_name or entry.name).stem
-        member = Path(entry.rom_name or entry.name).name
-    else:
-        stem = payload.stem
-        member = payload.name
-    stem = _safe_name(stem)
-    member = _safe_name(member)
-    return stem, member
+def _destination(platform, payload: Path, entry, game=None):
+    return destination_names(platform, payload, entry, game)
 
 
 def _write_payload(
@@ -261,8 +252,9 @@ def _write_payload(
     entry,
     result: ImportResult,
     mode: str = "copy",
+    game=None,
 ) -> None:
-    stem, member = _destination(platform, payload, entry)
+    stem, member = _destination(platform, payload, entry, game)
     disc_image = is_disc_image(payload.suffix)
 
     # Hardlinks and moves keep the original file, so they cannot also apply
@@ -404,6 +396,7 @@ def import_source(
                     entry,
                     result,
                     mode=mode,
+                    game=game,
                 )
             except (PackingError, DiscImageError, OSError, ValueError) as exc:
                 result.errors.append(f"{payload.name}: {exc}")

@@ -29,6 +29,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Configurable destination folder** in *Settings*: each managed platform automatically uses its official RomM subfolder.
 - **Per-platform import format**: choose one format for regular ROMs and another for optical disc images (ZIP, 7z, CSO, ZSO or CHD), with a compression level, a CHD codec and DAT-based renaming.
 - **File scanner** (`scan_library`) and a per-platform **Refresh** button: indexes ROMs, calculates CRC32, adds new files and removes records for files that are no longer on disk. Scans are incremental and only read new or changed files; a separate **Full scan** action re-verifies the whole platform. It runs automatically every day.
+- **Folder import workflow**: preview a mixed folder before importing, skip files whose CRC already exists, choose configurable naming rules and platform priority, and optionally watch a folder so new files are imported automatically.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
 - **qBittorrent or Transmission** as the download client, with a connection test from its settings.
@@ -275,6 +276,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_INTEGRITY_INTERVAL_HOURS` | `720` | Hours between scheduled integrity scans |
 | `PRESERVARR_INTEGRITY_QUARANTINE_DIR` | `$DATA_DIR/quarantine` | Folder for quarantined files |
 | `PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL` | `100` | Files between saved progress checkpoints |
+| `PRESERVARR_WATCH_INTERVAL` | `60` | Seconds between watch-folder checks |
 | `PRESERVARR_PORT` | `8787` | Reference port |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
 | `PRESERVARR_LANGUAGE` | `en-us` | Django language |
@@ -751,7 +753,13 @@ that are missing.
   of stopping at the first one; Preservarr detects the disc/side/part order,
   lists CUE descriptors instead of their BIN tracks, generates an `.m3u`
   playlist when two or more discs are present and warns when the imported
-  discs do not cover every DAT disc entry.
+  discs do not cover every DAT disc entry. **Preview** reports which files are
+  ready, duplicated or unmatched before anything is copied. Files whose CRC is
+  already in the library are skipped. The destination name follows the
+  configured renaming rule (DAT name, game title, original name or a custom
+  pattern), and `import_priority` decides which platform wins when a CRC
+  matches several. The same importer can watch a folder in Settings and run
+  automatically; copied source files are moved to a processed subfolder.
 - **Generic HTML scraper**: configure a search URL containing a `{query}`
   placeholder and CSS selectors for the result rows, title, link, optional size
   and optional filename. Preservarr fetches the page, resolves relative links

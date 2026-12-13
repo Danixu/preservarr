@@ -11,6 +11,7 @@ from __future__ import annotations
 import fcntl
 import logging
 import os
+import shutil
 import sys
 import threading
 import time
@@ -822,6 +823,9 @@ def ensure_cover_worker() -> None:
             _worker_threads.append(thread)
     ensure_download_sync_worker()
     ensure_webhook_worker()
+    from apps.library.watcher import ensure_watch_worker
+
+    ensure_watch_worker()
 
 
 def resume_background_workers() -> int:
@@ -1180,6 +1184,35 @@ def _run_library_scan(job_id: int) -> None:
         close_old_connections()
 
 
+def _move_watch_sources(root: Path, items, processed_name: str) -> int:
+    """Move successfully imported watch-folder sources out of the inbox."""
+    processed_dir = root / (processed_name or "_processed")
+    moved = 0
+    for item in items or []:
+        if item.get("status") != "imported":
+            continue
+        source = Path(str(item.get("path") or ""))
+        if not source.is_file():
+            continue
+        try:
+            relative = source.relative_to(root)
+        except ValueError:
+            continue
+        if relative.parts and relative.parts[0] == processed_name:
+            continue
+        destination = processed_dir / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        counter = 2
+        while destination.exists():
+            destination = processed_dir / relative.with_name(
+                f"{relative.stem}-{counter}{relative.suffix}"
+            )
+            counter += 1
+        shutil.move(str(source), str(destination))
+        moved += 1
+    return moved
+
+
 def _run_folder_import(job_id: int) -> None:
     """Import a mixed folder into all managed platforms by CRC."""
     close_old_connections()
@@ -1191,6 +1224,8 @@ def _run_folder_import(job_id: int) -> None:
         data = job.data or {}
         path = Path(str(data.get("path") or ""))
         mode = data.get("mode") or "copy"
+        dry_run = bool(data.get("dry_run"))
+        watch = bool(data.get("watch_folder"))
         processed = set(data.get("processed") or [])
         if not path.is_dir():
             job.status = BackgroundJob.Status.ERROR
@@ -1204,11 +1239,21 @@ def _run_folder_import(job_id: int) -> None:
         # skip files that were already finished.
         data.setdefault("items", [])
         job.data = data
+        if dry_run:
+            running_message = _("Previewing files from %(path)s…") % {
+                "path": path
+            }
+        elif processed:
+            running_message = _("Resuming import from %(path)s…") % {
+                "path": path
+            }
+        else:
+            running_message = _("Importing files from %(path)s…") % {
+                "path": path
+            }
         _mark_job_running(
             job,
-            _("Resuming import from %(path)s…") % {"path": path}
-            if processed
-            else _("Importing files from %(path)s…") % {"path": path},
+            running_message,
             extra_fields=("data",),
         )
 
@@ -1218,7 +1263,7 @@ def _run_folder_import(job_id: int) -> None:
                 processed.add(item["path"])
                 data["processed"] = sorted(processed)
             job.data = data
-            job.message = _("Importing %(file)s…") % {
+            job.message = _("Processing %(file)s…") % {
                 "file": item["file"]
             }
             job.save(update_fields=["data", "message"])
@@ -1231,6 +1276,7 @@ def _run_folder_import(job_id: int) -> None:
             on_item=on_item,
             mode=mode,
             skip_paths=set(processed),
+            dry_run=dry_run,
         )
         tracker.stop()
         if _job_cancelled(job_id):
@@ -1248,15 +1294,33 @@ def _run_folder_import(job_id: int) -> None:
             job.message = _("No platform DAT hashes are available.")
         else:
             job.status = BackgroundJob.Status.SUCCESS
-            job.message = _(
-                "Imported %(imported)s files, skipped %(skipped)s, "
-                "unmatched %(unmatched)s, failed %(failed)s."
-            ) % {
-                "imported": result["imported"],
-                "skipped": result["skipped"],
-                "unmatched": result["unmatched"],
-                "failed": result["failed"],
-            }
+            if dry_run:
+                job.message = _(
+                    "Preview: %(ready)s ready, %(duplicates)s duplicate(s), "
+                    "unmatched %(unmatched)s, failed %(failed)s."
+                ) % {
+                    "ready": result.get("ready", 0),
+                    "duplicates": result.get("duplicates", 0),
+                    "unmatched": result["unmatched"],
+                    "failed": result["failed"],
+                }
+            else:
+                job.message = _(
+                    "Imported %(imported)s files, skipped %(skipped)s, "
+                    "unmatched %(unmatched)s, failed %(failed)s."
+                ) % {
+                    "imported": result["imported"],
+                    "skipped": result["skipped"],
+                    "unmatched": result["unmatched"],
+                    "failed": result["failed"],
+                }
+                duplicates = result.get("duplicates", 0)
+                if duplicates:
+                    job.message += " " + ngettext(
+                        "%(count)s duplicate skipped.",
+                        "%(count)s duplicates skipped.",
+                        duplicates,
+                    ) % {"count": duplicates}
             warnings = len(result.get("warnings") or [])
             if warnings:
                 job.message += " " + ngettext(
@@ -1271,6 +1335,20 @@ def _run_folder_import(job_id: int) -> None:
                     "%(count)s playlists created.",
                     playlists,
                 ) % {"count": playlists}
+            if watch and not dry_run:
+                processed_name = (
+                    AppSetting.get_solo().watch_folder_processed
+                    or "_processed"
+                )
+                moved = _move_watch_sources(
+                    path, data.get("items") or [], processed_name
+                )
+                if moved:
+                    job.message += " " + ngettext(
+                        "%(count)s source file moved to the processed folder.",
+                        "%(count)s source files moved to the processed folder.",
+                        moved,
+                    ) % {"count": moved}
         job.data = {**data, **result}
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)
@@ -1287,7 +1365,9 @@ def _run_folder_import(job_id: int) -> None:
         )
         notify(
             job.user,
-            _("Folder import finished"),
+            _("Import preview finished")
+            if dry_run
+            else _("Folder import finished"),
             job.message,
             level=(
                 Notification.Level.WARNING
@@ -1323,16 +1403,29 @@ def _run_folder_import(job_id: int) -> None:
 
 
 def start_folder_import(
-    path: str, user, mode: str = "copy"
+    path: str,
+    user,
+    mode: str = "copy",
+    *,
+    dry_run: bool = False,
+    watch: bool = False,
 ) -> BackgroundJob:
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.IMPORT,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=_("Waiting to import files from %(path)s…") % {
-            "path": path
+        message=(
+            _("Waiting to preview files from %(path)s…")
+            if dry_run
+            else _("Waiting to import files from %(path)s…")
+        )
+        % {"path": path},
+        data={
+            "path": path,
+            "mode": mode,
+            "dry_run": dry_run,
+            "watch_folder": watch,
         },
-        data={"path": path, "mode": mode},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

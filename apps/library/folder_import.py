@@ -10,6 +10,7 @@ from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
 from apps.library.importing import import_source
 from apps.library.matching import build_game_index, game_is_allowed
+from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
     normalize_title,
@@ -54,6 +55,7 @@ def _match_sort_key(item):
     target = normalize_title(Path(payload.name).stem)
     return (
         normalize_title(Path(entry.rom_name or entry.name).stem) != target,
+        platform.import_priority,
         platform.sort_order,
         platform.name,
     )
@@ -66,6 +68,7 @@ def import_folder(
     on_item=None,
     mode: str = "copy",
     skip_paths: set[str] | None = None,
+    dry_run: bool = False,
 ) -> dict:
     """Scan ``root`` and import every payload whose CRC exists in a DAT."""
     root = Path(root)
@@ -75,10 +78,13 @@ def import_folder(
         "skipped": 0,
         "unmatched": 0,
         "failed": 0,
+        "ready": 0,
+        "duplicates": 0,
         "error": None,
         "errors": [],
         "warnings": [],
         "playlists": [],
+        "dry_run": dry_run,
     }
     if not root.is_dir():
         result["error"] = "not_found"
@@ -138,6 +144,14 @@ def import_folder(
             }
         )
 
+    existing_crcs = {
+        crc.upper()
+        for crc in GameFile.objects.exclude(crc32="").values_list(
+            "crc32", flat=True
+        )
+        if crc
+    }
+    seen_crcs: set[str] = set()
     touched_platforms: set[int] = set()
     for path in files:
         if cancel_check is not None and cancel_check():
@@ -203,6 +217,29 @@ def import_folder(
                     message="The DAT game is not in the catalogue filters",
                 )
                 continue
+            crc = (payload.crc32 or "").upper()
+            if crc and (crc in existing_crcs or crc in seen_crcs):
+                result["duplicates"] += 1
+                emit(
+                    path,
+                    "duplicate",
+                    game=game,
+                    platform=platform,
+                    message="This CRC is already present in the library.",
+                )
+                continue
+            if crc:
+                seen_crcs.add(crc)
+            if dry_run:
+                result["ready"] += 1
+                emit(
+                    path,
+                    "ready",
+                    game=game,
+                    platform=platform,
+                    message="Ready to import.",
+                )
+                continue
             try:
                 imported = import_source(
                     path,
@@ -231,6 +268,8 @@ def import_folder(
                 result["imported"] += 1
                 result["warnings"].extend(imported.warnings)
                 touched_platforms.add(platform_id)
+                if crc:
+                    existing_crcs.add(crc)
                 emit(
                     path,
                     "imported",

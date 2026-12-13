@@ -59,11 +59,16 @@ class PlatformForm(StyledModelForm):
 
     regions_order = forms.CharField(required=False, widget=forms.HiddenInput)
 
+    def clean_import_priority(self):
+        value = self.cleaned_data.get("import_priority")
+        return 100 if value is None else value
+
     class Meta:
         model = Platform
         fields = [
             "folder_name",
             "extensions",
+            "import_priority",
             "import_format",
             "compression_level",
             "disc_import_format",
@@ -78,6 +83,7 @@ class PlatformForm(StyledModelForm):
         labels = {
             "folder_name": _("Subfolder"),
             "extensions": _("ROM extensions"),
+            "import_priority": _("Import priority"),
             "import_format": _("ROM import format"),
             "compression_level": _("Compression level"),
             "disc_import_format": _("Disc image format"),
@@ -96,6 +102,10 @@ class PlatformForm(StyledModelForm):
             "extensions": _(
                 "Comma separated ROM extensions. ZIP and 7z are accepted "
                 "automatically; CHD and ZSO are added for disc-based platforms."
+            ),
+            "import_priority": _(
+                "Lower values win when a file matches several platforms. "
+                "The platform import format still decides the stored format."
             ),
             "import_format": _(
                 "Format used for regular ROM files. Only formats compatible "
@@ -136,6 +146,8 @@ class PlatformForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "import_priority" in self.fields:
+            self.fields["import_priority"].required = False
         extensions = (
             self.data.get("extensions", "")
             if self.is_bound

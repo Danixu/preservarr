@@ -239,6 +239,11 @@ PRESERVARR_INTEGRITY_QUARANTINE_DIR = Path(
 PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL = max(
     1, int(os.environ.get("PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL", "100"))
 )
+
+# Watch-folder importer. The folder itself is configured in Settings.
+PRESERVARR_WATCH_INTERVAL = max(
+    10, int(os.environ.get("PRESERVARR_WATCH_INTERVAL", "60"))
+)
 PRESERVARR_API_THROTTLE_RATE = os.environ.get(
     "PRESERVARR_API_THROTTLE_RATE", "240/min"
 )

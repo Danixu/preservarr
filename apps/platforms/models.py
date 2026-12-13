@@ -143,6 +143,13 @@ class Platform(models.Model):
         help_text="Static artwork shipped with the predefined RomM catalogue.",
     )
     sort_order = models.PositiveIntegerField(default=100)
+    import_priority = models.PositiveSmallIntegerField(
+        default=100,
+        help_text=(
+            "Lower values win when an imported file matches more than one "
+            "platform."
+        ),
+    )
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

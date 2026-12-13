@@ -46,6 +46,21 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
+        <h3>{% trans "Import and watch folder" %}</h3>
+        <p>{% trans "Naming rules and automatic import of files that appear in a folder." %}</p>
+      </div>
+      <div class="form-grid">
+        {% include "crud/_field.html" with field=form.import_naming %}
+        {% include "crud/_field.html" with field=form.import_name_pattern %}
+        {% include "crud/_field.html" with field=form.watch_folder_enabled %}
+        {% include "crud/_field.html" with field=form.watch_folder_path %}
+        {% include "crud/_field.html" with field=form.watch_folder_mode %}
+        {% include "crud/_field.html" with field=form.watch_folder_processed %}
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <div class="settings-section-head">
         <h3>1G1R</h3>
         <p>{% trans "Keep only one release per game. The order below decides which regional variant wins." %}</p>
       </div>

@@ -5,14 +5,6 @@ to the changelog.
 
 ## Medium priority
 
-### Import workflow
-
-- [ ] Watch folder that imports automatically when files appear.
-- [ ] Configurable renaming rules.
-- [ ] Platform and format priority rules.
-- [ ] CRC-based duplicate detection before import.
-- [ ] Preview report before committing an import.
-
 ### Security
 
 - [ ] Passkeys/WebAuthn.
@@ -47,6 +39,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 602 tests passing.
+- Test suite: 608 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

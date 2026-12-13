@@ -58,6 +58,13 @@ class AppSettingForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["metadata_language"].required = False
         self.fields["metadata_provider"].required = False
+        for name in (
+            "import_naming",
+            "watch_folder_mode",
+            "watch_folder_processed",
+        ):
+            if name in self.fields:
+                self.fields[name].required = False
         if not settings.DEBUG:
             self.fields["metadata_provider"].choices = [
                 choice
@@ -154,6 +161,12 @@ class AppSettingForm(StyledModelForm):
             instance.metadata_language = "en"
         if not instance.metadata_provider:
             instance.metadata_provider = "screenscraper"
+        if not instance.import_naming:
+            instance.import_naming = AppSetting.ImportNaming.DAT
+        if not instance.watch_folder_mode:
+            instance.watch_folder_mode = AppSetting.WatchMode.COPY
+        if not instance.watch_folder_processed:
+            instance.watch_folder_processed = "_processed"
         if "regions_order" in self.data:
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
@@ -173,6 +186,12 @@ class AppSettingForm(StyledModelForm):
             "theme",
             "log_level",
             "rename_files",
+            "import_naming",
+            "import_name_pattern",
+            "watch_folder_enabled",
+            "watch_folder_path",
+            "watch_folder_mode",
+            "watch_folder_processed",
             "unmonitor_deleted",
             "delete_empty_folders",
             "read_only_mode",

@@ -6,8 +6,14 @@ from apps.games.models import Game
 
 @receiver(post_save, sender=Game)
 def update_game_search_document(sender, instance, **kwargs):
-    from apps.core.search import reindex_files_for_game, reindex_game
+    from apps.core.search import (
+        reindex_files_for_game,
+        reindex_game,
+        search_document_signals_suspended,
+    )
 
+    if search_document_signals_suspended():
+        return
     update_fields = kwargs.get("update_fields")
     search_fields = {
         "title",
@@ -31,6 +37,10 @@ def update_game_search_document(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=Game)
 def delete_game_search_document(sender, instance, **kwargs):
-    from apps.core.search import delete_game_document
+    from apps.core.search import (
+        delete_game_document,
+        search_document_signals_suspended,
+    )
 
-    delete_game_document(instance.pk)
+    if not search_document_signals_suspended():
+        delete_game_document(instance.pk)

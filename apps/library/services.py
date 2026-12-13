@@ -144,6 +144,9 @@ def scan_root(
     # their chance, and looking up the whole platform on every scan can take
     # hours on a large collection.
     cover_game_ids: set[int] = set()
+    owned_game_ids: set[int] = set()
+    search_file_ids: set[int] = set()
+    search_token = None
 
     try:
         if not path.is_dir():
@@ -169,18 +172,22 @@ def scan_root(
         # Incremental scans reuse the stored CRC and validation of every file
         # that is still there and keeps the same size. A ROM does not change
         # on its own, so re-reading it on every scan only wastes hours.
-        existing_files = {}
-        if not full:
-            existing_files = {
-                game_file.relative_path: game_file
-                for game_file in GameFile.objects.filter(root=root).only(
-                    "pk",
-                    "relative_path",
-                    "size_bytes",
-                    "validated_at",
-                    "game_id",
-                )
-            }
+        existing_files = {
+            game_file.relative_path: game_file
+            for game_file in GameFile.objects.filter(root=root).only(
+                "pk",
+                "relative_path",
+                "file_name",
+                "extension",
+                "size_bytes",
+                "crc32",
+                "archive_member",
+                "validation",
+                "validation_note",
+                "validated_at",
+                "game_id",
+            )
+        }
         verifier = None
 
         def get_verifier():
@@ -189,6 +196,26 @@ def scan_root(
                 verifier = DatVerifier(root.platform)
             return verifier
 
+        from apps.core.search import (
+            begin_search_document_suspension,
+            end_search_document_suspension,
+            reindex_file_ids,
+        )
+
+        search_token = begin_search_document_suspension()
+        new_files: list[GameFile] = []
+        updated_files: list[GameFile] = []
+        update_fields = [
+            "file_name",
+            "extension",
+            "size_bytes",
+            "crc32",
+            "archive_member",
+            "validation",
+            "validation_note",
+            "validated_at",
+            "game",
+        ]
         seen_ids = []
         for file_path in file_paths:
             if cancel_check is not None and cancel_check():
@@ -198,7 +225,8 @@ def scan_root(
             size_bytes = file_path.stat().st_size
             existing = existing_files.get(str(relative))
             if (
-                existing is not None
+                not full
+                and existing is not None
                 and existing.size_bytes == size_bytes
                 and (existing.validated_at is not None or not compute_hashes)
             ):
@@ -214,10 +242,9 @@ def scan_root(
                         GameFile.objects.filter(pk=existing.pk).update(
                             game_id=game.pk
                         )
+                        search_file_ids.add(existing.pk)
                         if game.status != Game.Status.OWNED:
-                            Game.objects.filter(pk=game.pk).update(
-                                status=Game.Status.OWNED
-                            )
+                            owned_game_ids.add(game.pk)
                 if progress is not None:
                     progress.advance()
                 continue
@@ -256,22 +283,50 @@ def scan_root(
                 )
             defaults["game_id"] = game.pk if game else None
 
-            game_file, created = GameFile.objects.update_or_create(
-                root=root, relative_path=str(relative), defaults=defaults
-            )
-            seen_ids.append(game_file.pk)
             files_found += 1
-            if created:
-                files_imported += 1
-            if game:
-                if created:
-                    cover_game_ids.add(game.pk)
-                if game.status != Game.Status.OWNED:
-                    Game.objects.filter(pk=game.pk).update(
-                        status=Game.Status.OWNED
+            if existing is None:
+                new_files.append(
+                    GameFile(
+                        root=root,
+                        relative_path=str(relative),
+                        **defaults,
                     )
+                )
+                files_imported += 1
+                if game:
+                    cover_game_ids.add(game.pk)
+                    if game.status != Game.Status.OWNED:
+                        owned_game_ids.add(game.pk)
+            else:
+                for name, value in defaults.items():
+                    setattr(existing, name, value)
+                updated_files.append(existing)
+                seen_ids.append(existing.pk)
+                search_file_ids.add(existing.pk)
+                if game and game.status != Game.Status.OWNED:
+                    owned_game_ids.add(game.pk)
             if progress is not None:
                 progress.advance()
+
+        if new_files:
+            GameFile.objects.bulk_create(new_files, batch_size=500)
+            for game_file in new_files:
+                seen_ids.append(game_file.pk)
+                search_file_ids.add(game_file.pk)
+        if updated_files:
+            GameFile.objects.bulk_update(
+                updated_files, update_fields, batch_size=500
+            )
+
+        if search_token is not None:
+            end_search_document_suspension(search_token)
+            search_token = None
+        reindex_file_ids(search_file_ids)
+        for start in range(0, len(owned_game_ids), 500):
+            chunk = list(owned_game_ids)[start : start + 500]
+            Game.objects.filter(pk__in=chunk).exclude(
+                status=Game.Status.OWNED
+            ).update(status=Game.Status.OWNED)
 
         if not cancelled:
             removable = GameFile.objects.filter(root=root)
@@ -363,6 +418,8 @@ def scan_root(
         scan.message = str(exc)
         RootFolder.objects.filter(pk=root.pk).update(accessible=False)
     finally:
+        if search_token is not None:
+            end_search_document_suspension(search_token)
         scan.files_found = files_found
         scan.files_imported = files_imported
         scan.files_removed = files_removed

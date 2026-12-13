@@ -58,6 +58,14 @@ class ScanServiceTests(TestCase):
         self.assertEqual(game_file.game, self.game)
         self.assertEqual(game_file.extension, ".sfc")
         self.assertTrue(game_file.crc32)
+        from apps.core.models import SearchDocument
+
+        self.assertTrue(
+            SearchDocument.objects.filter(
+                kind=SearchDocument.KIND_FILE,
+                object_id=game_file.pk,
+            ).exists()
+        )
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())

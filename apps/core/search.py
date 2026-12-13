@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.db import DatabaseError, connection
 from django.utils import timezone
@@ -11,6 +13,31 @@ from apps.core.models import SearchDocument
 
 FTS_TABLE = "core_searchdocument_fts"
 BATCH_SIZE = 1000
+_suspend_signals: ContextVar[bool] = ContextVar(
+    "preservarr_suspend_search_signals", default=False
+)
+
+
+@contextmanager
+def suspend_search_document_signals():
+    """Batch search updates during scans instead of writing one per file."""
+    token = _suspend_signals.set(True)
+    try:
+        yield
+    finally:
+        _suspend_signals.reset(token)
+
+
+def search_document_signals_suspended() -> bool:
+    return _suspend_signals.get()
+
+
+def begin_search_document_suspension():
+    return _suspend_signals.set(True)
+
+
+def end_search_document_suspension(token) -> None:
+    _suspend_signals.reset(token)
 
 
 def _game_text(game) -> str:
@@ -149,6 +176,41 @@ def reindex_files_for_platform(platform) -> None:
     _save_documents(batch)
 
 
+def reindex_file_ids(file_ids) -> None:
+    from apps.library.models import GameFile
+
+    ids = list(dict.fromkeys(file_ids))
+    if not ids:
+        return
+    files = (
+        GameFile.objects.filter(pk__in=ids)
+        .select_related("root", "game", "game__platform")
+        .only(
+            "id",
+            "file_name",
+            "relative_path",
+            "archive_member",
+            "root__path",
+            "game__title",
+            "game__platform__name",
+        )
+        .iterator()
+    )
+    batch = []
+    for game_file in files:
+        batch.append(
+            SearchDocument(
+                kind=SearchDocument.KIND_FILE,
+                object_id=game_file.pk,
+                text=_file_text(game_file),
+            )
+        )
+        if len(batch) >= BATCH_SIZE:
+            _save_documents(batch)
+            batch = []
+    _save_documents(batch)
+
+
 def reindex_files_for_game(game) -> None:
     from apps.library.models import GameFile
 
@@ -243,14 +305,19 @@ def search_object_ids(kind: str, query: str) -> list[int]:
 
 
 __all__ = [
+    "begin_search_document_suspension",
     "delete_file_document",
     "delete_game_document",
+    "end_search_document_suspension",
     "rebuild_search_index",
     "reindex_file",
+    "reindex_file_ids",
     "reindex_files_for_game",
     "reindex_files_for_platform",
     "reindex_game",
     "reindex_games_for_platform",
     "reindex_platform",
+    "search_document_signals_suspended",
     "search_object_ids",
+    "suspend_search_document_signals",
 ]

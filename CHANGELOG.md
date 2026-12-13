@@ -68,6 +68,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Cached the alphabetical navigation aggregate per platform, filter, region,
   search and catalogue revision, avoiding a full letter-count query on repeated
   platform page requests.
+- Library scans now batch file inserts/updates, owned-game status updates and
+  search-index writes instead of issuing several writes per ROM. This reduces
+  SQLite lock contention during large scans and imports.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
   and folder imports reuse the already-known platform instead of reloading it

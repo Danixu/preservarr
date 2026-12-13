@@ -1561,6 +1561,147 @@ class FolderImportTests(TestCase):
         self.assertTrue(self.games[1].files.exists())
 
 
+class ImportWorkflowTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+        import zlib
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.incoming = self.base / "incoming"
+        self.incoming.mkdir()
+        self.override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+            PRESERVARR_WATCH_INTERVAL=10,
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        from apps.dats.models import DatFile, DatGame
+
+        payload = b"workflow-rom"
+        self.platform = Platform.objects.create(
+            name="Workflow Platform",
+            extensions=".nes",
+            folder_name="workflow",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Workflow", is_primary=True
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Workflow Game (USA)",
+            rom_name="Workflow Game (USA).nes",
+            crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+        )
+        self.game = Game.objects.create(
+            title="Workflow Game (USA)", platform=self.platform
+        )
+        self.source = self.incoming / "Workflow Game (USA).nes"
+        self.source.write_bytes(payload)
+
+    def test_preview_reports_ready_without_writing(self):
+        from apps.library.folder_import import import_folder
+
+        result = import_folder(self.incoming, dry_run=True)
+
+        self.assertEqual(result["ready"], 1)
+        self.assertEqual(result["imported"], 0)
+        self.assertFalse(self.game.files.exists())
+        self.assertTrue(self.source.exists())
+
+    def test_second_preview_reports_the_duplicate(self):
+        from apps.library.folder_import import import_folder
+
+        import_folder(self.incoming)
+        result = import_folder(self.incoming, dry_run=True)
+
+        self.assertEqual(result["duplicates"], 1)
+        self.assertEqual(result["ready"], 0)
+
+    def test_custom_name_pattern_changes_the_destination(self):
+        from apps.core.models import AppSetting
+        from apps.library.folder_import import import_folder
+
+        setting = AppSetting.get_solo()
+        setting.import_name_pattern = "{platform} - {title}"
+        setting.save(update_fields=["import_name_pattern"])
+
+        import_folder(self.incoming)
+
+        game_file = self.game.files.get()
+        self.assertIn("Workflow Platform - Workflow Game", game_file.file_name)
+
+    def test_import_priority_breaks_platform_ties(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import _match_sort_key
+
+        payload = b"tie-rom"
+        other = Platform.objects.create(
+            name="Other Platform",
+            extensions=".nes",
+            import_priority=10,
+        )
+        dat = DatFile.objects.create(
+            platform=other, name="Other", is_primary=True
+        )
+        entry = DatGame.objects.create(
+            dat=dat,
+            name="Tie Game",
+            rom_name="Tie Game.nes",
+            crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+        )
+        from types import SimpleNamespace
+
+        payload_obj = SimpleNamespace(name="Tie Game.nes")
+        self.assertLess(
+            _match_sort_key((other, entry, payload_obj)),
+            _match_sort_key((self.platform, entry, payload_obj)),
+        )
+
+    def test_watch_folder_queues_one_import(self):
+        from apps.core.models import AppSetting, BackgroundJob
+        from apps.library.watcher import scan_watch_folders
+
+        setting = AppSetting.get_solo()
+        setting.watch_folder_enabled = True
+        setting.watch_folder_path = str(self.incoming)
+        setting.save(
+            update_fields=["watch_folder_enabled", "watch_folder_path"]
+        )
+
+        self.assertEqual(scan_watch_folders(), 1)
+        self.assertEqual(scan_watch_folders(), 0)
+        job = BackgroundJob.objects.get(kind=BackgroundJob.Kind.IMPORT)
+        self.assertTrue(job.data["watch_folder"])
+        self.assertIsNone(job.user)
+
+    def test_watch_sources_are_moved_after_import(self):
+        from apps.core.tasks import _move_watch_sources
+        from apps.library.folder_import import import_folder
+
+        result = import_folder(self.incoming)
+        self.assertEqual(result["imported"], 1)
+        items = [
+            {"status": "imported", "path": str(self.source)}
+        ]
+
+        moved = _move_watch_sources(
+            self.incoming, items, "_processed"
+        )
+
+        self.assertEqual(moved, 1)
+        self.assertTrue(
+            (self.incoming / "_processed" / self.source.name).is_file()
+        )
+
+
 class FileListViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

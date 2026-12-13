@@ -5508,3 +5508,94 @@ msgstr "Vídeo"
 
 msgid "Extras"
 msgstr "Extras"
+
+msgid "DAT file name"
+msgstr "Nombre del archivo DAT"
+
+msgid "Game title"
+msgstr "Título del juego"
+
+msgid "Original file name"
+msgstr "Nombre original del archivo"
+
+msgid "Renaming rule"
+msgstr "Regla de renombrado"
+
+msgid "How imported files are named. A custom pattern overrides this."
+msgstr "Cómo se nombran los archivos importados. Un patrón personalizado tiene prioridad."
+
+msgid "Custom name pattern"
+msgstr "Patrón de nombre personalizado"
+
+msgid "Optional pattern with {title}, {platform}, {region}, {dat} and {original} placeholders. The extension is added automatically."
+msgstr "Patrón opcional con marcadores {title}, {platform}, {region}, {dat} y {original}. La extensión se añade automáticamente."
+
+msgid "Watch folder"
+msgstr "Carpeta vigilada"
+
+msgid "Import new files from the watch folder automatically."
+msgstr "Importa automáticamente los archivos nuevos de la carpeta vigilada."
+
+msgid "Watch folder path"
+msgstr "Ruta de la carpeta vigilada"
+
+msgid "Watch folder mode"
+msgstr "Modo de la carpeta vigilada"
+
+msgid "Processed subfolder"
+msgstr "Subcarpeta de procesados"
+
+msgid "Imported source files are moved here when copying from the watch folder."
+msgstr "Los archivos de origen importados se mueven aquí al copiar desde la carpeta vigilada."
+
+msgid "Import and watch folder"
+msgstr "Importación y carpeta vigilada"
+
+msgid "Naming rules and automatic import of files that appear in a folder."
+msgstr "Reglas de renombrado e importación automática de archivos que aparecen en una carpeta."
+
+msgid "Import priority"
+msgstr "Prioridad de importación"
+
+msgid "Lower values win when a file matches several platforms. The platform import format still decides the stored format."
+msgstr "Los valores más bajos ganan cuando un archivo coincide con varias plataformas. El formato de importación de cada plataforma sigue decidiendo el formato guardado."
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Duplicate"
+msgstr "Duplicado"
+
+msgid "Import preview queued. You will be notified when it finishes."
+msgstr "Vista previa de importación en cola. Se te notificará cuando termine."
+
+msgid "Previewing files from %(path)s…"
+msgstr "Previsualizando archivos de %(path)s…"
+
+msgid "Processing %(file)s…"
+msgstr "Procesando %(file)s…"
+
+msgid "Preview: %(ready)s ready, %(duplicates)s duplicate(s), unmatched %(unmatched)s, failed %(failed)s."
+msgstr "Vista previa: %(ready)s listos, %(duplicates)s duplicado(s), %(unmatched)s sin coincidencia, %(failed)s fallidos."
+
+msgid "Import preview finished"
+msgstr "Vista previa de importación finalizada"
+
+msgid "%(count)s duplicate skipped."
+msgid_plural "%(count)s duplicates skipped."
+msgstr[0] "Se omitió %(count)s duplicado."
+msgstr[1] "Se omitieron %(count)s duplicados."
+
+msgid "%(count)s source file moved to the processed folder."
+msgid_plural "%(count)s source files moved to the processed folder."
+msgstr[0] "Se movió %(count)s archivo de origen a la carpeta de procesados."
+msgstr[1] "Se movieron %(count)s archivos de origen a la carpeta de procesados."
+
+msgid "Waiting to preview files from %(path)s…"
+msgstr "Esperando para previsualizar archivos de %(path)s…"
+
+msgid "This CRC is already present in the library."
+msgstr "Este CRC ya está presente en la biblioteca."
+
+msgid "Ready to import."
+msgstr "Listo para importar."

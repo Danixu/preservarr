@@ -61,6 +61,23 @@ class QueryCountRegressionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertLessEqual(len(queries), 15)
 
+    def test_platform_page_reuses_cached_alphabet(self):
+        platform = self._platform("Perf alphabet")
+        for index in range(40):
+            Game.objects.create(
+                title=f"{'ABCDEFGHIJ'[index % 10]}lphabet game {index}",
+                platform=platform,
+                status=Game.Status.MISSING,
+            )
+        url = reverse("games:platform", args=[platform.pk])
+
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), 15)
+
     def test_unmatched_file_page_does_not_scale_queries_per_row(self):
         platform = self._platform("Perf unmatched")
         root = RootFolder.objects.create(

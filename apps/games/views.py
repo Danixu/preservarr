@@ -38,6 +38,7 @@ from apps.core.tasks import (
 from apps.downloadclients.models import DownloadItem
 from apps.games.cache import (
     cached_filtered_game_ids,
+    cached_platform_alphabet,
     cached_platform_game_counts,
     cached_platforms_game_counts,
     invalidate_catalogue_cache,
@@ -273,8 +274,20 @@ class PlatformGamesView(PageMixin, ListView):
         page_params.pop("letter", None)
         pagination_query = page_params.urlencode()
 
-        alphabet = self.build_alphabet(
-            self.filtered_queryset(), self.paginate_by or 1
+        alphabet_signature = "|".join(
+            (
+                self.get_active_filter(),
+                self.get_active_region(),
+                self.request.GET.get("q", "").strip(),
+                str(self.paginate_by or 1),
+            )
+        )
+        alphabet = cached_platform_alphabet(
+            self.platform,
+            alphabet_signature,
+            lambda: self.build_alphabet(
+                self.filtered_queryset(), self.paginate_by or 1
+            ),
         )
         page_obj = context.get("page_obj")
         page_letters: set[str] = set()

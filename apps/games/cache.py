@@ -8,6 +8,7 @@ through a version key when the catalogue changes.
 
 from __future__ import annotations
 
+import hashlib
 import time
 
 from django.core.cache import caches
@@ -79,3 +80,15 @@ def cached_platforms_game_counts(platforms) -> dict[int, dict]:
         platform.pk: cached_platform_game_counts(platform)
         for platform in platforms
     }
+
+
+def cached_platform_alphabet(platform, signature: str, builder):
+    """Cache the letter navigation, including the active filters."""
+    digest = hashlib.sha1(signature.encode("utf-8")).hexdigest()
+    key = _cache_key(f"alphabet:{digest}", platform.pk)
+    cached = _cache().get(key)
+    if cached is not None:
+        return [dict(entry) for entry in cached]
+    value = builder()
+    _cache().set(key, [dict(entry) for entry in value], timeout=CACHE_TTL)
+    return value

@@ -7,6 +7,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+### Added
+
+- **Historical metrics**: daily snapshots of library size, file count, games by
+  status, per-platform growth, download activity and job durations, shown on
+  the Metrics page. An optional Prometheus endpoint is available but disabled
+  by default; it can require a bearer token. A `snapshot_metrics` management
+  command records a snapshot on demand.
+- **Library integrity** scans with resumable checkpoints and progress. The
+  report detects corrupt or unreadable files, duplicates, files linked to the
+  wrong game, unexpected files and missing expected DAT files. Issues can be
+  ignored or quarantined instead of deleted. The full scan is available on
+  demand and scheduled monthly by default, with the first automatic run one
+  interval after installation.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
@@ -29,17 +45,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   managed DATs, unreachable download clients, metadata providers and indexers,
   and database locks or slow queries. Administrators can inspect results, run
   checks on demand and filter health alert types per webhook.
-- **Historical metrics**: daily snapshots of library size, file count, games by
-  status, per-platform growth, download activity and job durations, shown on
-  the Metrics page. An optional Prometheus endpoint is available but disabled
-  by default; it can require a bearer token. A `snapshot_metrics` management
-  command records a snapshot on demand.
-- **Library integrity** scans with resumable checkpoints and progress. The
-  report detects corrupt or unreadable files, duplicates, files linked to the
-  wrong game, unexpected files and missing expected DAT files. Issues can be
-  ignored or quarantined instead of deleted. The full scan is available on
-  demand and scheduled monthly by default, with the first automatic run one
-  interval after installation.
 
 ## [0.8.1] - 2026-12-13
 

@@ -70,11 +70,11 @@ def _first_text(element, names) -> str:
     return ""
 
 
-def _parse_xml(text: str) -> ParsedDat:
+def _parse_xml_source(source) -> ParsedDat:
     parsed = ParsedDat()
     root = None
     header_seen = False
-    context = ET.iterparse(io.StringIO(text), events=("start", "end"))
+    context = ET.iterparse(source, events=("start", "end"))
     try:
         for event, element in context:
             if root is None and event == "start":
@@ -134,6 +134,10 @@ def _parse_xml(text: str) -> ParsedDat:
     return parsed
 
 
+def _parse_xml(text: str) -> ParsedDat:
+    return _parse_xml_source(io.StringIO(text))
+
+
 def _to_int(value) -> int | None:
     if value is None or value == "":
         return None
@@ -174,61 +178,105 @@ def _parse_attributes(block: str) -> dict[str, str]:
     return attrs
 
 
-def _parse_text(text: str) -> ParsedDat:
-    parsed = ParsedDat()
-    header_match = re.search(r"(?mi)^\s*(?:clrmamepro|mame)\s*\(", text)
-    if header_match:
-        block = _find_block(text, header_match.end())
-        if block:
-            attrs = _parse_attributes(block[0])
-            parsed.name = attrs.get("name", "")
-            parsed.version = attrs.get("version", "")
+def _parse_game_body(body: str, parsed: ParsedDat) -> None:
+    # Game-level attributes are the lines before the first nested element.
+    first_rom = re.search(r"(?mi)^\s*(?:rom|disk|sample|archive)\s*\(", body)
+    head = body[: first_rom.start()] if first_rom else body
+    attrs = _parse_attributes(head)
+    name = attrs.get("name", "")
+    if not name:
+        return
+    serial = attrs.get("serial", "")
+    base = {
+        "name": name,
+        "region": attrs.get("region", ""),
+        "cloneof": attrs.get("cloneof", ""),
+        "romof": attrs.get("romof", ""),
+    }
 
-    for match in re.finditer(r"(?mi)^\s*(?:game|machine)\s*\(", text):
-        block = _find_block(text, match.end())
-        if not block:
+    roms = []
+    for rom_match in re.finditer(r"(?mi)^\s*(?:rom|disk)\s*\(", body):
+        rom_block = _find_block(body, rom_match.end())
+        if not rom_block:
             continue
-        body = block[0]
-        # Game-level attributes are the lines before the first nested element.
-        first_rom = re.search(r"(?mi)^\s*(?:rom|disk|sample|archive)\s*\(", body)
-        head = body[: first_rom.start()] if first_rom else body
-        attrs = _parse_attributes(head)
-        name = attrs.get("name", "")
-        if not name:
-            continue
-        serial = attrs.get("serial", "")
-        base = {
-            "name": name,
-            "region": attrs.get("region", ""),
-            "cloneof": attrs.get("cloneof", ""),
-            "romof": attrs.get("romof", ""),
-        }
+        rom_attrs = _parse_attributes(rom_block[0])
+        if rom_attrs:
+            roms.append(rom_attrs)
 
-        roms = []
-        for rom_match in re.finditer(r"(?mi)^\s*(?:rom|disk)\s*\(", body):
-            rom_block = _find_block(body, rom_match.end())
-            if not rom_block:
-                continue
-            rom_attrs = _parse_attributes(rom_block[0])
-            if rom_attrs:
-                roms.append(rom_attrs)
-
-        if not roms:
-            parsed.entries.append(ParsedEntry(**base, serial=serial))
-            continue
-        for rom_attrs in roms:
-            parsed.entries.append(
-                ParsedEntry(
-                    **base,
-                    rom_name=rom_attrs.get("name", ""),
-                    size=_to_int(rom_attrs.get("size")),
-                    crc=rom_attrs.get("crc", "").upper(),
-                    md5=rom_attrs.get("md5", "").upper(),
-                    sha1=rom_attrs.get("sha1", "").upper(),
-                    serial=rom_attrs.get("serial") or serial,
-                )
+    if not roms:
+        parsed.entries.append(ParsedEntry(**base, serial=serial))
+        return
+    for rom_attrs in roms:
+        parsed.entries.append(
+            ParsedEntry(
+                **base,
+                rom_name=rom_attrs.get("name", ""),
+                size=_to_int(rom_attrs.get("size")),
+                crc=rom_attrs.get("crc", "").upper(),
+                md5=rom_attrs.get("md5", "").upper(),
+                sha1=rom_attrs.get("sha1", "").upper(),
+                serial=rom_attrs.get("serial") or serial,
             )
+        )
+
+
+def _paren_delta(line: str) -> int:
+    depth = 0
+    quote = False
+    for char in line:
+        if char == '"':
+            quote = not quote
+        elif not quote:
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+    return depth
+
+
+def _parse_text_lines(lines) -> ParsedDat:
+    parsed = ParsedDat()
+    buffer: list[str] = []
+    depth = 0
+    block_type = ""
+    for line in lines:
+        if depth == 0:
+            match = re.match(
+                r"(?i)^\s*(clrmamepro|mame|game|machine)\s*\(",
+                line,
+            )
+            if not match:
+                continue
+            block_type = match.group(1).lower()
+            buffer = [line]
+            depth = _paren_delta(line)
+            if depth > 0:
+                continue
+        else:
+            buffer.append(line)
+            depth += _paren_delta(line)
+            if depth > 0:
+                continue
+
+        block = "".join(buffer)
+        start = block.find("(")
+        end = block.rfind(")")
+        if start >= 0 and end > start:
+            body = block[start + 1 : end]
+            if block_type in {"clrmamepro", "mame"}:
+                attrs = _parse_attributes(body)
+                parsed.name = attrs.get("name", "")
+                parsed.version = attrs.get("version", "")
+            else:
+                _parse_game_body(body, parsed)
+        buffer = []
+        depth = 0
+        block_type = ""
     return parsed
+
+
+def _parse_text(text: str) -> ParsedDat:
+    return _parse_text_lines(text.splitlines(keepends=True))
 
 
 def parse_dat(content: bytes | str) -> ParsedDat:
@@ -238,6 +286,19 @@ def parse_dat(content: bytes | str) -> ParsedDat:
     if stripped.startswith("<"):
         return _parse_xml(stripped)
     return _parse_text(text)
+
+
+def parse_dat_file(path) -> ParsedDat:
+    """Parse a DAT from disk without loading text DATs fully into memory."""
+    with open(path, "rb") as raw:
+        head = raw.read(4096)
+        raw.seek(0)
+        if head.lstrip().startswith(b"<"):
+            return _parse_xml_source(raw)
+        with io.TextIOWrapper(
+            raw, encoding="utf-8-sig", errors="replace"
+        ) as stream:
+            return _parse_text_lines(stream)
 
 
 def parse_clone_list(content: bytes | str) -> dict[str, str]:

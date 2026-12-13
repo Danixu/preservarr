@@ -98,6 +98,35 @@ class DatParserTests(TestCase):
         self.assertEqual(parsed.entries[0].crc, "5A9E3B79")
         self.assertEqual(parsed.entries[1].cloneof, "Super Mario World (USA)")
 
+    def test_parse_text_dat_file_uses_incremental_parser(self):
+        import tempfile
+        from pathlib import Path
+
+        from apps.dats.parsers import parse_dat_file
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.dat"
+            path.write_text(TEXT_DAT, encoding="utf-8")
+            parsed = parse_dat_file(path)
+
+        self.assertEqual(parsed.version, "2026.12.08")
+        self.assertEqual(len(parsed.entries), 3)
+        self.assertEqual(parsed.entries[0].crc, "5A9E3B79")
+
+    def test_parse_xml_dat_file_uses_incremental_parser(self):
+        import tempfile
+        from pathlib import Path
+
+        from apps.dats.parsers import parse_dat_file
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.xml"
+            path.write_text(XML_DAT, encoding="utf-8")
+            parsed = parse_dat_file(path)
+
+        self.assertEqual(len(parsed.entries), 2)
+        self.assertEqual(parsed.entries[1].cloneof, "Super Mario World (USA)")
+
     def test_parse_clone_list(self):
         mapping = parse_clone_list(CLONE_LIST)
         self.assertEqual(mapping["super mario world"], "Super Mario World")

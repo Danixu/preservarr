@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
+### Changed
+
+- Streaming clrmamepro text DAT parser: text files are read block by block
+  instead of loading and rescanning the full document. DAT downloads are saved
+  to a temporary file and parsed from disk, and manual imports hash and copy
+  files without loading them fully into memory.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
@@ -15,10 +24,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   entry count and last check, plus a check for Libretro DAT files that are not
   mapped to a platform yet. DAT update notifications now report how many games
   were added or removed.
-- Streaming clrmamepro text DAT parser: text files are read block by block
-  instead of loading and rescanning the full document. DAT downloads are saved
-  to a temporary file and parsed from disk, and manual imports hash and copy
-  files without loading them fully into memory.
 
 ## [0.7.0] - 2026-12-13
 

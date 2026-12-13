@@ -4,7 +4,7 @@
 
 **Preservarr** is a ROM manager and game library built with the same philosophy as the *arr* family (Sonarr, Radarr, Lidarr): a self-hosted web application that centralises your catalogue, sources, downloads and collection status.
 
-> It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent and Transmission integration, a REST API and Docker deployment.
+> It includes a DAT-driven catalogue, a library scanner and verifier, direct downloads from the Internet Archive, qBittorrent, Transmission and Deluge integration, a REST API and Docker deployment.
 
 See [CHANGELOG.md](CHANGELOG.md) for the version history.
 
@@ -32,7 +32,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Folder import workflow**: preview a mixed folder before importing, skip files whose CRC already exists, choose configurable naming rules and platform priority, and optionally watch a folder so new files are imported automatically.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
-- **qBittorrent or Transmission** as the download client, with a connection test from its settings.
+- **qBittorrent, Transmission or Deluge** as the download client, with a connection test from its settings.
 - **Saved views** for list pages, extra history filters, selectable metric history periods, bulk ignore/missing actions and per-user notification preferences for health and API events.
 - **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
 - **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors, plus daily historical snapshots and an optional Prometheus exporter.
@@ -790,11 +790,13 @@ that are missing.
   configured download client.
 - Preservarr only handles torrents and direct downloads.
 
-**Download clients** supports **qBittorrent** and **Transmission**. Configure
-host, port, SSL and credentials. qBittorrent additionally accepts an optional
-category and a **qBittorrent 5.2+ API Key** (sent as `Authorization: Bearer`,
-skipping the cookie login). Transmission uses HTTP Basic authentication and its
-JSON-RPC endpoint; Preservarr handles the session-id handshake automatically.
+**Download clients** supports **qBittorrent**, **Transmission** and **Deluge**.
+Configure host, port, SSL and credentials. qBittorrent additionally accepts an
+optional category and a **qBittorrent 5.2+ API Key** (sent as
+`Authorization: Bearer`, skipping the cookie login). Transmission uses HTTP
+Basic authentication and its JSON-RPC endpoint; Preservarr handles the
+session-id handshake automatically. Deluge uses its Web UI JSON-RPC endpoint
+and password authentication.
 
 - **Remote path**: the path as the download client sees it, for example
   `/downloads`.
@@ -1074,6 +1076,8 @@ notifications**:
   level, URL and timestamp.
 - **Discord**: paste the Discord webhook URL.
 - **Telegram**: use the bot's `sendMessage` URL and provide the chat ID.
+- **Email**: provide a destination address. Messages use the Django
+  `DJANGO_EMAIL_*` backend configured for the instance.
 
 Each webhook has a minimum level and can be disabled independently. Deliveries
 run in the background, retry transient failures and are stored so an app
@@ -1360,6 +1364,23 @@ curl -X POST -H "X-Api-Key: YOUR_KEY" -H "Content-Type: application/json" \
 
 These actions create an in-app notification with the `api` category, so they
 are also delivered to configured webhooks.
+
+## Metadata export
+
+Generate EmulationStation `gamelist.xml` files and RetroArch `.lpl` playlists
+for managed platforms:
+
+```bash
+# every managed platform, inside each library folder
+python manage.py export_metadata
+
+# one platform into an external root
+python manage.py export_metadata --platform snes --output /data/exports
+```
+
+The command accepts `--format emulationstation`, `--format retroarch` or
+`--format both` (default) and copies local covers into the EmulationStation
+`images` folder when they are available.
 
 ## Tests
 

@@ -9,6 +9,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Integrations**: Deluge as an additional torrent client, email webhooks
+  using the configured Django mail backend, and `export_metadata` for
+  EmulationStation `gamelist.xml` files and RetroArch `.lpl` playlists.
 - **Saved views and notification preferences**: list pages can save the
   current search and filters as a personal view, history has event/source
   filters, and each profile can disable health or API-action notifications.

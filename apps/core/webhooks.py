@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import smtplib
 from datetime import timedelta
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -96,6 +97,20 @@ def _post_json(webhook: Webhook, payload: dict) -> None:
         response.read()
 
 
+def _send_email(webhook: Webhook, notification: Notification) -> None:
+    from django.core.mail import send_mail
+
+    if not webhook.email:
+        raise ValueError("The email webhook has no destination address.")
+    send_mail(
+        f"[{settings.PRESERVARR_VERSION}] {notification.title}",
+        notification.message or notification.title,
+        settings.DEFAULT_FROM_EMAIL,
+        [webhook.email],
+        fail_silently=False,
+    )
+
+
 def deliver(delivery: WebhookDelivery, *, now=None) -> bool:
     """Send one queued delivery, updating its status and retry schedule."""
     now = now or timezone.now()
@@ -103,8 +118,20 @@ def deliver(delivery: WebhookDelivery, *, now=None) -> bool:
     delivery.attempts += 1
     delivery.save(update_fields=["status", "attempts"])
     try:
-        _post_json(delivery.webhook, _payload(delivery.webhook, delivery.notification))
-    except (HTTPError, URLError, OSError, ValueError) as exc:
+        if delivery.webhook.kind == Webhook.Kind.EMAIL:
+            _send_email(delivery.webhook, delivery.notification)
+        else:
+            _post_json(
+                delivery.webhook,
+                _payload(delivery.webhook, delivery.notification),
+            )
+    except (
+        HTTPError,
+        URLError,
+        OSError,
+        ValueError,
+        smtplib.SMTPException,
+    ) as exc:
         delivery.status = WebhookDelivery.Status.FAILED
         delivery.last_error = str(exc)[:500]
         if delivery.attempts < MAX_ATTEMPTS:

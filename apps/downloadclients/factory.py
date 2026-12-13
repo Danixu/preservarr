@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from apps.downloadclients.deluge import DelugeClient
 from apps.downloadclients.models import DownloadClient
 from apps.downloadclients.qbittorrent import QBittorrentClient
 from apps.downloadclients.transmission import TransmissionClient
@@ -13,6 +14,8 @@ def client_for(download_client: DownloadClient):
         == DownloadClient.Implementation.TRANSMISSION
     ):
         return TransmissionClient(download_client)
+    if download_client.implementation == DownloadClient.Implementation.DELUGE:
+        return DelugeClient(download_client)
     return QBittorrentClient(download_client)
 
 

@@ -248,6 +248,7 @@ class WebhookForm(StyledModelForm):
             "name",
             "kind",
             "url",
+            "email",
             "secret",
             "chat_id",
             "min_level",
@@ -257,14 +258,19 @@ class WebhookForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if (
-            cleaned.get("kind") == Webhook.Kind.TELEGRAM
-            and not cleaned.get("chat_id")
-        ):
+        kind = cleaned.get("kind")
+        if kind == Webhook.Kind.TELEGRAM and not cleaned.get("chat_id"):
             self.add_error(
                 "chat_id",
                 _("Telegram webhooks require a chat ID."),
             )
+        if kind == Webhook.Kind.EMAIL:
+            if not cleaned.get("email"):
+                self.add_error(
+                    "email", _("Email webhooks require an address.")
+                )
+        elif not cleaned.get("url"):
+            self.add_error("url", _("This field is required."))
         return cleaned
 
 

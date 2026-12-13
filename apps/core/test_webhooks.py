@@ -3,7 +3,8 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -36,6 +37,46 @@ class WebhookDeliveryTests(TestCase):
             webhook=self.webhook, notification=notification
         )
         self.assertEqual(delivery.status, WebhookDelivery.Status.QUEUED)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+    )
+    def test_email_webhook_delivers_a_message(self):
+        webhook = Webhook.objects.create(
+            name="Email alerts",
+            kind=Webhook.Kind.EMAIL,
+            email="alerts@example.test",
+            min_level=Notification.Level.INFO,
+        )
+        notification = Notification.objects.create(
+            user=self.user,
+            title="Backup finished",
+            message="The backup is ready.",
+        )
+
+        delivery = WebhookDelivery.objects.get(
+            webhook=webhook, notification=notification
+        )
+        self.assertTrue(deliver(delivery))
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("alerts@example.test", mail.outbox[0].to)
+        self.assertIn("Backup finished", mail.outbox[0].subject)
+
+    def test_email_webhook_requires_an_address(self):
+        form = WebhookForm(
+            data={
+                "name": "Broken email",
+                "kind": Webhook.Kind.EMAIL,
+                "url": "",
+                "email": "",
+                "min_level": Notification.Level.INFO,
+                "enabled": "on",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("email", form.errors)
 
     def test_minimum_level_filters_deliveries(self):
         self.webhook.min_level = Notification.Level.WARNING

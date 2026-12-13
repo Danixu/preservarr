@@ -436,9 +436,10 @@ and new games appear when the platform is synchronised. Existing games keep
 their status, files and metadata.
 
 Most platforms download their DAT from the libretro mirror automatically,
-including Arcade (MAME) and Amstrad CPC (TOSEC). For a platform without an
-automatic source, open its page and use **Import DAT** to upload a `.dat` or
-`.xml` file (and, optionally, a Retool clone list). The same import is
+including Arcade (MAME), Amstrad CPC (TOSEC), Sinclair ZX81, DOS, ScummVM,
+Neo Geo MVS and the libretro-maintained console DATs. For a platform without
+an automatic source, open its page and use **Import DAT** to upload a `.dat`
+or `.xml` file (and, optionally, a Retool clone list). The same import is
 available from the command line:
 
 ```bash
@@ -974,7 +975,10 @@ downloaded.
 ### Legal sources
 
 - **Libretro Database** (`libretro/libretro-database`, CC BY-SA 4.0 licence): a
-  public mirror of the No-Intro and Redump DAT files. It is the default
+  public mirror of the No-Intro and Redump DAT files plus its own converted
+  TOSEC DATs. Preservarr reads both the `metadat/` tree and the `dat/` tree,
+  which adds systems such as Sinclair ZX81, Enterprise 128, DOS, ScummVM,
+  Uzebox, WASM-4, PlayStation Minis and Neo Geo MVS. It is the default
   automatic source and is downloaded from `raw.githubusercontent.com`, without
   accounts or scraping.
 - **No-Intro DAT-o-MATIC** (<https://datomatic.no-intro.org/>): official source.

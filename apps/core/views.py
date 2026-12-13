@@ -114,6 +114,48 @@ def dashboard_panels_context(request) -> dict:
     }
 
 
+class LogsView(PageMixin, TemplateView):
+    template_name = "core/logs.html"
+    nav = "logs"
+    page_title = gettext_lazy("Server logs")
+    page_subtitle = gettext_lazy("Recent messages written by the application")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.logs import LEVELS, read_logs
+
+        context = super().get_context_data(**kwargs)
+        result = read_logs(
+            file_name=self.request.GET.get("file", ""),
+            level=self.request.GET.get("level", ""),
+            query=self.request.GET.get("q", ""),
+            limit=self.request.GET.get("limit", 500),
+        )
+        context.update(result)
+        context.update(
+            {
+                "level": self.request.GET.get("level", "").upper(),
+                "query": self.request.GET.get("q", ""),
+                "limit": self.request.GET.get("limit", "500"),
+                "levels": sorted(LEVELS),
+            }
+        )
+        return context
+
+
+class MetricsView(PageMixin, TemplateView):
+    template_name = "core/metrics.html"
+    nav = "metrics"
+    page_title = gettext_lazy("Metrics")
+    page_subtitle = gettext_lazy("Library, queue and service health")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.metrics import metrics_context
+
+        context = super().get_context_data(**kwargs)
+        context.update(metrics_context())
+        return context
+
+
 class DashboardView(PageMixin, TemplateView):
     template_name = "dashboard.html"
     nav = "dashboard"

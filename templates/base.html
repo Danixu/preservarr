@@ -60,6 +60,12 @@
           <span class="nav-icon">{% include "includes/icon.html" with name="history" %}</span>{% trans "History" %}
         </a>
         {% if is_admin_role %}
+        <a class="nav-link {% nav_class 'metrics' %}" href="{% url 'core:metrics' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="metrics" %}</span>{% trans "Metrics" %}
+        </a>
+        <a class="nav-link {% nav_class 'logs' %}" href="{% url 'core:logs' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="logs" %}</span>{% trans "Logs" %}
+        </a>
         <a class="nav-link {% nav_class 'users' %}" href="{% url 'core:users' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="users" %}</span>{% trans "Users" %}
         </a>

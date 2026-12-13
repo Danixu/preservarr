@@ -258,17 +258,28 @@ class PlatformUpdateView(PlatformFormContextMixin, PreservarrUpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         ensure_platform_root(self.object)
-        from apps.dats.game_sync import reapply_one_game_one_rom
+        from apps.core.tasks import start_catalogue_filter
 
-        result = reapply_one_game_one_rom(self.object)
-        if result.get("created") or result.get("removed"):
+        _job, started = start_catalogue_filter(
+            self.request.user, self.object
+        )
+        if started:
             messages.info(
                 self.request,
-                _("1G1R catalogue updated: %(created)s added, %(removed)s removed.")
-                % {
-                    "created": result.get("created", 0),
-                    "removed": result.get("removed", 0),
-                },
+                _(
+                    "Catalogue filters are being updated for %(platform)s "
+                    "in the background."
+                )
+                % {"platform": self.object.name},
+            )
+        else:
+            messages.info(
+                self.request,
+                _(
+                    "A catalogue filter update is already running for "
+                    "%(platform)s."
+                )
+                % {"platform": self.object.name},
             )
         if _is_ajax(self.request):
             return JsonResponse({"ok": True})

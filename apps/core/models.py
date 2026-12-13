@@ -365,6 +365,7 @@ class BackgroundJob(models.Model):
         IMPORT = "import", _("Folder import")
         DAT_SYNC = "dat_sync", _("DAT update")
         CATALOGUE_RESET = "catalogue_reset", _("Catalogue reset")
+        CATALOGUE_FILTER = "catalogue_filter", _("Catalogue filters")
         ROMM_SYNC = "romm_sync", _("RomM synchronisation")
 
     class Status(models.TextChoices):

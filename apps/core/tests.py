@@ -565,9 +565,8 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
         start_metadata.assert_called()
         self.assertEqual(AppSetting.get_solo().metadata_language, "es")
 
-    @patch("apps.dats.game_sync.reapply_all_one_game_one_rom")
-    def test_region_change_rebuilds_stored_catalogue(self, reapply):
-        reapply.return_value = {"created": 1, "removed": 2, "platforms": 1}
+    def test_region_change_queues_catalogue_filter_job(self):
+        from apps.core.models import BackgroundJob
 
         self.client.post(
             reverse("core:settings"),
@@ -582,7 +581,11 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
             },
         )
 
-        reapply.assert_called_once()
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+            platform__isnull=True,
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
 
 
 class BackgroundJobRecoveryTests(TestCase):

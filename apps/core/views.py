@@ -329,17 +329,22 @@ class SettingsView(PageMixin, UpdateView):
             old_enabled != self.object.one_game_one_rom_enabled
             or old_regions != new_regions
         ):
-            from apps.dats.game_sync import reapply_all_one_game_one_rom
+            from apps.core.tasks import start_catalogue_filter
 
-            totals = reapply_all_one_game_one_rom()
-            messages.info(
-                self.request,
-                _("1G1R catalogue updated: %(created)s added, %(removed)s removed.")
-                % {
-                    "created": totals["created"],
-                    "removed": totals["removed"],
-                },
-            )
+            _job, started = start_catalogue_filter(self.request.user)
+            if started:
+                messages.info(
+                    self.request,
+                    _(
+                        "Catalogue filters are being updated in the "
+                        "background. You will be notified when it finishes."
+                    ),
+                )
+            else:
+                messages.info(
+                    self.request,
+                    _("A catalogue filter update is already running."),
+                )
 
         if old_language != self.object.metadata_language:
             from apps.games.metadata import (

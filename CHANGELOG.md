@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Adding a platform now queues its first DAT download as a background job
   instead of blocking the HTTP request. The platform is usable immediately and
   the user is notified when its catalogue is ready.
+- Editing a platform and changing the global 1G1R settings now queue a
+  dedicated catalogue-filter job. The operation reports progress and finishes
+  with a notification instead of blocking the request.
 
 ## [0.5.1] - 2026-12-13
 

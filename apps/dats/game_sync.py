@@ -349,16 +349,3 @@ def reapply_one_game_one_rom(platform) -> dict:
             "removed": apply_game_filters(platform),
         }
     return sync_games_from_dat(platform, dat_file)
-
-
-def reapply_all_one_game_one_rom() -> dict:
-    """Reapply 1G1R to every managed platform with a cached DAT."""
-    from apps.platforms.models import Platform
-
-    totals = {"created": 0, "removed": 0, "platforms": 0}
-    for platform in Platform.objects.managed():
-        result = reapply_one_game_one_rom(platform)
-        totals["created"] += result.get("created", 0)
-        totals["removed"] += result.get("removed", 0)
-        totals["platforms"] += 1
-    return totals

@@ -12,9 +12,6 @@ to the changelog.
 
 ### User experience
 
-- [ ] Move `reapply_one_game_one_rom()` when editing a platform and
-  `reapply_all_one_game_one_rom()` when changing Settings to background jobs
-  with progress and notifications.
 - [ ] Add `root__platform` to the `select_related` of the file listings to
   remove the N+1 query on Unmatched files.
 - [ ] Cache filter choices inside `SearchListView` during a request and avoid
@@ -50,6 +47,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 496 tests passing.
+- Test suite: 497 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

@@ -27,6 +27,7 @@ from apps.core.forms import (
     AppSettingForm,
     PreservarrAuthenticationForm,
     UserAdminForm,
+    WebhookForm,
 )
 from apps.core.middleware import LANGUAGE_SESSION_KEY
 from apps.core.mixins import (
@@ -43,6 +44,7 @@ from apps.core.models import (
     Notification,
     ScheduledTask,
     UserProfile,
+    Webhook,
 )
 from apps.core.roles import is_admin, is_last_admin, profile_for
 from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
@@ -421,6 +423,7 @@ class SettingsView(PageMixin, UpdateView):
             {
                 "api_keys": ApiKey.objects.all(),
                 "api_key_form": ApiKeyCreateForm(),
+                "webhooks": Webhook.objects.all(),
                 "db_path": settings.DATABASES["default"]["NAME"],
                 "media_root": settings.MEDIA_ROOT,
                 "debug": settings.DEBUG,
@@ -870,6 +873,34 @@ class ApiKeyDeleteView(View):
             source="web",
         )
         return redirect("core:settings")
+
+
+class WebhookCreateView(PreservarrCreateView):
+    model = Webhook
+    form_class = WebhookForm
+    nav = "settings"
+    page_title = gettext_lazy("Add webhook")
+    page_subtitle = gettext_lazy("Send notifications to an external service")
+    cancel_url_name = "core:settings"
+    success_url = reverse_lazy("core:settings")
+
+
+class WebhookUpdateView(PreservarrUpdateView):
+    model = Webhook
+    form_class = WebhookForm
+    nav = "settings"
+    page_title = gettext_lazy("Edit webhook")
+    page_subtitle = gettext_lazy("Endpoint, level and delivery settings")
+    cancel_url_name = "core:settings"
+    success_url = reverse_lazy("core:settings")
+
+
+class WebhookDeleteView(PreservarrDeleteView):
+    model = Webhook
+    nav = "settings"
+    page_title = gettext_lazy("Delete webhook")
+    success_url = reverse_lazy("core:settings")
+    success_message = gettext_lazy("Webhook deleted.")
 
 
 class HealthView(TemplateView):

@@ -33,6 +33,9 @@ ADMIN_ONLY_VIEWS = {
     "core:user_delete",
     "core:api_key_create",
     "core:api_key_delete",
+    "core:webhook_add",
+    "core:webhook_edit",
+    "core:webhook_delete",
 }
 
 # Pages that remain browsable but never accept changes from a viewer.

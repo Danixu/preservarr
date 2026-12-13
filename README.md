@@ -238,6 +238,8 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the download client queue in Docker |
 | `PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL` | `10` | Poll interval while downloads are active |
 | `PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL` | `60` | Poll interval when the queue is idle |
+| `PRESERVARR_WEBHOOK_TIMEOUT` | `10` | Timeout for external notification webhooks |
+| `PRESERVARR_WEBHOOK_INTERVAL` | `5` | Seconds between webhook delivery queue checks |
 | `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
 | `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
 | `PRESERVARR_PORT` | `8787` | Reference port |
@@ -945,6 +947,21 @@ the result and links back to the platform. The bell shows the number of unread
 notifications, allows marking them all as read and periodically checks for
 updates, so it also shows a toast if you end up browsing another section.
 
+### External notifications
+
+Administrators can add external endpoints from **Settings → External
+notifications**:
+
+- **Generic JSON**: receives a JSON body with the notification title, message,
+  level, URL and timestamp.
+- **Discord**: paste the Discord webhook URL.
+- **Telegram**: use the bot's `sendMessage` URL and provide the chat ID.
+
+Each webhook has a minimum level and can be disabled independently. Deliveries
+run in the background, retry transient failures and are stored so an app
+restart does not lose queued messages. A file lock ensures only one Gunicorn
+worker processes deliveries.
+
 ## Metadata
 
 Text metadata (description, developer, publisher, genre and year) can be
@@ -1196,8 +1213,7 @@ verification, notifications, background tasks and title normalisation.
 
 Natural ideas for continuing the project:
 
-1. **Webhooks** and external notifications (Discord, Telegram, etc.).
-2. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
+1. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
 
 ## Notice
 

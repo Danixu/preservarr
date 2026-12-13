@@ -4743,3 +4743,51 @@ msgstr "Los filtros de catálogo de %(platform)s se están actualizando en segun
 
 msgid "A catalogue filter update is already running for %(platform)s."
 msgstr "Ya hay una actualización de filtros de catálogo en curso para %(platform)s."
+
+msgid "External notifications"
+msgstr "Notificaciones externas"
+
+msgid "Add webhook"
+msgstr "Añadir webhook"
+
+msgid "Edit webhook"
+msgstr "Editar webhook"
+
+msgid "Delete webhook"
+msgstr "Eliminar webhook"
+
+msgid "No external webhooks configured. Add one to receive notifications in Discord, Telegram or another service."
+msgstr "No hay webhooks externos configurados. Añade uno para recibir notificaciones en Discord, Telegram u otro servicio."
+
+msgid "Notifications are delivered in the background. Generic endpoints receive JSON; Discord and Telegram use their native formats."
+msgstr "Las notificaciones se envían en segundo plano. Los endpoints genéricos reciben JSON; Discord y Telegram usan sus formatos nativos."
+
+msgid "Generic JSON"
+msgstr "JSON genérico"
+
+msgid "Telegram"
+msgstr "Telegram"
+
+msgid "Send notifications to an external service"
+msgstr "Envía notificaciones a un servicio externo"
+
+msgid "Endpoint, level and delivery settings"
+msgstr "Endpoint, nivel y ajustes de entrega"
+
+msgid "Webhook deleted."
+msgstr "Webhook eliminado."
+
+msgid "Telegram webhooks require a chat ID."
+msgstr "Los webhooks de Telegram requieren un ID de chat."
+
+msgid "Optional value sent as the X-Preservarr-Secret header."
+msgstr "Valor opcional enviado en la cabecera X-Preservarr-Secret."
+
+msgid "Telegram chat ID. Not used by other webhook types."
+msgstr "ID de chat de Telegram. No se usa en otros tipos de webhook."
+
+msgid "Only send notifications at or above this level."
+msgstr "Enviar solo notificaciones de este nivel o superior."
+
+msgid "Queued deliveries for this endpoint will be removed."
+msgstr "Se eliminarán las entregas en cola para este endpoint."

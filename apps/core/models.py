@@ -610,3 +610,82 @@ class Notification(models.Model):
             self.read_at = timezone.now()
             if commit:
                 self.save(update_fields=["read_at"])
+
+
+class Webhook(models.Model):
+    """External notification endpoint (generic, Discord or Telegram)."""
+
+    class Kind(models.TextChoices):
+        GENERIC = "generic", _("Generic JSON")
+        DISCORD = "discord", _("Discord")
+        TELEGRAM = "telegram", _("Telegram")
+
+    name = models.CharField(max_length=120, unique=True)
+    kind = models.CharField(
+        max_length=20, choices=Kind.choices, default=Kind.GENERIC
+    )
+    url = models.URLField(max_length=1024)
+    secret = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Optional value sent as the X-Preservarr-Secret header.",
+    )
+    chat_id = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Telegram chat ID. Not used by other webhook types.",
+    )
+    min_level = models.CharField(
+        max_length=20,
+        choices=Notification.Level.choices,
+        default=Notification.Level.INFO,
+        help_text="Only send notifications at or above this level.",
+    )
+    enabled = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "webhook"
+        verbose_name_plural = "webhooks"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class WebhookDelivery(models.Model):
+    """Queued delivery of an in-app notification to an external webhook."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("Queued")
+        SENDING = "sending", _("Sending")
+        SUCCESS = "success", _("Success")
+        FAILED = "failed", _("Failed")
+
+    webhook = models.ForeignKey(
+        Webhook, on_delete=models.CASCADE, related_name="deliveries"
+    )
+    notification = models.ForeignKey(
+        Notification, on_delete=models.CASCADE, related_name="webhook_deliveries"
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.QUEUED
+    )
+    attempts = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "webhook delivery"
+        verbose_name_plural = "webhook deliveries"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["webhook", "notification"],
+                name="unique_webhook_notification",
+            ),
+        ]
+        indexes = [models.Index(fields=["status", "next_attempt_at"])]

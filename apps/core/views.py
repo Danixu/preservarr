@@ -142,6 +142,39 @@ class LogsView(PageMixin, TemplateView):
         return context
 
 
+class HealthStatusView(PageMixin, TemplateView):
+    template_name = "core/health.html"
+    nav = "health"
+    page_title = gettext_lazy("Health")
+    page_subtitle = gettext_lazy("System checks and alert thresholds")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.health import health_overview
+
+        context = super().get_context_data(**kwargs)
+        context.update(health_overview())
+        context["health_jobs"] = BackgroundJob.objects.filter(
+            kind=BackgroundJob.Kind.HEALTH
+        )[:5]
+        return context
+
+
+class HealthRunView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.tasks import start_health_check
+
+        _job, started = start_health_check(request.user)
+        if started:
+            messages.success(request, _("System health checks queued."))
+        else:
+            messages.info(
+                request, _("Health checks are already queued or running.")
+            )
+        return redirect("core:health_status")
+
+
 class BackupsView(PageMixin, TemplateView):
     template_name = "core/backups.html"
     nav = "backups"

@@ -16,6 +16,12 @@ urlpatterns = [
     path("", views.DashboardView.as_view(), name="home"),
     path("metrics/", views.MetricsView.as_view(), name="metrics"),
     path("logs/", views.LogsView.as_view(), name="logs"),
+    path(
+        "health/status/",
+        views.HealthStatusView.as_view(),
+        name="health_status",
+    ),
+    path("health/run/", views.HealthRunView.as_view(), name="health_run"),
     path("backups/", views.BackupsView.as_view(), name="backups"),
     path(
         "backups/create/",

@@ -196,6 +196,24 @@ class AppSettingForm(StyledModelForm):
 
 
 class WebhookForm(StyledModelForm):
+    alert_types = forms.MultipleChoiceField(
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label=_("Health alert types"),
+        help_text=_(
+            "Choose which health alerts this webhook receives. Leave all "
+            "unchecked to receive every alert type."
+        ),
+    )
+
+    def __init__(self, *args, **kwargs):
+        from apps.core.health import ALERT_TYPES
+
+        super().__init__(*args, **kwargs)
+        self.fields["alert_types"].choices = list(ALERT_TYPES.items())
+        if self.instance.pk:
+            self.fields["alert_types"].initial = self.instance.alert_types or []
+
     class Meta:
         model = Webhook
         fields = [
@@ -205,6 +223,7 @@ class WebhookForm(StyledModelForm):
             "secret",
             "chat_id",
             "min_level",
+            "alert_types",
             "enabled",
         ]
 

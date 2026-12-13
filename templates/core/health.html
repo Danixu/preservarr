@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+<form method="post" action="{% url 'core:health_run' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary">{% include "includes/icon.html" with name="health" %}{% trans "Run checks now" %}</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% if not enabled %}
+  <div class="panel">
+    <div class="panel-body">
+      <p class="muted">{% trans "Health checks are disabled. Set PRESERVARR_HEALTH_ENABLED=true to enable them." %}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="stat-grid">
+    <div class="stat-card {% if overall == 'error' %}accent-danger{% elif overall == 'warning' %}accent-warning{% else %}accent-success{% endif %}">
+      <span class="stat-label">{% trans "Overall status" %}</span>
+      <strong class="stat-value" style="font-size:18px;">
+        {% if overall == "ok" %}{% trans "Healthy" %}{% elif overall == "warning" %}{% trans "Warning" %}{% elif overall == "error" %}{% trans "Error" %}{% else %}{% trans "Not checked" %}{% endif %}
+      </strong>
+      <span class="stat-sub">{% trans "Latest system checks" %}</span>
+    </div>
+    <div class="stat-card accent-success">
+      <span class="stat-label">{% trans "OK" %}</span>
+      <strong class="stat-value">{{ counts.ok }}</strong>
+    </div>
+    <div class="stat-card accent-warning">
+      <span class="stat-label">{% trans "Warnings" %}</span>
+      <strong class="stat-value">{{ counts.warning }}</strong>
+    </div>
+    <div class="stat-card accent-danger">
+      <span class="stat-label">{% trans "Errors" %}</span>
+      <strong class="stat-value">{{ counts.error }}</strong>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "System checks" %}</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Check" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Details" %}</th>
+            <th>{% trans "Last checked" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td><span class="key-name">{{ row.label }}</span></td>
+            <td>
+              {% if row.status == "ok" %}
+                <span class="badge badge-success">{% trans "OK" %}</span>
+              {% elif row.status == "warning" %}
+                <span class="badge badge-warning">{% trans "Warning" %}</span>
+              {% elif row.status == "error" %}
+                <span class="badge badge-danger">{% trans "Error" %}</span>
+              {% else %}
+                <span class="badge badge-muted">{% trans "Not checked" %}</span>
+              {% endif %}
+            </td>
+            <td>{{ row.message|default:"—" }}</td>
+            <td>
+              {% if row.checked_at %}
+                {{ row.checked_at|date:"M j, H:i" }}
+                {% if row.changed_at and row.changed_at != row.checked_at %}
+                  <div class="cell-sub">{% trans "Changed" %} {{ row.changed_at|date:"M j, H:i" }}</div>
+                {% endif %}
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{% trans "Alert thresholds" %}</h2>
+      </div>
+      <div class="key-list">
+        <div class="key-row"><span class="key-name">{% trans "Disk free space" %}</span><span class="mono">{{ disk_percent }}% · {{ disk_gb }} GiB</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Repeated job failures" %}</span><span class="mono">{{ job_failures }} / {{ job_window }} h</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Stale DAT age" %}</span><span class="mono">{{ dat_stale_days }} {% trans "days" %}</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Repeat alert after" %}</span><span class="mono">{{ repeat_hours }} h</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Slow database query" %}</span><span class="mono">{{ db_slow_ms }} ms</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Database lock window" %}</span><span class="mono">{{ db_lock_window }} h</span></div>
+        <div class="key-row"><span class="key-name">{% trans "Connectivity timeout" %}</span><span class="mono">{{ timeout }} s</span></div>
+      </div>
+      <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+        <p class="muted" style="font-size:11.5px;">{% trans "Thresholds are configured with PRESERVARR_HEALTH_* environment variables. Alerts are sent when a check changes state and repeated after the configured interval." %}</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{% trans "Alert types" %}</h2>
+      </div>
+      <div class="key-list">
+        {% for key, label in alert_types.items %}
+        <div class="key-row"><span class="key-name">{{ label }}</span><span class="mono">{{ key }}</span></div>
+        {% endfor %}
+      </div>
+      <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+        <p class="muted" style="font-size:11.5px;">{% trans "Each webhook can choose which alert types it receives from Settings → External notifications." %}</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Recent checks" %}</h2>
+    </div>
+    <div class="panel-body">
+      {% if health_jobs %}
+      <div class="key-list">
+        {% for job in health_jobs %}
+        <div class="key-row">
+          <span>
+            <span class="key-name">{{ job.created_at|date:"M j, H:i" }}</span>
+            {% if job.status == "success" %}
+              <span class="badge badge-success" style="margin-left:6px;">{% trans "Success" %}</span>
+            {% elif job.status == "error" %}
+              <span class="badge badge-danger" style="margin-left:6px;">{% trans "Error" %}</span>
+            {% elif job.status == "running" %}
+              <span class="badge badge-warning" style="margin-left:6px;">{% trans "Running" %}</span>
+            {% else %}
+              <span class="badge badge-muted" style="margin-left:6px;">{% trans "Queued" %}</span>
+            {% endif %}
+          </span>
+        </div>
+        {% if job.message %}<div class="cell-sub">{{ job.message }}</div>{% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">{% trans "No health checks have run yet." %}</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

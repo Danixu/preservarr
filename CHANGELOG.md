@@ -23,6 +23,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   downloaded, pruned by retention and restored from the web interface after
   validation, with an automatic safety copy. A `backup` management command
   covers CLI and external cron use.
+- **Health checks and alerts**: low disk space, repeated job failures, stale
+  managed DATs, unreachable download clients, metadata providers and indexers,
+  and database locks or slow queries. Administrators can inspect results, run
+  checks on demand and filter health alert types per webhook.
 
 ## [0.8.1] - 2026-12-13
 

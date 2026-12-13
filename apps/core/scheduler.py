@@ -69,6 +69,7 @@ _SKIP_COMMANDS = {
     "rebuild_search_index",
     "check_dat_sources",
     "backup",
+    "check_health",
 }
 
 
@@ -104,6 +105,14 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             max(
                 1,
                 int(getattr(settings, "PRESERVARR_BACKUP_INTERVAL_HOURS", 24)),
+            ),
+        ),
+        (
+            ScheduledTask.Kind.HEALTH,
+            bool(getattr(settings, "PRESERVARR_HEALTH_SCHEDULE", True)),
+            max(
+                1,
+                int(getattr(settings, "PRESERVARR_HEALTH_INTERVAL_HOURS", 1)),
             ),
         ),
     ]
@@ -158,8 +167,15 @@ def _dispatch(task: ScheduledTask) -> str:
     from apps.core.tasks import (
         start_backup,
         start_dat_sync,
+        start_health_check,
         start_library_scan_all,
     )
+
+    if task.kind == ScheduledTask.Kind.HEALTH:
+        _job, started = start_health_check(None)
+        if started:
+            return _("Health checks queued.")
+        return _("Health checks were already queued or running.")
 
     if task.kind == ScheduledTask.Kind.BACKUP:
         _job, started = start_backup(None)

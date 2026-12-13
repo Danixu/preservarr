@@ -34,6 +34,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the Metrics page. An optional Prometheus endpoint is available but disabled
   by default; it can require a bearer token. A `snapshot_metrics` management
   command records a snapshot on demand.
+- **Library integrity** scans with resumable checkpoints and progress. The
+  report detects corrupt or unreadable files, duplicates, files linked to the
+  wrong game, unexpected files and missing expected DAT files. Issues can be
+  ignored or quarantined instead of deleted. The full scan is available on
+  demand and scheduled monthly by default, with the first automatic run one
+  interval after installation.
 
 ## [0.8.1] - 2026-12-13
 

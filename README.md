@@ -37,6 +37,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Server logs** viewer for administrators, with level and text filters and rotated log files. Logs are written to `data/logs/preservarr.log` and rotated automatically.
 - **Full-instance backups** for administrators: native SQLite or PostgreSQL dump, covers, DAT files and clone lists in one archive, with scheduled runs, retention, download and a validated restore flow that creates a safety copy first.
 - **Health checks and alerts** for disk space, repeated job failures, stale DATs, download clients, metadata providers, indexers and database locks or slow queries. Administrators can review the latest state, run checks and choose which alert types each webhook receives.
+- **Library integrity** scans with resumable checkpoints, DAT-based verification, duplicate and missing-file detection, and optional quarantine of problem files.
 - **Mandatory authentication** across the entire web interface (login/logout).
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
 - **Django admin** at `/admin/` for advanced management.
@@ -270,6 +271,10 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_METRICS_RETENTION_DAYS` | `730` | Days of metric snapshots to keep |
 | `PRESERVARR_PROMETHEUS_ENABLED` | `false` | Enable the optional Prometheus endpoint |
 | `PRESERVARR_PROMETHEUS_TOKEN` | empty | Optional bearer token for the Prometheus endpoint |
+| `PRESERVARR_INTEGRITY_SCHEDULE` | `true` | Enable the monthly full integrity scan |
+| `PRESERVARR_INTEGRITY_INTERVAL_HOURS` | `720` | Hours between scheduled integrity scans |
+| `PRESERVARR_INTEGRITY_QUARANTINE_DIR` | `$DATA_DIR/quarantine` | Folder for quarantined files |
+| `PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL` | `100` | Files between saved progress checkpoints |
 | `PRESERVARR_PORT` | `8787` | Reference port |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
 | `PRESERVARR_LANGUAGE` | `en-us` | Django language |
@@ -495,6 +500,21 @@ An optional Prometheus exporter is available at `/metrics/prometheus/`. It is
 disabled by default and can be enabled with `PRESERVARR_PROMETHEUS_ENABLED=true`.
 Set `PRESERVARR_PROMETHEUS_TOKEN` to require a bearer token or the
 `X-Preservarr-Token` header.
+
+### Library integrity
+
+**System → Integrity** runs a full verification of every indexed file against
+its DAT. A full pass reads the entire library and can take many hours, so it
+saves a checkpoint every few files and resumes from it if the process stops.
+It reports corrupt or unreadable files, duplicates, files linked to the wrong
+game, unmatched files and missing expected DAT files. Individual issues can be
+ignored or moved to the quarantine folder instead of being deleted.
+
+The scheduled scan runs once a month by default (720 hours); the first
+automatic run is scheduled one interval after the task is created. Set
+`PRESERVARR_INTEGRITY_SCHEDULE=false` to disable it.
+`python manage.py integrity_scan` runs or resumes a scan from the command
+line, and `--new` starts a fresh pass.
 
 ### Full-text search
 

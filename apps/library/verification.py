@@ -286,30 +286,49 @@ class DatVerifier:
     def has_hashes(self) -> bool:
         return bool(self.by_crc)
 
-    def verify(self, path: Path, extension: str) -> VerificationResult:
+    def inspect(
+        self, path: Path, extension: str
+    ) -> tuple[VerificationResult, list[Payload]]:
+        """Return the verification result and every readable payload.
+
+        The integrity scanner needs all payload CRCs from archives to detect
+        missing files. ``verify`` keeps the previous single-result API.
+        """
         extension = (extension or path.suffix).lower()
         try:
             payloads = _payloads_for(path, extension)
         except DescriptorFileError as exc:
-            return VerificationResult(
-                validation=GameFile.Validation.UNVERIFIED,
-                note=str(exc)[:255],
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNVERIFIED,
+                    note=str(exc)[:255],
+                ),
+                [],
             )
         except UnsupportedArchiveError as exc:
-            return VerificationResult(
-                validation=GameFile.Validation.UNSUPPORTED,
-                note=str(exc)[:255],
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=str(exc)[:255],
+                ),
+                [],
             )
         except OSError as exc:
-            return VerificationResult(
-                validation=GameFile.Validation.UNSUPPORTED,
-                note=str(exc)[:255],
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=str(exc)[:255],
+                ),
+                [],
             )
 
         if not payloads:
-            return VerificationResult(
-                validation=GameFile.Validation.UNVERIFIED,
-                note="The archive contains no readable ROM files.",
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNVERIFIED,
+                    note="The archive contains no readable ROM files.",
+                ),
+                [],
             )
 
         is_archive = extension in ARCHIVE_EXTENSIONS
@@ -317,50 +336,68 @@ class DatVerifier:
         for payload in payloads:
             entry = self.by_crc.get(payload.crc32)
             if entry is not None:
-                return VerificationResult(
-                    validation=GameFile.Validation.VALID,
-                    crc32=payload.crc32.lower(),
-                    archive_member=(
-                        payload.name
-                        if is_archive or (is_disc and extension == ".chd")
-                        else ""
+                return (
+                    VerificationResult(
+                        validation=GameFile.Validation.VALID,
+                        crc32=payload.crc32.lower(),
+                        archive_member=(
+                            payload.name
+                            if is_archive
+                            or (is_disc and extension == ".chd")
+                            else ""
+                        ),
+                        note=(
+                            f"CRC matches the DAT ({payload.name})."
+                            if is_disc
+                            else "CRC matches the DAT."
+                        ),
+                        dat_entry_name=entry[0],
+                        dat_variant_group=entry[1],
                     ),
-                    note=(
-                        f"CRC matches the DAT ({payload.name})."
-                        if is_disc
-                        else "CRC matches the DAT."
-                    ),
-                    dat_entry_name=entry[0],
-                    dat_variant_group=entry[1],
+                    payloads,
                 )
 
         if self.has_hashes:
             for payload in _header_payloads(path, extension, payloads):
                 entry = self.by_crc.get(payload.crc32)
                 if entry is not None:
-                    return VerificationResult(
-                        validation=GameFile.Validation.VALID,
-                        crc32=payload.crc32.lower(),
-                        archive_member=payload.name if is_archive else "",
-                        note=(
-                            "CRC matches the DAT after removing the "
-                            "cartridge header."
+                    return (
+                        VerificationResult(
+                            validation=GameFile.Validation.VALID,
+                            crc32=payload.crc32.lower(),
+                            archive_member=(
+                                payload.name if is_archive else ""
+                            ),
+                            note=(
+                                "CRC matches the DAT after removing the "
+                                "cartridge header."
+                            ),
+                            dat_entry_name=entry[0],
+                            dat_variant_group=entry[1],
                         ),
-                        dat_entry_name=entry[0],
-                        dat_variant_group=entry[1],
+                        payloads,
                     )
 
         first = payloads[0]
         if not self.has_hashes:
-            return VerificationResult(
-                validation=GameFile.Validation.UNVERIFIED,
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNVERIFIED,
+                    crc32=first.crc32.lower(),
+                    archive_member=first.name if is_archive else "",
+                    note="No DAT hashes are available for this platform.",
+                ),
+                payloads,
+            )
+        return (
+            VerificationResult(
+                validation=GameFile.Validation.INVALID,
                 crc32=first.crc32.lower(),
                 archive_member=first.name if is_archive else "",
-                note="No DAT hashes are available for this platform.",
-            )
-        return VerificationResult(
-            validation=GameFile.Validation.INVALID,
-            crc32=first.crc32.lower(),
-            archive_member=first.name if is_archive else "",
-            note="CRC does not match any DAT entry.",
+                note="CRC does not match any DAT entry.",
+            ),
+            payloads,
         )
+
+    def verify(self, path: Path, extension: str) -> VerificationResult:
+        return self.inspect(path, extension)[0]

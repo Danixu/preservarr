@@ -63,6 +63,9 @@
         <a class="nav-link {% nav_class 'health' %}" href="{% url 'core:health_status' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="health" %}</span>{% trans "Health" %}
         </a>
+        <a class="nav-link {% nav_class 'integrity' %}" href="{% url 'core:integrity' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="integrity" %}</span>{% trans "Integrity" %}
+        </a>
         <a class="nav-link {% nav_class 'metrics' %}" href="{% url 'core:metrics' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="metrics" %}</span>{% trans "Metrics" %}
         </a>

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+<form method="post" action="{% url 'core:integrity_run' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary"{% if active_job %} disabled{% endif %}>{% include "includes/icon.html" with name="integrity" %}{% if scan and scan.status == "failed" or scan and scan.status == "running" %}{% trans "Resume scan" %}{% else %}{% trans "Run integrity scan" %}{% endif %}</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% if active_job %}
+  <div class="panel">
+    <div class="panel-body">
+      <p class="muted">{% trans "An integrity scan is running. A full pass can take many hours; progress is saved and the scan can resume later." %}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="stat-grid">
+    <div class="stat-card {% if scan.status == 'failed' %}accent-danger{% elif scan.status == 'completed' %}accent-success{% else %}accent-info{% endif %}">
+      <span class="stat-label">{% trans "Last scan" %}</span>
+      <strong class="stat-value" style="font-size:16px;">
+        {% if scan %}{{ scan.get_status_display }}{% else %}{% trans "Not run" %}{% endif %}
+      </strong>
+      <span class="stat-sub">{% if scan %}{{ scan.started_at|date:"M j, Y H:i" }}{% else %}{% trans "No integrity scan yet" %}{% endif %}</span>
+    </div>
+    <div class="stat-card accent-info">
+      <span class="stat-label">{% trans "Files checked" %}</span>
+      <strong class="stat-value">{{ scan.progress_current|default:0 }}</strong>
+      <span class="stat-sub">{% if scan.progress_total %}{{ scan.percent }}%{% else %}—{% endif %}</span>
+    </div>
+    <div class="stat-card accent-warning">
+      <span class="stat-label">{% trans "Open issues" %}</span>
+      <strong class="stat-value">{{ counts.open|default:0 }}</strong>
+      <span class="stat-sub">{% blocktrans with total=counts.total|default:0 %}{{ total }} total{% endblocktrans %}</span>
+    </div>
+    <div class="stat-card accent-danger">
+      <span class="stat-label">{% trans "Corrupt files" %}</span>
+      <strong class="stat-value">{{ counts.corrupt|default:0 }}</strong>
+      <span class="stat-sub">{{ counts.duplicate|default:0 }} {% trans "duplicates" %}</span>
+    </div>
+  </div>
+
+  {% if scan and scan.progress_total %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Progress" %}</h2>
+      <span class="muted" style="font-size:11.5px;">{{ scan.progress_current }} / {{ scan.progress_total }}</span>
+    </div>
+    <div class="panel-body">
+      <div class="metric-bar" style="height:8px;"><span style="width: {{ scan.percent }}%"></span></div>
+      <p class="muted" style="font-size:11.5px;margin-top:8px;">{{ scan.message }}</p>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Problems" %}</h2>
+      <span class="muted" style="font-size:11.5px;">{{ issues_page.paginator.count }} {% trans "matching issues" %}</span>
+    </div>
+    <form method="get" class="filter-bar">
+      <label class="sort-label" for="integrity-kind">{% trans "Type" %}</label>
+      <select id="integrity-kind" name="kind" class="select" onchange="this.form.submit()">
+        <option value="">{% trans "All types" %}</option>
+        {% for value, label in kinds %}
+        <option value="{{ value }}"{% if value == selected_kind %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <label class="sort-label" for="integrity-status">{% trans "Status" %}</label>
+      <select id="integrity-status" name="status" class="select" onchange="this.form.submit()">
+        <option value="">{% trans "All statuses" %}</option>
+        {% for value, label in statuses %}
+        <option value="{{ value }}"{% if value == selected_status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Type" %}</th>
+            <th>{% trans "Path" %}</th>
+            <th>{% trans "Game" %}</th>
+            <th>{% trans "Details" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for issue in issues %}
+          <tr>
+            <td>
+              {% if issue.kind == "corrupt" %}
+                <span class="badge badge-danger">{{ issue.get_kind_display }}</span>
+              {% elif issue.kind == "missing" %}
+                <span class="badge badge-warning">{{ issue.get_kind_display }}</span>
+              {% else %}
+                <span class="badge badge-muted">{{ issue.get_kind_display }}</span>
+              {% endif %}
+            </td>
+            <td class="mono" style="font-size:11.5px;">{{ issue.path|default:"—" }}</td>
+            <td>
+              {% if issue.game %}
+                <span class="key-name">{{ issue.game.title }}</span>
+                {% if issue.platform %}<div class="cell-sub">{{ issue.platform.name }}</div>{% endif %}
+              {% elif issue.platform %}
+                {{ issue.platform.name }}
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {{ issue.detail }}
+              {% if issue.metadata.missing %}
+              <div class="cell-sub">
+                {% for item in issue.metadata.missing|slice:":5" %}
+                  {{ item.rom_name|default:item.crc }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td>
+              {% if issue.status == "open" %}
+                <span class="badge badge-warning">{% trans "Open" %}</span>
+              {% elif issue.status == "quarantined" %}
+                <span class="badge badge-success">{% trans "Quarantined" %}</span>
+              {% elif issue.status == "ignored" %}
+                <span class="badge badge-muted">{% trans "Ignored" %}</span>
+              {% else %}
+                <span class="badge badge-success">{{ issue.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="actions">
+              {% if issue.status == "open" %}
+              <span class="table-actions">
+                {% if issue.game_file %}
+                <form method="post" action="{% url 'core:integrity_issue_action' issue.pk %}" style="display:inline;" onsubmit="return confirm('{% trans "Move this file to quarantine?" %}');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="quarantine">
+                  <button type="submit" class="btn btn-danger btn-sm">{% include "includes/icon.html" with name="trash" %}{% trans "Quarantine" %}</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'core:integrity_issue_action' issue.pk %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="ignore">
+                  <button type="submit" class="btn btn-ghost btn-sm">{% trans "Ignore" %}</button>
+                </form>
+              </span>
+              {% else %}
+              <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="muted">{% trans "No issues match these filters." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if issues_page.is_paginated %}
+    <div class="pagination">
+      <span>{% blocktrans with page=issues_page.number pages=issues_page.paginator.num_pages count=issues_page.paginator.count %}Page {{ page }} of {{ pages }} · {{ count }} issues{% endblocktrans %}</span>
+      <div class="pages">
+        {% if issues_page.has_previous %}
+        <a href="?status={{ selected_status }}&amp;kind={{ selected_kind }}&amp;page={{ issues_page.previous_page_number }}">{% trans "Previous" %}</a>
+        {% else %}<span class="disabled">{% trans "Previous" %}</span>{% endif %}
+        {% if issues_page.has_next %}
+        <a href="?status={{ selected_status }}&amp;kind={{ selected_kind }}&amp;page={{ issues_page.next_page_number }}">{% trans "Next" %}</a>
+        {% else %}<span class="disabled">{% trans "Next" %}</span>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{% trans "Scan history" %}</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>{% trans "Started" %}</th><th>{% trans "Status" %}</th><th>{% trans "Files" %}</th><th>{% trans "Issues" %}</th><th>{% trans "Message" %}</th></tr></thead>
+        <tbody>
+          {% for item in scan_history %}
+          <tr>
+            <td>{{ item.started_at|date:"M j, Y H:i" }}</td>
+            <td>{{ item.get_status_display }}</td>
+            <td class="mono">{{ item.progress_current }} / {{ item.progress_total }}</td>
+            <td class="mono">{{ item.counts.total|default:0 }}</td>
+            <td>{{ item.message|default:"—" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No scans yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+      <p class="muted" style="font-size:11.5px;">{% blocktrans %}Quarantined files are moved to {{ quarantine_dir }} and can be recovered manually. Full scans are scheduled monthly when enabled.{% endblocktrans %}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

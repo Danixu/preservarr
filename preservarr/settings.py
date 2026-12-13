@@ -221,6 +221,24 @@ PRESERVARR_PROMETHEUS_ENABLED = env_bool(
 PRESERVARR_PROMETHEUS_TOKEN = os.environ.get(
     "PRESERVARR_PROMETHEUS_TOKEN", ""
 )
+
+# Library integrity. A full verification reads every file and can take many
+# hours, so the monthly task is opt-in. Manual runs are always available.
+PRESERVARR_INTEGRITY_SCHEDULE = env_bool(
+    "PRESERVARR_INTEGRITY_SCHEDULE", True
+)
+PRESERVARR_INTEGRITY_INTERVAL_HOURS = max(
+    24, int(os.environ.get("PRESERVARR_INTEGRITY_INTERVAL_HOURS", "720"))
+)
+PRESERVARR_INTEGRITY_QUARANTINE_DIR = Path(
+    os.environ.get(
+        "PRESERVARR_INTEGRITY_QUARANTINE_DIR",
+        DATA_DIR / "quarantine",
+    )
+)
+PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL = max(
+    1, int(os.environ.get("PRESERVARR_INTEGRITY_CHECKPOINT_INTERVAL", "100"))
+)
 PRESERVARR_API_THROTTLE_RATE = os.environ.get(
     "PRESERVARR_API_THROTTLE_RATE", "240/min"
 )

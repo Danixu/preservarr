@@ -369,6 +369,7 @@ class BackgroundJob(models.Model):
         ROMM_SYNC = "romm_sync", _("RomM synchronisation")
         BACKUP = "backup", _("Instance backup")
         HEALTH = "health", _("Health checks")
+        INTEGRITY = "integrity", _("Library integrity")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
@@ -449,6 +450,7 @@ class ScheduledTask(models.Model):
         BACKUP = "backup", _("Instance backup")
         HEALTH = "health", _("Health checks")
         METRICS = "metrics", _("Metrics snapshot")
+        INTEGRITY = "integrity", _("Library integrity")
 
     class Status(models.TextChoices):
         SUCCESS = "success", _("Success")
@@ -532,6 +534,111 @@ class MetricSnapshot(models.Model):
     @property
     def game_total(self) -> int:
         return sum(int(value or 0) for value in self.game_counts.values())
+
+
+class IntegrityScan(models.Model):
+    """One full library integrity pass, resumable from its checkpoint."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", _("Queued")
+        RUNNING = "running", _("Running")
+        COMPLETED = "completed", _("Completed")
+        CANCELLED = "cancelled", _("Cancelled")
+        FAILED = "failed", _("Failed")
+
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.QUEUED
+    )
+    message = models.TextField(blank=True)
+    progress_current = models.PositiveIntegerField(default=0)
+    progress_total = models.PositiveIntegerField(default=0)
+    last_file_id = models.PositiveBigIntegerField(default=0)
+    counts = models.JSONField(default=dict, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = "integrity scan"
+        verbose_name_plural = "integrity scans"
+
+    def __str__(self) -> str:
+        return f"Integrity scan {self.pk} ({self.status})"
+
+    @property
+    def percent(self) -> int:
+        if not self.progress_total:
+            return 0
+        return min(
+            100,
+            round(self.progress_current / self.progress_total * 100),
+        )
+
+
+class IntegrityIssue(models.Model):
+    """One problem found in the library by an integrity scan."""
+
+    class Kind(models.TextChoices):
+        CORRUPT = "corrupt", _("Corrupt or unreadable")
+        DUPLICATE = "duplicate", _("Duplicate file")
+        MISNAMED = "misnamed", _("Wrong game or name")
+        UNEXPECTED = "unexpected", _("Unexpected file")
+        MISSING = "missing", _("Missing expected file")
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("Open")
+        QUARANTINED = "quarantined", _("Quarantined")
+        IGNORED = "ignored", _("Ignored")
+        RESOLVED = "resolved", _("Resolved")
+
+    scan = models.ForeignKey(
+        IntegrityScan,
+        on_delete=models.CASCADE,
+        related_name="issues",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.OPEN
+    )
+    platform = models.ForeignKey(
+        "platforms.Platform",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="integrity_issues",
+    )
+    game = models.ForeignKey(
+        "games.Game",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="integrity_issues",
+    )
+    game_file = models.ForeignKey(
+        "library.GameFile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="integrity_issues",
+    )
+    path = models.CharField(max_length=1024, blank=True)
+    detail = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["kind", "path"]
+        verbose_name = "integrity issue"
+        verbose_name_plural = "integrity issues"
+        indexes = [
+            models.Index(fields=["scan", "status", "kind"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()}: {self.path or self.detail[:60]}"
 
 
 class UserProfile(models.Model):

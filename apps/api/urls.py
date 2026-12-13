@@ -1,4 +1,9 @@
 from django.urls import include, path
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularSwaggerView,
+)
+from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
 from apps.api import views
@@ -19,6 +24,20 @@ router.register("apikeys", views.ApiKeyViewSet, basename="apikey")
 urlpatterns = [
     path("", views.api_root, name="root"),
     path("status/", views.system_status, name="status"),
+    path("actions/scan/", views.ScanActionView.as_view(), name="scan"),
+    path("actions/import/", views.ImportActionView.as_view(), name="import"),
+    path(
+        "schema/",
+        SpectacularAPIView.as_view(permission_classes=[AllowAny]),
+        name="schema",
+    ),
+    path(
+        "docs/",
+        SpectacularSwaggerView.as_view(
+            url_name="schema", permission_classes=[AllowAny]
+        ),
+        name="docs",
+    ),
     path(
         "settings/",
         views.AppSettingViewSet.as_view(

@@ -259,6 +259,7 @@ INSTALLED_APPS = [
     # Third party
     "rest_framework",
     "django_filters",
+    "drf_spectacular",
     # Local
     "apps.core",
     "apps.platforms",
@@ -498,6 +499,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.URLPathVersioning",
@@ -507,6 +509,17 @@ REST_FRAMEWORK = {
         "rest_framework.renderers.JSONRenderer",
     ]
     + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Preservarr API",
+    "DESCRIPTION": (
+        "Read and manage the Preservarr library. Authenticate with an "
+        "X-Api-Key header or ?apikey= query parameter."
+    ),
+    "VERSION": PRESERVARR_VERSION,
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 # --- Security -----------------------------------------------------------

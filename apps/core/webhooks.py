@@ -25,7 +25,9 @@ RETRY_DELAYS = (60, 300, 900)
 
 def _accepts_alert(webhook: Webhook, notification: Notification) -> bool:
     """Health alerts can be limited per webhook; other notifications always pass."""
-    if not notification.category:
+    from apps.core.health import ALERT_TYPES
+
+    if notification.category not in ALERT_TYPES:
         return True
     selected = webhook.alert_types or []
     return not selected or notification.category in selected

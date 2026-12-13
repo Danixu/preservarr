@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **API documentation and actions**: OpenAPI schema at `/api/v1/schema/`,
+  Swagger UI at `/api/v1/docs/`, CRC/MD5/SHA1 filters for games and files, and
+  endpoints to queue library scans and folder imports. API actions create an
+  `api` notification that is also delivered to configured webhooks.
 - **Account security**: WebAuthn passkeys for passwordless sign-in, a
   configurable password policy, cache-backed login and 2FA throttling,
   session device/IP/last-seen details, and an optional setting to require 2FA

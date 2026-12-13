@@ -146,6 +146,29 @@ PRESERVARR_DAT_SYNC_INTERVAL_HOURS = int(
     os.environ.get("PRESERVARR_DAT_SYNC_INTERVAL_HOURS", "24")
 )
 PRESERVARR_DAT_TIMEOUT = int(os.environ.get("PRESERVARR_DAT_TIMEOUT", "60"))
+
+# Full-instance backups. Database dumps use the native format of the
+# configured engine (SQLite backup API or PostgreSQL pg_dump), so the same
+# archive can be restored without changing the database backend.
+PRESERVARR_BACKUP_DIR = Path(
+    os.environ.get("PRESERVARR_BACKUP_DIR", DATA_DIR / "backups")
+)
+PRESERVARR_BACKUP_SCHEDULE = env_bool("PRESERVARR_BACKUP_SCHEDULE", True)
+PRESERVARR_BACKUP_INTERVAL_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_BACKUP_INTERVAL_HOURS", "24"))
+)
+PRESERVARR_BACKUP_RETENTION = max(
+    1, int(os.environ.get("PRESERVARR_BACKUP_RETENTION", "7"))
+)
+PRESERVARR_BACKUP_TIMEOUT = max(
+    60, int(os.environ.get("PRESERVARR_BACKUP_TIMEOUT", "3600"))
+)
+PRESERVARR_BACKUP_INCLUDE_MEDIA = env_bool(
+    "PRESERVARR_BACKUP_INCLUDE_MEDIA", True
+)
+PRESERVARR_BACKUP_INCLUDE_DATS = env_bool(
+    "PRESERVARR_BACKUP_INCLUDE_DATS", True
+)
 PRESERVARR_API_THROTTLE_RATE = os.environ.get(
     "PRESERVARR_API_THROTTLE_RATE", "240/min"
 )

@@ -4969,3 +4969,131 @@ msgstr "Ninguna línea de registro coincide con estos filtros."
 
 msgid "Showing the last %(limit)s matching lines. Logs rotate automatically."
 msgstr "Mostrando las últimas %(limit)s líneas coincidentes. Los registros rotan automáticamente."
+
+msgid "Instance backup"
+msgstr "Copia de seguridad de la instancia"
+
+msgid "Instance backup queued."
+msgstr "Copia de seguridad de la instancia en cola."
+
+msgid "A backup was already queued or running."
+msgstr "Ya hay una copia de seguridad en cola o en ejecución."
+
+msgid "Creating a full instance backup…"
+msgstr "Creando una copia de seguridad completa de la instancia…"
+
+msgid "Backup created: %(name)s (%(size)s)."
+msgstr "Copia de seguridad creada: %(name)s (%(size)s)."
+
+msgid "%(count)s old backup removed."
+msgid_plural "%(count)s old backups removed."
+msgstr[0] "Se eliminó %(count)s copia de seguridad antigua."
+msgstr[1] "Se eliminaron %(count)s copias de seguridad antiguas."
+
+msgid "Instance backup finished"
+msgstr "Copia de seguridad de la instancia finalizada"
+
+msgid "Backup failed: %(error)s"
+msgstr "Error en la copia de seguridad: %(error)s"
+
+msgid "Instance backup failed"
+msgstr "Error en la copia de seguridad de la instancia"
+
+msgid "Waiting to create an instance backup…"
+msgstr "Esperando para crear una copia de seguridad de la instancia…"
+
+msgid "Backups"
+msgstr "Copias de seguridad"
+
+msgid "Database, covers and DAT archives"
+msgstr "Base de datos, portadas y archivos DAT"
+
+msgid "An instance backup has been queued."
+msgstr "Se ha encolado una copia de seguridad de la instancia."
+
+msgid "A backup is already queued or running."
+msgstr "Ya hay una copia de seguridad en cola o en ejecución."
+
+msgid "Could not delete the backup: %(error)s"
+msgstr "No se pudo eliminar la copia de seguridad: %(error)s"
+
+msgid "Backup deleted."
+msgstr "Copia de seguridad eliminada."
+
+msgid "Choose a backup to restore."
+msgstr "Elige una copia de seguridad para restaurar."
+
+msgid "Confirm that you understand the restore replaces live data."
+msgstr "Confirma que entiendes que la restauración reemplaza los datos actuales."
+
+msgid "Restore failed: %(error)s"
+msgstr "Error al restaurar: %(error)s"
+
+msgid "Backup restored. A safety copy was saved as %(name)s."
+msgstr "Copia de seguridad restaurada. Se guardó una copia de seguridad como %(name)s."
+
+msgid "Create backup"
+msgstr "Crear copia de seguridad"
+
+msgid "Backup directory"
+msgstr "Carpeta de copias de seguridad"
+
+msgid "Available backups"
+msgstr "Copias de seguridad disponibles"
+
+msgid "Backup"
+msgstr "Copia de seguridad"
+
+msgid "Created"
+msgstr "Creada"
+
+msgid "Files only"
+msgstr "Solo archivos"
+
+msgid "Delete this backup?"
+msgstr "¿Eliminar esta copia de seguridad?"
+
+msgid "No backups yet. Create one or wait for the scheduled task."
+msgstr "Todavía no hay copias de seguridad. Crea una o espera a la tarea programada."
+
+msgid "Restore a backup"
+msgstr "Restaurar una copia de seguridad"
+
+msgid "Restoring replaces the live database, covers, DAT files and clone lists. A safety backup is created first. The database must use the same backend as the archive."
+msgstr "La restauración reemplaza la base de datos, las portadas, los archivos DAT y las listas de clones actuales. Primero se crea una copia de seguridad. La base de datos debe usar el mismo motor que el archivo."
+
+msgid "Stored backup"
+msgstr "Copia de seguridad guardada"
+
+msgid "Choose a backup"
+msgstr "Elige una copia de seguridad"
+
+msgid "Or upload an archive"
+msgstr "O sube un archivo"
+
+msgid "I understand that this replaces the current instance data."
+msgstr "Entiendo que esto reemplaza los datos actuales de la instancia."
+
+msgid "Restore backup"
+msgstr "Restaurar copia de seguridad"
+
+msgid "Recent backup jobs"
+msgstr "Tareas recientes de copia de seguridad"
+
+msgid "Location"
+msgstr "Ubicación"
+
+msgid "Native dump format"
+msgstr "Formato nativo del motor"
+
+msgid "Automatic backups kept"
+msgstr "Copias automáticas conservadas"
+
+msgid "No backup jobs have run yet."
+msgstr "Todavía no se ha ejecutado ninguna tarea de copia de seguridad."
+
+msgid "Scheduled backups run in the background. Old automatic backups are pruned according to the retention setting."
+msgstr "Las copias programadas se ejecutan en segundo plano. Las copias automáticas antiguas se eliminan según la configuración de retención."
+
+msgid "Download"
+msgstr "Descargar"

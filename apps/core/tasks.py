@@ -438,6 +438,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.CATALOGUE_RESET: "Catalogue reset",
         BackgroundJob.Kind.CATALOGUE_FILTER: "Catalogue filters",
         BackgroundJob.Kind.ROMM_SYNC: "RomM synchronisation",
+        BackgroundJob.Kind.BACKUP: "Instance backup",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -728,6 +729,8 @@ def _run_job(job_id: int) -> None:
                 _run_catalogue_reset(job_id)
             elif job.kind == BackgroundJob.Kind.CATALOGUE_FILTER:
                 _run_catalogue_filter(job_id)
+            elif job.kind == BackgroundJob.Kind.BACKUP:
+                _run_backup(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -3021,6 +3024,94 @@ def start_romm_sync(
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to synchronise with RomM…"),
         data=data,
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_backup(job_id: int) -> None:
+    """Create a full instance backup and prune older automatic archives."""
+    close_old_connections()
+    try:
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        _mark_job_running(job, _("Creating a full instance backup…"))
+
+        from apps.core.backups import create_backup, prune_backups
+        from apps.core.templatetags.preservarr import human_bytes
+
+        result = create_backup()
+        removed = prune_backups()
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = _("Backup created: %(name)s (%(size)s).") % {
+            "name": result["name"],
+            "size": human_bytes(result["size"]),
+        }
+        if removed:
+            job.message += " " + ngettext(
+                "%(count)s old backup removed.",
+                "%(count)s old backups removed.",
+                len(removed),
+            ) % {"count": len(removed)}
+        job.data = {"backup": result, "removed": removed}
+        job.progress_current = 1
+        job.progress_total = 1
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("Instance backup finished"),
+            job.message,
+            level=Notification.Level.SUCCESS,
+            url=reverse("core:backups"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Backup job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Backup failed: %(error)s") % {"error": exc}
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("Instance backup failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+                url=reverse("core:backups"),
+            )
+        except Exception:
+            logger.exception("Could not record failed backup job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_backup(user) -> tuple[BackgroundJob, bool]:
+    """Queue a full instance backup."""
+    active = BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.BACKUP,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+    ).first()
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.BACKUP,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to create an instance backup…"),
     )
     ensure_cover_worker()
     _worker_wakeup.set()

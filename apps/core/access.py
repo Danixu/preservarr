@@ -27,6 +27,11 @@ PERSONAL_VIEWS = {
 ADMIN_ONLY_VIEWS = {
     "core:metrics",
     "core:logs",
+    "core:backups",
+    "core:backup_create",
+    "core:backup_download",
+    "core:backup_delete",
+    "core:backup_restore",
     "core:settings",
     "core:scheduled_tasks",
     "core:users",

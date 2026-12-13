@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load preservarr %}
+
+{% block page_actions %}
+<form method="post" action="{% url 'core:backup_create' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary">{% include "includes/icon.html" with name="backups" %}{% trans "Create backup" %}</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <div class="stat-grid">
+    <div class="stat-card accent-info">
+      <span class="stat-label">{% trans "Backups" %}</span>
+      <strong class="stat-value">{{ usage.count }}</strong>
+      <span class="stat-sub">{{ usage.bytes|human_bytes }}</span>
+    </div>
+    <div class="stat-card accent-success">
+      <span class="stat-label">{% trans "Database" %}</span>
+      <strong class="stat-value" style="font-size:18px;">{{ database_engine }}</strong>
+      <span class="stat-sub">{% trans "Native dump format" %}</span>
+    </div>
+    <div class="stat-card accent-warning">
+      <span class="stat-label">{% trans "Retention" %}</span>
+      <strong class="stat-value">{{ retention }}</strong>
+      <span class="stat-sub">{% trans "Automatic backups kept" %}</span>
+    </div>
+    <div class="stat-card accent-info">
+      <span class="stat-label">{% trans "Location" %}</span>
+      <strong class="stat-value" style="font-size:14px;word-break:break-all;">{{ backup_dir }}</strong>
+      <span class="stat-sub">{% trans "Backup directory" %}</span>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Available backups" %}</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Backup" %}</th>
+            <th>{% trans "Created" %}</th>
+            <th>{% trans "Database" %}</th>
+            <th>{% trans "Files" %}</th>
+            <th>{% trans "Size" %}</th>
+            <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for backup in backups %}
+          <tr>
+            <td>
+              <span class="key-name">{{ backup.name }}</span>
+              {% if not backup.valid %}<span class="badge badge-danger" style="margin-left:6px;">{% trans "Invalid" %}</span>{% endif %}
+              {% if backup.error %}<div class="cell-sub">{{ backup.error }}</div>{% endif %}
+            </td>
+            <td>{{ backup.created_at_dt|default:backup.modified_at|date:"M j, Y H:i" }}</td>
+            <td>
+              {% if backup.database %}
+                <span class="badge badge-success">{{ backup.engine }}</span>
+              {% else %}
+                <span class="badge badge-muted">{% trans "Files only" %}</span>
+              {% endif %}
+              {% if backup.version %}<div class="cell-sub">v{{ backup.version }}</div>{% endif %}
+            </td>
+            <td>
+              {% for key, stats in backup.files.items %}
+                <div class="cell-sub">{{ key }}: {{ stats.files }} · {{ stats.bytes|human_bytes }}</div>
+              {% empty %}
+                <span class="muted">—</span>
+              {% endfor %}
+            </td>
+            <td class="mono">{{ backup.size|human_bytes }}</td>
+            <td class="actions">
+              <span class="table-actions">
+                {% if backup.valid %}
+                <a class="btn btn-ghost btn-sm" href="{% url 'core:backup_download' backup.name %}">{% include "includes/icon.html" with name="downloads" %}{% trans "Download" %}</a>
+                {% endif %}
+                <form method="post" action="{% url 'core:backup_delete' backup.name %}" style="display:inline;" onsubmit="return confirm('{% trans "Delete this backup?" %}');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger btn-sm">{% include "includes/icon.html" with name="trash" %}{% trans "Delete" %}</button>
+                </form>
+              </span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="muted">{% trans "No backups yet. Create one or wait for the scheduled task." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{% trans "Restore a backup" %}</h2>
+      </div>
+      <form method="post" action="{% url 'core:backup_restore' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="panel-body stack">
+          <p class="muted" style="font-size:11.5px;">
+            {% trans "Restoring replaces the live database, covers, DAT files and clone lists. A safety backup is created first. The database must use the same backend as the archive." %}
+          </p>
+          <div class="field">
+            <label class="field-label" for="restore-name">{% trans "Stored backup" %}</label>
+            <select id="restore-name" name="name" class="select">
+              <option value="">{% trans "Choose a backup" %}</option>
+              {% for backup in backups %}
+                {% if backup.valid %}<option value="{{ backup.name }}">{{ backup.name }}</option>{% endif %}
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="restore-archive">{% trans "Or upload an archive" %}</label>
+            <input id="restore-archive" type="file" name="archive" accept=".gz,.tar.gz,application/gzip">
+          </div>
+          <div class="field field-check">
+            <input type="checkbox" class="checkbox" id="restore-confirm" name="confirm" value="yes" required>
+            <label for="restore-confirm">{% trans "I understand that this replaces the current instance data." %}</label>
+          </div>
+        </div>
+        <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+          <button type="submit" class="btn btn-danger btn-sm">{% trans "Restore backup" %}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{% trans "Recent backup jobs" %}</h2>
+      </div>
+      <div class="panel-body">
+        {% if backup_jobs %}
+        <div class="key-list">
+          {% for job in backup_jobs %}
+          <div class="key-row">
+            <span>
+              <span class="key-name">{{ job.created_at|date:"M j, H:i" }}</span>
+              {% if job.status == "success" %}
+                <span class="badge badge-success" style="margin-left:6px;">{% trans "Success" %}</span>
+              {% elif job.status == "error" %}
+                <span class="badge badge-danger" style="margin-left:6px;">{% trans "Error" %}</span>
+              {% elif job.status == "running" %}
+                <span class="badge badge-warning" style="margin-left:6px;">{% trans "Running" %}</span>
+              {% else %}
+                <span class="badge badge-muted" style="margin-left:6px;">{% trans "Queued" %}</span>
+              {% endif %}
+            </span>
+          </div>
+          {% if job.message %}<div class="cell-sub">{{ job.message }}</div>{% endif %}
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">{% trans "No backup jobs have run yet." %}</p>
+        {% endif %}
+        <p class="muted" style="font-size:11.5px;margin-top:12px;">
+          {% trans "Scheduled backups run in the background. Old automatic backups are pruned according to the retention setting." %}
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

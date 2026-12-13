@@ -13,7 +13,7 @@ from django.core.paginator import Paginator
 from django.db import connection
 from apps.core.db import close_old_connections
 from django.db.models import Count, Sum
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -140,6 +140,165 @@ class LogsView(PageMixin, TemplateView):
             }
         )
         return context
+
+
+class BackupsView(PageMixin, TemplateView):
+    template_name = "core/backups.html"
+    nav = "backups"
+    page_title = gettext_lazy("Backups")
+    page_subtitle = gettext_lazy("Database, covers and DAT archives")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.backups import list_backups, storage_usage
+
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "backups": list_backups(),
+                "usage": storage_usage(),
+                "retention": settings.PRESERVARR_BACKUP_RETENTION,
+                "backup_dir": str(settings.PRESERVARR_BACKUP_DIR),
+                "database_engine": connection.vendor,
+                "backup_jobs": BackgroundJob.objects.filter(
+                    kind=BackgroundJob.Kind.BACKUP
+                )[:5],
+            }
+        )
+        return context
+
+
+class BackupCreateView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.tasks import start_backup
+
+        _job, started = start_backup(request.user)
+        if started:
+            messages.success(
+                request,
+                _("An instance backup has been queued."),
+            )
+        else:
+            messages.info(
+                request,
+                _("A backup is already queued or running."),
+            )
+        return redirect("core:backups")
+
+
+class BackupDownloadView(View):
+    def get(self, request, name):
+        from apps.core.backups import BackupError, backup_path
+
+        try:
+            path = backup_path(name)
+        except BackupError as exc:
+            raise Http404(str(exc)) from exc
+        return FileResponse(
+            path.open("rb"),
+            as_attachment=True,
+            filename=path.name,
+            content_type="application/gzip",
+        )
+
+
+class BackupDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, name):
+        from apps.core.backups import BackupError, backup_path
+
+        try:
+            path = backup_path(name)
+            path.unlink()
+        except (BackupError, OSError) as exc:
+            messages.error(
+                request, _("Could not delete the backup: %(error)s") % {
+                    "error": exc
+                }
+            )
+        else:
+            messages.success(request, _("Backup deleted."))
+        return redirect("core:backups")
+
+
+class BackupRestoreView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        import tempfile
+        from pathlib import Path
+
+        from django.contrib.auth import get_user_model, login
+
+        from apps.core.backups import (
+            BackupError,
+            backup_directory,
+            backup_path,
+            restore_backup,
+        )
+
+        upload = request.FILES.get("archive")
+        name = (request.POST.get("name") or "").strip()
+        if not upload and not name:
+            messages.error(request, _("Choose a backup to restore."))
+            return redirect("core:backups")
+        if request.POST.get("confirm") != "yes":
+            messages.error(
+                request,
+                _("Confirm that you understand the restore replaces live data."),
+            )
+            return redirect("core:backups")
+
+        temporary = None
+        try:
+            if upload is not None:
+                with tempfile.NamedTemporaryFile(
+                    prefix="preservarr-upload-",
+                    suffix=".tar.gz",
+                    dir=backup_directory(),
+                    delete=False,
+                ) as handle:
+                    for chunk in upload.chunks():
+                        handle.write(chunk)
+                    temporary = Path(handle.name)
+                source = temporary
+            else:
+                source = backup_path(name)
+            result = restore_backup(source)
+        except BackupError as exc:
+            messages.error(
+                request, _("Restore failed: %(error)s") % {"error": exc}
+            )
+            return redirect("core:backups")
+        except Exception as exc:  # pragma: no cover - report to the UI
+            messages.error(
+                request, _("Restore failed: %(error)s") % {"error": exc}
+            )
+            return redirect("core:backups")
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+        user = (
+            get_user_model()
+            .objects.filter(pk=request.user.pk, is_active=True)
+            .first()
+        )
+        if user is not None:
+            user.backend = "django.contrib.auth.backends.ModelBackend"
+            login(request, user)
+            messages.success(
+                request,
+                _(
+                    "Backup restored. A safety copy was saved as "
+                    "%(name)s."
+                )
+                % {"name": result["safety_backup"]},
+            )
+            return redirect("core:backups")
+        return redirect("core:login")
 
 
 class MetricsView(PageMixin, TemplateView):

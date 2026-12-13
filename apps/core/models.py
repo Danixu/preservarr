@@ -367,6 +367,7 @@ class BackgroundJob(models.Model):
         CATALOGUE_RESET = "catalogue_reset", _("Catalogue reset")
         CATALOGUE_FILTER = "catalogue_filter", _("Catalogue filters")
         ROMM_SYNC = "romm_sync", _("RomM synchronisation")
+        BACKUP = "backup", _("Instance backup")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
@@ -444,6 +445,7 @@ class ScheduledTask(models.Model):
     class Kind(models.TextChoices):
         DAT_SYNC = "dat_sync", _("DAT update")
         LIBRARY_SCAN = "library_scan", _("Library scan")
+        BACKUP = "backup", _("Instance backup")
 
     class Status(models.TextChoices):
         SUCCESS = "success", _("Success")

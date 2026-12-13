@@ -78,7 +78,7 @@
             <td class="actions">
               <span class="table-actions">
                 {% if backup.valid %}
-                <a href="{% url 'core:backup_download' backup.name %}">{% trans "Download" %}</a>
+                <a class="btn btn-ghost btn-sm" href="{% url 'core:backup_download' backup.name %}">{% include "includes/icon.html" with name="downloads" %}{% trans "Download" %}</a>
                 {% endif %}
                 <form method="post" action="{% url 'core:backup_delete' backup.name %}" style="display:inline;" onsubmit="return confirm('{% trans "Delete this backup?" %}');">
                   {% csrf_token %}

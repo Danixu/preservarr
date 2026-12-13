@@ -354,6 +354,7 @@ def group_active_jobs(jobs) -> list[ActiveJobGroup]:
         current = sum(job.progress_current for job in group)
         total = sum(job.progress_total for job in group)
         if total:
+            current = min(current, total)
             percent = min(100, round(current / total * 100))
         elif group:
             percent = round(sum(job.percent for job in group) / len(group))
@@ -1393,7 +1394,6 @@ def _run_download_batch(job_id: int) -> None:
     together, advances once per game and reports one aggregated result.
     """
     close_old_connections()
-    tracker = ProgressTracker(job_id)
     try:
         from apps.downloadclients.factory import client_for
         from apps.downloadclients.models import DownloadItem
@@ -1423,20 +1423,26 @@ def _run_download_batch(job_id: int) -> None:
         pending = int(counts.get("pending") or 0)
         errors: list[str] = list(data.get("errors") or [])
         pending_ids: set[int] = set(data.get("pending_ids") or [])
-        tracker.set_total(len(entries))
-        tracker.advance(next_index - 1)
-        tracker.start()
         torrent_clients: dict[int, object] = {}
 
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.progress_current = max(job.progress_current, next_index - 1)
+        job.progress_current = min(len(entries), max(0, next_index - 1))
+        job.progress_total = len(entries)
         job.message = ngettext(
             "Processing %(count)s download…",
             "Processing %(count)s downloads…",
             len(entries),
         ) % {"count": len(entries)}
-        job.save(update_fields=["status", "started_at", "message"])
+        job.save(
+            update_fields=[
+                "status",
+                "started_at",
+                "message",
+                "progress_current",
+                "progress_total",
+            ]
+        )
 
         for index, entry in enumerate(entries, start=1):
             if index < next_index:
@@ -1510,7 +1516,6 @@ def _run_download_batch(job_id: int) -> None:
             job.save(
                 update_fields=["message", "data", "progress_current"]
             )
-            tracker.advance()
 
         # Notify as soon as the releases have been added/direct downloads have
         # finished. Waiting for every magnet's metadata delayed this feedback
@@ -1569,7 +1574,6 @@ def _run_download_batch(job_id: int) -> None:
                 if entry.get("item_id") in pending_ids
             }
             initial_pending = len(pending_ids)
-            tracker.set_total(len(entries) + initial_pending)
             deadline = time.monotonic() + int(
                 getattr(
                     settings,
@@ -1659,7 +1663,6 @@ def _run_download_batch(job_id: int) -> None:
                                     ]
                                 )
                                 pending_ids.discard(item.pk)
-                                tracker.advance()
                         except QBittorrentUnavailable:
                             continue
                         except QBittorrentError as exc:
@@ -1681,17 +1684,13 @@ def _run_download_batch(job_id: int) -> None:
                 data["pending_ids"] = sorted(pending_ids)
                 job.data = data
                 job.message = _(
-                    "Waiting for torrent metadata… %(done)s/%(total)s"
-                ) % {
-                    "done": initial_pending - remaining,
-                    "total": initial_pending,
-                }
+                    "Waiting for torrent metadata for %(count)s torrents…"
+                ) % {"count": remaining}
                 job.save(update_fields=["data", "message"])
                 if pending_ids:
                     time.sleep(2)
             pending = len(pending_ids)
 
-        tracker.stop()
         failed = len(errors)
         completed = queued + downloaded
         job.data = {
@@ -1745,10 +1744,6 @@ def _run_download_batch(job_id: int) -> None:
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Download batch job %s failed", job_id)
-        try:
-            tracker.stop()
-        except Exception:
-            pass
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
@@ -2311,6 +2306,7 @@ def _run_platform_auto_search(job_id: int) -> None:
         )
         data = dict(job.data or {})
         done = set(data.get("done_ids") or [])
+        target_ids = {game.pk for game in games}
         counts = {
             "grabbed": 0,
             "no_release": 0,
@@ -2321,7 +2317,7 @@ def _run_platform_auto_search(job_id: int) -> None:
         batch_entries: list[dict] = list(data.get("batch_entries") or [])
         job.status = BackgroundJob.Status.RUNNING
         job.started_at = job.started_at or timezone.now()
-        job.progress_current = len(done)
+        job.progress_current = len(done & target_ids)
         job.progress_total = len(games)
         data.update(
             {
@@ -2465,8 +2461,8 @@ def _run_platform_auto_search(job_id: int) -> None:
                     done.add(game.pk)
                     job.data["done_ids"] = sorted(done)
                     job.data["batch_entries"] = batch_entries
-                    job.progress_current = max(
-                        job.progress_current, len(done)
+                    job.progress_current = min(
+                        job.progress_total, len(done & target_ids)
                     )
                     job.save(
                         update_fields=["data", "progress_current"]
@@ -2597,7 +2593,6 @@ def start_library_scan_all(user=None) -> list[BackgroundJob]:
 def _run_dat_sync(job_id: int) -> None:
     """Refresh the DAT catalogue of every managed platform."""
     close_old_connections()
-    tracker = ProgressTracker(job_id)
     try:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
         if job.status == BackgroundJob.Status.QUEUED:
@@ -2624,12 +2619,12 @@ def _run_dat_sync(job_id: int) -> None:
             "error": 0,
             **dict(data.get("counts") or {}),
         }
-        tracker.set_total(len(platforms))
-        tracker.advance(len(done))
-        tracker.start()
+        platform_ids = {platform.pk for platform in platforms}
+        job.progress_current = len(done & platform_ids)
+        job.progress_total = len(platforms)
+        job.save(update_fields=["progress_current", "progress_total"])
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
-                tracker.stop()
                 return
             if platform.pk in done:
                 continue
@@ -2640,7 +2635,8 @@ def _run_dat_sync(job_id: int) -> None:
                 "current": index,
                 "total": len(platforms),
             }
-            job.save(update_fields=["message"])
+            job.progress_current = index
+            job.save(update_fields=["message", "progress_current"])
             result = sync_platform_dat(platform)
             status = result.get("status", "error")
             counts[status] = counts.get(status, 0) + 1
@@ -2648,9 +2644,8 @@ def _run_dat_sync(job_id: int) -> None:
             data["done_ids"] = sorted(done)
             data["counts"] = counts
             job.data = data
-            job.save(update_fields=["data"])
-            tracker.advance()
-        tracker.stop()
+            job.progress_current = min(len(platforms), index)
+            job.save(update_fields=["data", "progress_current"])
         if _job_cancelled(job_id):
             return
 
@@ -2704,10 +2699,6 @@ def _run_dat_sync(job_id: int) -> None:
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("DAT sync job %s failed", job_id)
-        try:
-            tracker.stop()
-        except Exception:
-            pass
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR
@@ -2940,7 +2931,6 @@ def start_dat_sync(user) -> tuple[BackgroundJob, bool]:
 def _run_catalogue_reset(job_id: int) -> None:
     """Rebuild the managed catalogue from DATs and rescan the library."""
     close_old_connections()
-    tracker = ProgressTracker(job_id)
     try:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
         if job.status == BackgroundJob.Status.QUEUED:
@@ -2984,13 +2974,11 @@ def _run_catalogue_reset(job_id: int) -> None:
             for item in data.get("covers") or []
         }
         done = set(data.get("done_ids") or [])
-
-        tracker.set_total(len(platforms))
-        tracker.advance(len(done))
-        tracker.start()
+        job.progress_current = len(done & set(platform_ids))
+        job.progress_total = len(platforms)
+        job.save(update_fields=["progress_current", "progress_total"])
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
-                tracker.stop()
                 return
             if platform.pk in done:
                 continue
@@ -3001,7 +2989,8 @@ def _run_catalogue_reset(job_id: int) -> None:
                 "current": index,
                 "total": len(platforms),
             }
-            job.save(update_fields=["message"])
+            job.progress_current = index
+            job.save(update_fields=["message", "progress_current"])
             sync_platform_dat(platform, force=True)
             scan_platform(
                 platform,
@@ -3012,9 +3001,8 @@ def _run_catalogue_reset(job_id: int) -> None:
             done.add(platform.pk)
             data["done_ids"] = sorted(done)
             job.data = data
-            job.save(update_fields=["data"])
-            tracker.advance()
-        tracker.stop()
+            job.progress_current = min(len(platforms), index)
+            job.save(update_fields=["data", "progress_current"])
         if _job_cancelled(job_id):
             return
 
@@ -3075,10 +3063,6 @@ def _run_catalogue_reset(job_id: int) -> None:
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Catalogue reset job %s failed", job_id)
-        try:
-            tracker.stop()
-        except Exception:
-            pass
         try:
             job = BackgroundJob.objects.get(pk=job_id)
             job.status = BackgroundJob.Status.ERROR

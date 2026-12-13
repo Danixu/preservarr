@@ -741,6 +741,8 @@ class TorrentBatchTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
         self.assertEqual(job.data["counts"]["downloaded"], 2)
+        self.assertEqual(job.progress_current, 2)
+        self.assertEqual(job.progress_total, 2)
         self.assertEqual(download.call_count, 2)
         self.assertEqual(
             Notification.objects.filter(user=self.user).count(), 1
@@ -768,6 +770,77 @@ class TorrentBatchTests(TestCase):
         self.assertEqual(groups[0].progress_current, 3)
         self.assertEqual(groups[0].progress_total, 8)
         self.assertEqual(groups[0].percent, 38)
+
+    def test_active_job_progress_is_clamped_to_the_total(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import active_job_groups
+
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SEARCH,
+            platform=self.platform,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            progress_current=846,
+            progress_total=265,
+        )
+
+        groups = active_job_groups()
+
+        self.assertEqual(groups[0].progress_current, 265)
+        self.assertEqual(groups[0].progress_total, 265)
+        self.assertEqual(groups[0].percent, 100)
+
+
+class AutoSearchProgressTests(TestCase):
+    def test_progress_counts_only_missing_search_targets(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_platform_auto_search
+        from apps.games.models import Game
+        from apps.library.models import GameFile, RootFolder
+        from apps.platforms.models import Platform
+
+        user = get_user_model().objects.create_user(
+            username="auto-search-user", password="secret"
+        )
+        platform = Platform.objects.create(
+            name="Auto search progress", managed=True
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/auto-search-progress", platform=platform
+        )
+        for index in range(10):
+            owned = Game.objects.create(
+                title=f"Owned {index}",
+                platform=platform,
+                status=Game.Status.OWNED,
+            )
+            GameFile.objects.create(
+                root=root,
+                game=owned,
+                relative_path=f"Owned {index}.rom",
+                file_name=f"Owned {index}.rom",
+            )
+        for index in range(2):
+            Game.objects.create(
+                title=f"Missing {index}",
+                platform=platform,
+                status=Game.Status.MISSING,
+                monitored=True,
+            )
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.AUTO_SEARCH,
+            platform=platform,
+            user=user,
+            status=BackgroundJob.Status.QUEUED,
+            data={},
+        )
+        _run_platform_auto_search(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.progress_total, 2)
+        self.assertEqual(job.progress_current, 2)
+        self.assertLessEqual(job.progress_current, job.progress_total)
 
 
 class JobCancelTests(TestCase):

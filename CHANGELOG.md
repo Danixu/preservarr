@@ -13,6 +13,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   be sorted by manufacturer (the existing grouping) or alphabetically by name.
   The selected order is preserved across searches, filters and pagination.
 
+### Fixed
+
+- Background job progress no longer mixes processed item IDs with queue
+  counters. Automatic searches now count only their missing-game targets, and
+  DAT/catalogue jobs update the message and progress bar together so they
+  cannot show different positions. The active-task panel also clamps any
+  legacy overrun to the job total.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

@@ -100,8 +100,7 @@ def detect_platform(*texts: str) -> str:
 def platform_alias_tokens(platform) -> tuple[tuple[str, ...], ...]:
     """Names that identify ``platform`` in an indexer, as token tuples."""
     values = {getattr(platform, "name", "") or ""}
-    dat_file = getattr(platform, "dat_file", None)
-    if dat_file is not None:
+    for dat_file in platform.dat_files.all():
         values.add(getattr(dat_file, "name", "") or "")
     slug = getattr(platform, "slug", "")
     for entry in load_catalog():

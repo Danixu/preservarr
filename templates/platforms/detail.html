@@ -128,6 +128,16 @@
         <div class="info-row"><span class="info-label">{% trans "Version" %}</span><span class="info-value mono">{{ dat_file.version|default:"—" }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Entries" %}</span><span class="info-value">{{ dat_file.entry_count }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Last checked" %}</span><span class="info-value">{{ dat_file.checked_at|date:"M j, Y H:i"|default:"—" }}</span></div>
+        {% if extra_dat_files %}
+        <div class="info-row">
+          <span class="info-label">{% trans "Additional DATs" %}</span>
+          <span class="info-value">
+            {% for extra in extra_dat_files %}
+              <span class="badge badge-muted" style="margin-right:4px;">{{ extra.display_label }} · {{ extra.entry_count }}</span>
+            {% endfor %}
+          </span>
+        </div>
+        {% endif %}
         {% else %}
         <p class="muted" style="padding:0 16px 8px;">{% trans "No DAT loaded for this platform." %}</p>
         {% if not has_dat_source %}

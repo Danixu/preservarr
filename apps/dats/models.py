@@ -3,7 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class DatFile(models.Model):
-    """Locally cached ROM catalogue for one managed platform."""
+    """One locally cached ROM catalogue for a managed platform."""
 
     class Source(models.TextChoices):
         NO_INTRO = "no-intro", _("No-Intro")
@@ -13,11 +13,25 @@ class DatFile(models.Model):
         TOSEC = "tosec", _("TOSEC")
         MANUAL = "manual", _("Manual")
 
-    platform = models.OneToOneField(
+    class Role(models.TextChoices):
+        PRIMARY = "primary", _("Primary")
+        DIGITAL = "digital", _("Digital")
+        UPDATES = "updates", _("Title updates")
+        DLC = "dlc", _("DLC")
+        MUSIC = "music", _("Music")
+        VIDEO = "video", _("Video")
+        EXTRAS = "extras", _("Extras")
+
+    platform = models.ForeignKey(
         "platforms.Platform",
         on_delete=models.CASCADE,
-        related_name="dat_file",
+        related_name="dat_files",
     )
+    role = models.CharField(
+        max_length=20, choices=Role.choices, default=Role.PRIMARY
+    )
+    label = models.CharField(max_length=120, blank=True)
+    is_primary = models.BooleanField(default=False)
     name = models.CharField(max_length=255, blank=True)
     version = models.CharField(max_length=64, blank=True)
     source = models.CharField(
@@ -38,12 +52,33 @@ class DatFile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["platform__sort_order", "platform__name"]
+        ordering = ["platform__sort_order", "platform__name", "role"]
         verbose_name = "DAT file"
         verbose_name_plural = "DAT files"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["platform"],
+                condition=models.Q(is_primary=True),
+                name="unique_primary_dat_per_platform",
+            )
+        ]
 
     def __str__(self) -> str:
-        return f"{self.platform.name} · {self.name or self.get_source_display()}"
+        return (
+            f"{self.platform.name} · "
+            f"{self.name or self.get_source_display()}"
+        )
+
+    @property
+    def display_label(self) -> str:
+        return self.label or self.get_role_display()
+
+    def save(self, *args, **kwargs):
+        if self.is_primary and self.platform_id:
+            DatFile.objects.filter(
+                platform_id=self.platform_id, is_primary=True
+            ).exclude(pk=self.pk).update(is_primary=False)
+        super().save(*args, **kwargs)
 
 
 class DatGame(models.Model):

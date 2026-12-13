@@ -45,6 +45,9 @@
             <td>
               {% if row.dat_file %}
                 {{ row.dat_file.get_source_display }}
+                {% if row.extra_dat_files %}
+                  <div class="cell-sub">+{{ row.extra_dat_files|length }} {% trans "additional DAT(s)" %}</div>
+                {% endif %}
               {% elif row.automatic_source %}
                 {% trans "Automatic source" %}
               {% else %}

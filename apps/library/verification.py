@@ -271,10 +271,15 @@ class DatVerifier:
     """Fast CRC lookup against one platform's DAT."""
 
     def __init__(self, platform):
-        self.dat_file = getattr(platform, "dat_file", None)
+        dat_files = list(platform.dat_files.all())
+        self.dat_files = dat_files
+        self.dat_file = next(
+            (item for item in dat_files if item.is_primary),
+            dat_files[0] if dat_files else None,
+        )
         self.by_crc: dict[str, tuple[str, str]] = {}
-        if self.dat_file is not None:
-            rows = self.dat_file.entries.values_list(
+        for dat_file in dat_files:
+            rows = dat_file.entries.values_list(
                 "crc", "name", "variant_group"
             ).iterator()
             for crc, name, variant_group in rows:

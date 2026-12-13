@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Multiple DATs per platform**: a primary catalogue plus supplemental
+  catalogues for digital releases, title updates, DLC, music and video. The
+  catalogue builder merges all entries without pruning supplemental games,
+  and verification, importing, metadata, indexer matching and integrity scans
+  use every DAT available for the platform. Initial mappings cover Xbox 360,
+  Wii U, Wii, Nintendo 3DS, Nintendo DS and PlayStation Portable variants.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added

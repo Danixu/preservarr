@@ -5481,3 +5481,30 @@ msgstr "Resuelto"
 
 msgid "Move this file to quarantine?"
 msgstr "¿Mover este archivo a cuarentena?"
+
+msgid "Additional DATs"
+msgstr "DAT adicionales"
+
+msgid "additional DAT(s)"
+msgstr "DAT adicional(es)"
+
+msgid "Primary"
+msgstr "Principal"
+
+msgid "Digital"
+msgstr "Digital"
+
+msgid "Title updates"
+msgstr "Actualizaciones"
+
+msgid "DLC"
+msgstr "DLC"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "Extras"
+msgstr "Extras"

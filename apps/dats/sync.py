@@ -22,7 +22,7 @@ from apps.dats.parsers import (
     parse_clone_list,
     parse_dat_file,
 )
-from apps.dats.sources import source_for
+from apps.dats.sources import extra_sources_for, source_for
 from apps.platforms.models import Platform
 
 
@@ -32,12 +32,16 @@ def _dat_directory() -> Path:
     return directory
 
 
-def dat_storage_path(platform) -> Path:
-    return _dat_directory() / f"{platform.slug}.dat"
+def dat_storage_path(platform, dat_file=None) -> Path:
+    if dat_file is None or dat_file.is_primary:
+        return _dat_directory() / f"{platform.slug}.dat"
+    return _dat_directory() / f"{platform.slug}.{dat_file.pk}.dat"
 
 
-def clone_storage_path(platform) -> Path:
-    return _dat_directory() / f"{platform.slug}.clones.json"
+def clone_storage_path(platform, dat_file=None) -> Path:
+    if dat_file is None or dat_file.is_primary:
+        return _dat_directory() / f"{platform.slug}.clones.json"
+    return _dat_directory() / f"{platform.slug}.{dat_file.pk}.clones.json"
 
 
 def _request(url: str, etag: str = "", last_modified: str = ""):
@@ -105,8 +109,8 @@ def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
     DatGame.objects.bulk_create(entries, batch_size=1000)
 
 
-def _load_clone_mapping(platform) -> dict[str, str]:
-    path = clone_storage_path(platform)
+def _load_clone_mapping(platform, dat_file=None) -> dict[str, str]:
+    path = clone_storage_path(platform, dat_file)
     if not path.exists():
         return {}
     try:
@@ -131,12 +135,14 @@ def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
             return False
         checksum = hashlib.sha256(response["content"]).hexdigest()
         if checksum == dat_file.clone_list_checksum and clone_storage_path(
-            platform
+            platform, dat_file
         ).exists():
             dat_file.clone_list_etag = response["etag"] or dat_file.clone_list_etag
             return False
         parse_clone_list(response["content"])  # validate before accepting it
-        _save_file(clone_storage_path(platform), response["content"])
+        _save_file(
+            clone_storage_path(platform, dat_file), response["content"]
+        )
         dat_file.clone_list_etag = response["etag"]
         dat_file.clone_list_checksum = checksum
         dat_file.clone_list_updated_at = timezone.now()
@@ -147,7 +153,7 @@ def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
 
 
 def _apply_clone_groups(dat_file: DatFile) -> None:
-    mapping = _load_clone_mapping(dat_file.platform)
+    mapping = _load_clone_mapping(dat_file.platform, dat_file)
     if not mapping:
         return
     updates = []
@@ -160,30 +166,54 @@ def _apply_clone_groups(dat_file: DatFile) -> None:
         DatGame.objects.bulk_update(updates, ["variant_group"], batch_size=1000)
 
 
-def sync_platform_dat(
-    platform,
-    force: bool = False,
-    include_clones: bool = True,
-) -> dict:
-    """Synchronise one platform DAT and return a status dictionary."""
-    result = {
-        "platform": platform.name,
-        "slug": platform.slug,
-        "status": "unsupported",
-        "entries": 0,
-        "games_created": 0,
-        "games_removed": 0,
-        "error": None,
-    }
-    source = source_for(platform.slug)
-    if not source:
-        return result
-
-    dat_file = DatFile.objects.filter(platform=platform).first()
+def _dat_file_for_source(platform, source) -> DatFile:
+    if source.is_primary:
+        dat_file = DatFile.objects.filter(
+            platform=platform, is_primary=True
+        ).first()
+        if dat_file is None:
+            dat_file = DatFile.objects.filter(
+                platform=platform, role=DatFile.Role.PRIMARY
+            ).first()
+    else:
+        dat_file = DatFile.objects.filter(
+            platform=platform, source_url=source.dat_url
+        ).first()
+        if dat_file is None:
+            dat_file = DatFile.objects.filter(
+                platform=platform,
+                role=source.role,
+                label=source.label,
+            ).first()
     if dat_file is None:
         dat_file = DatFile(platform=platform)
-    elif dat_file.source == DatFile.Source.MANUAL and not force:
-        # Respect a manually imported P/C XML instead of replacing it.
+    dat_file.role = source.role or DatFile.Role.PRIMARY
+    dat_file.label = source.label
+    dat_file.is_primary = source.is_primary
+    dat_file.save()
+    return dat_file
+
+
+def _sync_one_dat(
+    platform,
+    source,
+    force: bool,
+    include_clones: bool,
+) -> dict:
+    result = {
+        "role": source.role,
+        "label": source.label or source.role.title(),
+        "status": "unsupported",
+        "entries": 0,
+        "error": None,
+    }
+    dat_file = _dat_file_for_source(platform, source)
+    if (
+        dat_file.source == DatFile.Source.MANUAL
+        and source.is_primary
+        and not force
+    ):
+        # Respect a manually imported primary DAT instead of replacing it.
         result.update(status="manual", entries=dat_file.entry_count)
         return result
 
@@ -198,39 +228,34 @@ def sync_platform_dat(
         return result
 
     now = timezone.now()
+    storage = dat_storage_path(platform, dat_file)
     if response["content"] is None:
-        if include_clones and _sync_clone_list(platform, dat_file, source, force):
+        if include_clones and _sync_clone_list(
+            platform, dat_file, source, force
+        ):
             _apply_clone_groups(dat_file)
         dat_file.checked_at = now
-        dat_file.save()
-        game_result = sync_games_from_dat(platform, dat_file)
-        result.update(
-            status="unchanged",
-            entries=dat_file.entry_count,
-            games_created=game_result.get("created", 0),
-            games_removed=game_result.get("removed", 0),
-        )
+        dat_file.save(update_fields=["checked_at", "updated_at"])
+        result.update(status="unchanged", entries=dat_file.entry_count)
         return result
 
     content = response["content"]
     checksum = hashlib.sha256(content).hexdigest()
-    if checksum == dat_file.checksum and dat_storage_path(platform).exists():
+    if checksum == dat_file.checksum and storage.exists():
         dat_file.checked_at = now
         dat_file.etag = response["etag"] or dat_file.etag
-        dat_file.last_modified = response["last_modified"] or dat_file.last_modified
-        if include_clones and _sync_clone_list(platform, dat_file, source, force):
+        dat_file.last_modified = (
+            response["last_modified"] or dat_file.last_modified
+        )
+        if include_clones and _sync_clone_list(
+            platform, dat_file, source, force
+        ):
             _apply_clone_groups(dat_file)
         dat_file.save()
-        game_result = sync_games_from_dat(platform, dat_file)
-        result.update(
-            status="unchanged",
-            entries=dat_file.entry_count,
-            games_created=game_result.get("created", 0),
-            games_removed=game_result.get("removed", 0),
-        )
+        result.update(status="unchanged", entries=dat_file.entry_count)
         return result
 
-    temp_path = dat_storage_path(platform).with_suffix(".dat.tmp")
+    temp_path = storage.with_suffix(".dat.tmp")
     try:
         temp_path.write_bytes(content)
         # Release the downloaded bytes before parsing the file incrementally.
@@ -244,16 +269,18 @@ def sync_platform_dat(
 
     if include_clones:
         _sync_clone_list(platform, dat_file, source, force)
-        apply_variant_groups(parsed.entries, _load_clone_mapping(platform))
+        apply_variant_groups(
+            parsed.entries, _load_clone_mapping(platform, dat_file)
+        )
 
-    temp_path.replace(dat_storage_path(platform))
+    temp_path.replace(storage)
 
     with transaction.atomic():
         dat_file.name = parsed.name or dat_file.name
         dat_file.version = parsed.version or dat_file.version
         dat_file.source = source.source
         dat_file.source_url = source.dat_url
-        dat_file.local_path = str(dat_storage_path(platform))
+        dat_file.local_path = str(storage)
         dat_file.etag = response["etag"]
         dat_file.last_modified = response["last_modified"]
         dat_file.checksum = checksum
@@ -262,14 +289,66 @@ def sync_platform_dat(
         dat_file.updated_at = now
         dat_file.save()
         _replace_entries(dat_file, parsed)
-        game_result = sync_games_from_dat(platform, dat_file)
 
-    result.update(
-        status="updated",
-        entries=len(parsed.entries),
-        games_created=game_result.get("created", 0),
-        games_removed=game_result.get("removed", 0),
+    result.update(status="updated", entries=len(parsed.entries))
+    return result
+
+
+def sync_platform_dat(
+    platform,
+    force: bool = False,
+    include_clones: bool = True,
+) -> dict:
+    """Synchronise every configured DAT for one platform."""
+    primary_source = source_for(platform.slug)
+    sources = []
+    if primary_source is not None:
+        sources.append(primary_source)
+    sources.extend(extra_sources_for(platform.slug))
+    result = {
+        "platform": platform.name,
+        "slug": platform.slug,
+        "status": "unsupported",
+        "entries": 0,
+        "games_created": 0,
+        "games_removed": 0,
+        "error": None,
+        "extras": [],
+    }
+    if not sources:
+        return result
+
+    source_results = [
+        _sync_one_dat(platform, source, force, include_clones)
+        for source in sources
+    ]
+    primary_result = (
+        source_results[0] if primary_source is not None else source_results[0]
     )
+    extras = (
+        source_results[1:] if primary_source is not None else source_results
+    )
+    result.update(primary_result)
+    result["extras"] = extras
+
+    dat_files = list(
+        DatFile.objects.filter(platform=platform).order_by(
+            "-is_primary", "pk"
+        )
+    )
+    if dat_files:
+        primary_dat = next(
+            (item for item in dat_files if item.is_primary), dat_files[0]
+        )
+        extra_dats = [item for item in dat_files if item.pk != primary_dat.pk]
+        game_result = sync_games_from_dat(
+            platform, primary_dat, extra_dat_files=extra_dats
+        )
+        result.update(
+            entries=primary_dat.entry_count,
+            games_created=game_result.get("created", 0),
+            games_removed=game_result.get("removed", 0),
+        )
     return result
 
 
@@ -284,9 +363,15 @@ def import_dat_file(
     parsed = parse_dat_file(path)
     checksum = _sha256_file(path)
 
-    dat_file = DatFile.objects.filter(platform=platform).first()
+    dat_file = DatFile.objects.filter(
+        platform=platform, is_primary=True
+    ).first()
     if dat_file is None:
-        dat_file = DatFile(platform=platform)
+        dat_file = DatFile(
+            platform=platform,
+            role=DatFile.Role.PRIMARY,
+            is_primary=True,
+        )
 
     mapping = {}
     clone_content = None
@@ -299,7 +384,7 @@ def import_dat_file(
         dat_file.name = parsed.name or path.stem
         dat_file.version = parsed.version
         dat_file.source = source
-        dat_file.local_path = str(dat_storage_path(platform))
+        dat_file.local_path = str(dat_storage_path(platform, dat_file))
         dat_file.checksum = checksum
         dat_file.entry_count = len(parsed.entries)
         dat_file.checked_at = timezone.now()
@@ -313,9 +398,11 @@ def import_dat_file(
         _replace_entries(dat_file, parsed)
         sync_games_from_dat(platform, dat_file)
 
-    _copy_file(path, dat_storage_path(platform))
+    _copy_file(path, dat_storage_path(platform, dat_file))
     if clone_content is not None:
-        _save_file(clone_storage_path(platform), clone_content)
+        _save_file(
+            clone_storage_path(platform, dat_file), clone_content
+        )
 
     return {
         "platform": platform.name,
@@ -334,7 +421,7 @@ def platforms_due_for_sync():
     platforms = Platform.objects.managed().ordered()
     due = []
     for platform in platforms:
-        dat_file = DatFile.objects.filter(platform=platform).first()
+        dat_file = platform.dat_file
         if dat_file is None or dat_file.checked_at is None:
             due.append(platform)
         elif dat_file.checked_at <= cutoff:

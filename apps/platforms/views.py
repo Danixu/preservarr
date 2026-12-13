@@ -190,6 +190,7 @@ class PlatformDetailView(PageMixin, DetailView):
         context = super().get_context_data(**kwargs)
         platform = self.object
         root = platform.root_folders.order_by("pk").first()
+        primary_dat = platform.dat_file
         context.update(
             {
                 "page_title": platform.name,
@@ -198,7 +199,12 @@ class PlatformDetailView(PageMixin, DetailView):
                     "sort_title", "title"
                 )[:10],
                 "game_count": platform.games.count(),
-                "dat_file": DatFile.objects.filter(platform=platform).first(),
+                "dat_file": primary_dat,
+                "extra_dat_files": platform.dat_files.exclude(
+                    pk=primary_dat.pk
+                )
+                if primary_dat
+                else platform.dat_files.none(),
                 "has_dat_source": source_for(platform.slug) is not None,
                 "root": root,
                 "root_folders": platform.root_folders.all(),

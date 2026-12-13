@@ -50,13 +50,13 @@ def disc_sort_key(path: Path) -> tuple:
 
 
 def _expected_discs(game) -> int:
-    dat_file = getattr(game.platform, "dat_file", None)
-    if dat_file is None:
+    dat_files = list(game.platform.dat_files.all())
+    if not dat_files:
         return 0
     target = normalize_release_title(game.title)
     return sum(
         1
-        for name in DatGame.objects.filter(dat=dat_file).values_list(
+        for name in DatGame.objects.filter(dat__in=dat_files).values_list(
             "name", flat=True
         )
         if _DISC_TAG.search(name)

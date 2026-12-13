@@ -24,7 +24,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Metadata from ScreenScraper, IGDB, TheGamesDB, MobyGames or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
 - **RomM synchronisation** (one-way): import the games of managed platforms from RomM, reuse their metadata, and link ROM files that already exist under the matching Preservarr library path. It marks linked games as owned, keeps RomM ids and never copies files.
 - **Task queue, notifications and scheduler**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished. Long jobs checkpoint their progress in the database, so an interrupted process resumes near the point where it stopped. A built-in scheduler queues DAT updates and library scans every 24 hours by default, staggered and configurable from *Settings*, without Celery or Redis.
-- **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
+- **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups, supplemental digital/update/DLC/music/video catalogues and an optional daily update for managed platforms only.
 - **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
 - **Configurable destination folder** in *Settings*: each managed platform automatically uses its official RomM subfolder.
 - **Per-platform import format**: choose one format for regular ROMs and another for optical disc images (ZIP, 7z, CSO, ZSO or CHD), with a compression level, a CHD codec and DAT-based renaming.
@@ -1203,10 +1203,18 @@ grouping the catalogue, so a single game entry covers all of its formats.
 
 ### Cache and updates
 
-Files are stored in `data/dats/<platform>.dat` and
-`data/dats/<platform>.clones.json`. Each check uses `ETag` and
+The primary DAT is stored in `data/dats/<platform>.dat` with its clone list in
+`data/dats/<platform>.clones.json`. Supplemental catalogues use their own
+numbered files in the same folder. Each check uses `ETag` and
 `If-Modified-Since`, so if the listing has not changed the server responds with
 `304` and the file is not downloaded again.
+
+A platform can have a **primary** catalogue plus supplemental catalogues for
+digital releases, title updates, DLC, music and video. Initial mappings cover
+Xbox 360 (Games on Demand, title updates and digital), Wii U/Wii digital, 3DS
+and New 3DS digital, Nintendo DS Download Play, and PSP PSN, PSX2PSP, UMD Music
+and UMD Video. All entries are merged into the platform catalogue, so supplemental
+games are not pruned when the primary DAT is refreshed.
 
 Adding a platform from the catalogue downloads its DAT automatically. You can
 also refresh every managed platform with the **Update DATs** button in the

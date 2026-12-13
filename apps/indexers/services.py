@@ -201,15 +201,15 @@ def expected_size(game) -> int | None:
     The median avoids inflating the expected size by summing every region,
     which would make a correct file look suspiciously small.
     """
-    dat_file = getattr(game.platform, "dat_file", None)
-    if dat_file is None:
+    dat_files = list(game.platform.dat_files.all())
+    if not dat_files:
         return None
 
     target = normalize_release_title(game.title)
     if not target:
         return None
     entries = DatGame.objects.filter(
-        dat=dat_file, name__istartswith=_base_title(game.title)
+        dat__in=dat_files, name__istartswith=_base_title(game.title)
     ).values_list("name", "size")[:1000]
     sizes = [
         size
@@ -223,14 +223,14 @@ def expected_size(game) -> int | None:
 
 def _max_release_size(game, expected: int | None = None) -> int | None:
     """Upper bound inferred from the game's DAT entries."""
-    dat_file = getattr(game.platform, "dat_file", None)
-    if dat_file is None:
+    dat_files = list(game.platform.dat_files.all())
+    if not dat_files:
         return None
 
     raw_size = expected if expected is not None else expected_size(game)
     if not raw_size:
         raw_size = (
-            DatGame.objects.filter(dat=dat_file).aggregate(Max("size"))[
+            DatGame.objects.filter(dat__in=dat_files).aggregate(Max("size"))[
                 "size__max"
             ]
             or 0
@@ -268,11 +268,12 @@ def _size_is_plausible(release: Release, limit: int | None) -> bool:
 def _game_titles(game) -> list[str]:
     """Equivalent DAT names first, then the plain game title."""
     titles: list[str] = []
-    dat_file = getattr(game.platform, "dat_file", None)
+    dat_files = list(game.platform.dat_files.all())
     target = normalize_title(game.title)
-    if dat_file is not None:
-        entries = dat_file.entries.filter(
-            name__istartswith=_base_title(game.title)
+    if dat_files:
+        entries = DatGame.objects.filter(
+            dat__in=dat_files,
+            name__istartswith=_base_title(game.title),
         ).values_list("name", "rom_name")[:200]
         for name, rom_name in entries:
             if normalize_title(name) != target:

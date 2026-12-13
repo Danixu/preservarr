@@ -655,8 +655,7 @@ def _igdb_platform_names(platform: dict) -> list[str]:
 
 def _platform_wanted_names(platform) -> set[str]:
     wanted = {_normalize(platform.slug), _normalize(platform.name)}
-    dat_file = getattr(platform, "dat_file", None)
-    if dat_file is not None:
+    for dat_file in platform.dat_files.all():
         wanted.add(_normalize(dat_file.name))
     for alias in SYSTEM_ALIASES.get(platform.slug, []):
         wanted.add(_normalize(alias))

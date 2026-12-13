@@ -174,7 +174,9 @@ def _selected_version_entry_names(entries, allowed_names) -> set[str]:
     return {value[1] for value in best.values()}
 
 
-def sync_games_from_dat(platform, dat_file=None) -> dict:
+def sync_games_from_dat(
+    platform, dat_file=None, extra_dat_files=None
+) -> dict:
     """Create missing Game rows for the platform's DAT entries.
 
     With **Group game versions** enabled (the default) every release that
@@ -193,6 +195,10 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     # it as if no DAT existed.
     if dat_file is None or dat_file.pk is None:
         return {"created": 0, "dat_entries": 0, "removed": 0}
+    if extra_dat_files is None:
+        extra_dat_files = list(
+            platform.dat_files.exclude(pk=dat_file.pk)
+        )
 
     group_versions = getattr(platform, "group_game_versions", False)
     group_variants = getattr(platform, "group_variants", True)
@@ -201,12 +207,18 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         if one_game_one_rom_enabled() and group_variants
         else []
     )
-    entries = [
-        _DatEntry(name, region, variant_group)
-        for name, region, variant_group in dat_file.entries.order_by(
+    entries = []
+    seen_names: set[str] = set()
+    for source_dat in [dat_file, *extra_dat_files]:
+        if source_dat is None or source_dat.pk is None:
+            continue
+        for name, region, variant_group in source_dat.entries.order_by(
             "pk"
-        ).values_list("name", "region", "variant_group").iterator()
-    ]
+        ).values_list("name", "region", "variant_group").iterator():
+            if name in seen_names:
+                continue
+            seen_names.add(name)
+            entries.append(_DatEntry(name, region, variant_group))
     if priority:
         selected_names = _selected_dat_entry_names(
             entries, priority, group_versions

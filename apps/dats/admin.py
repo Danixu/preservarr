@@ -7,6 +7,9 @@ from apps.dats.models import DatFile, DatGame
 class DatFileAdmin(admin.ModelAdmin):
     list_display = (
         "platform",
+        "role",
+        "label",
+        "is_primary",
         "name",
         "version",
         "source",
@@ -14,7 +17,7 @@ class DatFileAdmin(admin.ModelAdmin):
         "checked_at",
         "updated_at",
     )
-    list_filter = ("source",)
+    list_filter = ("source", "role", "is_primary")
     search_fields = ("platform__name", "platform__slug", "name", "version")
     readonly_fields = (
         "checksum",

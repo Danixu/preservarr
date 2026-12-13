@@ -69,6 +69,8 @@
         <div class="meta-item"><div class="label">{% trans "Games updated" %}</div><div class="value">{{ latest_job.data.counts.updated|default:0 }}</div></div>
         <div class="meta-item"><div class="label">{% trans "Files linked" %}</div><div class="value">{{ latest_job.data.counts.files_linked|default:0 }}</div></div>
         <div class="meta-item"><div class="label">{% trans "Files found locally" %}</div><div class="value">{{ latest_job.data.counts.files_found|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "RomM versions created" %}</div><div class="value">{{ latest_job.data.counts.links_created|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "RomM versions updated" %}</div><div class="value">{{ latest_job.data.counts.links_updated|default:0 }}</div></div>
         {% endif %}
       </div>
     </div>

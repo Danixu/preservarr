@@ -17,6 +17,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
   Steam and Flashpoint. The metadata providers use those ids for an exact
   lookup when available, instead of searching by title.
+- RomM versions are stored in a separate `GameRommLink` table, so multiple
+  regional/revision siblings can share one catalogue game without overwriting
+  each other's RomM id or provider ids.
 - **RomM synchronisation**: the Platforms page now has **Sync from RomM**.
   It imports games for managed platforms, stores their RomM ids, reuses RomM
   metadata and links ROM files that already exist under the matching Preservarr

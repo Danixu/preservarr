@@ -4110,6 +4110,14 @@ msgid "Files found locally"
 msgstr "Archivos encontrados localmente"
 
 #: templates/platforms/romm_sync.html
+msgid "RomM versions created"
+msgstr "Versiones de RomM creadas"
+
+#: templates/platforms/romm_sync.html
+msgid "RomM versions updated"
+msgstr "Versiones de RomM actualizadas"
+
+#: templates/platforms/romm_sync.html
 msgid "RomM is not configured yet."
 msgstr "RomM aún no está configurado."
 

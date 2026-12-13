@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 
 from apps.core.models import AppSetting, BackgroundJob
-from apps.games.models import Game
+from apps.games.models import Game, GameRommLink
 from apps.games.romm_sync import sync_platform, sync_romm
 from apps.library.models import GameFile
 from apps.library.services import platform_library_path
@@ -113,6 +113,40 @@ class RommSyncTests(TestCase):
         self.assertEqual(game_file.size_bytes, 12)
         self.assertEqual(game_file.crc32, "aabbccdd")
         self.assertTrue(local.exists())
+        link = GameRommLink.objects.get(romm_id=42)
+        self.assertEqual(link.game, game)
+        self.assertEqual(link.provider_ids["igdb_id"], 1234)
+        self.assertEqual(link.provider_ids["screenscraper_id"], 5678)
+
+    def test_sibling_romm_versions_share_one_game(self):
+        first = _romm_rom(self.platform)
+        second = _romm_rom(self.platform)
+        second.update(
+            {
+                "id": 43,
+                "regions": ["Europe"],
+                "igdb_id": 9999,
+            }
+        )
+        second["files"] = []
+
+        with patch(
+            "apps.games.romm_sync._fetch_romm_roms",
+            return_value=[first, second],
+        ):
+            result = sync_platform(self.platform)
+
+        self.assertEqual(Game.objects.filter(platform=self.platform).count(), 1)
+        self.assertEqual(GameRommLink.objects.count(), 2)
+        game = Game.objects.get(platform=self.platform)
+        self.assertEqual(game.romm_id, 42)
+        self.assertEqual(
+            set(
+                GameRommLink.objects.values_list("romm_id", flat=True)
+            ),
+            {42, 43},
+        )
+        self.assertEqual(result["links_created"], 2)
 
     def test_dry_run_does_not_create_games_or_files(self):
         rom = _romm_rom(self.platform)

@@ -2762,6 +2762,8 @@ def _run_romm_sync(job_id: int) -> None:
             "updated": 0,
             "files_linked": 0,
             "files_found": 0,
+            "links_created": 0,
+            "links_updated": 0,
             "skipped": 0,
             "errors": 0,
             **dict(data.get("counts") or {}),
@@ -2779,6 +2781,8 @@ def _run_romm_sync(job_id: int) -> None:
                 "updated",
                 "files_linked",
                 "files_found",
+                "links_created",
+                "links_updated",
                 "skipped",
             ):
                 counts[key] += int(platform_result.get(key) or 0)

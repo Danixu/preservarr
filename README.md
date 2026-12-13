@@ -882,6 +882,9 @@ The real sync:
   ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
   Steam and Flashpoint. Metadata providers use these ids for an exact lookup
   when switching provider.
+- Keeps a **RomM version link** for every ROM. Regional/revision siblings can
+  share one Preservarr game while each one keeps its own RomM id and provider
+  ids, instead of overwriting the game's id with the last sibling.
 - Reuses the RomM description, developer, publisher, genre and release year.
 - Looks for each RomM file under the matching Preservarr platform folder and
   links it as a `GameFile` with its CRC/MD5/SHA1 and size.

@@ -233,3 +233,25 @@ class Game(models.Model):
         if not files:
             return None
         return next((f for f in files if f.is_primary), files[0])
+
+
+class GameRommLink(models.Model):
+    """One RomM ROM version linked to a Preservarr catalogue game."""
+
+    game = models.ForeignKey(
+        Game, on_delete=models.CASCADE, related_name="romm_links"
+    )
+    romm_id = models.PositiveBigIntegerField(unique=True, db_index=True)
+    title = models.CharField(max_length=255, blank=True)
+    region = models.CharField(max_length=50, blank=True)
+    provider_ids = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["romm_id"]
+        verbose_name = "RomM link"
+        verbose_name_plural = "RomM links"
+
+    def __str__(self) -> str:
+        return f"{self.title or self.game.title} (RomM {self.romm_id})"

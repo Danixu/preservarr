@@ -13,7 +13,7 @@ from apps.games.metadata import (
     romm_platform_id,
     update_game_metadata_romm,
 )
-from apps.games.models import Game
+from apps.games.models import Game, GameRommLink
 from apps.games.titles import (
     normalize_loose_title,
     normalize_release_title,
@@ -37,27 +37,54 @@ ROM_PROVIDER_FIELDS = {
 }
 
 
-def _apply_provider_ids(game, rom: dict, dry_run: bool = False) -> bool:
-    if dry_run:
-        return False
-    changed = []
+def _provider_ids(rom: dict) -> dict:
+    values = {}
     for source, target in ROM_PROVIDER_FIELDS.items():
         value = rom.get(source)
         if value in (None, "", 0):
             continue
         if target == "flashpoint_id":
-            value = str(value)
+            values[target] = str(value)
         else:
             try:
-                value = int(value)
+                values[target] = int(value)
             except (TypeError, ValueError):
                 continue
-        if getattr(game, target) != value:
+    return values
+
+
+def _apply_provider_ids(game, rom: dict, dry_run: bool = False) -> bool:
+    if dry_run:
+        return False
+    changed = []
+    for target, value in _provider_ids(rom).items():
+        if getattr(game, target) in (None, "", 0):
             setattr(game, target, value)
             changed.append(target)
     if changed:
         game.save(update_fields=changed)
     return bool(changed)
+
+
+def _link_romm(game, rom: dict, dry_run: bool = False) -> tuple[bool, bool]:
+    """Create or update the ``Game ↔ RomM ROM`` link."""
+    romm_id = rom.get("id")
+    if romm_id is None:
+        return False, False
+    exists = GameRommLink.objects.filter(romm_id=romm_id).exists()
+    if dry_run:
+        return (not exists), exists
+    region = " ".join(str(item) for item in rom.get("regions") or [])
+    _, created = GameRommLink.objects.update_or_create(
+        romm_id=romm_id,
+        defaults={
+            "game": game,
+            "title": _romm_title(rom),
+            "region": region[:50],
+            "provider_ids": _provider_ids(rom),
+        },
+    )
+    return created, not created
 
 
 def _romm_title(rom: dict) -> str:
@@ -127,6 +154,14 @@ def _find_or_create_game(
     dry_run: bool = False,
 ) -> tuple[Game | None, bool]:
     romm_id = rom.get("id")
+    if romm_id is not None:
+        link = (
+            GameRommLink.objects.select_related("game")
+            .filter(romm_id=romm_id)
+            .first()
+        )
+        if link is not None:
+            return link.game, False
     games = list(Game.objects.filter(platform=platform))
     by_romm = {
         game.romm_id: game for game in games if game.romm_id is not None
@@ -168,7 +203,7 @@ def _find_or_create_game(
             game = candidates[0]
 
     if game is not None:
-        if romm_id is not None and not dry_run:
+        if romm_id is not None and not dry_run and not game.romm_id:
             game.romm_id = romm_id
             game.save(update_fields=["romm_id"])
         return game, False
@@ -217,6 +252,8 @@ def sync_platform(
         "updated": 0,
         "files_linked": 0,
         "files_found": 0,
+        "links_created": 0,
+        "links_updated": 0,
         "skipped": 0,
         "error": None,
     }
@@ -255,6 +292,13 @@ def sync_platform(
                 result["skipped"] += 1
             continue
         _apply_provider_ids(game, rom, dry_run=dry_run)
+        link_created, link_updated = _link_romm(
+            game, rom, dry_run=dry_run
+        )
+        if link_created:
+            result["links_created"] += 1
+        elif link_updated:
+            result["links_updated"] += 1
         if options["update_metadata"] and not dry_run:
             try:
                 if update_game_metadata_romm(game, rom, language):
@@ -311,6 +355,8 @@ def sync_romm(
         "updated": 0,
         "files_linked": 0,
         "files_found": 0,
+        "links_created": 0,
+        "links_updated": 0,
         "skipped": 0,
         "dry_run": options["dry_run"],
         "error": None,
@@ -352,6 +398,8 @@ def sync_romm(
             "updated",
             "files_linked",
             "files_found",
+            "links_created",
+            "links_updated",
             "skipped",
         ):
             result[key] += platform_result.get(key, 0)

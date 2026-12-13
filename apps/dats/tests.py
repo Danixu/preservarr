@@ -667,6 +667,20 @@ class DatSyncTests(TestCase):
             )
         )
 
+        pc88 = source_for("pc-8800-series")
+        self.assertIsNotNone(pc88)
+        self.assertEqual(pc88.source, "tosec")
+        self.assertTrue(pc88.dat_url.endswith("/metadat/tosec/NEC%20-%20PC-88.dat"))
+
+        msx2plus = source_for("msx2plus")
+        self.assertIsNotNone(msx2plus)
+        self.assertEqual(msx2plus.source, "no-intro")
+
+        pico = source_for("pico")
+        self.assertIsNotNone(pico)
+        self.assertEqual(pico.source, "libretro")
+        self.assertTrue(pico.dat_url.endswith("/dat/PICO-8.dat"))
+
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(
             platform=self.platform,

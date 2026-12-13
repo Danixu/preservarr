@@ -193,6 +193,10 @@ DAT_SOURCES: dict[str, DatSource] = {
     "spectravideo": _tosec("Spectravideo - SVI-318 - SVI-328"),
     "thomson-mo5": _tosec("Thomson - MOTO"),
     "thomson-to": _tosec("Thomson - MOTO"),
+    "pc-8800-series": _tosec("NEC - PC-88"),
+    # MSX2+ is backward-compatible with MSX2; Libretro has no separate
+    # MSX2+ catalogue.
+    "msx2plus": _no_intro("Microsoft - MSX2"),
     # DATs maintained directly by the Libretro database.
     "zx81": _libretro("Sinclair - ZX 81"),
     "enterprise": _libretro("Enterprise - 128"),
@@ -206,6 +210,7 @@ DAT_SOURCES: dict[str, DatSource] = {
     "z-machine": _libretro("Infocom - Z-Machine"),
     "handheld-electronic-lcd": _libretro("Handheld Electronic Game"),
     "neogeomvs": _libretro("SNK - Neo Geo"),
+    "pico": _libretro("PICO-8"),
 }
 
 

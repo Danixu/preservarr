@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Expanded automatic DAT coverage with Libretro mappings for PC-8800,
+  MSX2+ and PICO-8.
+
 ## [0.8.1] - 2026-12-13
 
 ### Changed

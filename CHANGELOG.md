@@ -51,8 +51,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   a real PostgreSQL service, including migrations and full-text search.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
-  catalogue indexes load only the required game columns, and folder imports
-  reuse the already-known platform instead of reloading it per file.
+  and folder imports reuse the already-known platform instead of reloading it
+  per file. Per-platform matching indexes now hold lightweight game references
+  with only the ID, title, variant and status instead of full model objects.
 
 ## [0.5.1] - 2026-12-13
 

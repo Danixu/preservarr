@@ -13,19 +13,29 @@ from apps.games.titles import (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class GameRef:
+    """Lightweight catalogue entry used while matching files."""
+
+    pk: int
+    title: str
+    variant_group: str = ""
+    status: str = ""
+
+
 @dataclass
 class GameIndex:
     """Pre-computed indexes for one platform catalogue."""
 
-    exact: dict[str, Game]
-    normalized: dict[str, list[Game]]
-    releases: dict[str, list[Game]]
-    variants: dict[str, Game]
-    loose: dict[str, list[Game]]
+    exact: dict[str, GameRef]
+    normalized: dict[str, list[GameRef]]
+    releases: dict[str, list[GameRef]]
+    variants: dict[str, GameRef]
+    loose: dict[str, list[GameRef]]
 
     def match_dat_entry(
         self, name: str, variant_group: str = ""
-    ) -> Game | None:
+    ) -> GameRef | None:
         """Resolve a DAT entry to its catalogue game.
 
         Exact title first, then the explicit Retool variant group, then a
@@ -56,7 +66,7 @@ class GameIndex:
                 game = candidates[0]
         return game
 
-    def match_loose_title(self, stem: str) -> Game | None:
+    def match_loose_title(self, stem: str) -> GameRef | None:
         """Resolve a file without a DAT entry using its filename."""
         game = self.exact.get(stem)
         if game is None:
@@ -67,44 +77,35 @@ class GameIndex:
 
 
 def build_game_index(platform) -> GameIndex:
-    """Build the catalogue indexes for one platform."""
-    exact: dict[str, Game] = {}
-    normalized: dict[str, list[Game]] = {}
-    releases: dict[str, list[Game]] = {}
-    variants: dict[str, Game] = {}
-    loose: dict[str, list[Game]] = {}
+    """Build lightweight catalogue indexes for one platform."""
+    exact: dict[str, GameRef] = {}
+    normalized: dict[str, list[GameRef]] = {}
+    releases: dict[str, list[GameRef]] = {}
+    variants: dict[str, GameRef] = {}
+    loose: dict[str, list[GameRef]] = {}
     if platform is not None:
-        games = (
+        rows = (
             Game.objects.filter(platform=platform)
-            .select_related("platform")
-            .only(
-                "id",
-                "title",
-                "variant_group",
-                "status",
-                "region",
-                "cover_path",
-                "cover_remote_url",
-                "platform__slug",
-            )
+            .order_by("pk")
+            .values_list("id", "title", "variant_group", "status")
+            .iterator()
         )
-        for game in games:
-            exact.setdefault(game.title, game)
+        for game_id, title, variant_group, status in rows:
+            game = GameRef(game_id, title, variant_group or "", status)
+            exact.setdefault(title, game)
             normalized.setdefault(
-                normalize_variant_title(game.title), []
+                normalize_variant_title(title), []
             ).append(game)
             releases.setdefault(
-                normalize_release_title(game.title), []
+                normalize_release_title(title), []
             ).append(game)
-            loose.setdefault(normalize_loose_title(game.title), []).append(
-                game
-            )
-            if game.variant_group:
-                variants.setdefault(game.variant_group, game)
+            loose.setdefault(normalize_loose_title(title), []).append(game)
+            if variant_group:
+                variants.setdefault(variant_group, game)
     return GameIndex(exact, normalized, releases, variants, loose)
 
 
-def game_is_allowed(platform, game: Game, allowed_ids=None) -> bool:
+def game_is_allowed(platform, game: GameRef, allowed_ids=None) -> bool:
     """Whether a game survives the platform's active catalogue filters."""
     if allowed_ids is None:
         allowed_ids = filtered_game_ids(platform)
@@ -119,7 +120,7 @@ def resolve_dat_game(
     index: GameIndex | None = None,
     allowed_ids=None,
     only_allowed: bool = False,
-) -> Game | None:
+) -> GameRef | None:
     """Resolve a DAT entry and optionally require it to pass the filters."""
     if index is None:
         index = build_game_index(platform)
@@ -136,7 +137,7 @@ def resolve_loose_game(
     stem: str,
     *,
     index: GameIndex | None = None,
-) -> Game | None:
+) -> GameRef | None:
     """Resolve a file name without a DAT entry to a catalogue game."""
     if index is None:
         index = build_game_index(platform)
@@ -145,6 +146,7 @@ def resolve_loose_game(
 
 __all__ = [
     "GameIndex",
+    "GameRef",
     "build_game_index",
     "game_is_allowed",
     "resolve_dat_game",

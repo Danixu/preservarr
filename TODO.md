@@ -13,8 +13,9 @@ to the changelog.
 ### Server and database
 
 - [ ] Finish streaming the remaining full-memory paths: the clrmamepro text
-  parser, folder import candidate discovery and per-platform catalogue indexes
-  for exceptionally large libraries.
+  parser and folder import candidate discovery. The latter currently builds a
+  sorted list of every matching path before importing; streaming it would keep
+  memory flat on huge import folders.
 - [ ] Serve `/media/` through WhiteNoise, Nginx or the reverse proxy instead of
   `django.views.static.serve`.
 - [ ] Replace the `sync_downloads` shell loop that starts a new Django process

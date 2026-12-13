@@ -143,7 +143,7 @@ def scan_root(
     # Only new files are worth fetching covers for. Existing games already had
     # their chance, and looking up the whole platform on every scan can take
     # hours on a large collection.
-    cover_games: dict[int, Game] = {}
+    cover_game_ids: set[int] = set()
 
     try:
         if not path.is_dir():
@@ -212,7 +212,7 @@ def scan_root(
                     game = game_index.match_loose_title(file_path.stem)
                     if game is not None:
                         GameFile.objects.filter(pk=existing.pk).update(
-                            game=game
+                            game_id=game.pk
                         )
                         if game.status != Game.Status.OWNED:
                             Game.objects.filter(pk=game.pk).update(
@@ -254,7 +254,7 @@ def scan_root(
                         "validated_at": timezone.now(),
                     }
                 )
-            defaults["game"] = game
+            defaults["game_id"] = game.pk if game else None
 
             game_file, created = GameFile.objects.update_or_create(
                 root=root, relative_path=str(relative), defaults=defaults
@@ -265,7 +265,7 @@ def scan_root(
                 files_imported += 1
             if game:
                 if created:
-                    cover_games[game.pk] = game
+                    cover_game_ids.add(game.pk)
                 if game.status != Game.Status.OWNED:
                     Game.objects.filter(pk=game.pk).update(
                         status=Game.Status.OWNED
@@ -305,8 +305,13 @@ def scan_root(
                     files__isnull=True,
                 ).update(status=Game.Status.MISSING)
 
-        if fetch_covers and not cancelled:
-            for game in cover_games.values():
+        if fetch_covers and not cancelled and cover_game_ids:
+            cover_games = (
+                Game.objects.filter(pk__in=cover_game_ids)
+                .select_related("platform")
+                .order_by("pk")
+            )
+            for game in cover_games:
                 if cancel_check is not None and cancel_check():
                     cancelled = True
                     break

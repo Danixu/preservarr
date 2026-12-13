@@ -218,6 +218,33 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertIn("Owned Game", dashboard["recent_games_html"])
         self.assertIn("last_scan_html", dashboard)
 
+    @override_settings(
+        CACHES={
+            "default": {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": "live-stats-default",
+            },
+            "catalogue": {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": "live-stats-catalogue",
+            },
+        }
+    )
+    def test_live_stats_skips_dashboard_payload_when_revision_matches(self):
+        first = self.client.get(
+            reverse("core:live_stats"), {"dashboard": "1"}
+        ).json()
+        self.assertIn("revision", first)
+        self.assertIn("dashboard", first)
+
+        second = self.client.get(
+            reverse("core:live_stats"),
+            {"dashboard": "1", "revision": first["revision"]},
+        ).json()
+
+        self.assertNotIn("dashboard", second)
+        self.assertEqual(second["revision"], first["revision"])
+
     def test_dashboard_exposes_live_update_targets(self):
         response = self.client.get(reverse("core:home"))
 

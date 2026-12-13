@@ -1068,43 +1068,48 @@ def live_stats(request):
         ).count(),
     }
     if request.GET.get("dashboard") == "1":
-        stats = dashboard_statistics()
-        panels = dashboard_panels_context(request)
-        payload["dashboard"] = {
-            "game_count": stats["game_count"],
-            "monitored_count": stats["monitored_count"],
-            "owned_count": stats["owned_count"],
-            "monitored_missing_count": stats["monitored_missing_count"],
-            "platform_count": stats["platform_count"],
-            "file_count": stats["file_count"],
-            "library_size": stats["library_size"],
-            "statuses": stats["statuses"],
-            "recent_games_html": render_to_string(
-                "includes/dashboard/recent_games.html",
-                panels,
-                request=request,
-            ),
-            "recent_history_html": render_to_string(
-                "includes/dashboard/recent_history.html",
-                panels,
-                request=request,
-            ),
-            "root_folders_html": render_to_string(
-                "includes/dashboard/root_folders.html",
-                panels,
-                request=request,
-            ),
-            "last_scan_html": render_to_string(
-                "includes/dashboard/last_scan.html",
-                panels,
-                request=request,
-            ),
-        }
+        from apps.games.cache import catalogue_cache_version
+
+        revision = str(catalogue_cache_version())
+        payload["revision"] = revision
+        if request.GET.get("revision") != revision:
+            stats = dashboard_statistics()
+            panels = dashboard_panels_context(request)
+            payload["dashboard"] = {
+                "game_count": stats["game_count"],
+                "monitored_count": stats["monitored_count"],
+                "owned_count": stats["owned_count"],
+                "monitored_missing_count": stats["monitored_missing_count"],
+                "platform_count": stats["platform_count"],
+                "file_count": stats["file_count"],
+                "library_size": stats["library_size"],
+                "statuses": stats["statuses"],
+                "recent_games_html": render_to_string(
+                    "includes/dashboard/recent_games.html",
+                    panels,
+                    request=request,
+                ),
+                "recent_history_html": render_to_string(
+                    "includes/dashboard/recent_history.html",
+                    panels,
+                    request=request,
+                ),
+                "root_folders_html": render_to_string(
+                    "includes/dashboard/root_folders.html",
+                    panels,
+                    request=request,
+                ),
+                "last_scan_html": render_to_string(
+                    "includes/dashboard/last_scan.html",
+                    panels,
+                    request=request,
+                ),
+            }
     return JsonResponse(payload)
 
 
 @login_required
 def notification_events(request):
     return sse_response(
-        snapshot_stream(lambda: notifications_snapshot(request), interval=1.0)
+        snapshot_stream(lambda: notifications_snapshot(request), interval=2.0)
     )

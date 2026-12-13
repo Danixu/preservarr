@@ -10,11 +10,6 @@ to the changelog.
 
 ## Performance and reliability
 
-### User experience
-
-- [ ] Reduce dashboard and notification refresh work: longer intervals,
-  change detection and avoiding full panel renders when nothing changed.
-
 ### Server and database
 
 - [ ] Add database indexes for:
@@ -43,6 +38,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 498 tests passing.
+- Test suite: 499 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

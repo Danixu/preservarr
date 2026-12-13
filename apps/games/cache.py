@@ -34,6 +34,11 @@ def _cache_version() -> int:
     return int(version)
 
 
+def catalogue_cache_version() -> int:
+    """Public revision for consumers that piggyback on catalogue changes."""
+    return _cache_version()
+
+
 def _cache_key(kind: str, platform_id: int) -> str:
     return f"preservarr:catalogue:{_cache_version()}:{kind}:{platform_id}"
 

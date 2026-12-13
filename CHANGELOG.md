@@ -26,6 +26,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   filter choices are cached for the duration of the request. The repeated
   count query is also reused from the paginator, cutting the unmatched page
   from 27 to 13 queries in a representative dataset.
+- Dashboard polling is slower and the server now returns only the lightweight
+  counters when the catalogue revision has not changed, avoiding statistics
+  queries and four template renders on every tick. Notification streams also
+  refresh every two seconds instead of every second.
 
 ## [0.5.1] - 2026-12-13
 

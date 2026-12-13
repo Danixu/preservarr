@@ -58,7 +58,7 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
-        <h3>Metadata{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% elif object.metadata_provider == "thegamesdb" %} <span class="badge badge-info">TheGamesDB</span>{% elif object.metadata_provider == "mobygames" %} <span class="badge badge-info">MobyGames</span>{% endif %}</h3>
+        <h3>Metadata source{% if object.metadata_provider == "demo" %} <span class="badge badge-warning">{% trans "Demo mode" %}</span>{% elif object.metadata_provider == "romm" %} <span class="badge badge-info">RomM</span>{% elif object.metadata_provider == "igdb" %} <span class="badge badge-info">IGDB</span>{% elif object.metadata_provider == "thegamesdb" %} <span class="badge badge-info">TheGamesDB</span>{% elif object.metadata_provider == "mobygames" %} <span class="badge badge-info">MobyGames</span>{% endif %}</h3>
         <p>
           {% trans "Text metadata comes from" %} <a href="https://www.screenscraper.fr/" target="_blank" rel="noopener">ScreenScraper</a>,
           <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>,
@@ -73,8 +73,43 @@
         {% include "crud/_field.html" with field=form.metadata_provider %}
         {% include "crud/_field.html" with field=form.metadata_language %}
       </div>
+      <div class="metadata-test">
+        <button class="btn btn-ghost" type="submit" name="_test_metadata" value="1">
+          {% trans "Test metadata API" %}
+        </button>
+        <span class="muted">{% trans "Saves the settings and tests the selected provider." %}</span>
+      </div>
+    </section>
 
-      <div class="settings-subsection" data-igdb-config>
+    <section class="settings-section">
+      <div class="settings-section-head">
+        <h3>{% trans "Provider credentials" %}</h3>
+        <p>{% trans "Credentials for the metadata provider selected above. Only the selected provider is shown." %}</p>
+      </div>
+
+      <div class="settings-subsection{% if object.metadata_provider != 'screenscraper' %} is-hidden{% endif %}" data-screen-scraper-config>
+        <h4>{% trans "ScreenScraper member account" %} <span class="badge badge-muted">{% trans "optional" %}</span></h4>
+        <p>{% trans "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty." %}</p>
+        <div class="form-grid">
+          {% include "crud/_field.html" with field=form.screenscraper_username %}
+          {% include "crud/_field.html" with field=form.screenscraper_password %}
+        </div>
+        <details class="settings-advanced">
+          <summary>{% trans "Application developer credentials" %}</summary>
+          <p>
+            {% trans "The ScreenScraper API is authorised by the application, not by your member account." %}
+            {% trans "The Dev ID and Dev Password values belong to the developer account registered for Preservarr and do not appear on the normal member page." %}
+            {% trans "Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the SCREENSCRAPER_DEVID, SCREENSCRAPER_DEVPASSWORD and SCREENSCRAPER_SOFTNAME environment variables." %}
+          </p>
+          <div class="form-grid">
+            {% include "crud/_field.html" with field=form.screenscraper_softname %}
+            {% include "crud/_field.html" with field=form.screenscraper_devid %}
+            {% include "crud/_field.html" with field=form.screenscraper_devpassword %}
+          </div>
+        </details>
+      </div>
+
+      <div class="settings-subsection{% if object.metadata_provider != 'igdb' %} is-hidden{% endif %}" data-igdb-config>
         <h4>{% trans "IGDB credentials" %}</h4>
         <p>{% trans "Create a Twitch application at dev.twitch.tv/console/apps and copy its Client ID and Client Secret. Preservarr requests an app token automatically; no user login is needed." %}</p>
         <p class="muted">{% trans "IGDB descriptions and genres are only available in English. Titles and other fields are still useful for matching the catalogue." %}</p>
@@ -84,7 +119,7 @@
         </div>
       </div>
 
-      <div class="settings-subsection" data-thegamesdb-config>
+      <div class="settings-subsection{% if object.metadata_provider != 'thegamesdb' %} is-hidden{% endif %}" data-thegamesdb-config>
         <h4>{% trans "TheGamesDB API key" %}</h4>
         <p>{% trans "Get a free API key from api.thegamesdb.net/key.php. Preservarr uses it to search games by name and platform." %}</p>
         <div class="form-grid">
@@ -92,52 +127,29 @@
         </div>
       </div>
 
-      <div class="settings-subsection" data-mobygames-config>
+      <div class="settings-subsection{% if object.metadata_provider != 'mobygames' %} is-hidden{% endif %}" data-mobygames-config>
         <h4>{% trans "MobyGames API key" %}</h4>
         <p>{% trans "Request access at mobygames.com/api/. MobyGames provides the overview, genres and release year; developer and publisher are left unchanged because the games endpoint does not expose companies." %}</p>
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.mobygames_api_key %}
         </div>
       </div>
+    </section>
 
-      <div class="settings-subsection" data-romm-config>
+    <section class="settings-section">
+      <div class="settings-section-head">
+        <h3>{% trans "RomM integration" %}</h3>
+        <p>{% trans "The RomM connection is always available because it is used both as a metadata source and by Sync from RomM." %}</p>
+      </div>
+      <div class="settings-subsection">
         <h4>{% trans "RomM server" %} <span class="badge badge-muted">{% trans "optional" %}</span></h4>
-        <p>{% trans "Reuse the metadata already collected by RomM. Preservarr only needs the base URL and an API key with read access to platforms and ROMs." %}</p>
+        <p>{% trans "Base URL and API key with read access to platforms and ROMs. The same connection is used for metadata and for importing games and owned files." %}</p>
         <div class="form-grid">
           {% include "crud/_field.html" with field=form.romm_url %}
           {% include "crud/_field.html" with field=form.romm_api_key %}
           {% include "crud/_field.html" with field=form.romm_ignore_ssl %}
+          {% include "crud/_field.html" with field=form.romm_library_path %}
         </div>
-      </div>
-
-      <div class="settings-subsection" data-screen-scraper-config>
-        <h4>{% trans "ScreenScraper member account" %} <span class="badge badge-muted">{% trans "optional" %}</span></h4>
-        <p>{% trans "Sign in with your own ScreenScraper account to raise the daily request quota. You can leave this empty." %}</p>
-        <div class="form-grid">
-          {% include "crud/_field.html" with field=form.screenscraper_username %}
-          {% include "crud/_field.html" with field=form.screenscraper_password %}
-        </div>
-      </div>
-
-      <details class="settings-advanced" data-screen-scraper-config>
-        <summary>{% trans "Application developer credentials" %}</summary>
-        <p>
-          {% trans "The ScreenScraper API is authorised by the application, not by your member account." %}
-          {% trans "The Dev ID and Dev Password values belong to the developer account registered for Preservarr and do not appear on the normal member page." %}
-          {% trans "Self-hosted users normally do not need to fill them: the Preservarr build can supply them through the SCREENSCRAPER_DEVID, SCREENSCRAPER_DEVPASSWORD and SCREENSCRAPER_SOFTNAME environment variables." %}
-        </p>
-        <div class="form-grid">
-          {% include "crud/_field.html" with field=form.screenscraper_softname %}
-          {% include "crud/_field.html" with field=form.screenscraper_devid %}
-          {% include "crud/_field.html" with field=form.screenscraper_devpassword %}
-        </div>
-      </details>
-
-      <div class="metadata-test">
-        <button class="btn btn-ghost" type="submit" name="_test_metadata" value="1">
-          {% trans "Test metadata API" %}
-        </button>
-        <span class="muted">{% trans "Saves the settings and tests the selected provider." %}</span>
       </div>
     </section>
 

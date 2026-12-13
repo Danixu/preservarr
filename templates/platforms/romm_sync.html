@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load preservarr %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">
+    {% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platforms" %}
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  {% if not romm_configured %}
+  <div class="panel panel-body">
+    <p class="muted">
+      {% trans "RomM is not configured yet." %}
+      <a href="{% url 'core:settings' %}">{% trans "Open Settings" %}</a>
+      {% trans "to add the URL and API key." %}
+    </p>
+  </div>
+  {% endif %}
+
+  <section class="panel form-panel">
+    <div class="panel-head">
+      <h2>{% trans "RomM synchronisation" %}</h2>
+      <span class="muted">{% trans "One-way import from RomM" %}</span>
+    </div>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field">
+          <label for="id_platform">{% trans "Platform" %}</label>
+          <select class="select" name="platform" id="id_platform">
+            <option value="">{% trans "All managed platforms" %}</option>
+            {% for platform in platforms %}
+            <option value="{{ platform.pk }}"{% if selected_platform == platform.pk|stringformat:"s" %} selected{% endif %}>{{ platform.name }}</option>
+            {% endfor %}
+          </select>
+          <p class="help">{% trans "Only platforms already managed in Preservarr are synchronised." %}</p>
+        </div>
+        <div class="field">
+          <label>{% trans "What to do" %}</label>
+          <label class="checkbox-row"><input type="checkbox" name="import_games" checked> {% trans "Create missing games" %}</label>
+          <label class="checkbox-row"><input type="checkbox" name="update_metadata" checked> {% trans "Update metadata" %}</label>
+          <label class="checkbox-row"><input type="checkbox" name="link_files" checked> {% trans "Link local files and mark games as owned" %}</label>
+          <label class="checkbox-row"><input type="checkbox" name="dry_run"> {% trans "Dry run (preview only, do not change the database)" %}</label>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit"{% if not romm_configured %} disabled{% endif %}>{% trans "Start sync" %}</button>
+      </div>
+    </form>
+  </section>
+
+  {% if latest_job %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Last RomM sync" %}</h2>
+      <span class="badge badge-{{ latest_job.status|badge_class }}">{{ latest_job.get_status_display }}</span>
+    </div>
+    <div class="panel-body">
+      <p class="muted">{{ latest_job.message|default:"No details available." }}</p>
+      <div class="meta-grid">
+        <div class="meta-item"><div class="label">{% trans "Started" %}</div><div class="value">{{ latest_job.started_at|date:"M j, Y H:i"|default:"—" }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Finished" %}</div><div class="value">{{ latest_job.finished_at|date:"M j, Y H:i"|default:"—" }}</div></div>
+        {% if latest_job.data.counts %}
+        <div class="meta-item"><div class="label">{% trans "Platforms" %}</div><div class="value">{{ latest_job.data.counts.matched|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Games created" %}</div><div class="value">{{ latest_job.data.counts.created|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Games updated" %}</div><div class="value">{{ latest_job.data.counts.updated|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Files linked" %}</div><div class="value">{{ latest_job.data.counts.files_linked|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Files found locally" %}</div><div class="value">{{ latest_job.data.counts.files_found|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "RomM versions created" %}</div><div class="value">{{ latest_job.data.counts.links_created|default:0 }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "RomM versions updated" %}</div><div class="value">{{ latest_job.data.counts.links_updated|default:0 }}</div></div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

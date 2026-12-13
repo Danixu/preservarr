@@ -5,6 +5,38 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- RomM sync now has its own page with a platform selector, options to create
+  games, update metadata or link files, and a **dry run** mode that previews
+  the result without changing the database. The page also shows the last sync
+  summary.
+- Games now store external provider ids imported from RomM: IGDB,
+  ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
+  Steam and Flashpoint. The metadata providers use those ids for an exact
+  lookup when available, instead of searching by title.
+- RomM versions are stored in a separate `GameRommLink` table, so multiple
+  regional/revision siblings can share one catalogue game without overwriting
+  each other's RomM id or provider ids.
+- RomM sync can now use a configurable **RomM library path** to resolve files
+  stored under a different mount point. When the path still does not match, it
+  falls back to a local file with the same CRC and then to one with the same
+  file name.
+- **RomM synchronisation**: the Platforms page now has **Sync from RomM**.
+  It imports games for managed platforms, stores their RomM ids, reuses RomM
+  metadata and links ROM files that already exist under the matching Preservarr
+  library path. Linked games become **Owned**; files are never copied. The sync
+  is one-way, checkpointed and keeps RomM-only games during later DAT updates.
+
+### Changed
+
+- Metadata settings are split into **Metadata source**, **Provider
+  credentials** and **RomM integration**. RomM remains visible because it is
+  also used by the one-way sync; IGDB, TheGamesDB, MobyGames and ScreenScraper
+  are only shown when selected as the metadata provider.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

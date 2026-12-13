@@ -169,6 +169,16 @@ class AppSetting(models.Model):
             "Only use this for a RomM server you control."
         ),
     )
+    romm_library_path = models.CharField(
+        max_length=1024,
+        blank=True,
+        verbose_name="RomM library path",
+        help_text=(
+            "Path to RomM's library as seen by Preservarr. Used to resolve "
+            "ROM files during the RomM sync; leave empty when the relative "
+            "paths already match Preservarr's library."
+        ),
+    )
     one_game_one_rom_enabled = models.BooleanField(
         default=True,
         verbose_name="Enforce 1G1R (hard filter)",
@@ -255,6 +265,7 @@ class BackgroundJob(models.Model):
         IMPORT = "import", _("Folder import")
         DAT_SYNC = "dat_sync", _("DAT update")
         CATALOGUE_RESET = "catalogue_reset", _("Catalogue reset")
+        ROMM_SYNC = "romm_sync", _("RomM synchronisation")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")

@@ -732,36 +732,21 @@
 
   const metadataProvider = document.getElementById("id_metadata_provider");
   if (metadataProvider) {
-    const updateProvider = function () {
+    const updateProviderCredentials = function () {
       const provider = metadataProvider.value;
-      document
-        .querySelectorAll("[data-screen-scraper-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "screenscraper");
+      [
+        ["[data-screen-scraper-config]", "screenscraper"],
+        ["[data-igdb-config]", "igdb"],
+        ["[data-thegamesdb-config]", "thegamesdb"],
+        ["[data-mobygames-config]", "mobygames"],
+      ].forEach(function (entry) {
+        document.querySelectorAll(entry[0]).forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== entry[1]);
         });
-      document
-        .querySelectorAll("[data-romm-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "romm");
-        });
-      document
-        .querySelectorAll("[data-igdb-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "igdb");
-        });
-      document
-        .querySelectorAll("[data-thegamesdb-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "thegamesdb");
-        });
-      document
-        .querySelectorAll("[data-mobygames-config]")
-        .forEach(function (element) {
-          element.classList.toggle("is-hidden", provider !== "mobygames");
-        });
+      });
     };
-    metadataProvider.addEventListener("change", updateProvider);
-    updateProvider();
+    metadataProvider.addEventListener("change", updateProviderCredentials);
+    updateProviderCredentials();
   }
 
   function initRegionOverride(scope) {

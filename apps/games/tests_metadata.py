@@ -732,3 +732,108 @@ class MobyGamesMetadataTests(TestCase):
 
         self.assertIn("Connected to MobyGames", message)
         self.assertIn("2 platforms", message)
+
+
+class ProviderIdLookupTests(TestCase):
+    def setUp(self):
+        self.platform = Platform.objects.get(slug="snes")
+        self.game = Game.objects.create(
+            title="Super Mario World", platform=self.platform
+        )
+
+    def test_igdb_uses_the_stored_id(self):
+        self.game.igdb_id = 1234
+        game_id = self.game.igdb_id
+        self.game.save(update_fields=["igdb_id"])
+        with (
+            patch(
+                "apps.games.metadata._igdb_game_by_id",
+                return_value={
+                    "name": "Super Mario World",
+                    "summary": "ID metadata",
+                    "genres": [{"name": "Platform"}],
+                },
+            ) as by_id,
+            patch("apps.games.metadata._igdb_search_games") as search,
+        ):
+            changed = metadata.update_game_metadata_igdb(
+                self.game, "19"
+            )
+
+        self.assertTrue(changed)
+        by_id.assert_called_once_with(game_id)
+        search.assert_not_called()
+
+    def test_mobygames_uses_the_stored_id(self):
+        self.game.mobygames_id = 5678
+        game_id = self.game.mobygames_id
+        self.game.save(update_fields=["mobygames_id"])
+        with (
+            patch(
+                "apps.games.metadata._mobygames_game_by_id",
+                return_value={
+                    "title": "Super Mario World",
+                    "description": "ID metadata",
+                    "genres": [{"genre_name": "Platform"}],
+                    "platforms": [],
+                },
+            ) as by_id,
+            patch("apps.games.metadata._mobygames_search_games") as search,
+        ):
+            changed = metadata.update_game_metadata_mobygames(
+                self.game, "6"
+            )
+
+        self.assertTrue(changed)
+        by_id.assert_called_once_with(game_id)
+        search.assert_not_called()
+
+    def test_thegamesdb_uses_the_stored_id(self):
+        self.game.thegamesdb_id = 9012
+        game_id = self.game.thegamesdb_id
+        self.game.save(update_fields=["thegamesdb_id"])
+        with (
+            patch(
+                "apps.games.metadata._thegamesdb_game_by_id",
+                return_value={
+                    "game_title": "Super Mario World",
+                    "overview": "ID metadata",
+                    "genres": [],
+                },
+            ) as by_id,
+            patch("apps.games.metadata._thegamesdb_search_games") as search,
+            patch(
+                "apps.games.metadata._thegamesdb_tables",
+                return_value={},
+            ),
+        ):
+            changed = metadata.update_game_metadata_thegamesdb(
+                self.game, "6"
+            )
+
+        self.assertTrue(changed)
+        by_id.assert_called_once_with(game_id)
+        search.assert_not_called()
+
+    def test_screenscraper_uses_the_stored_id(self):
+        self.game.screenscraper_id = 3456
+        game_id = self.game.screenscraper_id
+        self.game.save(update_fields=["screenscraper_id"])
+        payload = {
+            "nom": "Super Mario World",
+            "synopsis": [{"langue": "en", "text": "ID metadata"}],
+        }
+        with (
+            patch(
+                "apps.games.metadata._fetch_screenscraper_game",
+                return_value=payload,
+            ) as by_id,
+            patch("apps.games.metadata._fetch_payload") as search,
+        ):
+            changed = metadata.update_game_metadata(
+                self.game, "1", "en"
+            )
+
+        self.assertTrue(changed)
+        by_id.assert_called_once_with(game_id)
+        search.assert_not_called()

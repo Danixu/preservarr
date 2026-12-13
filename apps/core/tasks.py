@@ -415,6 +415,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.IMPORT: "Folder import",
         BackgroundJob.Kind.DAT_SYNC: "DAT update",
         BackgroundJob.Kind.CATALOGUE_RESET: "Catalogue reset",
+        BackgroundJob.Kind.ROMM_SYNC: "RomM synchronisation",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -593,6 +594,8 @@ def _run_job(job_id: int) -> None:
                 _run_folder_import(job_id)
             elif job.kind == BackgroundJob.Kind.DAT_SYNC:
                 _run_dat_sync(job_id)
+            elif job.kind == BackgroundJob.Kind.ROMM_SYNC:
+                _run_romm_sync(job_id)
             elif job.kind == BackgroundJob.Kind.CATALOGUE_RESET:
                 _run_catalogue_reset(job_id)
             else:
@@ -2718,6 +2721,201 @@ def _run_dat_sync(job_id: int) -> None:
             logger.exception("Could not record failed DAT sync %s", job_id)
     finally:
         close_old_connections()
+
+
+def _run_romm_sync(job_id: int) -> None:
+    """Import RomM games and link files that already exist locally."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        from apps.core.models import AppSetting
+        from apps.games.romm_sync import sync_romm
+        from apps.platforms.models import Platform
+
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        if job.status == BackgroundJob.Status.QUEUED:
+            job.started_at = timezone.now()
+        job.status = BackgroundJob.Status.RUNNING
+        job.message = _("Synchronising with RomM…")
+        job.save(update_fields=["status", "started_at", "message"])
+
+        platforms = list(
+            Platform.objects.filter(managed=True).order_by(
+                "sort_order", "name"
+            )
+        )
+        data = dict(job.data or {})
+        platform_id = data.get("platform_id")
+        if platform_id:
+            platforms = [
+                platform
+                for platform in platforms
+                if platform.pk == int(platform_id)
+            ]
+        options = dict(data.get("options") or {})
+        done = set(data.get("done_ids") or [])
+        counts = {
+            "platforms": 0,
+            "matched": 0,
+            "roms": 0,
+            "created": 0,
+            "updated": 0,
+            "files_linked": 0,
+            "files_found": 0,
+            "links_created": 0,
+            "links_updated": 0,
+            "skipped": 0,
+            "errors": 0,
+            **dict(data.get("counts") or {}),
+        }
+
+        def checkpoint(platform, platform_result):
+            if platform_result.get("matched", True):
+                counts["platforms"] += 1
+                counts["matched"] += 1
+            else:
+                counts["skipped"] += 1
+            for key in (
+                "roms",
+                "created",
+                "updated",
+                "files_linked",
+                "files_found",
+                "links_created",
+                "links_updated",
+                "skipped",
+            ):
+                counts[key] += int(platform_result.get(key) or 0)
+            if platform_result.get("error"):
+                counts["errors"] += 1
+            done.add(platform.pk)
+            data["done_ids"] = sorted(done)
+            data["counts"] = counts
+            job.data = data
+            job.save(update_fields=["data"])
+
+        tracker.set_total(len(platforms))
+        tracker.advance(len(done))
+        tracker.start()
+        language = AppSetting.get_solo().metadata_language or "en"
+        result = sync_romm(
+            platforms,
+            language=language,
+            progress=tracker,
+            skip_ids=set(done),
+            on_platform=checkpoint,
+            options=options,
+        )
+        tracker.stop()
+
+        data["counts"] = counts
+        data["done_ids"] = sorted(done)
+        data["errors"] = result.get("errors") or []
+        data["dry_run"] = bool(options.get("dry_run"))
+        job.data = data
+
+        if result.get("error") == "not_configured":
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _(
+                "Set the RomM URL and API key in Settings before syncing."
+            )
+            level = Notification.Level.WARNING
+        elif result.get("error"):
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _(
+                "RomM sync finished with errors: %(errors)s platforms failed."
+            ) % {"errors": counts["errors"]}
+            level = Notification.Level.WARNING
+        else:
+            job.status = BackgroundJob.Status.SUCCESS
+            if options.get("dry_run"):
+                job.message = _(
+                    "RomM dry run: %(platforms)s platforms, "
+                    "%(created)s games would be created, "
+                    "%(files)s files found locally."
+                ) % {
+                    "platforms": counts["matched"],
+                    "created": counts["created"],
+                    "files": counts["files_found"],
+                }
+            else:
+                job.message = _(
+                    "RomM sync finished: %(platforms)s platforms, "
+                    "%(created)s games created, %(updated)s updated, "
+                    "%(files)s files linked."
+                ) % {
+                    "platforms": counts["matched"],
+                    "created": counts["created"],
+                    "updated": counts["updated"],
+                    "files": counts["files_linked"],
+                }
+            level = Notification.Level.SUCCESS
+
+        job.progress_current = len(platforms)
+        job.progress_total = len(platforms)
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("RomM dry run finished")
+            if options.get("dry_run")
+            else _("RomM sync finished"),
+            job.message,
+            level=level,
+            url=reverse("platforms:list"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("RomM sync job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("RomM sync failed: %(error)s") % {"error": exc}
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("RomM sync failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed RomM sync %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_romm_sync(
+    user, options: dict | None = None, platform_id: int | None = None
+) -> tuple[BackgroundJob, bool]:
+    active = active_job(None, BackgroundJob.Kind.ROMM_SYNC)
+    if active is not None:
+        return active, False
+    data = {"options": dict(options or {})}
+    if platform_id is not None:
+        data["platform_id"] = int(platform_id)
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.ROMM_SYNC,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to synchronise with RomM…"),
+        data=data,
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
 
 
 def start_dat_sync(user) -> tuple[BackgroundJob, bool]:

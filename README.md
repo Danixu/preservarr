@@ -22,6 +22,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Releases that confidently name another console, or whose size does not fit the DAT, are discarded before choosing. Interactive search remains available for manual selection.
 - **Automatic local cover art**: covers are downloaded to `data/media/covers/` and converted to WebP when a game is added, when the library is scanned or through **Update covers**. Broken images are validated and covers can be forced from the game page.
 - **Metadata from ScreenScraper, IGDB, TheGamesDB, MobyGames or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
+- **RomM synchronisation** (one-way): import the games of managed platforms from RomM, reuse their metadata, and link ROM files that already exist under the matching Preservarr library path. It marks linked games as owned, keeps RomM ids and never copies files.
 - **Task queue, notifications and scheduler**: cover updates are processed one platform at a time, with a progress bar in the notification bell and a message when finished. Long jobs checkpoint their progress in the database, so an interrupted process resumes near the point where it stopped. A built-in scheduler queues DAT updates and library scans every 24 hours by default, staggered and configurable from *Settings*, without Celery or Redis.
 - **Local DAT catalogues**: CRC/MD5/SHA1 per platform, parent/clone groups and an optional daily update for managed platforms only.
 - **Configurable platforms** (NES, SNES, Mega Drive, PS1, GBA, NDS and more), with ROM extensions and BIOS requirements.
@@ -861,6 +862,44 @@ collection downloads the index only once. If the instance has no internet
 access, disable the feature with `PRESERVARR_FETCH_COVERS=false`; games keep
 their initials as a fallback.
 
+### RomM synchronisation
+
+With the RomM URL and API key configured, the **Sync from RomM** button on the
+**Platforms** page opens a dedicated sync page:
+
+- Choose **all managed platforms** or a single one.
+- Choose whether to **create missing games**, **update metadata**, **link
+  local files** and whether to run a **dry run**.
+- A dry run reports what would be created and which local files would match,
+  without changing the database.
+- The page shows the result of the last sync.
+
+The real sync:
+
+- Creates missing games and stores their RomM id, so later syncs update the
+  same record.
+- Stores the external provider ids that RomM already knows: IGDB,
+  ScreenScraper, MobyGames, TheGamesDB, LaunchBox, RetroAchievements, Hasheous,
+  Steam and Flashpoint. Metadata providers use these ids for an exact lookup
+  when switching provider.
+- Keeps a **RomM version link** for every ROM. Regional/revision siblings can
+  share one Preservarr game while each one keeps its own RomM id and provider
+  ids, instead of overwriting the game's id with the last sibling.
+- Reuses the RomM description, developer, publisher, genre and release year.
+- Looks for each RomM file under the matching Preservarr platform folder and
+  links it as a `GameFile` with its CRC/MD5/SHA1 and size.
+- If the path does not match, tries the optional **RomM library path** setting,
+  then falls back to a local file with the same CRC, and finally to one with
+  the same file name.
+- Marks games with linked files as **Owned**.
+- Never copies or moves ROM files.
+
+The sync is one-way. RomM-only games are kept during later DAT synchronisations
+because they carry a `romm_id`. Files whose paths differ between RomM and
+Preservarr are not linked until the library layouts match. If RomM's library
+root is mounted under a different path, set **RomM library path** in
+**Settings → RomM integration** so relative paths can be resolved.
+
 ## DAT catalogues
 
 Preservarr can cache verified ROM listings locally (CRC, MD5, SHA1, region,
@@ -997,7 +1036,6 @@ Natural ideas for continuing the project:
 
 1. **Webhooks** and external notifications (Discord, Telegram, etc.).
 2. **Remote catalogue**: import No-Intro/Redump listings to automatically track which games are missing per platform.
-3. **RomM synchronisation**: import platforms, games and files from an existing RomM instance.
 
 ## Notice
 

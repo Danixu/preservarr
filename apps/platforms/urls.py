@@ -13,6 +13,11 @@ urlpatterns = [
         name="sync_dats",
     ),
     path(
+        "sync-romm/",
+        views.PlatformRommSyncView.as_view(),
+        name="sync_romm",
+    ),
+    path(
         "reset-catalogue/",
         views.PlatformCatalogueResetView.as_view(),
         name="reset_catalogue",

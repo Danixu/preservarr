@@ -32,6 +32,39 @@ class Game(models.Model):
     title = models.CharField(max_length=255)
     sort_title = models.CharField(max_length=255, blank=True, editable=False)
     slug = models.SlugField(max_length=255, blank=True)
+    romm_id = models.PositiveBigIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="RomM ROM id, used by the RomM synchronisation.",
+    )
+    igdb_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    screenscraper_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    mobygames_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    thegamesdb_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    launchbox_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    retroachievements_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    hasheous_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    steam_id = models.PositiveBigIntegerField(
+        null=True, blank=True, db_index=True
+    )
+    flashpoint_id = models.CharField(
+        max_length=100, blank=True, db_index=True
+    )
     platform = models.ForeignKey(
         "platforms.Platform", on_delete=models.CASCADE, related_name="games"
     )
@@ -200,3 +233,25 @@ class Game(models.Model):
         if not files:
             return None
         return next((f for f in files if f.is_primary), files[0])
+
+
+class GameRommLink(models.Model):
+    """One RomM ROM version linked to a Preservarr catalogue game."""
+
+    game = models.ForeignKey(
+        Game, on_delete=models.CASCADE, related_name="romm_links"
+    )
+    romm_id = models.PositiveBigIntegerField(unique=True, db_index=True)
+    title = models.CharField(max_length=255, blank=True)
+    region = models.CharField(max_length=50, blank=True)
+    provider_ids = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["romm_id"]
+        verbose_name = "RomM link"
+        verbose_name_plural = "RomM links"
+
+    def __str__(self) -> str:
+        return f"{self.title or self.game.title} (RomM {self.romm_id})"

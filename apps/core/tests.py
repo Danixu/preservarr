@@ -303,6 +303,14 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertContains(response, "thegamesdb_api_key")
         self.assertContains(response, "MobyGames API key")
         self.assertContains(response, "mobygames_api_key")
+        self.assertContains(response, "RomM URL")
+        self.assertContains(response, "romm_api_key")
+        self.assertContains(response, "romm_library_path")
+        self.assertContains(response, "Metadata source")
+        self.assertContains(response, "Provider credentials")
+        self.assertContains(response, "RomM integration")
+        self.assertNotContains(response, "data-romm-config")
+        self.assertContains(response, "data-igdb-config")
 
     @override_settings(DEBUG=False)
     def test_demo_metadata_option_is_hidden_when_debug_is_off(self):

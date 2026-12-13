@@ -377,7 +377,7 @@ def romm_platform_id(platform) -> str | None:
     return None
 
 
-def _fetch_romm_roms(platform) -> list[dict]:
+def _fetch_romm_roms(platform, with_files: bool = False) -> list[dict]:
     platform_id = romm_platform_id(platform)
     if not platform_id:
         raise MetadataError("unsupported")
@@ -385,18 +385,18 @@ def _fetch_romm_roms(platform) -> list[dict]:
     offset = 0
     limit = 1000
     while True:
-        payload = _romm_request(
-            "roms",
-            {
-                "platform_ids": [platform_id],
-                "limit": limit,
-                "offset": offset,
-                "with_provider_metadata": "false",
-                "with_char_index": "false",
-                "with_filter_values": "false",
-                "with_rom_id_index": "false",
-            },
-        )
+        params = {
+            "platform_ids": [platform_id],
+            "limit": limit,
+            "offset": offset,
+            "with_provider_metadata": "false",
+            "with_char_index": "false",
+            "with_filter_values": "false",
+            "with_rom_id_index": "false",
+        }
+        if with_files:
+            params["with_files"] = "true"
+        payload = _romm_request("roms", params)
         items = payload.get("items") or []
         roms.extend(items)
         offset += len(items)
@@ -791,11 +791,27 @@ def extract_igdb_metadata(payload: dict, language: str = "en") -> dict:
     }
 
 
+def _igdb_game_by_id(game_id: int) -> dict | None:
+    body = (
+        "fields name,summary,storyline,first_release_date,genres.name,"
+        "involved_companies.company.name,involved_companies.developer,"
+        "involved_companies.publisher,alternative_names.name,"
+        "game_localizations.name,platforms.id; "
+        f"where id = {int(game_id)}; limit 1;"
+    )
+    results = _igdb_request("games", body)
+    return results[0] if results and isinstance(results[0], dict) else None
+
+
 def update_game_metadata_igdb(
     game: Game, platform_id: str, language: str = "en"
 ) -> bool:
-    results = _igdb_search_games(game.title, platform_id)
-    payload = _pick_igdb_game(results, game.title)
+    payload = (
+        _igdb_game_by_id(game.igdb_id) if game.igdb_id else None
+    )
+    if payload is None:
+        results = _igdb_search_games(game.title, platform_id)
+        payload = _pick_igdb_game(results, game.title)
     if payload is None:
         return False
     return _apply_metadata(game, extract_igdb_metadata(payload, language))
@@ -1043,11 +1059,27 @@ def extract_thegamesdb_metadata(payload: dict, tables: dict) -> dict:
     }
 
 
+def _thegamesdb_game_by_id(game_id: int) -> dict | None:
+    data = _thegamesdb_request(
+        "v1/Games/ByGameID", {"id": str(int(game_id))}
+    )
+    games = _thegamesdb_collection(data, "games")
+    if isinstance(games, dict):
+        games = list(games.values())
+    return games[0] if games and isinstance(games[0], dict) else None
+
+
 def update_game_metadata_thegamesdb(
     game: Game, platform_id: str, language: str = "en"
 ) -> bool:
-    results = _thegamesdb_search_games(game.title, platform_id)
-    payload = _pick_thegamesdb_game(results, game.title)
+    payload = (
+        _thegamesdb_game_by_id(game.thegamesdb_id)
+        if game.thegamesdb_id
+        else None
+    )
+    if payload is None:
+        results = _thegamesdb_search_games(game.title, platform_id)
+        payload = _pick_thegamesdb_game(results, game.title)
     if payload is None:
         return False
     return _apply_metadata(
@@ -1261,11 +1293,23 @@ def extract_mobygames_metadata(
     }
 
 
+def _mobygames_game_by_id(game_id: int) -> dict | None:
+    data = _mobygames_request("games", {"id": str(int(game_id))})
+    games = data.get("games") or []
+    return games[0] if games and isinstance(games[0], dict) else None
+
+
 def update_game_metadata_mobygames(
     game: Game, platform_id: str, language: str = "en"
 ) -> bool:
-    results = _mobygames_search_games(game.title, platform_id)
-    payload = _pick_mobygames_game(results, game.title)
+    payload = (
+        _mobygames_game_by_id(game.mobygames_id)
+        if game.mobygames_id
+        else None
+    )
+    if payload is None:
+        results = _mobygames_search_games(game.title, platform_id)
+        payload = _pick_mobygames_game(results, game.title)
     if payload is None:
         return False
     return _apply_metadata(
@@ -1484,9 +1528,25 @@ def _apply_metadata(game: Game, metadata: dict) -> bool:
     return False
 
 
+def _fetch_screenscraper_game(game_id: int) -> dict | None:
+    response = _request_json(
+        "jeuInfos.php", {"gameid": str(int(game_id))}
+    )
+    game = response.get("jeu") if isinstance(response, dict) else None
+    if isinstance(game, dict):
+        return game
+    return response if isinstance(response, dict) else None
+
+
 def update_game_metadata(game: Game, system_id: str, language: str) -> bool:
     """Refresh one game from ScreenScraper."""
-    payload = _fetch_payload(game, system_id)
+    payload = (
+        _fetch_screenscraper_game(game.screenscraper_id)
+        if game.screenscraper_id
+        else None
+    )
+    if payload is None:
+        payload = _fetch_payload(game, system_id)
     if payload is None:
         return False
     return _apply_metadata(game, extract_metadata(game, payload, language))

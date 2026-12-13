@@ -156,6 +156,16 @@ urlpatterns = [
         name="scheduled_tasks",
     ),
     path("profile/", views.ProfileView.as_view(), name="profile"),
+    path(
+        "views/save/",
+        views.SavedViewCreateView.as_view(),
+        name="saved_view_create",
+    ),
+    path(
+        "views/<int:pk>/delete/",
+        views.SavedViewDeleteView.as_view(),
+        name="saved_view_delete",
+    ),
     path("users/", views.UserListView.as_view(), name="users"),
     path("users/add/", views.UserCreateView.as_view(), name="user_add"),
     path(

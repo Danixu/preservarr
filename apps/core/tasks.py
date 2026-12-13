@@ -57,6 +57,18 @@ def notify(
     """Create a notification for ``user`` if there is a recipient."""
     if user is None:
         return None
+    if category:
+        try:
+            profile = user.preservarr_profile
+        except Exception:
+            profile = None
+        if profile is not None:
+            from apps.core.health import ALERT_TYPES
+
+            if category in ALERT_TYPES and not profile.notify_health:
+                return None
+            if category == "api" and not profile.notify_api:
+                return None
     return Notification.objects.create(
         user=user,
         level=level,

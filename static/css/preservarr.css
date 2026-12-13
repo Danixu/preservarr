@@ -881,6 +881,60 @@ a.icon-btn {
   opacity: 0.8;
 }
 
+.saved-view-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.saved-view-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+
+.saved-view-chip form {
+  display: inline;
+}
+
+.saved-view-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.saved-view-remove:hover {
+  color: var(--danger);
+}
+
+.saved-view-save summary {
+  cursor: pointer;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.saved-view-save form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.saved-view-save .input {
+  width: 180px;
+}
+
 .stat-card.accent-info::after {
   background: var(--info);
 }

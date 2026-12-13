@@ -7,10 +7,8 @@ to the changelog.
 
 ### User experience
 
-- [ ] Saved views and filters.
 - [ ] More bulk actions by platform.
-- [ ] Per-user notification preferences.
-- [ ] More filters in history and metrics.
+- [ ] More filters in the metrics history.
 
 ### Integrations
 
@@ -20,6 +18,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 622 tests passing.
+- Test suite: 628 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

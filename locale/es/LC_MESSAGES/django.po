@@ -5599,3 +5599,42 @@ msgstr "Este CRC ya está presente en la biblioteca."
 
 msgid "Ready to import."
 msgstr "Listo para importar."
+
+msgid "Saved views"
+msgstr "Vistas guardadas"
+
+msgid "Delete saved view"
+msgstr "Eliminar vista guardada"
+
+msgid "Save current view"
+msgstr "Guardar vista actual"
+
+msgid "View name"
+msgstr "Nombre de la vista"
+
+msgid "All events"
+msgstr "Todos los eventos"
+
+msgid "All sources"
+msgstr "Todas las fuentes"
+
+msgid "Notification preferences"
+msgstr "Preferencias de notificaciones"
+
+msgid "Receive health alerts"
+msgstr "Recibir alertas de salud"
+
+msgid "Receive API action notifications"
+msgstr "Recibir notificaciones de acciones de API"
+
+msgid "Save preferences"
+msgstr "Guardar preferencias"
+
+msgid "Saved view created."
+msgstr "Vista guardada creada."
+
+msgid "Saved view deleted."
+msgstr "Vista guardada eliminada."
+
+msgid "Enter a name for the saved view."
+msgstr "Introduce un nombre para la vista guardada."

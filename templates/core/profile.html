@@ -94,6 +94,27 @@
 
   <section class="panel">
     <div class="panel-head">
+      <h2>{% trans "Notification preferences" %}</h2>
+    </div>
+    <div class="panel-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="notification_preferences">
+        <div class="field field-check">
+          <input class="checkbox" type="checkbox" id="notify-health" name="notify_health"{% if profile.notify_health %} checked{% endif %}>
+          <label for="notify-health">{% trans "Receive health alerts" %}</label>
+        </div>
+        <div class="field field-check">
+          <input class="checkbox" type="checkbox" id="notify-api" name="notify_api"{% if profile.notify_api %} checked{% endif %}>
+          <label for="notify-api">{% trans "Receive API action notifications" %}</label>
+        </div>
+        <button class="btn btn-primary btn-sm" type="submit">{% trans "Save preferences" %}</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
       <h2>{% trans "Passkeys" %}</h2>
       {% if passkeys %}<span class="badge badge-success">{{ passkeys|length }}</span>{% endif %}
     </div>

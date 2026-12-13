@@ -9,6 +9,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Saved views and notification preferences**: list pages can save the
+  current search and filters as a personal view, history has event/source
+  filters, and each profile can disable health or API-action notifications.
 - **API documentation and actions**: OpenAPI schema at `/api/v1/schema/`,
   Swagger UI at `/api/v1/docs/`, CRC/MD5/SHA1 filters for games and files, and
   endpoints to queue library scans and folder imports. API actions create an

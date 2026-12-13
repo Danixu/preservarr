@@ -728,6 +728,51 @@ class Login2FAView(View):
         return redirect(next_url)
 
 
+class SavedViewCreateView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.models import SavedView
+
+        name = (request.POST.get("name") or "").strip()[:100]
+        path = (request.POST.get("path") or "").strip()
+        query = (request.POST.get("query") or "").strip()[:2048]
+        if not name or not path.startswith("/") or path.startswith("//"):
+            messages.error(request, _("Enter a name for the saved view."))
+            return redirect(path or "core:home")
+        SavedView.objects.update_or_create(
+            user=request.user,
+            path=path,
+            name=name,
+            defaults={"query": query},
+        )
+        messages.success(request, _("Saved view created."))
+        return redirect(f"{path}?{query}" if query else path)
+
+    def get(self, request):
+        return redirect("core:home")
+
+
+class SavedViewDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        from apps.core.models import SavedView
+
+        view = get_object_or_404(SavedView, pk=pk, user=request.user)
+        path = view.path
+        view.delete()
+        messages.success(request, _("Saved view deleted."))
+        target = request.POST.get("next") or path
+        if not url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            target = path
+        return redirect(target)
+
+
 class PasskeyRegistrationOptionsView(View):
     def get(self, request):
         from apps.core.passkeys import PasskeyError, registration_options
@@ -1184,6 +1229,17 @@ class ProfileView(PageMixin, View):
                 )
                 request.session.pop("preservarr_totp_secret", None)
                 messages.success(request, _("Two-factor authentication disabled."))
+            return redirect("core:profile")
+
+        if action == "notification_preferences":
+            profile.notify_health = "notify_health" in request.POST
+            profile.notify_api = "notify_api" in request.POST
+            profile.save(
+                update_fields=["notify_health", "notify_api"]
+            )
+            messages.success(
+                request, _("Notification preferences saved.")
+            )
             return redirect("core:profile")
 
         if action == "revoke_sessions":

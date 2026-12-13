@@ -16,6 +16,7 @@ class DownloadClient(models.Model):
     class Implementation(models.TextChoices):
         QBITTORRENT = "qbittorrent", _("qBittorrent")
         TRANSMISSION = "transmission", _("Transmission")
+        DELUGE = "deluge", _("Deluge")
 
     name = models.CharField(max_length=120, unique=True)
     protocol = models.CharField(

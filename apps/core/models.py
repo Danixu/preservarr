@@ -932,12 +932,17 @@ class Webhook(models.Model):
         GENERIC = "generic", _("Generic JSON")
         DISCORD = "discord", _("Discord")
         TELEGRAM = "telegram", _("Telegram")
+        EMAIL = "email", _("Email")
 
     name = models.CharField(max_length=120, unique=True)
     kind = models.CharField(
         max_length=20, choices=Kind.choices, default=Kind.GENERIC
     )
-    url = models.URLField(max_length=1024)
+    url = models.URLField(max_length=1024, blank=True)
+    email = models.EmailField(
+        blank=True,
+        help_text="Destination address for Email webhooks.",
+    )
     secret = models.CharField(
         max_length=255,
         blank=True,

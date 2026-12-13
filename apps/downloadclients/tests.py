@@ -60,6 +60,7 @@ class QBittorrentTests(TestCase):
             [
                 ("qbittorrent", "qBittorrent"),
                 ("transmission", "Transmission"),
+                ("deluge", "Deluge"),
             ],
         )
         self.assertEqual(

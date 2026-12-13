@@ -9,14 +9,15 @@ class DownloadClientForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["implementation"].required = False
         self.fields["implementation"].help_text = (
-            "qBittorrent or Transmission. Both use the host, port and "
-            "optional HTTP credentials below."
+            "qBittorrent, Transmission or Deluge. All use the host, port "
+            "and optional HTTP credentials below."
         )
         self.fields["api_key"].help_text = (
-            "Optional qBittorrent API key (v5.2+). Not used by Transmission."
+            "Optional qBittorrent API key (v5.2+). Not used by Transmission "
+            "or Deluge."
         )
         self.fields["category"].help_text = (
-            "Optional qBittorrent category. Transmission ignores it."
+            "Optional qBittorrent category. Transmission and Deluge ignore it."
         )
 
     class Meta:

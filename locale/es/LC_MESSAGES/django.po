@@ -5665,3 +5665,12 @@ msgstr "Se actualizaron %(count)s juegos."
 
 msgid "Unknown status."
 msgstr "Estado desconocido."
+
+msgid "Destination address for Email webhooks."
+msgstr "Dirección de destino para los webhooks de email."
+
+msgid "Email webhooks require an address."
+msgstr "Los webhooks de email requieren una dirección."
+
+msgid "Deluge"
+msgstr "Deluge"

@@ -19,8 +19,6 @@ to the changelog.
 
 - [ ] Add SQLite maintenance guidance: `ANALYZE`, database-size checks and
   occasional `VACUUM`.
-- [ ] Review background jobs that call external services and cap how many can
-  run concurrently, so slow providers do not occupy all workers.
 
 ## Technical status
 

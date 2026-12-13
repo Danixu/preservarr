@@ -14,8 +14,6 @@ to the changelog.
 
 - [ ] Stream the clrmamepro text DAT parser for exceptionally large text DATs.
   XML DATs already use `iterparse`; the text parser still reads the whole file.
-- [ ] Serve `/media/` through WhiteNoise, Nginx or the reverse proxy instead of
-  `django.views.static.serve`.
 - [ ] Replace the `sync_downloads` shell loop that starts a new Django process
   every 5 seconds with a persistent worker or a less aggressive interval.
 - [ ] Reduce SQLite write contention from scans/imports by batching writes and

@@ -47,7 +47,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 | Django | 5.2 |
 | Django REST Framework | 3.15+ |
 | Database | SQLite (default) |
-| WSGI server | Gunicorn + WhiteNoise |
+| Web server | Nginx + Gunicorn |
 
 ## Project structure
 
@@ -116,6 +116,12 @@ docker compose up -d --build
 ```
 
 The container applies migrations on startup and stores the database and library in `./data`.
+
+Nginx runs inside the container on port **8787** and proxies Django/Gunicorn on
+an internal port. It serves `/static/` from `/app/staticfiles/` and `/media/`
+from `/data/media/`, so cover art and static assets do not consume Gunicorn
+workers. Both Nginx and Gunicorn are stopped gracefully when the container
+receives `SIGTERM`.
 
 ### 3. Published Docker image
 
@@ -220,6 +226,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
 | `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
+| `PRESERVARR_NGINX` | `true` | Start the bundled Nginx server in the container |
 | `PRESERVARR_DB_CONN_MAX_AGE` | `60` | PostgreSQL persistent connection age in seconds |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
@@ -860,7 +867,8 @@ Covers are fetched from the
 [Libretro thumbnails](https://github.com/libretro-thumbnails) collection, which
 uses No-Intro names compatible with RomM. Each image is **downloaded and stored
 inside `data/media/covers/<platform>/` in WebP format**; the database only
-stores the relative path and the web app serves the local image from `/media/`.
+stores the relative path and the container's Nginx serves the image from
+`/media/`.
 No external links are used in any listing. Each cover is downloaded, converted
 and registered in the database immediately, so an interruption does not lose
 the ones that were already ready.

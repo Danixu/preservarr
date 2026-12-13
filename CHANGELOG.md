@@ -49,6 +49,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `manage.py rebuild_search_index`.
 - Added CI coverage for SQLite and PostgreSQL. The full suite now runs against
   a real PostgreSQL service, including migrations and full-text search.
+- The Docker image now runs Nginx and Gunicorn together. Nginx serves
+  `/static/` and `/media/`, proxies Django on an internal port, disables
+  buffering for SSE endpoints and stops both processes cleanly on `SIGTERM`.
+  WhiteNoise and the Django media-serving route were removed from production.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
   and folder imports reuse the already-known platform instead of reloading it

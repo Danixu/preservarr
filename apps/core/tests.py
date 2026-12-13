@@ -305,6 +305,7 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertContains(response, "mobygames_api_key")
         self.assertContains(response, "RomM URL")
         self.assertContains(response, "romm_api_key")
+        self.assertContains(response, "romm_library_path")
         self.assertContains(response, "Metadata source")
         self.assertContains(response, "Provider credentials")
         self.assertContains(response, "RomM integration")

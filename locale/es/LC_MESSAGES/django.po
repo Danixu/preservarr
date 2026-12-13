@@ -4069,6 +4069,18 @@ msgstr "La conexión con RomM está siempre disponible porque se usa tanto como 
 msgid "Base URL and API key with read access to platforms and ROMs. The same connection is used for metadata and for importing games and owned files."
 msgstr "URL base y clave API con acceso de lectura a plataformas y ROMs. La misma conexión se usa para los metadatos y para importar juegos y archivos propios."
 
+#: apps/core/models.py
+msgid "RomM library path"
+msgstr "Ruta de la biblioteca RomM"
+
+#: apps/core/models.py
+msgid "Path to RomM's library as seen by Preservarr. Used to resolve ROM files during the RomM sync; leave empty when the relative paths already match Preservarr's library."
+msgstr "Ruta de la biblioteca de RomM tal como la ve Preservarr. Se usa para resolver los archivos ROM durante la sincronización; déjala vacía si las rutas relativas ya coinciden con la biblioteca de Preservarr."
+
+#: apps/core/forms.py
+msgid "Optional path to RomM's library as seen by Preservarr. Leave it empty when RomM file paths already match the Preservarr library."
+msgstr "Ruta opcional de la biblioteca de RomM tal como la ve Preservarr. Déjala vacía si las rutas de archivos de RomM ya coinciden con la biblioteca de Preservarr."
+
 #: templates/platforms/romm_sync.html
 msgid "One-way import from RomM"
 msgstr "Importación unidireccional desde RomM"

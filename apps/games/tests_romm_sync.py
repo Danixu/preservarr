@@ -182,6 +182,39 @@ class RommSyncTests(TestCase):
         self.assertEqual(result["created"], 0)
         self.assertFalse(Game.objects.filter(platform=self.platform).exists())
 
+    def test_sync_uses_crc_fallback_when_the_path_changed(self):
+        rom = _romm_rom(self.platform)
+        rom["files"][0]["full_path"] = "snes/old/path/renamed.sfc"
+        rom["files"][0]["file_name"] = "renamed.sfc"
+        root_path = platform_library_path(self.platform)
+        root_path.mkdir(parents=True, exist_ok=True)
+        local = root_path / "new" / "renamed.sfc"
+        local.parent.mkdir()
+        local.write_bytes(b"rom-data")
+        from apps.library.models import RootFolder
+
+        root_folder = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root_folder,
+            relative_path="new/renamed.sfc",
+            file_name="renamed.sfc",
+            crc32="aabbccdd",
+        )
+
+        with patch(
+            "apps.games.romm_sync._fetch_romm_roms",
+            return_value=[rom],
+        ):
+            result = sync_platform(self.platform)
+
+        self.assertEqual(result["files_linked"], 1)
+        game_file = GameFile.objects.get(
+            root=root_folder, relative_path="new/renamed.sfc"
+        )
+        self.assertEqual(game_file.game.title, "Super Mario World")
+
     def test_sync_reuses_an_existing_game(self):
         game = Game.objects.create(
             title="Super Mario World", platform=self.platform

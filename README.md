@@ -888,12 +888,17 @@ The real sync:
 - Reuses the RomM description, developer, publisher, genre and release year.
 - Looks for each RomM file under the matching Preservarr platform folder and
   links it as a `GameFile` with its CRC/MD5/SHA1 and size.
+- If the path does not match, tries the optional **RomM library path** setting,
+  then falls back to a local file with the same CRC, and finally to one with
+  the same file name.
 - Marks games with linked files as **Owned**.
 - Never copies or moves ROM files.
 
 The sync is one-way. RomM-only games are kept during later DAT synchronisations
 because they carry a `romm_id`. Files whose paths differ between RomM and
-Preservarr are not linked until the library layouts match.
+Preservarr are not linked until the library layouts match. If RomM's library
+root is mounted under a different path, set **RomM library path** in
+**Settings → RomM integration** so relative paths can be resolved.
 
 ## DAT catalogues
 

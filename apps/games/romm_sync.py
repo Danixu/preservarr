@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from apps.core.models import AppSetting
 from apps.dats.game_sync import map_region
 from apps.games.metadata import (
     MetadataError,
@@ -110,12 +111,57 @@ def _local_file(platform, rom: dict, item: dict) -> Path | None:
     ).strip()
     if fs_slug and relative.parts and relative.parts[0] == fs_slug:
         relative = Path(*relative.parts[1:])
-    candidate = (
-        relative
-        if relative.is_absolute()
-        else platform_library_path(platform) / relative
-    )
-    return candidate
+    if relative.is_absolute():
+        return relative
+    settings_obj = AppSetting.get_solo()
+    local_root = platform_library_path(platform)
+    candidates = [local_root / relative]
+    romm_root = (settings_obj.romm_library_path or "").strip()
+    if romm_root:
+        remote_root = Path(romm_root).expanduser()
+        remote_platform = (
+            remote_root / fs_slug if fs_slug else remote_root
+        )
+        remote_file = remote_root / Path(full_path)
+        if remote_file.is_file():
+            try:
+                remote_relative = remote_file.relative_to(remote_platform)
+            except ValueError:
+                remote_relative = relative
+            candidates.insert(0, local_root / remote_relative)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
+
+
+def _fallback_file(root, item: dict, file_index) -> Path | None:
+    """Find a local file by CRC or file name when the path does not match."""
+    crc = str(item.get("crc_hash") or "").strip().lower()
+    if crc:
+        match = GameFile.objects.filter(root=root, crc32=crc).first()
+        if match is not None:
+            return Path(root.path) / match.relative_path
+    name = str(item.get("file_name") or "").strip()
+    if not name:
+        return None
+    match = GameFile.objects.filter(root=root, file_name=name).first()
+    if match is not None:
+        return Path(root.path) / match.relative_path
+    if file_index is not None:
+        return file_index.get(name.casefold())
+    return None
+
+
+def _file_index(root) -> dict[str, Path]:
+    index: dict[str, Path] = {}
+    try:
+        for path in Path(root.path).rglob("*"):
+            if path.is_file():
+                index.setdefault(path.name.casefold(), path)
+    except OSError:
+        pass
+    return index
 
 
 def _link_file(game, root, path: Path, item: dict) -> bool:
@@ -263,6 +309,7 @@ def sync_platform(
         result["error"] = str(exc)
         return result
     root = None if dry_run else ensure_platform_root(platform)
+    file_index = None
     for rom in roms:
         if not isinstance(rom, dict):
             continue
@@ -318,6 +365,10 @@ def sync_platform(
                 if item.get("missing_from_fs"):
                     continue
                 path = _local_file(platform, rom, item)
+                if (path is None or not path.is_file()) and root is not None:
+                    if file_index is None:
+                        file_index = _file_index(root)
+                    path = _fallback_file(root, item, file_index)
                 if path is None or not path.is_file():
                     continue
                 result["files_found"] += 1

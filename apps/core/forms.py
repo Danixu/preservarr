@@ -127,6 +127,11 @@ class AppSettingForm(StyledModelForm):
                 "Useful for a self-signed certificate on a trusted local "
                 "server."
             ),
+            "romm_library_path": (
+                "Optional path to RomM's library as seen by Preservarr. "
+                "Leave it empty when RomM file paths already match the "
+                "Preservarr library."
+            ),
         }
         for name, text in field_help.items():
             if name in self.fields:
@@ -182,4 +187,5 @@ class AppSettingForm(StyledModelForm):
             "romm_url",
             "romm_api_key",
             "romm_ignore_ssl",
+            "romm_library_path",
         ]

@@ -20,6 +20,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - RomM versions are stored in a separate `GameRommLink` table, so multiple
   regional/revision siblings can share one catalogue game without overwriting
   each other's RomM id or provider ids.
+- RomM sync can now use a configurable **RomM library path** to resolve files
+  stored under a different mount point. When the path still does not match, it
+  falls back to a local file with the same CRC and then to one with the same
+  file name.
 - **RomM synchronisation**: the Platforms page now has **Sync from RomM**.
   It imports games for managed platforms, stores their RomM ids, reuses RomM
   metadata and links ROM files that already exist under the matching Preservarr

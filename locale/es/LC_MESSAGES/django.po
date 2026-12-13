@@ -4045,6 +4045,30 @@ msgstr "Sincronización con RomM fallida"
 msgid "RomM sync failed: %(error)s"
 msgstr "Sincronización con RomM fallida: %(error)s"
 
+#: templates/settings.html
+msgid "Metadata source"
+msgstr "Origen de metadatos"
+
+#: templates/settings.html
+msgid "Provider credentials"
+msgstr "Credenciales del proveedor"
+
+#: templates/settings.html
+msgid "Credentials for the metadata provider selected above. Only the selected provider is shown."
+msgstr "Credenciales del proveedor de metadatos seleccionado arriba. Solo se muestra el proveedor activo."
+
+#: templates/settings.html
+msgid "RomM integration"
+msgstr "Integración con RomM"
+
+#: templates/settings.html
+msgid "The RomM connection is always available because it is used both as a metadata source and by Sync from RomM."
+msgstr "La conexión con RomM está siempre disponible porque se usa tanto como origen de metadatos como por Sincronizar desde RomM."
+
+#: templates/settings.html
+msgid "Base URL and API key with read access to platforms and ROMs. The same connection is used for metadata and for importing games and owned files."
+msgstr "URL base y clave API con acceso de lectura a plataformas y ROMs. La misma conexión se usa para los metadatos y para importar juegos y archivos propios."
+
 #, python-format
 #~ msgid "CHD compression (%(position)s)"
 #~ msgstr "Compresión CHD (%(position)s)"

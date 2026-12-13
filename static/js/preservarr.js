@@ -730,6 +730,25 @@
     initPlatformImportOptions;
   window.PreservarrInitPlatformImportOptions();
 
+  const metadataProvider = document.getElementById("id_metadata_provider");
+  if (metadataProvider) {
+    const updateProviderCredentials = function () {
+      const provider = metadataProvider.value;
+      [
+        ["[data-screen-scraper-config]", "screenscraper"],
+        ["[data-igdb-config]", "igdb"],
+        ["[data-thegamesdb-config]", "thegamesdb"],
+        ["[data-mobygames-config]", "mobygames"],
+      ].forEach(function (entry) {
+        document.querySelectorAll(entry[0]).forEach(function (element) {
+          element.classList.toggle("is-hidden", provider !== entry[1]);
+        });
+      });
+    };
+    metadataProvider.addEventListener("change", updateProviderCredentials);
+    updateProviderCredentials();
+  }
+
   function initRegionOverride(scope) {
     const root = scope || document;
     const globalToggle = root.querySelector("#id_use_global_one_game_one_rom");

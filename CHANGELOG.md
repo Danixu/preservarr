@@ -66,10 +66,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Metadata provider credentials are always visible in **Settings**. RomM,
-  IGDB, TheGamesDB and MobyGames can be configured before choosing them as the
-  active metadata source, and choosing RomM now uses the same URL and API key
-  for both metadata and the one-way RomM sync.
+- Metadata settings are split into **Metadata source**, **Provider
+  credentials** and **RomM integration**. RomM remains visible because it is
+  also used by the one-way sync; IGDB, TheGamesDB, MobyGames and ScreenScraper
+  are only shown when selected as the metadata provider.
 - The **Demo metadata** provider is only available when `DEBUG=true`. Outside
   debug mode it is removed from the settings form and an existing demo choice
   falls back to ScreenScraper.

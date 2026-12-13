@@ -25,6 +25,19 @@ to the changelog.
 - [ ] Add performance regression tests or query-count assertions for the
   Games landing page, Unmatched files, dashboard and notification snapshots.
 
+### Additional opportunities
+
+- [ ] Evaluate SQLite FTS5 for game and file searches. The current
+  `icontains` searches cannot use normal B-tree indexes.
+- [ ] Audit REST API serializers and viewsets for N+1 queries, especially
+  related games, platforms, files and history resources.
+- [ ] Review the alphabetical platform navigation aggregate for very large
+  catalogues and cache it if needed.
+- [ ] Add SQLite maintenance guidance: `ANALYZE`, database-size checks and
+  occasional `VACUUM`.
+- [ ] Review background jobs that call external services and cap how many can
+  run concurrently, so slow providers do not occupy all workers.
+
 ## Technical status
 
 - Test suite: 500 tests passing.

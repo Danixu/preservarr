@@ -272,12 +272,15 @@ class DatVerifier:
 
     def __init__(self, platform):
         self.dat_file = getattr(platform, "dat_file", None)
-        self.by_crc: dict[str, object] = {}
+        self.by_crc: dict[str, tuple[str, str]] = {}
         if self.dat_file is not None:
-            for entry in self.dat_file.entries.all():
-                crc = (entry.crc or "").strip().upper()
+            rows = self.dat_file.entries.values_list(
+                "crc", "name", "variant_group"
+            ).iterator()
+            for crc, name, variant_group in rows:
+                crc = (crc or "").strip().upper()
                 if crc:
-                    self.by_crc.setdefault(crc, entry)
+                    self.by_crc.setdefault(crc, (name, variant_group))
 
     @property
     def has_hashes(self) -> bool:
@@ -327,8 +330,8 @@ class DatVerifier:
                         if is_disc
                         else "CRC matches the DAT."
                     ),
-                    dat_entry_name=getattr(entry, "name", ""),
-                    dat_variant_group=getattr(entry, "variant_group", ""),
+                    dat_entry_name=entry[0],
+                    dat_variant_group=entry[1],
                 )
 
         if self.has_hashes:
@@ -343,10 +346,8 @@ class DatVerifier:
                             "CRC matches the DAT after removing the "
                             "cartridge header."
                         ),
-                        dat_entry_name=getattr(entry, "name", ""),
-                        dat_variant_group=getattr(
-                            entry, "variant_group", ""
-                        ),
+                        dat_entry_name=entry[0],
+                        dat_variant_group=entry[1],
                     )
 
         first = payloads[0]

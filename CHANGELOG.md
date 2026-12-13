@@ -37,6 +37,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - SSE snapshots for notifications, platform counts, platform game pages,
   download queue and folder imports now use longer intervals and a short-lived
   shared cache, reducing repeated queries and page rendering across clients.
+- DAT verification and import matching now keep only the hash, title and
+  variant data they need instead of loading full model objects, and the
+  catalogue builder requests only the game columns it uses. This lowers memory
+  pressure during scans, imports and DAT synchronisation.
 
 ## [0.5.1] - 2026-12-13
 

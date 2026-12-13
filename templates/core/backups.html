@@ -82,7 +82,7 @@
                 {% endif %}
                 <form method="post" action="{% url 'core:backup_delete' backup.name %}" style="display:inline;" onsubmit="return confirm('{% trans "Delete this backup?" %}');">
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-ghost btn-sm danger">{% trans "Delete" %}</button>
+                  <button type="submit" class="btn btn-danger btn-sm">{% include "includes/icon.html" with name="trash" %}{% trans "Delete" %}</button>
                 </form>
               </span>
             </td>

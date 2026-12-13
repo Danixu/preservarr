@@ -6,3 +6,6 @@ class GamesConfig(AppConfig):
     name = "apps.games"
     label = "games"
     verbose_name = "Games"
+
+    def ready(self):
+        from apps.games import signals  # noqa: F401

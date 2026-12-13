@@ -6,7 +6,7 @@ import re
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -20,7 +20,7 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.downloadclients.factory import client_for, test_connection
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -200,9 +200,16 @@ def queue_snapshot(request) -> dict:
 
 @login_required
 def download_queue_events(request):
-    return sse_response(
-        snapshot_stream(lambda: queue_snapshot(request), interval=1.0)
-    )
+    key = ("queue", request.get_full_path())
+
+    def snapshot():
+        return cached_snapshot(
+            key,
+            lambda: queue_snapshot(request),
+            timeout=2.0,
+        )
+
+    return sse_response(snapshot_stream(snapshot, interval=2.0))
 
 
 class DownloadQueueListView(SearchListView):
@@ -262,6 +269,9 @@ class DownloadItemRetryView(View):
             Game.objects.filter(pk=item.game_id).update(
                 status=Game.Status.DOWNLOADING
             )
+        from apps.downloadclients.wakeup import wake_download_sync
+
+        wake_download_sync()
         messages.success(
             request, _("Retrying %(title)s.") % {"title": item.title}
         )
@@ -300,6 +310,9 @@ class DownloadQueueRetryAllView(View):
             Game.objects.filter(pk__in=game_ids).update(
                 status=Game.Status.DOWNLOADING
             )
+        from apps.downloadclients.wakeup import wake_download_sync
+
+        wake_download_sync()
         messages.success(
             request,
             ngettext(

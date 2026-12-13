@@ -78,13 +78,9 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "data-platform-form")
         self.assertNotContains(response, "<aside")
 
-    @patch("apps.platforms.views.sync_platform_dat")
-    def test_add_platform_form_saves_all_options(self, sync_dat):
-        sync_dat.return_value = {
-            "status": "updated",
-            "entries": 42,
-            "error": None,
-        }
+    def test_add_platform_form_saves_all_options(self):
+        from apps.core.models import BackgroundJob
+
         platform = Platform.objects.get(slug="arcade")
         response = self.client.post(
             reverse("platforms:add_confirm", args=[platform.pk]),
@@ -110,15 +106,15 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(platform.compression_level, 7)
         self.assertTrue(platform.group_variants)
         self.assertTrue(platform.search_missing)
-        sync_dat.assert_called_once_with(platform)
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.DAT_SYNC, platform=platform
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.data["platform_id"], platform.pk)
 
-    @patch("apps.platforms.views.sync_platform_dat")
-    def test_add_platform_ajax_returns_json(self, sync_dat):
-        sync_dat.return_value = {
-            "status": "unsupported",
-            "entries": 0,
-            "error": None,
-        }
+    def test_add_platform_ajax_returns_json(self):
+        from apps.core.models import BackgroundJob
+
         platform = Platform.objects.get(slug="arcade")
         response = self.client.post(
             reverse("platforms:add_confirm", args=[platform.pk]),
@@ -141,6 +137,64 @@ class PlatformCatalogTests(TestCase):
         )
         platform.refresh_from_db()
         self.assertTrue(platform.managed)
+        self.assertTrue(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.DAT_SYNC,
+                platform=platform,
+                status=BackgroundJob.Status.QUEUED,
+            ).exists()
+        )
+
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_dat_sync_job_can_target_one_platform(self, sync_dat):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_dat_sync
+
+        sync_dat.return_value = {"status": "updated", "entries": 3}
+        first = Platform.objects.create(name="Single DAT target", managed=True)
+        Platform.objects.create(name="Other DAT target", managed=True)
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DAT_SYNC,
+            platform=first,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"platform_id": first.pk},
+        )
+
+        _run_dat_sync(job.pk)
+
+        sync_dat.assert_called_once_with(first)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.progress_current, 1)
+        self.assertEqual(job.progress_total, 1)
+
+    @patch("apps.dats.game_sync.reapply_one_game_one_rom")
+    def test_catalogue_filter_job_updates_one_platform(self, reapply):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_catalogue_filter
+
+        reapply.return_value = {"created": 1, "removed": 2, "platforms": 1}
+        platform = Platform.objects.create(
+            name="Catalogue filter target", managed=True
+        )
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+            platform=platform,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"platform_id": platform.pk},
+        )
+
+        _run_catalogue_filter(job.pk)
+
+        reapply.assert_called_once_with(platform)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.progress_current, 1)
+        self.assertEqual(job.progress_total, 1)
+        self.assertEqual(job.data["counts"]["created"], 1)
+        self.assertEqual(job.data["counts"]["removed"], 2)
 
     def test_edit_platform_modal_returns_partial(self):
         platform = Platform.objects.get(slug="arcade")
@@ -405,9 +459,7 @@ class PlatformCatalogTests(TestCase):
         response = self.client.get(reverse("platforms:sync_dats"))
         self.assertEqual(response.status_code, 405)
 
-    @patch("apps.dats.game_sync.reapply_one_game_one_rom")
-    def test_disc_import_settings_are_saved(self, reapply):
-        reapply.return_value = {"created": 0, "removed": 0}
+    def test_disc_import_settings_are_saved(self):
         platform = Platform.objects.get(slug="psx")
         platform.managed = True
         platform.save(update_fields=["managed"])
@@ -493,9 +545,9 @@ class PlatformCatalogTests(TestCase):
         self.assertNotContains(response, "Disc image format")
         self.assertNotContains(response, "CHD compression")
 
-    @patch("apps.dats.game_sync.reapply_one_game_one_rom")
-    def test_platform_edit_rebuilds_stored_catalogue(self, reapply):
-        reapply.return_value = {"created": 0, "removed": 0}
+    def test_platform_edit_queues_catalogue_filter_job(self):
+        from apps.core.models import BackgroundJob
+
         platform = Platform.objects.get(slug="snes")
         platform.managed = True
         platform.save(update_fields=["managed"])
@@ -510,7 +562,12 @@ class PlatformCatalogTests(TestCase):
             },
         )
 
-        reapply.assert_called_once()
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+            platform=platform,
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.data["platform_id"], platform.pk)
 
     def test_platform_region_override_is_saved(self):
         platform = Platform.objects.get(slug="snes")

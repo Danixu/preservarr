@@ -1,7 +1,9 @@
 from datetime import timedelta
+from unittest import skipUnless
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -24,6 +26,49 @@ class AuthenticatedTestCase(TestCase):
             username="tester", password="secret", is_staff=True
         )
         self.client.force_login(self.user)
+
+
+class AppSettingCacheTests(TestCase):
+    def test_get_solo_is_cached_within_a_request_scope(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.core.app_setting_cache import (
+            disable_app_setting_cache,
+            enable_app_setting_cache,
+        )
+        from apps.core.models import AppSetting
+
+        AppSetting.get_solo()
+        token = enable_app_setting_cache()
+        try:
+            with CaptureQueriesContext(connection) as queries:
+                first = AppSetting.get_solo()
+                second = AppSetting.get_solo()
+        finally:
+            disable_app_setting_cache(token)
+
+        self.assertIs(first, second)
+        self.assertEqual(len(queries), 1)
+
+    def test_saving_settings_invalidates_the_request_cache(self):
+        from apps.core.app_setting_cache import (
+            disable_app_setting_cache,
+            enable_app_setting_cache,
+        )
+        from apps.core.models import AppSetting
+
+        token = enable_app_setting_cache()
+        try:
+            settings_obj = AppSetting.get_solo()
+            settings_obj.instance_name = "Cached name"
+            settings_obj.save(update_fields=["instance_name"])
+
+            refreshed = AppSetting.get_solo()
+        finally:
+            disable_app_setting_cache(token)
+
+        self.assertEqual(refreshed.instance_name, "Cached name")
 
 
 class BootstrapAdminTests(TestCase):
@@ -174,6 +219,33 @@ class DashboardTests(AuthenticatedTestCase):
         self.assertEqual(dashboard["file_count"], 2)
         self.assertIn("Owned Game", dashboard["recent_games_html"])
         self.assertIn("last_scan_html", dashboard)
+
+    @override_settings(
+        CACHES={
+            "default": {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": "live-stats-default",
+            },
+            "catalogue": {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": "live-stats-catalogue",
+            },
+        }
+    )
+    def test_live_stats_skips_dashboard_payload_when_revision_matches(self):
+        first = self.client.get(
+            reverse("core:live_stats"), {"dashboard": "1"}
+        ).json()
+        self.assertIn("revision", first)
+        self.assertIn("dashboard", first)
+
+        second = self.client.get(
+            reverse("core:live_stats"),
+            {"dashboard": "1", "revision": first["revision"]},
+        ).json()
+
+        self.assertNotIn("dashboard", second)
+        self.assertEqual(second["revision"], first["revision"])
 
     def test_dashboard_exposes_live_update_targets(self):
         response = self.client.get(reverse("core:home"))
@@ -522,9 +594,8 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
         start_metadata.assert_called()
         self.assertEqual(AppSetting.get_solo().metadata_language, "es")
 
-    @patch("apps.dats.game_sync.reapply_all_one_game_one_rom")
-    def test_region_change_rebuilds_stored_catalogue(self, reapply):
-        reapply.return_value = {"created": 1, "removed": 2, "platforms": 1}
+    def test_region_change_queues_catalogue_filter_job(self):
+        from apps.core.models import BackgroundJob
 
         self.client.post(
             reverse("core:settings"),
@@ -539,7 +610,43 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
             },
         )
 
-        reapply.assert_called_once()
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+            platform__isnull=True,
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sse-default",
+        },
+        "live": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sse-live",
+        },
+    }
+)
+class SSESnapshotCacheTests(TestCase):
+    def test_snapshot_builder_runs_once_within_the_cache_window(self):
+        from django.core.cache import caches
+
+        from apps.core.sse import cached_snapshot
+
+        caches["live"].clear()
+        calls = []
+
+        def build():
+            calls.append(1)
+            return {"value": 1}
+
+        first = cached_snapshot(("test", "snapshot"), build, timeout=10)
+        second = cached_snapshot(("test", "snapshot"), build, timeout=10)
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(calls), 1)
 
 
 class BackgroundJobRecoveryTests(TestCase):
@@ -968,10 +1075,55 @@ class BackgroundJobPollTests(AuthenticatedTestCase):
         self.assertEqual(payload["jobs"][0]["total"], 20)
 
 
+class DatabaseConfigTests(TestCase):
+    def test_postgres_url_builds_a_postgresql_connection(self):
+        import os
+
+        from preservarr.settings import _database_config
+
+        with patch.dict(
+            os.environ,
+            {
+                "PRESERVARR_DATABASE_URL": (
+                    "postgresql://user:p%40ss@db.example:5433/library"
+                    "?sslmode=require"
+                )
+            },
+            clear=False,
+        ):
+            config = _database_config()
+
+        self.assertEqual(
+            config["ENGINE"], "django.db.backends.postgresql"
+        )
+        self.assertEqual(config["NAME"], "library")
+        self.assertEqual(config["USER"], "user")
+        self.assertEqual(config["PASSWORD"], "p@ss")
+        self.assertEqual(config["HOST"], "db.example")
+        self.assertEqual(config["PORT"], "5433")
+        self.assertEqual(config["OPTIONS"]["sslmode"], "require")
+        self.assertNotIn("transaction_mode", config["OPTIONS"])
+
+    def test_sqlite_is_the_default_backend(self):
+        import os
+
+        from preservarr.settings import _database_config
+
+        with patch.dict(
+            os.environ,
+            {"PRESERVARR_DATABASE_URL": ""},
+            clear=False,
+        ):
+            config = _database_config()
+
+        self.assertEqual(config["ENGINE"], "django.db.backends.sqlite3")
+        self.assertIn("transaction_mode", config["OPTIONS"])
+
+
+@skipUnless(connection.vendor == "sqlite", "SQLite-specific settings")
 class SQLiteConcurrencySettingsTests(TestCase):
     def test_sqlite_wait_timeout_is_configured(self):
         from django.conf import settings
-        from django.db import connection
 
         options = settings.DATABASES["default"]["OPTIONS"]
         self.assertEqual(options["transaction_mode"], "IMMEDIATE")

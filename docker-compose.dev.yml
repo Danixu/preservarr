@@ -10,6 +10,8 @@ services:
     environment:
       DJANGO_DEBUG: "true"
       PRESERVARR_LIBRARY_PATH: /data/library
+      # Development uses runserver and its live static files.
+      PRESERVARR_NGINX: "false"
     volumes:
       # Live code: Django's autoreloader picks up Python changes and templates
       # are read from disk on every request.

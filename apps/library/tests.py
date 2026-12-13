@@ -58,6 +58,14 @@ class ScanServiceTests(TestCase):
         self.assertEqual(game_file.game, self.game)
         self.assertEqual(game_file.extension, ".sfc")
         self.assertTrue(game_file.crc32)
+        from apps.core.models import SearchDocument
+
+        self.assertTrue(
+            SearchDocument.objects.filter(
+                kind=SearchDocument.KIND_FILE,
+                object_id=game_file.pk,
+            ).exists()
+        )
         self.game.refresh_from_db()
         self.assertEqual(self.game.status, Game.Status.OWNED)
         self.assertTrue(HistoryEvent.objects.filter(event_type="scanned").exists())
@@ -1658,6 +1666,13 @@ class FileListViewTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_file_list_search_uses_game_title(self):
+        response = self.client.get(
+            reverse("library:files"), {"q": "Files Game"}
+        )
+
+        self.assertContains(response, "Files Game.sfc")
+
     def test_file_list_can_filter_by_platform(self):
         other = Platform.objects.create(name="Files Genesis")
         other_root = RootFolder.objects.create(
@@ -1761,6 +1776,31 @@ class UnmatchedFileViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Remove from catalogue"')
         self.assertContains(response, 'data-tooltip="Ignore file"')
         self.assertNotContains(response, "Keep file, remove record")
+
+    def test_unmatched_list_avoids_platform_n_plus_one_queries(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        for index in range(5):
+            GameFile.objects.create(
+                root=self.root,
+                relative_path=f"Extra Lost {index}.nes",
+                file_name=f"Extra Lost {index}.nes",
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("library:unmatched"))
+
+        self.assertEqual(response.status_code, 200)
+        platform_queries = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].lstrip().startswith(
+                'SELECT "platforms_platform"."id", '
+                '"platforms_platform"."name"'
+            )
+        ]
+        self.assertLessEqual(len(platform_queries), 1)
 
     def test_unmatched_delete_clears_platform_filter_when_last_entry_goes(self):
         next_url = (

@@ -1,10 +1,15 @@
 from datetime import timedelta
 
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.core.models import ApiKey
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
+from apps.history.models import HistoryEvent
+from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
 
 
@@ -110,3 +115,83 @@ class ApiTests(TestCase):
         self.assertNotIn("key", data)
         self.assertIn("masked_key", data)
         self.assertNotIn(self.api_key.key, str(data))
+
+
+class ApiQueryCountTests(TestCase):
+    """Keep API list endpoints free of per-row relationship queries."""
+
+    def setUp(self):
+        self.api_key = ApiKey.objects.create(
+            name="query-count", scopes=["admin"]
+        )
+        self.platform = Platform.objects.create(name="Query SNES")
+        self.root = RootFolder.objects.create(
+            path="/tmp/preservarr-api-query", platform=self.platform
+        )
+        self.client_obj = DownloadClient.objects.create(
+            name="Query client", host="localhost", port=8080
+        )
+
+    def _assert_bounded(self, url, maximum):
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url, HTTP_X_API_KEY=self.api_key.key)
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), maximum, url)
+
+    def test_game_list_does_not_query_each_platform(self):
+        for index in range(20):
+            Game.objects.create(
+                title=f"Query game {index}", platform=self.platform
+            )
+
+        self._assert_bounded("/api/v1/games/", 10)
+
+    def test_file_list_does_not_query_each_game_or_root(self):
+        for index in range(20):
+            game = Game.objects.create(
+                title=f"File game {index}", platform=self.platform
+            )
+            GameFile.objects.create(
+                root=self.root,
+                game=game,
+                relative_path=f"File {index}.sfc",
+                file_name=f"File {index}.sfc",
+            )
+
+        self._assert_bounded("/api/v1/files/", 10)
+
+    def test_history_list_does_not_query_each_game(self):
+        for index in range(20):
+            game = Game.objects.create(
+                title=f"History game {index}", platform=self.platform
+            )
+            HistoryEvent.objects.create(
+                event_type=HistoryEvent.EventType.IMPORTED,
+                message=f"Imported {index}",
+                game=game,
+            )
+
+        self._assert_bounded("/api/v1/history/", 10)
+
+    def test_download_queue_does_not_query_each_client_or_game(self):
+        for index in range(20):
+            game = Game.objects.create(
+                title=f"Queue game {index}", platform=self.platform
+            )
+            DownloadItem.objects.create(
+                client=self.client_obj,
+                game=game,
+                title=f"Queue item {index}",
+            )
+
+        self._assert_bounded("/api/v1/downloadqueue/", 10)
+
+    def test_scan_list_does_not_query_each_root(self):
+        for index in range(20):
+            LibraryScan.objects.create(
+                root=self.root,
+                status=LibraryScan.Status.COMPLETED,
+                message=f"Scan {index}",
+            )
+
+        self._assert_bounded("/api/v1/scans/", 10)

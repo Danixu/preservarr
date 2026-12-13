@@ -13,16 +13,17 @@ COPY requirements.txt ./
 # build-essential is only needed while compiling pyppmd/py7zr for CPython and
 # is removed in the same layer.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends mame-tools build-essential gettext \
+    && apt-get install -y --no-install-recommends mame-tools build-essential gettext nginx \
     && pip install --no-cache-dir -r requirements.txt \
     && apt-get purge -y --auto-remove build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .
+COPY docker/nginx.conf /etc/nginx/nginx.conf
 
 RUN python manage.py collectstatic --noinput
 
 EXPOSE 8787
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["gunicorn", "preservarr.wsgi:application", "--bind", "0.0.0.0:8787", "--workers", "3", "--threads", "16", "--worker-class", "gthread", "--timeout", "120"]
+CMD ["gunicorn", "preservarr.wsgi:application", "--bind", "127.0.0.1:8788", "--workers", "3", "--threads", "16", "--worker-class", "gthread", "--timeout", "120"]

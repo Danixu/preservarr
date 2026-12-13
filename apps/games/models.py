@@ -112,6 +112,8 @@ class Game(models.Model):
         indexes = [
             models.Index(fields=["status"]),
             models.Index(fields=["monitored"]),
+            models.Index(fields=["platform", "sort_title", "title"]),
+            models.Index(fields=["platform", "status", "monitored"]),
         ]
 
     def __str__(self) -> str:
@@ -128,6 +130,29 @@ class Game(models.Model):
         if not self.slug:
             self.slug = unique_slugify(self, self.title, max_length=255)
         super().save(*args, **kwargs)
+        update_fields = kwargs.get("update_fields")
+        catalogue_fields = {
+            "title",
+            "sort_title",
+            "slug",
+            "platform",
+            "platform_id",
+            "region",
+            "variant_group",
+            "monitored",
+            "status",
+        }
+        if not update_fields or catalogue_fields.intersection(update_fields):
+            from apps.games.cache import invalidate_catalogue_cache
+
+            invalidate_catalogue_cache()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_catalogue_cache()
+        return result
 
     def get_absolute_url(self):
         return reverse("games:detail", args=[self.pk])

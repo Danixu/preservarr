@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from django.conf import settings
@@ -57,6 +58,13 @@ class ImportResult:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class _DatLookupEntry:
+    name: str
+    rom_name: str
+    variant_group: str
+
+
 def _safe_name(value: str) -> str:
     return INVALID_NAME.sub("_", Path(value).name).strip() or "rom"
 
@@ -69,8 +77,12 @@ def _dat_lookup(platform):
     by_crc = {}
     if dat_file is None:
         return by_full, by_name, by_loose, by_crc
-    for entry in DatGame.objects.filter(dat=dat_file).iterator():
-        stem = Path(entry.rom_name or entry.name).stem
+    rows = DatGame.objects.filter(dat=dat_file).values_list(
+        "name", "rom_name", "variant_group", "crc"
+    )
+    for name, rom_name, variant_group, crc in rows.iterator():
+        entry = _DatLookupEntry(name, rom_name, variant_group)
+        stem = Path(rom_name or name).stem
         by_full.setdefault(_full_key(stem), entry)
         by_name.setdefault(normalize_dat_title(stem), entry)
         loose_key = normalize_loose_title(stem)
@@ -78,8 +90,8 @@ def _dat_lookup(platform):
             by_loose[loose_key] = None
         else:
             by_loose.setdefault(loose_key, entry)
-        if entry.crc:
-            by_crc.setdefault(entry.crc.upper(), entry)
+        if crc:
+            by_crc.setdefault(crc.upper(), entry)
     return by_full, by_name, by_loose, by_crc
 
 
@@ -343,6 +355,7 @@ def import_source(
     source: Path,
     game,
     *,
+    platform=None,
     restrict_to_game: bool = True,
     scan: bool = True,
     mode: str = "copy",
@@ -355,7 +368,7 @@ def import_source(
     falling back to a copy with a warning otherwise).
     """
     result = ImportResult()
-    platform = game.platform
+    platform = platform or game.platform
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
     by_full, by_name, by_loose, by_crc = _dat_lookup(platform)

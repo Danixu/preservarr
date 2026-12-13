@@ -7,6 +7,77 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The singleton `AppSetting` row is cached for the duration of each request
+  and background job. This removes repeated settings queries from context
+  processors, middleware, 1G1R helpers and views while still invalidating the
+  cache immediately when settings are saved.
+- Per-platform game counts and the filtered 1G1R/version game IDs are cached
+  in a versioned shared cache. The cache is invalidated after catalogue
+  changes, scans, DAT syncs, downloads, platform changes and settings saves.
+- Adding a platform now queues its first DAT download as a background job
+  instead of blocking the HTTP request. The platform is usable immediately and
+  the user is notified when its catalogue is ready.
+- Editing a platform and changing the global 1G1R settings now queue a
+  dedicated catalogue-filter job. The operation reports progress and finishes
+  with a notification instead of blocking the request.
+- File and unmatched-file listings load the root platform with the rows, and
+  filter choices are cached for the duration of the request. The repeated
+  count query is also reused from the paginator, cutting the unmatched page
+  from 27 to 13 queries in a representative dataset.
+- Dashboard polling is slower and the server now returns only the lightweight
+  counters when the catalogue revision has not changed, avoiding statistics
+  queries and four template renders on every tick. Notification streams also
+  refresh every two seconds instead of every second.
+- Added database indexes for active background jobs, download queue status
+  and ordering, platform catalogue ordering, per-platform game filters,
+  unmatched and validation file lookups, CRC matching, recent scans, recent
+  history, notifications and enabled indexer ordering.
+- SSE snapshots for notifications, platform counts, platform game pages,
+  download queue and folder imports now use longer intervals and a short-lived
+  shared cache, reducing repeated queries and page rendering across clients.
+- DAT verification and import matching now keep only the hash, title and
+  variant data they need instead of loading full model objects, and the
+  catalogue builder requests only the game columns it uses. This lowers memory
+  pressure during scans, imports and DAT synchronisation.
+- Added optional PostgreSQL support through `PRESERVARR_DATABASE_URL`, with
+  SQLite remaining the default and SQLite-only options applied conditionally.
+- Added backend-aware full-text search for games and files. SQLite uses FTS5
+  with a contains fallback, while PostgreSQL uses `SearchVector` over a GIN
+  index. The index is maintained through model signals and can be rebuilt with
+  `manage.py rebuild_search_index`.
+- Added CI coverage for SQLite and PostgreSQL. The full suite now runs against
+  a real PostgreSQL service, including migrations and full-text search.
+- The Docker image now runs Nginx and Gunicorn together. Nginx serves
+  `/static/` and `/media/`, proxies Django on an internal port, disables
+  buffering for SSE endpoints and stops both processes cleanly on `SIGTERM`.
+  WhiteNoise and the Django media-serving route were removed from production.
+- Download synchronisation now runs as an in-process background worker started
+  with the application, instead of a shell loop that launched a new Django
+  process every few seconds. It uses adaptive intervals (10 s while downloads
+  are active, 60 s when idle), wakes immediately when a new download is queued,
+  and a file lock ensures only one Gunicorn worker polls. Instances without
+  download clients return immediately.
+- Added query-count regression tests for the Games landing page, Unmatched
+  files, dashboard revision handling and notification polling. These guard the
+  caching and N+1 fixes as the project evolves.
+- Documented SQLite `ANALYZE` and `VACUUM` maintenance for large libraries.
+- Audited REST API list serializers for per-row relationship queries and added
+  query-count regression tests for games, files, history, download queue and
+  scans. Fixed the missing `status_display` serializer method on library scans.
+- Cached the alphabetical navigation aggregate per platform, filter, region,
+  search and catalogue revision, avoiding a full letter-count query on repeated
+  platform page requests.
+- Library scans now batch file inserts/updates, owned-game status updates and
+  search-index writes instead of issuing several writes per ROM. This reduces
+  SQLite lock contention during large scans and imports.
+- Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
+  and cleared as they are consumed, parsed entries use slotted dataclasses,
+  and folder imports reuse the already-known platform instead of reloading it
+  per file. Per-platform matching indexes now hold lightweight game references
+  with only the ID, title, variant and status instead of full model objects.
+
 ## [0.5.1] - 2026-12-13
 
 ### Added

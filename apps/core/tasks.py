@@ -11,6 +11,7 @@ from __future__ import annotations
 import fcntl
 import logging
 import os
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -19,13 +20,17 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.core.app_setting_cache import (
+    disable_app_setting_cache,
+    enable_app_setting_cache,
+)
 from apps.core.context import reset_current_user, set_current_user
 from apps.core.models import AppSetting, BackgroundJob, Notification
 
@@ -34,6 +39,7 @@ logger = logging.getLogger(__name__)
 STALE_JOB_HOURS = 6
 _worker_lock = threading.Lock()
 _worker_threads: list[threading.Thread] = []
+_download_sync_thread: threading.Thread | None = None
 _worker_wakeup = threading.Event()
 
 
@@ -429,6 +435,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.IMPORT: "Folder import",
         BackgroundJob.Kind.DAT_SYNC: "DAT update",
         BackgroundJob.Kind.CATALOGUE_RESET: "Catalogue reset",
+        BackgroundJob.Kind.CATALOGUE_FILTER: "Catalogue filters",
         BackgroundJob.Kind.ROMM_SYNC: "RomM synchronisation",
     }.get(kind, "Background task")
     for job in stale:
@@ -449,15 +456,10 @@ def _worker_count() -> int:
     return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 2)))
 
 
-def _lock_path(slot: int) -> Path:
-    return Path(settings.DATA_DIR) / f"background_worker_{slot}.lock"
-
-
-def _try_slot_lock(slot: int):
+def _try_lock(name: str):
+    path = Path(settings.DATA_DIR) / name
     try:
-        descriptor = os.open(
-            _lock_path(slot), os.O_CREAT | os.O_RDWR, 0o644
-        )
+        descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     except OSError:
         return None
     try:
@@ -466,6 +468,77 @@ def _try_slot_lock(slot: int):
         os.close(descriptor)
         return None
     return descriptor
+
+
+def _try_slot_lock(slot: int):
+    return _try_lock(f"background_worker_{slot}.lock")
+
+
+def _download_sync_loop() -> None:
+    """Poll download clients in one process, shared by all web workers."""
+    from apps.downloadclients.models import DownloadItem
+    from apps.downloadclients.sync import sync_all
+    from apps.downloadclients.wakeup import wait_download_sync
+
+    descriptor = None
+    active_interval = max(
+        1,
+        int(
+            getattr(
+                settings, "PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL", 10
+            )
+        ),
+    )
+    idle_interval = max(
+        active_interval,
+        int(getattr(settings, "PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL", 60)),
+    )
+    terminal_statuses = [
+        DownloadItem.Status.COMPLETED,
+        DownloadItem.Status.SKIPPED,
+        DownloadItem.Status.FAILED,
+    ]
+    while True:
+        if descriptor is None:
+            descriptor = _try_lock("download_sync.lock")
+            if descriptor is None:
+                wait_download_sync(active_interval)
+                continue
+        try:
+            close_old_connections()
+            sync_all()
+        except Exception:  # pragma: no cover - keep the worker alive
+            logger.exception("Download sync worker failed")
+        finally:
+            close_old_connections()
+        try:
+            active = DownloadItem.objects.exclude(
+                status__in=terminal_statuses
+            ).exists()
+        except Exception:  # pragma: no cover - database shutting down
+            active = False
+        wait_download_sync(active_interval if active else idle_interval)
+
+
+def ensure_download_sync_worker() -> None:
+    """Start the download polling loop once per process when enabled."""
+    global _download_sync_thread
+    if "test" in sys.argv:
+        return
+    if not getattr(settings, "PRESERVARR_DOWNLOAD_SYNC", True):
+        return
+    with _worker_lock:
+        if (
+            _download_sync_thread is not None
+            and _download_sync_thread.is_alive()
+        ):
+            return
+        _download_sync_thread = threading.Thread(
+            target=_download_sync_loop,
+            name="preservarr-download-sync",
+            daemon=True,
+        )
+        _download_sync_thread.start()
 
 
 def _release_slot_lock(descriptor) -> None:
@@ -593,6 +666,7 @@ def _run_job(job_id: int) -> None:
     )
     heartbeat.start()
     user_token = set_current_user(job.user)
+    setting_token = enable_app_setting_cache()
     try:
         with translation.override(_user_language(job.user)):
             if job.kind == BackgroundJob.Kind.METADATA:
@@ -613,10 +687,16 @@ def _run_job(job_id: int) -> None:
                 _run_romm_sync(job_id)
             elif job.kind == BackgroundJob.Kind.CATALOGUE_RESET:
                 _run_catalogue_reset(job_id)
+            elif job.kind == BackgroundJob.Kind.CATALOGUE_FILTER:
+                _run_catalogue_filter(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
         reset_current_user(user_token)
+        disable_app_setting_cache(setting_token)
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_catalogue_cache()
         stop.set()
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)
@@ -674,6 +754,9 @@ def _queue_loop() -> None:
 
 def ensure_cover_worker() -> None:
     """Start the configured number of queue workers for this process."""
+    if "test" in sys.argv:
+        # Test databases must not be held open by daemon workers.
+        return
     with _worker_lock:
         alive = [
             thread for thread in _worker_threads if thread.is_alive()
@@ -687,6 +770,7 @@ def ensure_cover_worker() -> None:
             )
             thread.start()
             _worker_threads.append(thread)
+    ensure_download_sync_worker()
 
 
 def resume_background_workers() -> int:
@@ -2578,10 +2662,15 @@ def _run_dat_sync(job_id: int) -> None:
         from apps.dats.sync import sync_platform_dat
         from apps.platforms.models import Platform
 
-        platforms = list(
-            Platform.objects.managed().ordered()
-        )
+        platforms = list(Platform.objects.managed().ordered())
         data = dict(job.data or {})
+        platform_id = data.get("platform_id")
+        if platform_id:
+            platforms = [
+                platform
+                for platform in platforms
+                if platform.pk == int(platform_id)
+            ]
         done = set(data.get("done_ids") or [])
         counts = {
             "updated": 0,
@@ -2878,20 +2967,166 @@ def start_romm_sync(
     return job, True
 
 
-def start_dat_sync(user) -> tuple[BackgroundJob, bool]:
-    """Queue one DAT refresh for every managed platform."""
-    active = active_job(None, BackgroundJob.Kind.DAT_SYNC)
+def start_dat_sync(user, platform=None) -> tuple[BackgroundJob, bool]:
+    """Queue a DAT refresh for one platform or every managed platform."""
+    active = active_job(platform, BackgroundJob.Kind.DAT_SYNC)
     if active is not None:
         return active, False
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.DAT_SYNC,
+        platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=_("Waiting to update DAT catalogues…"),
+        message=(
+            _("Waiting to download the DAT catalogue for %(platform)s…")
+            % {"platform": platform.name}
+            if platform is not None
+            else _("Waiting to update DAT catalogues…")
+        ),
+        data={"platform_id": platform.pk} if platform is not None else {},
     )
     ensure_cover_worker()
     _worker_wakeup.set()
     return job, True
+
+
+def start_catalogue_filter(user, platform=None) -> tuple[BackgroundJob, bool]:
+    """Queue a 1G1R/version filter rebuild for one or all platforms."""
+    active = active_job(platform, BackgroundJob.Kind.CATALOGUE_FILTER)
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=(
+            _("Waiting to update catalogue filters for %(platform)s…")
+            % {"platform": platform.name}
+            if platform is not None
+            else _("Waiting to update catalogue filters…")
+        ),
+        data={"platform_id": platform.pk} if platform is not None else {},
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def _run_catalogue_filter(job_id: int) -> None:
+    """Reapply 1G1R and version grouping without blocking the web request."""
+    close_old_connections()
+    try:
+        from apps.dats.game_sync import reapply_one_game_one_rom
+        from apps.platforms.models import Platform
+
+        job = BackgroundJob.objects.select_related("user", "platform").get(
+            pk=job_id
+        )
+        data = dict(job.data or {})
+        platform_id = data.get("platform_id")
+        platforms_qs = Platform.objects.managed()
+        if platform_id:
+            platforms_qs = platforms_qs.filter(pk=platform_id)
+        platforms = list(platforms_qs.ordered())
+        target_ids = {platform.pk for platform in platforms}
+        done = set(data.get("done_ids") or []) & target_ids
+        counts = {
+            "created": 0,
+            "removed": 0,
+            "platforms": 0,
+            **dict(data.get("counts") or {}),
+        }
+        job.progress_current = len(done)
+        job.progress_total = len(platforms)
+        _mark_job_running(
+            job,
+            _("Updating catalogue filters…"),
+            extra_fields=("progress_current", "progress_total"),
+        )
+
+        for index, platform in enumerate(platforms, 1):
+            if _job_cancelled(job_id):
+                return
+            if platform.pk in done:
+                continue
+            job.message = _(
+                "Updating catalogue filters: %(platform)s "
+                "(%(current)s/%(total)s)…"
+            ) % {
+                "platform": platform.name,
+                "current": index,
+                "total": len(platforms),
+            }
+            job.progress_current = index
+            job.save(update_fields=["message", "progress_current"])
+            result = reapply_one_game_one_rom(platform)
+            counts["created"] += int(result.get("created") or 0)
+            counts["removed"] += int(result.get("removed") or 0)
+            counts["platforms"] += 1
+            done.add(platform.pk)
+            data["done_ids"] = sorted(done)
+            data["counts"] = counts
+            job.data = data
+            job.save(update_fields=["data", "progress_current"])
+
+        job.progress_current = len(platforms)
+        job.progress_total = len(platforms)
+        job.status = BackgroundJob.Status.SUCCESS
+        if platforms:
+            job.message = _(
+                "Catalogue filters updated: %(created)s games created, "
+                "%(removed)s removed."
+            ) % {
+                "created": counts["created"],
+                "removed": counts["removed"],
+            }
+            level = Notification.Level.SUCCESS
+        else:
+            job.message = _("No managed platforms to update.")
+            level = Notification.Level.INFO
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("Catalogue filters updated"),
+            job.message,
+            level=level,
+            url=(
+                reverse("platforms:detail", args=[platforms[0].pk])
+                if len(platforms) == 1
+                else reverse("platforms:list")
+            ),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Catalogue filter job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Catalogue filters failed: %(error)s") % {
+                "error": exc
+            }
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _("Catalogue filters failed"),
+                job.message,
+                level=Notification.Level.ERROR,
+            )
+        except Exception:
+            logger.exception("Could not record failed catalogue filter")
+    finally:
+        close_old_connections()
 
 
 def _run_catalogue_reset(job_id: int) -> None:

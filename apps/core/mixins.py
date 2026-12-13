@@ -57,9 +57,15 @@ class SearchListView(PageMixin, ListView):
     filter_field: str | None = None
     filter_label = ""
     filter_all_label = gettext_lazy("All")
+    full_text_kind: str | None = None
+
+    def load_filter_choices(self):
+        return []
 
     def get_filter_choices(self):
-        return []
+        if not hasattr(self, "_filter_choices_cache"):
+            self._filter_choices_cache = self.load_filter_choices()
+        return self._filter_choices_cache
 
     def get_filter_value(self) -> str:
         if not self.filter_param:
@@ -73,7 +79,13 @@ class SearchListView(PageMixin, ListView):
         if self.select_related:
             queryset = queryset.select_related(*self.select_related)
         query = self.request.GET.get("q", "").strip()
-        if query and self.search_fields:
+        if query and self.full_text_kind:
+            from apps.core.search import search_object_ids
+
+            queryset = queryset.filter(
+                pk__in=search_object_ids(self.full_text_kind, query)
+            )
+        elif query and self.search_fields:
             filters = Q()
             for field in self.search_fields:
                 filters |= Q(**{f"{field}__icontains": query})
@@ -146,7 +158,11 @@ class SearchListView(PageMixin, ListView):
                 "bulk_secondary_title": self.bulk_secondary_title,
                 "bulk_secondary_warning": self.bulk_secondary_warning,
                 "empty_message": self.empty_message,
-                "total_count": self.get_queryset().count(),
+                "total_count": (
+                    context["paginator"].count
+                    if context.get("paginator") is not None
+                    else self.get_queryset().count()
+                ),
             }
         )
         return context

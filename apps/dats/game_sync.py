@@ -7,6 +7,8 @@ and metadata, so scans, downloads and manual edits are never overwritten.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from django.utils.text import slugify
 
 from apps.games.models import Game
@@ -24,6 +26,15 @@ from apps.games.titles import (
     version_group_key,
     version_rank,
 )
+
+@dataclass(frozen=True, slots=True)
+class _DatEntry:
+    """Only the DAT columns needed by the catalogue builder."""
+
+    name: str
+    region: str
+    variant_group: str
+
 
 REGION_MAP = {
     "usa": Game.Region.USA,
@@ -190,7 +201,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         if one_game_one_rom_enabled() and group_variants
         else []
     )
-    entries = list(dat_file.entries.all().order_by("pk"))
+    entries = [
+        _DatEntry(name, region, variant_group)
+        for name, region, variant_group in dat_file.entries.order_by(
+            "pk"
+        ).values_list("name", "region", "variant_group").iterator()
+    ]
     if priority:
         selected_names = _selected_dat_entry_names(
             entries, priority, group_versions
@@ -209,7 +225,13 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
     existing_by_title: dict[str, list[Game]] = {}
     existing_by_key: dict[tuple[str, str], list[Game]] = {}
     existing_by_release: dict[str, list[Game]] = {}
-    for game in Game.objects.filter(platform=platform):
+    for game in Game.objects.filter(platform=platform).only(
+        "id",
+        "title",
+        "sort_title",
+        "region",
+        "variant_group",
+    ):
         existing_by_title.setdefault(game.title, []).append(game)
         key = (normalize_dat_title(game.title), game.region)
         existing_by_key.setdefault(key, []).append(game)
@@ -217,7 +239,9 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
             existing_by_release.setdefault(
                 normalize_release_title(game.title), []
             ).append(game)
-    used_slugs = set(Game.objects.values_list("slug", flat=True))
+    used_slugs = set(
+        Game.objects.values_list("slug", flat=True).iterator()
+    )
 
     # Pair selected entries first so an out-of-priority regional variant does
     # not consume the stored game that the filter wants to keep.
@@ -329,6 +353,12 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         removed += _prune_games_not_in_dat(
             platform, {entry.name for entry in entries}, lambda title: title
         )
+    from apps.core.search import reindex_platform
+    from apps.games.cache import invalidate_catalogue_cache
+
+    if to_create or to_update or removed:
+        reindex_platform(platform)
+    invalidate_catalogue_cache()
     return {
         "created": len(to_create),
         "dat_entries": len(seen),
@@ -346,16 +376,3 @@ def reapply_one_game_one_rom(platform) -> dict:
             "removed": apply_game_filters(platform),
         }
     return sync_games_from_dat(platform, dat_file)
-
-
-def reapply_all_one_game_one_rom() -> dict:
-    """Reapply 1G1R to every managed platform with a cached DAT."""
-    from apps.platforms.models import Platform
-
-    totals = {"created": 0, "removed": 0, "platforms": 0}
-    for platform in Platform.objects.managed():
-        result = reapply_one_game_one_rom(platform)
-        totals["created"] += result.get("created", 0)
-        totals["removed"] += result.get("removed", 0)
-        totals["platforms"] += 1
-    return totals

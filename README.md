@@ -47,7 +47,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 | Django | 5.2 |
 | Django REST Framework | 3.15+ |
 | Database | SQLite (default) |
-| WSGI server | Gunicorn + WhiteNoise |
+| Web server | Nginx + Gunicorn |
 
 ## Project structure
 
@@ -116,6 +116,12 @@ docker compose up -d --build
 ```
 
 The container applies migrations on startup and stores the database and library in `./data`.
+
+Nginx runs inside the container on port **8787** and proxies Django/Gunicorn on
+an internal port. It serves `/static/` from `/app/staticfiles/` and `/media/`
+from `/data/media/`, so cover art and static assets do not consume Gunicorn
+workers. Both Nginx and Gunicorn are stopped gracefully when the container
+receives `SIGTERM`.
 
 ### 3. Published Docker image
 
@@ -219,6 +225,9 @@ Configuration is read from environment variables (see `.env.example`):
 | `DJANGO_ALLOWED_HOSTS` | `*` when DEBUG | Allowed hosts, comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
+| `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
+| `PRESERVARR_NGINX` | `true` | Start the bundled Nginx server in the container |
+| `PRESERVARR_DB_CONN_MAX_AGE` | `60` | PostgreSQL persistent connection age in seconds |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
@@ -227,7 +236,8 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Maximum time a batch waits for magnet metadata |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Maximum timeout for a direct download |
 | `PRESERVARR_DOWNLOAD_SYNC` | `true` | Synchronise the download client queue in Docker |
-| `PRESERVARR_DOWNLOAD_SYNC_INTERVAL` | `5` | Seconds between download client polls |
+| `PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL` | `10` | Poll interval while downloads are active |
+| `PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL` | `60` | Poll interval when the queue is idle |
 | `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
 | `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
 | `PRESERVARR_PORT` | `8787` | Reference port |
@@ -353,6 +363,82 @@ If the error still appears on a busy server, increase
 `PRESERVARR_SQLITE_TIMEOUT` (for example to `60`). Background jobs run with a
 limited number of parallel workers (`PRESERVARR_WORKERS`), so this margin
 covers normal competition between those jobs and web requests.
+
+### SQLite maintenance
+
+SQLite does not need regular maintenance for small libraries, but after large
+imports, catalogue rebuilds or many deletions it can help to refresh its query
+statistics and reclaim free pages.
+
+`ANALYZE` is safe to run while the app is running, preferably with no large
+background jobs active:
+
+```bash
+docker compose exec preservarr python -c \
+  "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); c.execute('ANALYZE'); c.close()"
+```
+
+`VACUUM` rewrites the database and needs exclusive access. Stop the container,
+run it with the app entrypoint bypassed, then start the container again:
+
+```bash
+docker compose stop preservarr
+docker compose run --rm --entrypoint python preservarr -c \
+  "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); c.execute('VACUUM'); c.close()"
+docker compose start preservarr
+```
+
+If you use PostgreSQL, use its own maintenance tools instead; `VACUUM` and
+`ANALYZE` are handled by autovacuum there.
+
+### PostgreSQL
+
+For a multiuser or busier instance, set `PRESERVARR_DATABASE_URL` to a
+PostgreSQL URL:
+
+```bash
+PRESERVARR_DATABASE_URL=postgresql://preservarr:secret@postgres:5432/preservarr
+```
+
+The SQLite-only `PRAGMA` options are not applied in that case. A minimal
+Compose service looks like:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: preservarr
+      POSTGRES_USER: preservarr
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U preservarr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+```
+
+Run migrations once after switching the URL. Existing SQLite data is not
+migrated automatically; export/import the database or start from a fresh
+catalogue and rescan the library.
+
+### Full-text search
+
+Game and file searches use a small backend-specific index:
+
+- **SQLite**: FTS5 virtual table and triggers, with an `icontains` fallback if
+  the SQLite build has no FTS5 support.
+- **PostgreSQL**: a GIN index over `to_tsvector('simple', text)` and
+  `SearchVector` queries.
+
+The index is updated automatically when games and files are saved. Rebuild it
+at any time with:
+
+```bash
+python manage.py rebuild_search_index
+```
 
 ## Authentication and users
 
@@ -600,8 +686,10 @@ client and Preservarr see exactly the same path, leave them empty.
 
 Use **Test connection** to check access to the selected client.
 
-Neither client offers callbacks, so Preservarr polls them periodically
-(`sync_downloads`, every 5 s in Docker). The queue moves from *Queued* to
+Neither client offers callbacks, so Preservarr runs an in-process background
+worker that polls faster while downloads are active and idles when the queue is
+empty. If no clients are enabled it returns immediately, and only one Gunicorn
+worker takes the polling lock. The queue moves from *Queued* to
 *Downloading* and then to *Completed*. When finished, the content is copied to
 the platform folder and scanned automatically.
 
@@ -809,7 +897,8 @@ Covers are fetched from the
 [Libretro thumbnails](https://github.com/libretro-thumbnails) collection, which
 uses No-Intro names compatible with RomM. Each image is **downloaded and stored
 inside `data/media/covers/<platform>/` in WebP format**; the database only
-stores the relative path and the web app serves the local image from `/media/`.
+stores the relative path and the container's Nginx serves the image from
+`/media/`.
 No external links are used in any listing. Each cover is downloaded, converted
 and registered in the database immediately, so an interruption does not lose
 the ones that were already ready.

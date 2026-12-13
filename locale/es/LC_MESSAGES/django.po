@@ -4698,3 +4698,48 @@ msgstr "Página %(page)s de %(pages)s · %(count)s plataformas"
 
 msgid "Page %(page)s of %(pages)s"
 msgstr "Página %(page)s de %(pages)s"
+
+msgid "Catalogue filters"
+msgstr "Filtros de catálogo"
+
+msgid "Waiting to update catalogue filters…"
+msgstr "Esperando para actualizar los filtros de catálogo…"
+
+msgid "Waiting to update catalogue filters for %(platform)s…"
+msgstr "Esperando para actualizar los filtros de catálogo de %(platform)s…"
+
+msgid "Updating catalogue filters…"
+msgstr "Actualizando los filtros de catálogo…"
+
+msgid "Updating catalogue filters: %(platform)s (%(current)s/%(total)s)…"
+msgstr "Actualizando filtros de catálogo: %(platform)s (%(current)s/%(total)s)…"
+
+msgid "Catalogue filters updated: %(created)s games created, %(removed)s removed."
+msgstr "Filtros de catálogo actualizados: %(created)s juegos creados, %(removed)s eliminados."
+
+msgid "Catalogue filters updated"
+msgstr "Filtros de catálogo actualizados"
+
+msgid "Catalogue filters failed: %(error)s"
+msgstr "Error en los filtros de catálogo: %(error)s"
+
+msgid "Catalogue filters failed"
+msgstr "Error en los filtros de catálogo"
+
+msgid "DAT download queued for %(platform)s. You will be notified when it finishes."
+msgstr "Descarga del DAT en cola para %(platform)s. Se te notificará al terminar."
+
+msgid "A DAT update is already running for %(platform)s."
+msgstr "Ya hay una actualización de DAT en curso para %(platform)s."
+
+msgid "Catalogue filters are being updated in the background. You will be notified when it finishes."
+msgstr "Los filtros de catálogo se están actualizando en segundo plano. Se te notificará al terminar."
+
+msgid "A catalogue filter update is already running."
+msgstr "Ya hay una actualización de filtros de catálogo en curso."
+
+msgid "Catalogue filters are being updated for %(platform)s in the background."
+msgstr "Los filtros de catálogo de %(platform)s se están actualizando en segundo plano."
+
+msgid "A catalogue filter update is already running for %(platform)s."
+msgstr "Ya hay una actualización de filtros de catálogo en curso para %(platform)s."

@@ -3215,9 +3215,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const endpoint = dashboard
     ? url + (url.indexOf("?") === -1 ? "?" : "&") + "dashboard=1"
     : url;
-  const POLL_MS = 5000;
+  const POLL_MS = 15000;
   let timer = null;
   let refreshing = false;
+  let revision = "";
   const lastPanels = {};
 
   function updateSidebar(data) {
@@ -3294,12 +3295,17 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (!document.hidden && !refreshing) {
       refreshing = true;
       try {
-        const response = await fetch(endpoint, {
+        const target =
+          dashboard && revision
+            ? endpoint + "&revision=" + encodeURIComponent(revision)
+            : endpoint;
+        const response = await fetch(target, {
           headers: { "X-Requested-With": "XMLHttpRequest" },
         });
         if (response.ok) {
           const data = await response.json();
           updateSidebar(data);
+          if (data.revision !== undefined) revision = String(data.revision);
           if (data.dashboard) updateDashboard(data.dashboard);
         }
       } catch (error) {

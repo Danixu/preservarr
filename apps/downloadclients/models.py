@@ -145,6 +145,11 @@ class DownloadItem(models.Model):
         ordering = ["-added_at"]
         verbose_name = "download queue item"
         verbose_name_plural = "download queue items"
+        indexes = [
+            models.Index(fields=["status", "-added_at"]),
+            models.Index(fields=["game", "status"]),
+            models.Index(fields=["-added_at"]),
+        ]
 
     def __str__(self) -> str:
         return self.title

@@ -13,9 +13,7 @@ class Command(BaseCommand):
         changed = any(
             result.get(key) for key in ("updated", "imported", "failed")
         )
-        # In production this command runs every few seconds, so stay quiet
-        # unless something actually happened. Debug mode keeps the full
-        # summary to make local testing easier.
+        # The background worker stays quiet unless something happened.
         if settings.DEBUG or changed or errors:
             self.stdout.write(
                 f"Tracked {result['tracked']} items: "

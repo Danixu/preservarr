@@ -39,16 +39,4 @@ def platform_game_counts(platform, game_ids=None) -> dict:
     )
 
 
-def platforms_game_counts(platforms) -> dict[int, dict]:
-    """Counters for several platforms, respecting their active filters."""
-    from apps.games.regions import filtered_game_ids
-
-    result = {}
-    for platform in platforms:
-        result[platform.pk] = platform_game_counts(
-            platform, game_ids=filtered_game_ids(platform)
-        )
-    return result
-
-
-__all__ = ["platform_game_counts", "platforms_game_counts"]
+__all__ = ["platform_game_counts"]

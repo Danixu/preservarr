@@ -10,7 +10,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.contrib.sessions.models import Session
 from django.core.paginator import Paginator
-from django.db import close_old_connections, connection
+from django.db import connection
+from apps.core.db import close_old_connections
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -44,7 +45,7 @@ from apps.core.models import (
     UserProfile,
 )
 from apps.core.roles import is_admin, is_last_admin, profile_for
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.totp import (
     consume_recovery_code,
     generate_recovery_codes,
@@ -329,17 +330,22 @@ class SettingsView(PageMixin, UpdateView):
             old_enabled != self.object.one_game_one_rom_enabled
             or old_regions != new_regions
         ):
-            from apps.dats.game_sync import reapply_all_one_game_one_rom
+            from apps.core.tasks import start_catalogue_filter
 
-            totals = reapply_all_one_game_one_rom()
-            messages.info(
-                self.request,
-                _("1G1R catalogue updated: %(created)s added, %(removed)s removed.")
-                % {
-                    "created": totals["created"],
-                    "removed": totals["removed"],
-                },
-            )
+            _job, started = start_catalogue_filter(self.request.user)
+            if started:
+                messages.info(
+                    self.request,
+                    _(
+                        "Catalogue filters are being updated in the "
+                        "background. You will be notified when it finishes."
+                    ),
+                )
+            else:
+                messages.info(
+                    self.request,
+                    _("A catalogue filter update is already running."),
+                )
 
         if old_language != self.object.metadata_language:
             from apps.games.metadata import (
@@ -1063,43 +1069,55 @@ def live_stats(request):
         ).count(),
     }
     if request.GET.get("dashboard") == "1":
-        stats = dashboard_statistics()
-        panels = dashboard_panels_context(request)
-        payload["dashboard"] = {
-            "game_count": stats["game_count"],
-            "monitored_count": stats["monitored_count"],
-            "owned_count": stats["owned_count"],
-            "monitored_missing_count": stats["monitored_missing_count"],
-            "platform_count": stats["platform_count"],
-            "file_count": stats["file_count"],
-            "library_size": stats["library_size"],
-            "statuses": stats["statuses"],
-            "recent_games_html": render_to_string(
-                "includes/dashboard/recent_games.html",
-                panels,
-                request=request,
-            ),
-            "recent_history_html": render_to_string(
-                "includes/dashboard/recent_history.html",
-                panels,
-                request=request,
-            ),
-            "root_folders_html": render_to_string(
-                "includes/dashboard/root_folders.html",
-                panels,
-                request=request,
-            ),
-            "last_scan_html": render_to_string(
-                "includes/dashboard/last_scan.html",
-                panels,
-                request=request,
-            ),
-        }
+        from apps.games.cache import catalogue_cache_version
+
+        revision = str(catalogue_cache_version())
+        payload["revision"] = revision
+        if request.GET.get("revision") != revision:
+            stats = dashboard_statistics()
+            panels = dashboard_panels_context(request)
+            payload["dashboard"] = {
+                "game_count": stats["game_count"],
+                "monitored_count": stats["monitored_count"],
+                "owned_count": stats["owned_count"],
+                "monitored_missing_count": stats["monitored_missing_count"],
+                "platform_count": stats["platform_count"],
+                "file_count": stats["file_count"],
+                "library_size": stats["library_size"],
+                "statuses": stats["statuses"],
+                "recent_games_html": render_to_string(
+                    "includes/dashboard/recent_games.html",
+                    panels,
+                    request=request,
+                ),
+                "recent_history_html": render_to_string(
+                    "includes/dashboard/recent_history.html",
+                    panels,
+                    request=request,
+                ),
+                "root_folders_html": render_to_string(
+                    "includes/dashboard/root_folders.html",
+                    panels,
+                    request=request,
+                ),
+                "last_scan_html": render_to_string(
+                    "includes/dashboard/last_scan.html",
+                    panels,
+                    request=request,
+                ),
+            }
     return JsonResponse(payload)
 
 
 @login_required
 def notification_events(request):
-    return sse_response(
-        snapshot_stream(lambda: notifications_snapshot(request), interval=1.0)
-    )
+    user_id = request.user.pk
+
+    def snapshot():
+        return cached_snapshot(
+            ("notifications", user_id),
+            lambda: notifications_snapshot(request),
+            timeout=2.0,
+        )
+
+    return sse_response(snapshot_stream(snapshot, interval=3.0))

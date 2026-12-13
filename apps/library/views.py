@@ -81,7 +81,8 @@ class GameFileListView(SearchListView):
     page_title = gettext_lazy("Files")
     page_subtitle = gettext_lazy("ROM files discovered in the library")
     search_fields = ["file_name", "relative_path", "game__title", "root__path"]
-    select_related = ["root", "game", "game__platform"]
+    full_text_kind = "file"
+    select_related = ["root", "root__platform", "game", "game__platform"]
     delete_url_name = "library:file_disk_delete"
     delete_as_icon = True
     delete_label = gettext_lazy("Delete from disk")
@@ -116,7 +117,7 @@ class GameFileListView(SearchListView):
         {"label": gettext_lazy("ROM CRC32"), "field": "crc32", "kind": "mono"},
     ]
 
-    def get_filter_choices(self):
+    def load_filter_choices(self):
         platform_ids = (
             GameFile.objects.exclude(root__platform__isnull=True)
             .values_list("root__platform_id", flat=True)
@@ -321,7 +322,7 @@ class UnmatchedFileListView(GameFileListView):
         "Only the catalogue records are removed. Files stay on disk."
     )
     empty_message = gettext_lazy("No unmatched files. Everything is linked.")
-    def get_filter_choices(self):
+    def load_filter_choices(self):
         platform_ids = (
             GameFile.objects.filter(game__isnull=True)
             .exclude(root__platform__isnull=True)

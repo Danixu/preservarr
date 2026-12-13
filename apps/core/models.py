@@ -239,8 +239,34 @@ class AppSetting(models.Model):
 
     @classmethod
     def get_solo(cls) -> "AppSetting":
-        obj, _ = cls.objects.get_or_create(pk=1)
+        from apps.core.app_setting_cache import (
+            get_cached_app_setting,
+            set_cached_app_setting,
+        )
+
+        cached = get_cached_app_setting()
+        if cached is not None:
+            return cached
+        obj, _created = cls.objects.get_or_create(pk=1)
+        set_cached_app_setting(obj)
         return obj
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from apps.core.app_setting_cache import invalidate_app_setting_cache
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_app_setting_cache()
+        invalidate_catalogue_cache()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        from apps.core.app_setting_cache import invalidate_app_setting_cache
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_app_setting_cache()
+        invalidate_catalogue_cache()
+        return result
 
 
 class ApiKey(models.Model):
@@ -339,6 +365,7 @@ class BackgroundJob(models.Model):
         IMPORT = "import", _("Folder import")
         DAT_SYNC = "dat_sync", _("DAT update")
         CATALOGUE_RESET = "catalogue_reset", _("Catalogue reset")
+        CATALOGUE_FILTER = "catalogue_filter", _("Catalogue filters")
         ROMM_SYNC = "romm_sync", _("RomM synchronisation")
 
     class Status(models.TextChoices):
@@ -379,7 +406,10 @@ class BackgroundJob(models.Model):
         ordering = ["-created_at"]
         verbose_name = "background job"
         verbose_name_plural = "background jobs"
-        indexes = [models.Index(fields=["kind", "status", "created_at"])]
+        indexes = [
+            models.Index(fields=["kind", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} ({self.status})"
@@ -507,6 +537,35 @@ class UserProfile(models.Model):
         return self.effective_role in {self.Role.ADMIN, self.Role.EDITOR}
 
 
+class SearchDocument(models.Model):
+    """Backend-neutral text document used by full-text search."""
+
+    KIND_GAME = "game"
+    KIND_FILE = "file"
+    KIND_CHOICES = [
+        (KIND_GAME, "Game"),
+        (KIND_FILE, "File"),
+    ]
+
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    object_id = models.PositiveBigIntegerField()
+    text = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind", "object_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "object_id"],
+                name="unique_search_document",
+            ),
+        ]
+        indexes = [models.Index(fields=["kind", "object_id"])]
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.object_id}"
+
+
 class Notification(models.Model):
     """In-app notification shown in the topbar bell."""
 
@@ -536,6 +595,7 @@ class Notification(models.Model):
         verbose_name_plural = "notifications"
         indexes = [
             models.Index(fields=["user", "read_at", "created_at"]),
+            models.Index(fields=["user", "-created_at"]),
         ]
 
     def __str__(self) -> str:

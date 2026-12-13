@@ -3,6 +3,10 @@ from django.core.exceptions import PermissionDenied
 from django.utils import translation
 
 from apps.core import access
+from apps.core.app_setting_cache import (
+    disable_app_setting_cache,
+    enable_app_setting_cache,
+)
 from apps.core.context import reset_current_user, set_current_user
 from apps.core.i18n import normalize_language
 
@@ -52,6 +56,20 @@ class LanguagePreferenceMiddleware:
             return self.get_response(request)
         finally:
             translation.deactivate()
+
+
+class AppSettingCacheMiddleware:
+    """Read the singleton settings row at most once per request."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        token = enable_app_setting_cache()
+        try:
+            return self.get_response(request)
+        finally:
+            disable_app_setting_cache(token)
 
 
 class CurrentUserMiddleware:

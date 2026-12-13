@@ -6,8 +6,10 @@ application can be deployed with Docker without editing files.
 
 import hashlib
 import os
+import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlparse
 
 from preservarr import __version__
 
@@ -79,6 +81,22 @@ PRESERVARR_QBITTORRENT_METADATA_TIMEOUT = int(
 PRESERVARR_DOWNLOAD_TIMEOUT = int(
     os.environ.get("PRESERVARR_DOWNLOAD_TIMEOUT", "1800")
 )
+PRESERVARR_DOWNLOAD_SYNC = env_bool("PRESERVARR_DOWNLOAD_SYNC", True)
+PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL = max(
+    1,
+    int(
+        os.environ.get(
+            "PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL",
+            os.environ.get("PRESERVARR_DOWNLOAD_SYNC_INTERVAL", "10"),
+        )
+    ),
+)
+PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL = max(
+    PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL,
+    int(os.environ.get("PRESERVARR_DOWNLOAD_SYNC_IDLE_INTERVAL", "60")),
+)
+# Backwards-compatible alias for code that only needs the active interval.
+PRESERVARR_DOWNLOAD_SYNC_INTERVAL = PRESERVARR_DOWNLOAD_SYNC_ACTIVE_INTERVAL
 PRESERVARR_LIBRARY_PATH = os.environ.get("PRESERVARR_LIBRARY_PATH", "")
 PRESERVARR_IMPORT_PATH = os.environ.get(
     "PRESERVARR_IMPORT_PATH", str(DATA_DIR / "import")
@@ -155,6 +173,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.AppSettingCacheMiddleware",
     "apps.core.middleware.CurrentUserMiddleware",
     "apps.core.middleware.LanguagePreferenceMiddleware",
     "apps.core.middleware.PreservarrLoginRequiredMiddleware",
@@ -162,10 +181,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
-
-if not DEBUG:
-    # WhiteNoise serves collected static files in production/Docker.
-    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 ROOT_URLCONF = "preservarr.urls"
 
@@ -203,32 +218,84 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
         "LOCATION": _CACHE_DIR,
-    }
+    },
+    "catalogue": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": str(Path(_CACHE_DIR) / "catalogue"),
+    },
+    "live": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": str(Path(_CACHE_DIR) / "live"),
+    },
 }
+if "test" in sys.argv:
+    # Tests roll the database back between cases; the derived catalogue and
+    # live snapshot caches would otherwise leak data from one test into the
+    # next. The general cache stays enabled because download polling tests
+    # exercise it.
+    CACHES["catalogue"] = {
+        "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+    }
+    CACHES["live"] = {
+        "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+    }
 
 # --- Database -----------------------------------------------------------
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"),
-        "OPTIONS": {
-            # Seconds a connection waits for a lock before raising
-            # "database is locked".
-            "timeout": PRESERVARR_SQLITE_TIMEOUT,
-            # Serialise writers at BEGIN so they wait instead of deadlocking
-            # while upgrading a deferred read transaction.
-            "transaction_mode": "IMMEDIATE",
-            "init_command": (
-                "PRAGMA journal_mode=WAL;"
-                "PRAGMA synchronous=NORMAL;"
-                f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
-                "PRAGMA temp_store=MEMORY"
+def _database_config() -> dict:
+    """Build the Django database config from SQLite defaults or a URL."""
+    database_url = os.environ.get("PRESERVARR_DATABASE_URL", "").strip()
+    if not database_url:
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.environ.get(
+                "PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"
             ),
-        },
+            "OPTIONS": {
+                # Seconds a connection waits for a lock before raising
+                # "database is locked".
+                "timeout": PRESERVARR_SQLITE_TIMEOUT,
+                # Serialise writers at BEGIN so they wait instead of
+                # deadlocking while upgrading a deferred read transaction.
+                "transaction_mode": "IMMEDIATE",
+                "init_command": (
+                    "PRAGMA journal_mode=WAL;"
+                    "PRAGMA synchronous=NORMAL;"
+                    f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
+                    "PRAGMA temp_store=MEMORY"
+                ),
+            },
+        }
+
+    parsed = urlparse(database_url)
+    schemes = {
+        "postgres": "django.db.backends.postgresql",
+        "postgresql": "django.db.backends.postgresql",
+        "pgsql": "django.db.backends.postgresql",
     }
-}
+    engine = schemes.get(parsed.scheme.lower())
+    if engine is None:
+        raise ValueError(
+            "PRESERVARR_DATABASE_URL must use the postgres:// or "
+            "postgresql:// scheme."
+        )
+    options = {
+        key: value for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+    }
+    return {
+        "ENGINE": engine,
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "",
+        "PORT": str(parsed.port or ""),
+        "OPTIONS": options,
+        "CONN_MAX_AGE": int(os.environ.get("PRESERVARR_DB_CONN_MAX_AGE", "60")),
+    }
+
+
+DATABASES = {"default": _database_config()}
 
 # --- Authentication -----------------------------------------------------
 LOGIN_URL = "/login/"
@@ -271,7 +338,7 @@ USE_I18N = True
 USE_TZ = True
 
 # --- Static & media -----------------------------------------------------
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
@@ -280,7 +347,7 @@ MEDIA_ROOT = DATA_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
 

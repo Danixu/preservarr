@@ -19,7 +19,8 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
-from django.db import OperationalError, ProgrammingError, close_old_connections
+from django.db import OperationalError, ProgrammingError
+from apps.core.db import close_old_connections
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -65,6 +66,7 @@ _SKIP_COMMANDS = {
     "localize_covers",
     "optimize_covers",
     "apply_one_game_one_rom",
+    "rebuild_search_index",
 }
 
 

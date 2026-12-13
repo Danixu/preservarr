@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
@@ -207,6 +207,7 @@ def import_folder(
                 imported = import_source(
                     path,
                     game,
+                    platform=platform,
                     restrict_to_game=True,
                     scan=False,
                     mode=mode,

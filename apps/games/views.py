@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Substr
 from django.http import JsonResponse
@@ -23,8 +23,9 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.models import BackgroundJob
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.models import BackgroundJob, SearchDocument
+from apps.core.search import search_object_ids
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.tasks import (
     active_cover_job,
     active_job,
@@ -35,14 +36,16 @@ from apps.core.tasks import (
     start_platform_auto_search,
 )
 from apps.downloadclients.models import DownloadItem
-from apps.games.counts import (
-    platform_game_counts,
-    platforms_game_counts,
+from apps.games.cache import (
+    cached_filtered_game_ids,
+    cached_platform_alphabet,
+    cached_platform_game_counts,
+    cached_platforms_game_counts,
+    invalidate_catalogue_cache,
 )
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
-from apps.games.regions import filtered_game_ids
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -87,7 +90,7 @@ class GamePlatformIndexView(PageMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         platforms = list(context["object_list"])
-        counts = platforms_game_counts(platforms)
+        counts = cached_platforms_game_counts(platforms)
         for platform in platforms:
             values = counts.get(platform.pk, {})
             platform.game_count = values.get("total", 0)
@@ -117,7 +120,7 @@ class PlatformGamesView(PageMixin, ListView):
         self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
         # The catalogue listing always reflects the active 1G1R and version
         # filters, including owned games that storage keeps for safety.
-        self._catalogue_ids = filtered_game_ids(self.platform)
+        self._catalogue_ids = cached_filtered_game_ids(self.platform)
         return super().dispatch(request, *args, **kwargs)
 
     def base_queryset(self):
@@ -189,9 +192,7 @@ class PlatformGamesView(PageMixin, ListView):
         query = self.request.GET.get("q", "").strip()
         if query:
             queryset = queryset.filter(
-                Q(title__icontains=query)
-                | Q(developer__icontains=query)
-                | Q(publisher__icontains=query)
+                pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
             )
         self._filtered_games = queryset.order_by("sort_title", "title")
         return self._filtered_games
@@ -263,9 +264,7 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        counts = platform_game_counts(
-            self.platform, game_ids=self._catalogue_ids
-        )
+        counts = cached_platform_game_counts(self.platform)
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
@@ -275,8 +274,20 @@ class PlatformGamesView(PageMixin, ListView):
         page_params.pop("letter", None)
         pagination_query = page_params.urlencode()
 
-        alphabet = self.build_alphabet(
-            self.filtered_queryset(), self.paginate_by or 1
+        alphabet_signature = "|".join(
+            (
+                self.get_active_filter(),
+                self.get_active_region(),
+                self.request.GET.get("q", "").strip(),
+                str(self.paginate_by or 1),
+            )
+        )
+        alphabet = cached_platform_alphabet(
+            self.platform,
+            alphabet_signature,
+            lambda: self.build_alphabet(
+                self.filtered_queryset(), self.paginate_by or 1
+            ),
         )
         page_obj = context.get("page_obj")
         page_letters: set[str] = set()
@@ -349,10 +360,7 @@ class GameSearchView(SearchListView):
         if not query:
             return queryset.none()
         return queryset.filter(
-            Q(title__icontains=query)
-            | Q(developer__icontains=query)
-            | Q(publisher__icontains=query)
-            | Q(platform__name__icontains=query)
+            pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
         )
 
 
@@ -633,9 +641,7 @@ def platform_games_events(request, pk):
             )
             .order_by("pk")
         )
-        counts = platform_game_counts(
-            platform, game_ids=filtered_game_ids(platform)
-        )
+        counts = cached_platform_game_counts(platform)
         return {
             "games": [
                 {
@@ -651,7 +657,16 @@ def platform_games_events(request, pk):
             "counts": counts,
         }
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(
+        snapshot_stream(
+            lambda: cached_snapshot(
+                ("platform-games", platform.pk, tuple(ids)),
+                snapshot,
+                timeout=3.0,
+            ),
+            interval=3.0,
+        )
+    )
 
 
 @login_required
@@ -668,7 +683,7 @@ def platform_index_events(request):
             pk__in=ids, managed=True
         ).order_by("pk")
         platforms = list(platforms)
-        counts = platforms_game_counts(platforms)
+        counts = cached_platforms_game_counts(platforms)
         return {
             "platforms": [
                 {
@@ -690,7 +705,16 @@ def platform_index_events(request):
             ]
         }
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(
+        snapshot_stream(
+            lambda: cached_snapshot(
+                ("platform-index", tuple(ids)),
+                snapshot,
+                timeout=5.0,
+            ),
+            interval=5.0,
+        )
+    )
 
 
 @login_required
@@ -701,7 +725,7 @@ def release_search_events(request, pk, job_id):
         job.refresh_from_db()
         return release_search_payload(job)
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(snapshot_stream(snapshot, interval=1.5))
 
 
 def _release_response(
@@ -1118,6 +1142,7 @@ class GameBulkMonitorView(View):
         count = games.count()
         if count:
             games.update(monitored=monitor)
+            invalidate_catalogue_cache()
             messages.success(
                 request,
                 (
@@ -1162,6 +1187,7 @@ class GameBulkDeleteView(View):
             messages.info(request, _("Select at least one game."))
         else:
             games.delete()
+            invalidate_catalogue_cache()
             messages.success(
                 request,
                 ngettext(

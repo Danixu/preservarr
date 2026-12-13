@@ -87,6 +87,7 @@ class Indexer(models.Model):
         ordering = ["priority", "name"]
         verbose_name = "indexer"
         verbose_name_plural = "indexers"
+        indexes = [models.Index(fields=["enabled", "priority", "name"])]
 
     def __str__(self) -> str:
         return self.name

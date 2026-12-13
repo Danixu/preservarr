@@ -45,6 +45,7 @@ class HistoryEvent(models.Model):
         indexes = [
             models.Index(fields=["event_type", "created_at"]),
             models.Index(fields=["user", "created_at"]),
+            models.Index(fields=["-created_at"]),
         ]
 
     def __str__(self) -> str:

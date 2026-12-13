@@ -150,6 +150,10 @@ class Platform(models.Model):
         ordering = ["sort_order", "name"]
         verbose_name = "platform"
         verbose_name_plural = "platforms"
+        indexes = [
+            models.Index(fields=["managed", "sort_order", "name"]),
+            models.Index(fields=["sort_order", "name"]),
+        ]
 
     def __str__(self) -> str:
         return self.name

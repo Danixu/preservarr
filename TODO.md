@@ -12,11 +12,6 @@ to the changelog.
 
 ### Server and database
 
-- [ ] Add database indexes for:
-  - `BackgroundJob(status, created_at)`.
-  - `DownloadItem(status)`.
-  - `GameFile(game, ignored)` and `GameFile(root, crc32)`.
-  - `Game(platform, sort_title)` and `Game(platform, status)`.
 - [ ] Tune the SSE endpoints:
   - Increase snapshot intervals where 1 s is unnecessary.
   - Stop recalculating `platforms_game_counts()` for up to 100 platforms on

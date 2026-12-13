@@ -77,6 +77,7 @@ class LibraryScan(models.Model):
         ordering = ["-started_at"]
         verbose_name = "library scan"
         verbose_name_plural = "library scans"
+        indexes = [models.Index(fields=["-started_at"])]
 
     def __str__(self) -> str:
         return f"Scan of {self.root.path} ({self.get_status_display()})"
@@ -140,6 +141,11 @@ class GameFile(models.Model):
             models.UniqueConstraint(
                 fields=["root", "relative_path"], name="unique_file_per_root"
             )
+        ]
+        indexes = [
+            models.Index(fields=["game", "ignored"]),
+            models.Index(fields=["game", "validation"]),
+            models.Index(fields=["root", "crc32"]),
         ]
 
     def __str__(self) -> str:

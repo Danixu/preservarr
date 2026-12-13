@@ -406,7 +406,10 @@ class BackgroundJob(models.Model):
         ordering = ["-created_at"]
         verbose_name = "background job"
         verbose_name_plural = "background jobs"
-        indexes = [models.Index(fields=["kind", "status", "created_at"])]
+        indexes = [
+            models.Index(fields=["kind", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} ({self.status})"
@@ -563,6 +566,7 @@ class Notification(models.Model):
         verbose_name_plural = "notifications"
         indexes = [
             models.Index(fields=["user", "read_at", "created_at"]),
+            models.Index(fields=["user", "-created_at"]),
         ]
 
     def __str__(self) -> str:

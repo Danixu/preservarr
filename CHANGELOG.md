@@ -30,6 +30,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   counters when the catalogue revision has not changed, avoiding statistics
   queries and four template renders on every tick. Notification streams also
   refresh every two seconds instead of every second.
+- Added database indexes for active background jobs, download queue status
+  and ordering, platform catalogue ordering, per-platform game filters,
+  unmatched and validation file lookups, CRC matching, recent scans, recent
+  history, notifications and enabled indexer ordering.
 
 ## [0.5.1] - 2026-12-13
 

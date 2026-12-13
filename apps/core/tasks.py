@@ -40,6 +40,7 @@ STALE_JOB_HOURS = 6
 _worker_lock = threading.Lock()
 _worker_threads: list[threading.Thread] = []
 _download_sync_thread: threading.Thread | None = None
+_webhook_thread: threading.Thread | None = None
 _worker_wakeup = threading.Event()
 
 
@@ -520,6 +521,44 @@ def _download_sync_loop() -> None:
         wait_download_sync(active_interval if active else idle_interval)
 
 
+def _webhook_loop() -> None:
+    """Deliver queued external notifications from one process."""
+    from apps.core.webhooks import process_pending
+
+    descriptor = None
+    interval = max(1, int(getattr(settings, "PRESERVARR_WEBHOOK_INTERVAL", 5)))
+    while True:
+        if descriptor is None:
+            descriptor = _try_lock("webhook_worker.lock")
+            if descriptor is None:
+                time.sleep(interval)
+                continue
+        try:
+            close_old_connections()
+            process_pending()
+        except Exception:  # pragma: no cover - keep the worker alive
+            logger.exception("Webhook worker failed")
+        finally:
+            close_old_connections()
+        time.sleep(interval)
+
+
+def ensure_webhook_worker() -> None:
+    """Start the external-notification worker once per process."""
+    global _webhook_thread
+    if "test" in sys.argv:
+        return
+    with _worker_lock:
+        if _webhook_thread is not None and _webhook_thread.is_alive():
+            return
+        _webhook_thread = threading.Thread(
+            target=_webhook_loop,
+            name="preservarr-webhooks",
+            daemon=True,
+        )
+        _webhook_thread.start()
+
+
 def ensure_download_sync_worker() -> None:
     """Start the download polling loop once per process when enabled."""
     global _download_sync_thread
@@ -771,6 +810,7 @@ def ensure_cover_worker() -> None:
             thread.start()
             _worker_threads.append(thread)
     ensure_download_sync_worker()
+    ensure_webhook_worker()
 
 
 def resume_background_workers() -> int:

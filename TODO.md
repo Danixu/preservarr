@@ -5,7 +5,6 @@ to the changelog.
 
 ## Features
 
-- [ ] Add webhooks and external notifications (Discord, Telegram, etc.).
 - [ ] Add a remote catalogue to calculate missing games per platform.
 
 ## Performance and reliability
@@ -15,11 +14,8 @@ to the changelog.
 - [ ] Stream the clrmamepro text DAT parser for exceptionally large text DATs.
   XML DATs already use `iterparse`; the text parser still reads the whole file.
 
-### Additional opportunities
-
-
 ## Technical status
 
-- Test suite: 514 tests passing.
+- Test suite: 521 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

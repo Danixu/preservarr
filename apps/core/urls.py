@@ -104,6 +104,21 @@ urlpatterns = [
         name="api_key_delete",
     ),
     path(
+        "settings/webhooks/add/",
+        views.WebhookCreateView.as_view(),
+        name="webhook_add",
+    ),
+    path(
+        "settings/webhooks/<int:pk>/edit/",
+        views.WebhookUpdateView.as_view(),
+        name="webhook_edit",
+    ),
+    path(
+        "settings/webhooks/<int:pk>/delete/",
+        views.WebhookDeleteView.as_view(),
+        name="webhook_delete",
+    ),
+    path(
         "language/",
         views.SetLanguageView.as_view(),
         name="set_language",

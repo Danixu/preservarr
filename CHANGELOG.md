@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- External notification webhooks: generic JSON endpoints, Discord webhooks and
+  Telegram bot delivery. Administrators manage them from Settings, choose a
+  minimum notification level and enable or disable each endpoint. Deliveries
+  are queued in the database, sent by a background worker, retried on transient
+  errors and protected by a cross-worker file lock.
+
 ## [0.6.0] - 2026-12-13
 
 ### Changed

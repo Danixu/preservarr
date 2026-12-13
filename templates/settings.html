@@ -222,6 +222,38 @@
 
     <section class="panel">
       <div class="panel-head">
+        <h2>{% trans "External notifications" %}</h2>
+        <a href="{% url 'core:webhook_add' %}">{% trans "Add webhook" %}</a>
+      </div>
+      {% if webhooks %}
+      <div class="key-list">
+        {% for webhook in webhooks %}
+        <div class="key-row">
+          <span>
+            <span class="key-name">{{ webhook.name }}</span>
+            <span class="badge badge-muted" style="height:19px;margin-left:6px;">{{ webhook.get_kind_display }}</span>
+            {% if webhook.enabled %}<span class="badge badge-success" style="height:19px;margin-left:4px;">{% trans "Active" %}</span>{% else %}<span class="badge badge-danger" style="height:19px;margin-left:4px;">{% trans "Disabled" %}</span>{% endif %}
+            <span class="muted" style="margin-left:6px;">{{ webhook.get_min_level_display }}</span>
+          </span>
+          <span class="table-actions">
+            <a class="btn btn-ghost btn-sm" href="{% url 'core:webhook_edit' webhook.pk %}">{% trans "Edit" %}</a>
+            <a class="btn btn-ghost btn-sm danger" href="{% url 'core:webhook_delete' webhook.pk %}">{% trans "Delete" %}</a>
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel-body">
+        <p class="muted">{% trans "No external webhooks configured. Add one to receive notifications in Discord, Telegram or another service." %}</p>
+      </div>
+      {% endif %}
+      <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+        <p class="muted" style="font-size:11.5px;">{% trans "Notifications are delivered in the background. Generic endpoints receive JSON; Discord and Telegram use their native formats." %}</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
         <h2>{% trans "API keys" %}</h2>
         <a href="{% url 'core:api_key_create' %}">{% trans "Create key" %}</a>
       </div>

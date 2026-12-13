@@ -1,6 +1,15 @@
 from django.contrib.auth import get_user_model
-from django.db.models.signals import post_migrate
+from django.db.models.signals import post_migrate, post_save
 from django.dispatch import receiver
+
+
+@receiver(post_save, sender="core.Notification")
+def queue_external_notification(sender, instance, created, **kwargs):
+    if not created:
+        return
+    from apps.core.webhooks import queue_notification_deliveries
+
+    queue_notification_deliveries(instance)
 
 
 @receiver(post_migrate)

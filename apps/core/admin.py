@@ -7,6 +7,8 @@ from apps.core.models import (
     Notification,
     ScheduledTask,
     UserProfile,
+    Webhook,
+    WebhookDelivery,
 )
 
 
@@ -66,6 +68,27 @@ class ScheduledTaskAdmin(admin.ModelAdmin):
         "last_status",
     )
     list_filter = ("enabled", "last_status")
+
+
+@admin.register(Webhook)
+class WebhookAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "min_level", "enabled", "updated_at")
+    list_filter = ("kind", "enabled", "min_level")
+    search_fields = ("name", "url")
+
+
+@admin.register(WebhookDelivery)
+class WebhookDeliveryAdmin(admin.ModelAdmin):
+    list_display = (
+        "created_at",
+        "webhook",
+        "notification",
+        "status",
+        "attempts",
+        "delivered_at",
+    )
+    list_filter = ("status", "webhook")
+    search_fields = ("webhook__name", "notification__title", "last_error")
 
 
 @admin.register(Notification)

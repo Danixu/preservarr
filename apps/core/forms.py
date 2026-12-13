@@ -5,7 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import ApiKey, AppSetting, UserProfile
+from apps.core.models import ApiKey, AppSetting, UserProfile, Webhook
 from apps.games.regions import normalize_region_priority
 
 
@@ -193,6 +193,32 @@ class AppSettingForm(StyledModelForm):
             "romm_ignore_ssl",
             "romm_library_path",
         ]
+
+
+class WebhookForm(StyledModelForm):
+    class Meta:
+        model = Webhook
+        fields = [
+            "name",
+            "kind",
+            "url",
+            "secret",
+            "chat_id",
+            "min_level",
+            "enabled",
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            cleaned.get("kind") == Webhook.Kind.TELEGRAM
+            and not cleaned.get("chat_id")
+        ):
+            self.add_error(
+                "chat_id",
+                _("Telegram webhooks require a chat ID."),
+            )
+        return cleaned
 
 
 class UserAdminForm(forms.ModelForm):

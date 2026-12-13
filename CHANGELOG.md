@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
 ### Changed
 
 - The singleton `AppSetting` row is cached for the duration of each request

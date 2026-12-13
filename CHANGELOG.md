@@ -59,6 +59,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   are active, 60 s when idle), wakes immediately when a new download is queued,
   and a file lock ensures only one Gunicorn worker polls. Instances without
   download clients return immediately.
+- Added query-count regression tests for the Games landing page, Unmatched
+  files, dashboard revision handling and notification polling. These guard the
+  caching and N+1 fixes as the project evolves.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
   and folder imports reuse the already-known platform instead of reloading it

@@ -17,8 +17,6 @@ to the changelog.
 - [ ] Reduce SQLite write contention from scans/imports by batching writes and
   reviewing transaction boundaries; consider PostgreSQL for real multiuser
   deployments.
-- [ ] Add performance regression tests or query-count assertions for the
-  Games landing page, Unmatched files, dashboard and notification snapshots.
 
 ### Additional opportunities
 
@@ -33,6 +31,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 504 tests passing.
+- Test suite: 508 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

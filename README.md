@@ -1084,7 +1084,8 @@ downloaded.
   public mirror of the No-Intro and Redump DAT files plus its own converted
   TOSEC DATs. Preservarr reads both the `metadat/` tree and the `dat/` tree,
   which adds systems such as Sinclair ZX81, Enterprise 128, DOS, ScummVM,
-  Uzebox, WASM-4, PlayStation Minis and Neo Geo MVS. It is the default
+  Uzebox, WASM-4, PICO-8, PlayStation Minis, Neo Geo MVS, PC-88 and MSX2+.
+  It is the default
   automatic source and is downloaded from `raw.githubusercontent.com`, without
   accounts or scraping.
 - **No-Intro DAT-o-MATIC** (<https://datomatic.no-intro.org/>): official source.

@@ -5,7 +5,6 @@ to the changelog.
 
 ## Features
 
-- [ ] Expand automatic DAT coverage for newly available Libretro databases.
 - [ ] Add advanced metrics and administration dashboards.
 
 ## Technical status

@@ -1333,7 +1333,32 @@ Resources available at `/api/v1/`:
 
 `platforms`, `games`, `rootfolders`, `files`, `scans`, `indexers`, `downloadclients`, `downloadqueue`, `history`, `settings`, `apikeys`, `status`.
 
-The API supports pagination (`?page=`), search (`?search=`), filters (`?status=missing`, `?monitored=true`) and ordering (`?ordering=title`). Requests require a valid API key or a staff session. Safe methods need the `read` scope; changes need `write`; configuration endpoints such as settings, indexers, download clients, root folders and API keys require `admin`. Credentials in settings and download clients are write-only and never returned by the API.
+Interactive API documentation is available at `/api/v1/docs/`, with the raw
+OpenAPI schema at `/api/v1/schema/`.
+
+The API supports pagination (`?page=`), search (`?search=`), filters
+(`?status=missing`, `?monitored=true`) and ordering (`?ordering=title`). Games
+and files can be looked up by hash: `/api/v1/games/?crc=ABCDEF12`,
+`?md5=...` or `?sha1=...`; `/api/v1/files/?crc=...` also works. Requests
+require a valid API key or a staff session. Safe methods need the `read` scope;
+changes need `write`; configuration endpoints such as settings, indexers,
+download clients, root folders and API keys require `admin`. Credentials in
+settings and download clients are write-only and never returned by the API.
+
+API actions queue the same background jobs as the web interface:
+
+```bash
+curl -X POST -H "X-Api-Key: YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"platform": 1, "full": false}' \
+  http://localhost:8787/api/v1/actions/scan/
+
+curl -X POST -H "X-Api-Key: YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{"path": "/data/import", "dry_run": true}' \
+  http://localhost:8787/api/v1/actions/import/
+```
+
+These actions create an in-app notification with the `api` category, so they
+are also delivered to configured webhooks.
 
 ## Tests
 

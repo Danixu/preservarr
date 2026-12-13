@@ -1,11 +1,13 @@
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.core.models import ApiKey
+from apps.core.models import ApiKey, BackgroundJob, Notification
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
 from apps.history.models import HistoryEvent
@@ -115,6 +117,80 @@ class ApiTests(TestCase):
         self.assertNotIn("key", data)
         self.assertIn("masked_key", data)
         self.assertNotIn(self.api_key.key, str(data))
+
+    def test_schema_and_docs_are_available(self):
+        schema = self.client.get("/api/v1/schema/")
+        docs = self.client.get("/api/v1/docs/")
+
+        self.assertEqual(schema.status_code, 200)
+        self.assertEqual(docs.status_code, 200)
+        self.assertIn("openapi", schema.content.decode())
+
+    def test_scan_action_queues_jobs_and_emits_api_event(self):
+        self.platform.managed = True
+        self.platform.save(update_fields=["managed"])
+
+        response = self.client.post(
+            "/api/v1/actions/scan/",
+            {"platform": self.platform.pk},
+            content_type="application/json",
+            HTTP_X_API_KEY=self.api_key.key,
+        )
+
+        self.assertEqual(response.status_code, 202)
+        self.assertTrue(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.SCAN, platform=self.platform
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(category="api").exists()
+        )
+
+    def test_import_action_queues_a_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            response = self.client.post(
+                "/api/v1/actions/import/",
+                {"path": directory, "dry_run": True},
+                content_type="application/json",
+                HTTP_X_API_KEY=self.api_key.key,
+            )
+
+        self.assertEqual(response.status_code, 202)
+        job = BackgroundJob.objects.get(kind=BackgroundJob.Kind.IMPORT)
+        self.assertTrue(job.data["dry_run"])
+
+    def test_read_key_cannot_run_actions(self):
+        read_key = ApiKey.objects.create(name="action-read", scopes=["read"])
+
+        response = self.client.post(
+            "/api/v1/actions/scan/",
+            {},
+            content_type="application/json",
+            HTTP_X_API_KEY=read_key.key,
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_games_can_be_filtered_by_crc(self):
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-api-crc", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="game.sfc",
+            file_name="game.sfc",
+            crc32="ABCDEF12",
+        )
+
+        response = self.client.get(
+            "/api/v1/games/?crc=ABCDEF12",
+            HTTP_X_API_KEY=self.api_key.key,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 1)
 
 
 class ApiQueryCountTests(TestCase):

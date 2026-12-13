@@ -1,6 +1,7 @@
 from django.utils.translation import ngettext
 from django.utils.translation import gettext_lazy
 from django.utils.translation import gettext as _
+import re
 import string
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -359,6 +360,14 @@ class GameSearchView(SearchListView):
         query = self.request.GET.get("q", "").strip()
         if not query:
             return queryset.none()
+        if re.fullmatch(r"[0-9a-fA-F]{8}", query):
+            return queryset.filter(
+                files__crc32__iexact=query
+            ).distinct()
+        if re.fullmatch(r"[0-9a-fA-F]{32}", query):
+            return queryset.filter(files__md5__iexact=query).distinct()
+        if re.fullmatch(r"[0-9a-fA-F]{40}", query):
+            return queryset.filter(files__sha1__iexact=query).distinct()
         return queryset.filter(
             pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
         )

@@ -1,7 +1,13 @@
+from pathlib import Path
+
 from django.db.models import Count, Sum
-from rest_framework import filters, mixins, viewsets
+from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.api.serializers import (
     ApiKeySerializer,
@@ -51,6 +57,17 @@ class GameViewSet(SearchViewSet):
     search_fields = ["title", "developer", "publisher", "platform__name"]
     filterset_fields = ["platform", "status", "monitored", "region"]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        for field, length in (("crc", 8), ("md5", 32), ("sha1", 40)):
+            value = (self.request.query_params.get(field) or "").strip()
+            if len(value) == length:
+                column = "crc32" if field == "crc" else field
+                return queryset.filter(
+                    **{f"files__{column}__iexact": value}
+                ).distinct()
+        return queryset
+
 
 class RootFolderViewSet(SearchViewSet):
     queryset = RootFolder.objects.select_related("platform").all()
@@ -62,7 +79,15 @@ class RootFolderViewSet(SearchViewSet):
 class GameFileViewSet(SearchViewSet):
     queryset = GameFile.objects.select_related("root", "game").all()
     serializer_class = GameFileSerializer
-    search_fields = ["file_name", "relative_path", "game__title", "crc32"]
+    search_fields = [
+        "file_name",
+        "relative_path",
+        "game__title",
+        "crc32",
+        "md5",
+        "sha1",
+    ]
+    filterset_fields = ["root", "game", "validation", "extension"]
 
 
 class LibraryScanViewSet(
@@ -130,6 +155,108 @@ class ApiKeyViewSet(viewsets.ReadOnlyModelViewSet):
     required_scope = ApiKey.Scope.ADMIN
 
 
+def _api_event(request, title: str, message: str, url: str = "") -> None:
+    from django.contrib.auth import get_user_model
+
+    from apps.core.models import Notification
+    from apps.core.tasks import notify
+
+    recipient = request.user
+    if recipient is None or not getattr(recipient, "is_authenticated", False):
+        recipient = (
+            get_user_model()
+            .objects.filter(is_active=True)
+            .order_by("-is_superuser", "-is_staff", "pk")
+            .first()
+        )
+    notify(
+        recipient,
+        title,
+        message,
+        level=Notification.Level.INFO,
+        url=url,
+        category="api",
+    )
+
+
+class ScanActionView(APIView):
+    required_scope = ApiKey.Scope.WRITE
+
+    def post(self, request, version=None):
+        from apps.core.tasks import (
+            start_library_scan,
+            start_library_scan_all,
+        )
+
+        platform_id = request.data.get("platform")
+        full = bool(request.data.get("full"))
+        if platform_id:
+            platform = get_object_or_404(
+                Platform.objects.managed(), pk=platform_id
+            )
+            job, _started = start_library_scan(
+                platform, request.user, full=full
+            )
+            jobs = [job]
+        else:
+            jobs = start_library_scan_all(request.user)
+        _api_event(
+            request,
+            "Library scan requested through the API",
+            f"{len(jobs)} scan job(s) queued.",
+            "/library/scans/",
+        )
+        return Response(
+            {
+                "jobs": [
+                    {
+                        "id": job.pk,
+                        "status": job.status,
+                        "platform": job.platform_id,
+                    }
+                    for job in jobs
+                ]
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class ImportActionView(APIView):
+    required_scope = ApiKey.Scope.WRITE
+
+    def post(self, request, version=None):
+        from apps.core.tasks import start_folder_import
+
+        path = str(request.data.get("path") or "").strip()
+        if not path or not Path(path).is_dir():
+            return Response(
+                {"error": "The import folder does not exist."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        mode = request.data.get("mode") or "copy"
+        if mode not in {"copy", "move", "hardlink"}:
+            return Response(
+                {"error": "Invalid import mode."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        job = start_folder_import(
+            path,
+            request.user,
+            mode=mode,
+            dry_run=bool(request.data.get("dry_run")),
+        )
+        _api_event(
+            request,
+            "Import requested through the API",
+            f"Import of {path} queued.",
+            "/import/",
+        )
+        return Response(
+            {"job": {"id": job.pk, "status": job.status}},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
 @api_view(["GET"])
 def api_root(request, version=None, **kwargs):
     """Small directory of the available API resources."""
@@ -150,11 +277,15 @@ def api_root(request, version=None, **kwargs):
                 "settings": f"{base}settings/",
                 "apikeys": f"{base}apikeys/",
                 "status": f"{base}status/",
+                "actions": f"{base}actions/",
+                "schema": f"{base}schema/",
+                "docs": f"{base}docs/",
             },
         }
     )
 
 
+@extend_schema(responses=OpenApiTypes.OBJECT)
 @api_view(["GET"])
 def system_status(request, version=None, **kwargs):
     """Aggregated library counters, useful for dashboards."""

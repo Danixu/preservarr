@@ -5,17 +5,15 @@ to the changelog.
 
 ## High priority
 
-### Historical metrics
-
-- [ ] Record daily snapshots of library size, file count and games by status.
-- [ ] Track completed/failed downloads over time.
-- [ ] Track average and maximum duration of scans and background jobs.
-- [ ] Show growth by platform.
-- [ ] Expose a Prometheus-compatible endpoint for Grafana.
-
 ### Library integrity
 
-- [ ] Schedule full CRC verification against the current DAT.
+Full verification can take many hours on a large library, so it should default
+to a monthly schedule and run as a resumable background job.
+
+- [ ] Schedule full CRC verification against the current DAT, monthly by
+  default.
+- [ ] Make the verification resumable and report progress, since a full pass
+  can take many hours.
 - [ ] Detect corrupted, duplicated, misnamed and unexpected files.
 - [ ] Report games with multiple or missing expected files.
 - [ ] Offer repair actions and optional quarantine instead of immediate delete.
@@ -74,6 +72,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 571 tests passing.
+- Test suite: 584 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

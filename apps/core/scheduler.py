@@ -70,6 +70,7 @@ _SKIP_COMMANDS = {
     "check_dat_sources",
     "backup",
     "check_health",
+    "snapshot_metrics",
 }
 
 
@@ -113,6 +114,14 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             max(
                 1,
                 int(getattr(settings, "PRESERVARR_HEALTH_INTERVAL_HOURS", 1)),
+            ),
+        ),
+        (
+            ScheduledTask.Kind.METRICS,
+            bool(getattr(settings, "PRESERVARR_METRICS_SNAPSHOT", True)),
+            max(
+                1,
+                int(getattr(settings, "PRESERVARR_METRICS_INTERVAL_HOURS", 24)),
             ),
         ),
     ]
@@ -170,6 +179,14 @@ def _dispatch(task: ScheduledTask) -> str:
         start_health_check,
         start_library_scan_all,
     )
+
+    if task.kind == ScheduledTask.Kind.METRICS:
+        from apps.core.snapshots import record_snapshot
+
+        snapshot = record_snapshot()
+        return _("Metrics snapshot saved for %(date)s.") % {
+            "date": snapshot.date
+        }
 
     if task.kind == ScheduledTask.Kind.HEALTH:
         _job, started = start_health_check(None)

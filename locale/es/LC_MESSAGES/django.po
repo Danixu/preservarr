@@ -5307,3 +5307,45 @@ msgstr "Comprobaciones recientes"
 
 msgid "No health checks have run yet."
 msgstr "Todavía no se ha ejecutado ninguna comprobación de salud."
+
+msgid "Metrics snapshot"
+msgstr "Instantánea de métricas"
+
+msgid "Metrics snapshot saved for %(date)s."
+msgstr "Instantánea de métricas guardada para %(date)s."
+
+msgid "Metrics snapshot for %(date)s saved."
+msgstr "Instantánea de métricas de %(date)s guardada."
+
+msgid "Snapshot now"
+msgstr "Crear instantánea ahora"
+
+msgid "Library history"
+msgstr "Historial de la biblioteca"
+
+msgid "Last 30 daily snapshots"
+msgstr "Últimas 30 instantáneas diarias"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Completed downloads"
+msgstr "Descargas completadas"
+
+msgid "Failed downloads"
+msgstr "Descargas fallidas"
+
+msgid "Failed jobs"
+msgstr "Tareas fallidas"
+
+msgid "Avg job time"
+msgstr "Tiempo medio de tarea"
+
+msgid "No metric snapshots yet. One will be recorded by the daily task."
+msgstr "Todavía no hay instantáneas de métricas. La tarea diaria creará una."
+
+msgid "Prometheus export"
+msgstr "Exportación a Prometheus"
+
+msgid "The Prometheus endpoint is optional and disabled by default. Enable it with PRESERVARR_PROMETHEUS_ENABLED=true and optionally protect it with PRESERVARR_PROMETHEUS_TOKEN."
+msgstr "El endpoint de Prometheus es opcional y está desactivado por defecto. Actívalo con PRESERVARR_PROMETHEUS_ENABLED=true y, opcionalmente, protégelo con PRESERVARR_PROMETHEUS_TOKEN."

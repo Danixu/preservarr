@@ -15,6 +15,16 @@ urlpatterns = [
     ),
     path("", views.DashboardView.as_view(), name="home"),
     path("metrics/", views.MetricsView.as_view(), name="metrics"),
+    path(
+        "metrics/snapshot/",
+        views.MetricsSnapshotView.as_view(),
+        name="metrics_snapshot",
+    ),
+    path(
+        "metrics/prometheus/",
+        login_not_required(views.PrometheusMetricsView.as_view()),
+        name="prometheus_metrics",
+    ),
     path("logs/", views.LogsView.as_view(), name="logs"),
     path(
         "health/status/",

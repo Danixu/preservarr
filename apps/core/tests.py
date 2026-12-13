@@ -26,6 +26,49 @@ class AuthenticatedTestCase(TestCase):
         self.client.force_login(self.user)
 
 
+class AppSettingCacheTests(TestCase):
+    def test_get_solo_is_cached_within_a_request_scope(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.core.app_setting_cache import (
+            disable_app_setting_cache,
+            enable_app_setting_cache,
+        )
+        from apps.core.models import AppSetting
+
+        AppSetting.get_solo()
+        token = enable_app_setting_cache()
+        try:
+            with CaptureQueriesContext(connection) as queries:
+                first = AppSetting.get_solo()
+                second = AppSetting.get_solo()
+        finally:
+            disable_app_setting_cache(token)
+
+        self.assertIs(first, second)
+        self.assertEqual(len(queries), 1)
+
+    def test_saving_settings_invalidates_the_request_cache(self):
+        from apps.core.app_setting_cache import (
+            disable_app_setting_cache,
+            enable_app_setting_cache,
+        )
+        from apps.core.models import AppSetting
+
+        token = enable_app_setting_cache()
+        try:
+            settings_obj = AppSetting.get_solo()
+            settings_obj.instance_name = "Cached name"
+            settings_obj.save(update_fields=["instance_name"])
+
+            refreshed = AppSetting.get_solo()
+        finally:
+            disable_app_setting_cache(token)
+
+        self.assertEqual(refreshed.instance_name, "Cached name")
+
+
 class BootstrapAdminTests(TestCase):
     def test_default_admin_is_created_after_migrations(self):
         self.assertTrue(

@@ -32,9 +32,6 @@ to the changelog.
 
 ### Server and database
 
-- [ ] Cache `AppSetting.get_solo()` in memory/cache and invalidate it on save.
-  It is queried repeatedly by context processors, middleware, 1G1R and
-  read-only checks.
 - [ ] Add database indexes for:
   - `BackgroundJob(status, created_at)`.
   - `DownloadItem(status)`.
@@ -61,6 +58,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 491 tests passing.
+- Test suite: 493 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

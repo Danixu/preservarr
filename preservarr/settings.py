@@ -155,6 +155,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.AppSettingCacheMiddleware",
     "apps.core.middleware.CurrentUserMiddleware",
     "apps.core.middleware.LanguagePreferenceMiddleware",
     "apps.core.middleware.PreservarrLoginRequiredMiddleware",

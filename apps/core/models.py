@@ -239,8 +239,30 @@ class AppSetting(models.Model):
 
     @classmethod
     def get_solo(cls) -> "AppSetting":
-        obj, _ = cls.objects.get_or_create(pk=1)
+        from apps.core.app_setting_cache import (
+            get_cached_app_setting,
+            set_cached_app_setting,
+        )
+
+        cached = get_cached_app_setting()
+        if cached is not None:
+            return cached
+        obj, _created = cls.objects.get_or_create(pk=1)
+        set_cached_app_setting(obj)
         return obj
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from apps.core.app_setting_cache import invalidate_app_setting_cache
+
+        invalidate_app_setting_cache()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        from apps.core.app_setting_cache import invalidate_app_setting_cache
+
+        invalidate_app_setting_cache()
+        return result
 
 
 class ApiKey(models.Model):

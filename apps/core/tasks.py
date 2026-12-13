@@ -26,6 +26,10 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.core.app_setting_cache import (
+    disable_app_setting_cache,
+    enable_app_setting_cache,
+)
 from apps.core.context import reset_current_user, set_current_user
 from apps.core.models import AppSetting, BackgroundJob, Notification
 
@@ -593,6 +597,7 @@ def _run_job(job_id: int) -> None:
     )
     heartbeat.start()
     user_token = set_current_user(job.user)
+    setting_token = enable_app_setting_cache()
     try:
         with translation.override(_user_language(job.user)):
             if job.kind == BackgroundJob.Kind.METADATA:
@@ -617,6 +622,7 @@ def _run_job(job_id: int) -> None:
                 _run_cover_update(job_id)
     finally:
         reset_current_user(user_token)
+        disable_app_setting_cache(setting_token)
         stop.set()
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)

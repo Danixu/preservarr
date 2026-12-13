@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Changed
+
+- The singleton `AppSetting` row is cached for the duration of each request
+  and background job. This removes repeated settings queries from context
+  processors, middleware, 1G1R helpers and views while still invalidating the
+  cache immediately when settings are saved.
+
 ## [0.5.1] - 2026-12-13
 
 ### Added

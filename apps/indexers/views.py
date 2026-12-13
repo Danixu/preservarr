@@ -15,7 +15,7 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import BackgroundJob
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.tasks import resume_background_workers, start_folder_import
 from apps.indexers.browser import BrowseError, allowed_roots, browse
 from apps.indexers.forms import (
@@ -361,14 +361,25 @@ def folder_import_events(request, pk):
 
     page = _page_number(request.GET.get("item_page"))
     query, status_filter, platform_filter = _import_filters(request.GET)
+    key = (
+        "import",
+        job.pk,
+        page,
+        query,
+        status_filter,
+        platform_filter,
+    )
 
     def snapshot():
-        job.refresh_from_db()
-        return _import_job_payload(
-            job, page, query, status_filter, platform_filter
-        )
+        def build():
+            job.refresh_from_db()
+            return _import_job_payload(
+                job, page, query, status_filter, platform_filter
+            )
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+        return cached_snapshot(key, build, timeout=1.5)
+
+    return sse_response(snapshot_stream(snapshot, interval=2.0))
 
 
 class IndexerCreateView(PreservarrCreateView):

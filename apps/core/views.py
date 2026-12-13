@@ -44,7 +44,7 @@ from apps.core.models import (
     UserProfile,
 )
 from apps.core.roles import is_admin, is_last_admin, profile_for
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.totp import (
     consume_recovery_code,
     generate_recovery_codes,
@@ -1110,6 +1110,13 @@ def live_stats(request):
 
 @login_required
 def notification_events(request):
-    return sse_response(
-        snapshot_stream(lambda: notifications_snapshot(request), interval=2.0)
-    )
+    user_id = request.user.pk
+
+    def snapshot():
+        return cached_snapshot(
+            ("notifications", user_id),
+            lambda: notifications_snapshot(request),
+            timeout=2.0,
+        )
+
+    return sse_response(snapshot_stream(snapshot, interval=3.0))

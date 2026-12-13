@@ -34,6 +34,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and ordering, platform catalogue ordering, per-platform game filters,
   unmatched and validation file lookups, CRC matching, recent scans, recent
   history, notifications and enabled indexer ordering.
+- SSE snapshots for notifications, platform counts, platform game pages,
+  download queue and folder imports now use longer intervals and a short-lived
+  shared cache, reducing repeated queries and page rendering across clients.
 
 ## [0.5.1] - 2026-12-13
 

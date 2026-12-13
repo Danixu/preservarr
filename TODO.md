@@ -12,12 +12,6 @@ to the changelog.
 
 ### Server and database
 
-- [ ] Tune the SSE endpoints:
-  - Increase snapshot intervals where 1 s is unnecessary.
-  - Stop recalculating `platforms_game_counts()` for up to 100 platforms on
-    every platform-index tick.
-  - Avoid full queue pagination and notification queries on every tick when
-    nothing has changed.
 - [ ] Process DATs, DAT entries and game indexes in batches/iterators instead
   of loading the full catalogue into memory. Focus on `parse_dat`,
   `sync_games_from_dat`, `DatVerifier`, `build_game_index` and folder import.
@@ -33,6 +27,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 499 tests passing.
+- Test suite: 500 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

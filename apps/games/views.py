@@ -24,7 +24,7 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import BackgroundJob
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.tasks import (
     active_cover_job,
     active_job,
@@ -648,7 +648,16 @@ def platform_games_events(request, pk):
             "counts": counts,
         }
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(
+        snapshot_stream(
+            lambda: cached_snapshot(
+                ("platform-games", platform.pk, tuple(ids)),
+                snapshot,
+                timeout=3.0,
+            ),
+            interval=3.0,
+        )
+    )
 
 
 @login_required
@@ -687,7 +696,16 @@ def platform_index_events(request):
             ]
         }
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(
+        snapshot_stream(
+            lambda: cached_snapshot(
+                ("platform-index", tuple(ids)),
+                snapshot,
+                timeout=5.0,
+            ),
+            interval=5.0,
+        )
+    )
 
 
 @login_required
@@ -698,7 +716,7 @@ def release_search_events(request, pk, job_id):
         job.refresh_from_db()
         return release_search_payload(job)
 
-    return sse_response(snapshot_stream(snapshot, interval=1.0))
+    return sse_response(snapshot_stream(snapshot, interval=1.5))
 
 
 def _release_response(

@@ -615,6 +615,38 @@ class RegionPrioritySettingsTests(AuthenticatedTestCase):
         self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
 
 
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sse-default",
+        },
+        "live": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "sse-live",
+        },
+    }
+)
+class SSESnapshotCacheTests(TestCase):
+    def test_snapshot_builder_runs_once_within_the_cache_window(self):
+        from django.core.cache import caches
+
+        from apps.core.sse import cached_snapshot
+
+        caches["live"].clear()
+        calls = []
+
+        def build():
+            calls.append(1)
+            return {"value": 1}
+
+        first = cached_snapshot(("test", "snapshot"), build, timeout=10)
+        second = cached_snapshot(("test", "snapshot"), build, timeout=10)
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(calls), 1)
+
+
 class BackgroundJobRecoveryTests(TestCase):
     def test_running_job_is_requeued_after_a_restart(self):
         from apps.core.models import BackgroundJob

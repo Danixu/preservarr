@@ -210,12 +210,20 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
         "LOCATION": str(Path(_CACHE_DIR) / "catalogue"),
     },
+    "live": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": str(Path(_CACHE_DIR) / "live"),
+    },
 }
 if "test" in sys.argv:
-    # Tests roll the database back between cases; the derived catalogue cache
-    # would otherwise leak data from one test into the next. The general cache
-    # stays enabled because download polling tests exercise it.
+    # Tests roll the database back between cases; the derived catalogue and
+    # live snapshot caches would otherwise leak data from one test into the
+    # next. The general cache stays enabled because download polling tests
+    # exercise it.
     CACHES["catalogue"] = {
+        "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+    }
+    CACHES["live"] = {
         "BACKEND": "django.core.cache.backends.dummy.DummyCache",
     }
 

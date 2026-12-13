@@ -20,7 +20,7 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.sse import snapshot_stream, sse_response
+from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.downloadclients.factory import client_for, test_connection
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
@@ -200,9 +200,16 @@ def queue_snapshot(request) -> dict:
 
 @login_required
 def download_queue_events(request):
-    return sse_response(
-        snapshot_stream(lambda: queue_snapshot(request), interval=1.0)
-    )
+    key = ("queue", request.get_full_path())
+
+    def snapshot():
+        return cached_snapshot(
+            key,
+            lambda: queue_snapshot(request),
+            timeout=2.0,
+        )
+
+    return sse_response(snapshot_stream(snapshot, interval=2.0))
 
 
 class DownloadQueueListView(SearchListView):

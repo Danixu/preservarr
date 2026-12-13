@@ -16,6 +16,8 @@ PERSONAL_VIEWS = {
     "core:passkey_register_options",
     "core:passkey_register_verify",
     "core:passkey_delete",
+    "core:saved_view_create",
+    "core:saved_view_delete",
     "core:set_language",
     "core:logout",
     "core:notifications_read_all",

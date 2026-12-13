@@ -31,7 +31,50 @@
       </select>
     </form>
     {% endif %}
+    {% if extra_filters %}
+    <form method="get" class="sort-form">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      {% if filter_value %}<input type="hidden" name="{{ filter_param }}" value="{{ filter_value }}">{% endif %}
+      {% for extra in extra_filters %}
+      <label class="sort-label" for="extra-filter-{{ extra.param }}">{{ extra.label }}</label>
+      <select id="extra-filter-{{ extra.param }}" name="{{ extra.param }}" onchange="this.form.submit()">
+        <option value="">{{ extra.all_label }}</option>
+        {% for value, label in extra.choices %}
+        <option value="{{ value }}"{% if value|stringformat:"s" == extra.value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% endfor %}
+    </form>
+    {% endif %}
     <span class="result-count">{% blocktrans count counter=paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktrans %}</span>
+  </div>
+  {% endif %}
+
+  {% if saved_views or current_query %}
+  <div class="saved-view-bar">
+    {% if saved_views %}
+    <span class="sort-label">{% trans "Saved views" %}</span>
+    {% for view in saved_views %}
+    <span class="saved-view-chip">
+      <a href="{{ view.path }}{% if view.query %}?{{ view.query }}{% endif %}">{{ view.name }}</a>
+      <form method="post" action="{% url 'core:saved_view_delete' view.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="saved-view-remove" aria-label="{% trans "Delete saved view" %}">&times;</button>
+      </form>
+    </span>
+    {% endfor %}
+    {% endif %}
+    <details class="saved-view-save">
+      <summary>{% trans "Save current view" %}</summary>
+      <form method="post" action="{% url 'core:saved_view_create' %}">
+        {% csrf_token %}
+        <input type="hidden" name="path" value="{{ current_path }}">
+        <input type="hidden" name="query" value="{{ current_query }}">
+        <input class="input" type="text" name="name" maxlength="100" placeholder="{% trans "View name" %}" required>
+        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Save" %}</button>
+      </form>
+    </details>
   </div>
   {% endif %}
 

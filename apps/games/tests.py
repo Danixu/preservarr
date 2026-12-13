@@ -1135,6 +1135,28 @@ class GameViewTests(TestCase):
         self.assertTrue(self.game.monitored)
         self.assertTrue(other.monitored)
 
+    def test_bulk_status_can_ignore_games(self):
+        other = Game.objects.create(
+            title="Ignore Other", platform=self.platform
+        )
+        target = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.post(
+            reverse("games:bulk_status"),
+            {
+                "ids": [self.game.pk, other.pk],
+                "status": Game.Status.IGNORED,
+                "next": target,
+            },
+        )
+
+        self.assertRedirects(response, target)
+        self.game.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.IGNORED)
+        self.assertEqual(other.status, Game.Status.IGNORED)
+        self.assertFalse(self.game.monitored)
+
     def test_bulk_delete_games_returns_to_the_platform(self):
         other = Game.objects.create(
             title="Bulk Other", platform=self.platform

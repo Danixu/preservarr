@@ -58,6 +58,7 @@ class SearchListView(PageMixin, ListView):
     filter_label = ""
     filter_all_label = gettext_lazy("All")
     full_text_kind: str | None = None
+    extra_filters: list[dict] = []
 
     def load_filter_choices(self):
         return []
@@ -111,14 +112,44 @@ class SearchListView(PageMixin, ListView):
             extra_params["q"] = search_query
         if filter_value:
             extra_params[self.filter_param] = filter_value
+        extra_filter_context = []
+        for spec in self.extra_filters:
+            param = spec.get("param", "")
+            choices = list(spec.get("choices") or [])
+            value = self.request.GET.get(param, "")
+            allowed = {str(choice[0]) for choice in choices}
+            if value not in allowed:
+                value = ""
+            if value:
+                extra_params[param] = value
+            extra_filter_context.append(
+                {
+                    "param": param,
+                    "label": spec.get("label", ""),
+                    "all_label": spec.get("all_label", self.filter_all_label),
+                    "choices": choices,
+                    "value": value,
+                }
+            )
         filter_params = (
             {self.filter_param: filter_value}
             if self.filter_param and filter_value
             else {}
         )
+        saved_views = []
+        if self.request.user.is_authenticated:
+            from apps.core.models import SavedView
+
+            saved_views = SavedView.objects.filter(
+                user=self.request.user, path=self.request.path
+            )
         context.update(
             {
                 "columns": self.columns,
+                "extra_filters": extra_filter_context,
+                "saved_views": saved_views,
+                "current_path": self.request.path,
+                "current_query": self.request.GET.urlencode(),
                 "search_query": search_query,
                 "search_enabled": bool(self.search_fields),
                 "filter_param": self.filter_param,

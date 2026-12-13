@@ -19,3 +19,39 @@ class HistoryListView(SearchListView):
         {"label": gettext_lazy("Source"), "field": "source"},
         {"label": gettext_lazy("Message"), "field": "message"},
     ]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        event_type = self.request.GET.get("event_type", "")
+        if event_type in HistoryEvent.EventType.values:
+            queryset = queryset.filter(event_type=event_type)
+        source = self.request.GET.get("source", "").strip()
+        if source:
+            queryset = queryset.filter(source=source)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        sources = (
+            HistoryEvent.objects.exclude(source="")
+            .values_list("source", flat=True)
+            .distinct()
+            .order_by("source")[:50]
+        )
+        context["extra_filters"] = [
+            {
+                "param": "event_type",
+                "label": gettext_lazy("Event"),
+                "all_label": gettext_lazy("All events"),
+                "choices": list(HistoryEvent.EventType.choices),
+                "value": self.request.GET.get("event_type", ""),
+            },
+            {
+                "param": "source",
+                "label": gettext_lazy("Source"),
+                "all_label": gettext_lazy("All sources"),
+                "choices": [(source, source) for source in sources],
+                "value": self.request.GET.get("source", ""),
+            },
+        ]
+        return context

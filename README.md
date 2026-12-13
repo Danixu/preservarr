@@ -33,6 +33,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Direct downloads** from the Internet Archive, managed by the application itself: files are saved into the platform folder and indexed automatically.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
 - **qBittorrent or Transmission** as the download client, with a connection test from its settings.
+- **Saved views** for list pages, extra history filters, selectable metric history periods, bulk ignore/missing actions and per-user notification preferences for health and API events.
 - **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
 - **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors, plus daily historical snapshots and an optional Prometheus exporter.
 - **Server logs** viewer for administrators, with level and text filters and rotated log files. Logs are written to `data/logs/preservarr.log` and rotated automatically.

@@ -723,6 +723,34 @@ class IntegrityIssue(models.Model):
         return f"{self.get_kind_display()}: {self.path or self.detail[:60]}"
 
 
+class SavedView(models.Model):
+    """Per-user saved search or filter for a list page."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_views",
+    )
+    name = models.CharField(max_length=100)
+    path = models.CharField(max_length=512)
+    query = models.CharField(max_length=2048, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "saved view"
+        verbose_name_plural = "saved views"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "path", "name"],
+                name="unique_saved_view_per_user_path",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Passkey(models.Model):
     """WebAuthn credential registered by a user."""
 
@@ -783,6 +811,12 @@ class UserProfile(models.Model):
     totp_secret = models.CharField(max_length=64, blank=True)
     totp_enabled = models.BooleanField(default=False)
     totp_recovery_codes = models.JSONField(default=list, blank=True)
+    notify_health = models.BooleanField(
+        default=True, verbose_name=_("Receive health alerts")
+    )
+    notify_api = models.BooleanField(
+        default=True, verbose_name=_("Receive API action notifications")
+    )
 
     class Meta:
         verbose_name = "user profile"

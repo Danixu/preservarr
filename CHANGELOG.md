@@ -49,6 +49,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `manage.py rebuild_search_index`.
 - Added CI coverage for SQLite and PostgreSQL. The full suite now runs against
   a real PostgreSQL service, including migrations and full-text search.
+- Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
+  and cleared as they are consumed, parsed entries use slotted dataclasses,
+  catalogue indexes load only the required game columns, and folder imports
+  reuse the already-known platform instead of reloading it per file.
 
 ## [0.5.1] - 2026-12-13
 

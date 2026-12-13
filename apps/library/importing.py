@@ -355,6 +355,7 @@ def import_source(
     source: Path,
     game,
     *,
+    platform=None,
     restrict_to_game: bool = True,
     scan: bool = True,
     mode: str = "copy",
@@ -367,7 +368,7 @@ def import_source(
     falling back to a copy with a warning otherwise).
     """
     result = ImportResult()
-    platform = game.platform
+    platform = platform or game.platform
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
     by_full, by_name, by_loose, by_crc = _dat_lookup(platform)

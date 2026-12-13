@@ -74,7 +74,21 @@ def build_game_index(platform) -> GameIndex:
     variants: dict[str, Game] = {}
     loose: dict[str, list[Game]] = {}
     if platform is not None:
-        for game in Game.objects.filter(platform=platform):
+        games = (
+            Game.objects.filter(platform=platform)
+            .select_related("platform")
+            .only(
+                "id",
+                "title",
+                "variant_group",
+                "status",
+                "region",
+                "cover_path",
+                "cover_remote_url",
+                "platform__slug",
+            )
+        )
+        for game in games:
             exact.setdefault(game.title, game)
             normalized.setdefault(
                 normalize_variant_title(game.title), []

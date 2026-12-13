@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import unicodedata
@@ -9,7 +10,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 
-@dataclass
+@dataclass(slots=True)
 class ParsedEntry:
     name: str
     rom_name: str = ""
@@ -24,7 +25,7 @@ class ParsedEntry:
     variant_group: str = ""
 
 
-@dataclass
+@dataclass(slots=True)
 class ParsedDat:
     name: str = ""
     version: str = ""
@@ -70,52 +71,66 @@ def _first_text(element, names) -> str:
 
 
 def _parse_xml(text: str) -> ParsedDat:
-    root = ET.fromstring(text)
     parsed = ParsedDat()
-    header = None
-    for child in root:
-        if _local_name(child.tag) == "header":
-            header = child
-            break
-    header_source = header if header is not None else root
-    parsed.name = _first_text(header_source, ("name", "description"))
-    parsed.version = _first_text(header_source, ("version",))
-
-    for element in root.iter():
-        if _local_name(element.tag) not in {"game", "machine"}:
-            continue
-        name = element.attrib.get("name") or _first_text(
-            element, ("description",)
-        )
-        if not name:
-            continue
-        serial = element.attrib.get("serial", "")
-        base = {
-            "name": name,
-            "region": element.attrib.get("region", ""),
-            "cloneof": element.attrib.get("cloneof", ""),
-            "romof": element.attrib.get("romof", ""),
-        }
-        roms = [
-            child
-            for child in element
-            if _local_name(child.tag) in {"rom", "disk"} and child.attrib
-        ]
-        if not roms:
-            parsed.entries.append(ParsedEntry(**base, serial=serial))
-            continue
-        for rom in roms:
-            parsed.entries.append(
-                ParsedEntry(
-                    **base,
-                    rom_name=rom.attrib.get("name", ""),
-                    size=_to_int(rom.attrib.get("size")),
-                    crc=rom.attrib.get("crc", "").upper(),
-                    md5=rom.attrib.get("md5", "").upper(),
-                    sha1=rom.attrib.get("sha1", "").upper(),
-                    serial=rom.attrib.get("serial") or serial,
+    root = None
+    header_seen = False
+    context = ET.iterparse(io.StringIO(text), events=("start", "end"))
+    try:
+        for event, element in context:
+            if root is None and event == "start":
+                root = element
+            if event != "end":
+                continue
+            tag = _local_name(element.tag)
+            if tag == "header" and not header_seen:
+                header_seen = True
+                parsed.name = _first_text(
+                    element, ("name", "description")
                 )
+                parsed.version = _first_text(element, ("version",))
+                element.clear()
+                continue
+            if tag not in {"game", "machine"}:
+                continue
+            name = element.attrib.get("name") or _first_text(
+                element, ("description",)
             )
+            if not name:
+                element.clear()
+                continue
+            serial = element.attrib.get("serial", "")
+            base = {
+                "name": name,
+                "region": element.attrib.get("region", ""),
+                "cloneof": element.attrib.get("cloneof", ""),
+                "romof": element.attrib.get("romof", ""),
+            }
+            roms = [
+                child
+                for child in element
+                if _local_name(child.tag) in {"rom", "disk"}
+                and child.attrib
+            ]
+            if not roms:
+                parsed.entries.append(ParsedEntry(**base, serial=serial))
+            else:
+                for rom in roms:
+                    parsed.entries.append(
+                        ParsedEntry(
+                            **base,
+                            rom_name=rom.attrib.get("name", ""),
+                            size=_to_int(rom.attrib.get("size")),
+                            crc=rom.attrib.get("crc", "").upper(),
+                            md5=rom.attrib.get("md5", "").upper(),
+                            sha1=rom.attrib.get("sha1", "").upper(),
+                            serial=rom.attrib.get("serial") or serial,
+                        )
+                    )
+            element.clear()
+    finally:
+        context.close()
+    if not parsed.name and root is not None:
+        parsed.name = root.attrib.get("name", "")
     return parsed
 
 

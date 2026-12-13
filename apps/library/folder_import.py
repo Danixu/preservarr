@@ -207,6 +207,7 @@ def import_folder(
                 imported = import_source(
                     path,
                     game,
+                    platform=platform,
                     restrict_to_game=True,
                     scan=False,
                     mode=mode,

@@ -12,9 +12,9 @@ to the changelog.
 
 ### Server and database
 
-- [ ] Process DATs, DAT entries and game indexes in batches/iterators instead
-  of loading the full catalogue into memory. Focus on `parse_dat`,
-  `sync_games_from_dat`, `DatVerifier`, `build_game_index` and folder import.
+- [ ] Finish streaming the remaining full-memory paths: the clrmamepro text
+  parser, folder import candidate discovery and per-platform catalogue indexes
+  for exceptionally large libraries.
 - [ ] Serve `/media/` through WhiteNoise, Nginx or the reverse proxy instead of
   `django.views.static.serve`.
 - [ ] Replace the `sync_downloads` shell loop that starts a new Django process

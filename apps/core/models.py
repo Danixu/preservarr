@@ -448,6 +448,7 @@ class ScheduledTask(models.Model):
         LIBRARY_SCAN = "library_scan", _("Library scan")
         BACKUP = "backup", _("Instance backup")
         HEALTH = "health", _("Health checks")
+        METRICS = "metrics", _("Metrics snapshot")
 
     class Status(models.TextChoices):
         SUCCESS = "success", _("Success")
@@ -503,6 +504,34 @@ class HealthStatus(models.Model):
 
     def __str__(self) -> str:
         return f"{self.key}: {self.status}"
+
+
+class MetricSnapshot(models.Model):
+    """Daily aggregate of library, download and job activity."""
+
+    date = models.DateField(unique=True, db_index=True)
+    game_counts = models.JSONField(default=dict, blank=True)
+    file_count = models.PositiveIntegerField(default=0)
+    library_bytes = models.BigIntegerField(default=0)
+    platform_stats = models.JSONField(default=dict, blank=True)
+    download_counts = models.JSONField(default=dict, blank=True)
+    job_counts = models.JSONField(default=dict, blank=True)
+    job_duration_avg_ms = models.PositiveIntegerField(default=0)
+    job_duration_max_ms = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date"]
+        verbose_name = "metric snapshot"
+        verbose_name_plural = "metric snapshots"
+
+    def __str__(self) -> str:
+        return f"Metrics for {self.date}"
+
+    @property
+    def game_total(self) -> int:
+        return sum(int(value or 0) for value in self.game_counts.values())
 
 
 class UserProfile(models.Model):

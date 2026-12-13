@@ -29,6 +29,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   managed DATs, unreachable download clients, metadata providers and indexers,
   and database locks or slow queries. Administrators can inspect results, run
   checks on demand and filter health alert types per webhook.
+- **Historical metrics**: daily snapshots of library size, file count, games by
+  status, per-platform growth, download activity and job durations, shown on
+  the Metrics page. An optional Prometheus endpoint is available but disabled
+  by default; it can require a bearer token. A `snapshot_metrics` management
+  command records a snapshot on demand.
 
 ## [0.8.1] - 2026-12-13
 

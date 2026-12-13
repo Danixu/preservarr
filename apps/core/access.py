@@ -26,6 +26,7 @@ PERSONAL_VIEWS = {
 # Configuration and user-management pages restricted to administrators.
 ADMIN_ONLY_VIEWS = {
     "core:metrics",
+    "core:metrics_snapshot",
     "core:logs",
     "core:health_status",
     "core:health_run",

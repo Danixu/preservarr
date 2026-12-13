@@ -2,6 +2,13 @@
 {% load i18n %}
 {% load preservarr %}
 
+{% block page_actions %}
+<form method="post" action="{% url 'core:metrics_snapshot' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary">{% include "includes/icon.html" with name="metrics" %}{% trans "Snapshot now" %}</button>
+</form>
+{% endblock %}
+
 {% block content %}
 <div class="stack">
   <div class="stat-grid">
@@ -36,6 +43,67 @@
       <span class="stat-sub">{% trans "Across all users" %}</span>
     </div>
   </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Library history" %}</h2>
+      <span class="muted" style="font-size:11.5px;">{% trans "Last 30 daily snapshots" %}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "Date" %}</th>
+            <th>{% trans "Files" %}</th>
+            <th>{% trans "Library size" %}</th>
+            <th>{% trans "Games" %}</th>
+            <th>{% trans "Owned" %}</th>
+            <th>{% trans "Completed downloads" %}</th>
+            <th>{% trans "Failed downloads" %}</th>
+            <th>{% trans "Failed jobs" %}</th>
+            <th>{% trans "Avg job time" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in history %}
+          <tr>
+            <td>{{ row.date|date:"M j, Y" }}</td>
+            <td>
+              <span class="mono">{{ row.file_count }}</span>
+              <div class="metric-bar"><span style="width: {{ row.file_percent }}%"></span></div>
+            </td>
+            <td>
+              <span>{{ row.library_bytes|human_bytes }}</span>
+              <div class="metric-bar"><span style="width: {{ row.size_percent }}%"></span></div>
+            </td>
+            <td>
+              <span class="mono">{{ row.game_total }}</span>
+              <div class="metric-bar"><span style="width: {{ row.games_percent }}%"></span></div>
+            </td>
+            <td class="mono">{{ row.owned }}</td>
+            <td class="mono">{{ row.downloads_completed }}</td>
+            <td class="mono">{{ row.downloads_failed }}</td>
+            <td class="mono">{{ row.jobs_failed }}</td>
+            <td class="mono">{{ row.job_avg_ms }} ms</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9" class="muted">{% trans "No metric snapshots yet. One will be recorded by the daily task." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Prometheus export" %}</h2>
+      {% if prometheus_enabled %}<span class="badge badge-success">{% trans "Enabled" %}</span>{% else %}<span class="badge badge-muted">{% trans "Disabled" %}</span>{% endif %}
+    </div>
+    <div class="panel-body">
+      <p class="muted" style="font-size:11.5px;">{% trans "The Prometheus endpoint is optional and disabled by default. Enable it with PRESERVARR_PROMETHEUS_ENABLED=true and optionally protect it with PRESERVARR_PROMETHEUS_TOKEN." %}</p>
+      <p class="mono" style="font-size:11.5px;">/metrics/prometheus/</p>
+    </div>
+  </section>
 
   <div class="dashboard-grid">
     <section class="panel">

@@ -13,7 +13,7 @@ from django.core.paginator import Paginator
 from django.db import connection
 from apps.core.db import close_old_connections
 from django.db.models import Count, Sum
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -342,10 +342,57 @@ class MetricsView(PageMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         from apps.core.metrics import metrics_context
+        from apps.core.snapshots import metric_history
 
         context = super().get_context_data(**kwargs)
         context.update(metrics_context())
+        context["history"] = metric_history(30)
+        context["prometheus_enabled"] = settings.PRESERVARR_PROMETHEUS_ENABLED
         return context
+
+
+class MetricsSnapshotView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.snapshots import record_snapshot
+
+        snapshot = record_snapshot()
+        messages.success(
+            request,
+            _("Metrics snapshot for %(date)s saved.") % {"date": snapshot.date},
+        )
+        return redirect("core:metrics")
+
+
+class PrometheusMetricsView(View):
+    """Optional Prometheus exporter, disabled unless explicitly enabled."""
+
+    def get(self, request):
+        from apps.core.snapshots import prometheus_payload
+
+        if not settings.PRESERVARR_PROMETHEUS_ENABLED:
+            raise Http404("Prometheus metrics are disabled.")
+        expected = settings.PRESERVARR_PROMETHEUS_TOKEN
+        if expected:
+            authorization = request.headers.get("Authorization", "")
+            provided = ""
+            if authorization.lower().startswith("bearer "):
+                provided = authorization[7:].strip()
+            provided = provided or request.headers.get(
+                "X-Preservarr-Token", ""
+            )
+            provided = provided or request.GET.get("token", "")
+            if provided != expected:
+                response = HttpResponse(
+                    "Unauthorized\n", status=401, content_type="text/plain"
+                )
+                response["WWW-Authenticate"] = "Bearer"
+                return response
+        return HttpResponse(
+            prometheus_payload(),
+            content_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
 
 class DashboardView(PageMixin, TemplateView):

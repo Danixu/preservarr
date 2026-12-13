@@ -204,6 +204,23 @@ PRESERVARR_HEALTH_DB_SLOW_MS = max(
 PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS = max(
     1, int(os.environ.get("PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS", "24"))
 )
+
+# Historical metrics. A daily snapshot is stored in the database and rendered
+# in the Metrics page. The Prometheus endpoint is disabled by default and can
+# optionally require a bearer token.
+PRESERVARR_METRICS_SNAPSHOT = env_bool("PRESERVARR_METRICS_SNAPSHOT", True)
+PRESERVARR_METRICS_INTERVAL_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_METRICS_INTERVAL_HOURS", "24"))
+)
+PRESERVARR_METRICS_RETENTION_DAYS = max(
+    30, int(os.environ.get("PRESERVARR_METRICS_RETENTION_DAYS", "730"))
+)
+PRESERVARR_PROMETHEUS_ENABLED = env_bool(
+    "PRESERVARR_PROMETHEUS_ENABLED", False
+)
+PRESERVARR_PROMETHEUS_TOKEN = os.environ.get(
+    "PRESERVARR_PROMETHEUS_TOKEN", ""
+)
 PRESERVARR_API_THROTTLE_RATE = os.environ.get(
     "PRESERVARR_API_THROTTLE_RATE", "240/min"
 )

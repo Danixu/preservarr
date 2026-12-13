@@ -33,7 +33,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **MiNERVA** for torrents and **Prowlarr** to import and reuse your existing indexers/scrapers.
 - **qBittorrent or Transmission** as the download client, with a connection test from its settings.
 - **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
-- **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors.
+- **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors, plus daily historical snapshots and an optional Prometheus exporter.
 - **Server logs** viewer for administrators, with level and text filters and rotated log files. Logs are written to `data/logs/preservarr.log` and rotated automatically.
 - **Full-instance backups** for administrators: native SQLite or PostgreSQL dump, covers, DAT files and clone lists in one archive, with scheduled runs, retention, download and a validated restore flow that creates a safety copy first.
 - **Health checks and alerts** for disk space, repeated job failures, stale DATs, download clients, metadata providers, indexers and database locks or slow queries. Administrators can review the latest state, run checks and choose which alert types each webhook receives.
@@ -265,6 +265,11 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_HEALTH_TIMEOUT` | `10` | Timeout in seconds for health connectivity checks |
 | `PRESERVARR_HEALTH_DB_SLOW_MS` | `2000` | Slow database query threshold in milliseconds |
 | `PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS` | `24` | Window for scanning logs for database lock messages |
+| `PRESERVARR_METRICS_SNAPSHOT` | `true` | Enable the daily metric snapshot task |
+| `PRESERVARR_METRICS_INTERVAL_HOURS` | `24` | Hours between metric snapshots |
+| `PRESERVARR_METRICS_RETENTION_DAYS` | `730` | Days of metric snapshots to keep |
+| `PRESERVARR_PROMETHEUS_ENABLED` | `false` | Enable the optional Prometheus endpoint |
+| `PRESERVARR_PROMETHEUS_TOKEN` | empty | Optional bearer token for the Prometheus endpoint |
 | `PRESERVARR_PORT` | `8787` | Reference port |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
 | `PRESERVARR_LANGUAGE` | `en-us` | Django language |
@@ -477,6 +482,19 @@ Alerts are in-app notifications and are also delivered through the configured
 webhooks. Each webhook can subscribe to specific alert types; leaving every
 type unchecked means it receives all of them. Thresholds and timing are
 configured with the `PRESERVARR_HEALTH_*` environment variables.
+
+### Historical metrics
+
+A daily background task stores a snapshot with the number of files, library
+size, games by status, per-platform growth, download activity and job
+durations. The last 30 snapshots are shown on the **Metrics** page, and
+`python manage.py snapshot_metrics` records one on demand. Snapshots are kept
+for `PRESERVARR_METRICS_RETENTION_DAYS` days.
+
+An optional Prometheus exporter is available at `/metrics/prometheus/`. It is
+disabled by default and can be enabled with `PRESERVARR_PROMETHEUS_ENABLED=true`.
+Set `PRESERVARR_PROMETHEUS_TOKEN` to require a bearer token or the
+`X-Preservarr-Token` header.
 
 ### Full-text search
 

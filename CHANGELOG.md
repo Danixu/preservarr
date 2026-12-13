@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-13
+
 ### Added
 
 - Platform lists in **Games**, **Platforms** and **Platform catalog** can now

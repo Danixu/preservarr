@@ -5,7 +5,7 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - 2026-12-12
+## [Unreleased]
 
 ### Added
 
@@ -29,6 +29,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
   metadata and links ROM files that already exist under the matching Preservarr
   library path. Linked games become **Owned**; files are never copied. The sync
   is one-way, checkpointed and keeps RomM-only games during later DAT updates.
+
+### Changed
+
+- Metadata settings are split into **Metadata source**, **Provider
+  credentials** and **RomM integration**. RomM remains visible because it is
+  also used by the one-way sync; IGDB, TheGamesDB, MobyGames and ScreenScraper
+  are only shown when selected as the metadata provider.
+
+## [0.4.0] - 2026-12-12
+
+### Added
+
 - Multi-disc and multi-file sets are now detected during import. Every disc is
   imported instead of only the first one, disc/side/part labels are sorted,
   CUE/GDI descriptors are preferred over their BIN tracks, and an `.m3u`
@@ -81,10 +93,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Metadata settings are split into **Metadata source**, **Provider
-  credentials** and **RomM integration**. RomM remains visible because it is
-  also used by the one-way sync; IGDB, TheGamesDB, MobyGames and ScreenScraper
-  are only shown when selected as the metadata provider.
 - The **Demo metadata** provider is only available when `DEBUG=true`. Outside
   debug mode it is removed from the settings form and an existing demo choice
   falls back to ScreenScraper.

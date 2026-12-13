@@ -623,6 +623,9 @@ def _run_job(job_id: int) -> None:
     finally:
         reset_current_user(user_token)
         disable_app_setting_cache(setting_token)
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_catalogue_cache()
         stop.set()
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)

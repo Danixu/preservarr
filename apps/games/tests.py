@@ -18,6 +18,65 @@ from apps.library.models import GameFile, RootFolder
 from apps.platforms.models import Platform
 
 
+@override_settings(
+    PRESERVARR_FETCH_COVERS=False,
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "preservarr-default-cache-tests",
+        },
+        "catalogue": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "preservarr-catalogue-cache-tests",
+        },
+    },
+)
+class CatalogueCacheTests(TestCase):
+    def setUp(self):
+        from django.core.cache import caches
+
+        caches["default"].clear()
+        caches["catalogue"].clear()
+        self.platform = Platform.objects.create(name="Cache platform")
+        self.game = Game.objects.create(
+            title="Cache game",
+            platform=self.platform,
+            status=Game.Status.MISSING,
+        )
+
+    def test_counts_are_cached_until_explicitly_invalidated(self):
+        from apps.games.cache import (
+            cached_platform_game_counts,
+            invalidate_catalogue_cache,
+        )
+
+        first = cached_platform_game_counts(self.platform)
+        self.assertEqual(first["owned"], 0)
+
+        Game.objects.filter(pk=self.game.pk).update(status=Game.Status.OWNED)
+        self.assertEqual(
+            cached_platform_game_counts(self.platform)["owned"], 0
+        )
+
+        invalidate_catalogue_cache()
+        self.assertEqual(
+            cached_platform_game_counts(self.platform)["owned"], 1
+        )
+
+    def test_game_save_invalidates_the_cached_counts(self):
+        from apps.games.cache import cached_platform_game_counts
+
+        self.assertEqual(
+            cached_platform_game_counts(self.platform)["owned"], 0
+        )
+        self.game.status = Game.Status.OWNED
+        self.game.save(update_fields=["status"])
+
+        self.assertEqual(
+            cached_platform_game_counts(self.platform)["owned"], 1
+        )
+
+
 @override_settings(PRESERVARR_FETCH_COVERS=False)
 class GameViewTests(TestCase):
     def setUp(self):

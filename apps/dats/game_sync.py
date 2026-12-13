@@ -329,6 +329,9 @@ def sync_games_from_dat(platform, dat_file=None) -> dict:
         removed += _prune_games_not_in_dat(
             platform, {entry.name for entry in entries}, lambda title: title
         )
+    from apps.games.cache import invalidate_catalogue_cache
+
+    invalidate_catalogue_cache()
     return {
         "created": len(to_create),
         "dat_entries": len(seen),

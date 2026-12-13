@@ -6,6 +6,7 @@ application can be deployed with Docker without editing files.
 
 import hashlib
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -204,8 +205,19 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
         "LOCATION": _CACHE_DIR,
-    }
+    },
+    "catalogue": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": str(Path(_CACHE_DIR) / "catalogue"),
+    },
 }
+if "test" in sys.argv:
+    # Tests roll the database back between cases; the derived catalogue cache
+    # would otherwise leak data from one test into the next. The general cache
+    # stays enabled because download polling tests exercise it.
+    CACHES["catalogue"] = {
+        "BACKEND": "django.core.cache.backends.dummy.DummyCache",
+    }
 
 # --- Database -----------------------------------------------------------
 DATA_DIR.mkdir(parents=True, exist_ok=True)

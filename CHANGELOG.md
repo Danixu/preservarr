@@ -7,14 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [Unreleased]
-
 ### Changed
 
 - The singleton `AppSetting` row is cached for the duration of each request
   and background job. This removes repeated settings queries from context
   processors, middleware, 1G1R helpers and views while still invalidating the
   cache immediately when settings are saved.
+- Per-platform game counts and the filtered 1G1R/version game IDs are cached
+  in a versioned shared cache. The cache is invalidated after catalogue
+  changes, scans, DAT syncs, downloads, platform changes and settings saves.
 
 ## [0.5.1] - 2026-12-13
 

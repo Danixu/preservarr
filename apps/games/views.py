@@ -35,14 +35,15 @@ from apps.core.tasks import (
     start_platform_auto_search,
 )
 from apps.downloadclients.models import DownloadItem
-from apps.games.counts import (
-    platform_game_counts,
-    platforms_game_counts,
+from apps.games.cache import (
+    cached_filtered_game_ids,
+    cached_platform_game_counts,
+    cached_platforms_game_counts,
+    invalidate_catalogue_cache,
 )
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
-from apps.games.regions import filtered_game_ids
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -87,7 +88,7 @@ class GamePlatformIndexView(PageMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         platforms = list(context["object_list"])
-        counts = platforms_game_counts(platforms)
+        counts = cached_platforms_game_counts(platforms)
         for platform in platforms:
             values = counts.get(platform.pk, {})
             platform.game_count = values.get("total", 0)
@@ -117,7 +118,7 @@ class PlatformGamesView(PageMixin, ListView):
         self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
         # The catalogue listing always reflects the active 1G1R and version
         # filters, including owned games that storage keeps for safety.
-        self._catalogue_ids = filtered_game_ids(self.platform)
+        self._catalogue_ids = cached_filtered_game_ids(self.platform)
         return super().dispatch(request, *args, **kwargs)
 
     def base_queryset(self):
@@ -263,9 +264,7 @@ class PlatformGamesView(PageMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        counts = platform_game_counts(
-            self.platform, game_ids=self._catalogue_ids
-        )
+        counts = cached_platform_game_counts(self.platform)
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
@@ -633,9 +632,7 @@ def platform_games_events(request, pk):
             )
             .order_by("pk")
         )
-        counts = platform_game_counts(
-            platform, game_ids=filtered_game_ids(platform)
-        )
+        counts = cached_platform_game_counts(platform)
         return {
             "games": [
                 {
@@ -668,7 +665,7 @@ def platform_index_events(request):
             pk__in=ids, managed=True
         ).order_by("pk")
         platforms = list(platforms)
-        counts = platforms_game_counts(platforms)
+        counts = cached_platforms_game_counts(platforms)
         return {
             "platforms": [
                 {
@@ -1118,6 +1115,7 @@ class GameBulkMonitorView(View):
         count = games.count()
         if count:
             games.update(monitored=monitor)
+            invalidate_catalogue_cache()
             messages.success(
                 request,
                 (
@@ -1162,6 +1160,7 @@ class GameBulkDeleteView(View):
             messages.info(request, _("Select at least one game."))
         else:
             games.delete()
+            invalidate_catalogue_cache()
             messages.success(
                 request,
                 ngettext(

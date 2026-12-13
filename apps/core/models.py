@@ -254,14 +254,18 @@ class AppSetting(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         from apps.core.app_setting_cache import invalidate_app_setting_cache
+        from apps.games.cache import invalidate_catalogue_cache
 
         invalidate_app_setting_cache()
+        invalidate_catalogue_cache()
 
     def delete(self, *args, **kwargs):
         result = super().delete(*args, **kwargs)
         from apps.core.app_setting_cache import invalidate_app_setting_cache
+        from apps.games.cache import invalidate_catalogue_cache
 
         invalidate_app_setting_cache()
+        invalidate_catalogue_cache()
         return result
 
 

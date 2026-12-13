@@ -161,6 +161,16 @@ class Platform(models.Model):
             # Predefined platforms use the RomM folder name, which is the slug.
             self.folder_name = self.slug or slugify(self.name)
         super().save(*args, **kwargs)
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_catalogue_cache()
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        from apps.games.cache import invalidate_catalogue_cache
+
+        invalidate_catalogue_cache()
+        return result
 
     def get_absolute_url(self):
         return reverse("platforms:detail", args=[self.pk])

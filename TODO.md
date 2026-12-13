@@ -12,12 +12,6 @@ to the changelog.
 
 ### User experience
 
-- [ ] Cache the per-platform game counts and filtered game IDs used by the
-  Games landing page. Invalidate them after scans, DAT syncs, 1G1R changes and
-  settings changes.
-- [ ] Introduce a cached catalogue key per platform for 1G1R and version
-  grouping, so opening a platform does not recompute everything on every
-  request and filter change.
 - [ ] Move the initial DAT download and catalogue build when adding a platform
   to a background job instead of blocking the HTTP request.
 - [ ] Move `reapply_one_game_one_rom()` when editing a platform and
@@ -58,6 +52,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 493 tests passing.
+- Test suite: 495 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

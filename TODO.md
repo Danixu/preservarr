@@ -5,15 +5,6 @@ to the changelog.
 
 ## Medium priority
 
-### Multiple DATs per platform
-
-- [ ] Allow more than one DAT source per platform.
-- [ ] Cover digital, PSN, DLC, title-update and UMD music/video catalogues.
-- [ ] Merge or present supplemental DAT entries without breaking the primary
-  catalogue.
-- [ ] Add mappings for Xbox 360, Wii U, 3DS and PSP variants when a platform
-  can use more than one catalogue.
-
 ### Import workflow
 
 - [ ] Watch folder that imports automatically when files appear.
@@ -56,6 +47,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 600 tests passing.
+- Test suite: 602 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

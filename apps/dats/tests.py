@@ -9,7 +9,11 @@ from django.utils import timezone
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import parse_clone_list, parse_dat
-from apps.dats.sources import source_for
+from apps.dats.sources import (
+    DatSource,
+    extra_sources_for,
+    source_for,
+)
 from apps.dats.sync import import_dat_file, sync_platform_dat
 from apps.games.models import Game
 from apps.games.titles import (
@@ -691,6 +695,85 @@ class DatSyncTests(TestCase):
         )
         self.assertEqual(dat_file.entry_count, 10)
         self.assertIsNotNone(dat_file.checked_at)
+
+    def test_platforms_can_have_extra_dat_sources(self):
+        psp = extra_sources_for("psp")
+        self.assertTrue(psp)
+        self.assertEqual(
+            {source.role for source in psp},
+            {"digital", "extras", "music", "video"},
+        )
+        self.assertTrue(all(not source.is_primary for source in psp))
+
+        xbox = extra_sources_for("xbox360")
+        self.assertTrue(any(source.role == "updates" for source in xbox))
+
+    @patch("apps.dats.sync._request")
+    @patch("apps.dats.sync.extra_sources_for")
+    @patch("apps.dats.sync.source_for")
+    def test_primary_and_extra_dats_are_synced_together(
+        self, source_for_mock, extra_sources_mock, request
+    ):
+        source_for_mock.return_value = DatSource(
+            "metadat/no-intro/Test Primary.dat", "no-intro"
+        )
+        extra_sources_mock.return_value = [
+            DatSource(
+                "metadat/no-intro/Test Digital.dat",
+                "no-intro",
+                role="digital",
+                label="Digital",
+                is_primary=False,
+            )
+        ]
+        extra_dat = TEXT_DAT.replace(
+            "Super Mario World (Europe)",
+            "Digital Only Game (Europe)",
+        ).replace(
+            "Super Mario World (USA)",
+            "Digital Only Game (USA)",
+        ).replace(
+            "Super Mario World (Japan)",
+            "Digital Only Game (Japan)",
+        )
+        request.side_effect = [
+            {
+                "content": TEXT_DAT.encode(),
+                "etag": '"primary"',
+                "last_modified": "",
+            },
+            {
+                "content": extra_dat.encode(),
+                "etag": '"extra"',
+                "last_modified": "",
+            },
+        ]
+
+        result = sync_platform_dat(self.platform)
+
+        self.assertEqual(result["status"], "updated")
+        self.assertEqual(len(result["extras"]), 1)
+        self.assertEqual(result["extras"][0]["status"], "updated")
+        dat_files = list(
+            DatFile.objects.filter(platform=self.platform).order_by(
+                "-is_primary", "pk"
+            )
+        )
+        self.assertEqual(len(dat_files), 2)
+        primary, extra = dat_files
+        self.assertTrue(primary.is_primary)
+        self.assertFalse(extra.is_primary)
+        self.assertEqual(extra.role, DatFile.Role.DIGITAL)
+        self.assertEqual(extra.label, "Digital")
+        self.assertEqual(primary.entry_count, 3)
+        self.assertEqual(extra.entry_count, 3)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform,
+                title__contains="Digital Only Game",
+            ).exists()
+        )
+        self.assertEqual(self.platform.dat_file, primary)
 
     @patch("apps.dats.sync._request")
     def test_manual_import_is_not_overwritten(self, request):

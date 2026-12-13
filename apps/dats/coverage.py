@@ -11,7 +11,12 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from apps.dats.models import DatFile
-from apps.dats.sources import DAT_SOURCES, source_for
+from apps.dats.sources import (
+    DAT_SOURCES,
+    EXTRA_DAT_SOURCES,
+    extra_sources_for,
+    source_for,
+)
 
 UNMAPPED_CACHE_KEY = "preservarr:libretro:unmapped"
 UNMAPPED_CACHE_SECONDS = 60 * 60 * 24
@@ -32,19 +37,30 @@ STALE_DAYS = 7
 def platform_coverage(platforms) -> list[dict]:
     """Describe the DAT state for each managed platform."""
     platform_ids = [platform.pk for platform in platforms]
-    dat_files = {
-        dat.platform_id: dat
-        for dat in DatFile.objects.filter(platform_id__in=platform_ids)
-    }
+    dat_files: dict[int, list[DatFile]] = {}
+    for dat in DatFile.objects.filter(
+        platform_id__in=platform_ids
+    ).order_by("-is_primary", "pk"):
+        dat_files.setdefault(dat.platform_id, []).append(dat)
     now = timezone.now()
     stale_cutoff = now - timedelta(days=STALE_DAYS)
     rows = []
     for platform in platforms:
-        dat_file = dat_files.get(platform.pk)
+        platform_dats = dat_files.get(platform.pk, [])
+        dat_file = next(
+            (item for item in platform_dats if item.is_primary),
+            platform_dats[0] if platform_dats else None,
+        )
+        extra_dat_files = [
+            item for item in platform_dats if item is not dat_file
+        ]
         source = source_for(platform.slug)
+        automatic = source is not None or bool(
+            extra_sources_for(platform.slug)
+        )
         if dat_file is not None and dat_file.source == DatFile.Source.MANUAL:
             status = "manual"
-        elif source is None and dat_file is None:
+        elif not automatic and dat_file is None:
             status = "no_source"
         elif dat_file is None or dat_file.checked_at is None:
             status = "missing"
@@ -56,7 +72,9 @@ def platform_coverage(platforms) -> list[dict]:
             {
                 "platform": platform,
                 "dat_file": dat_file,
-                "automatic_source": source is not None,
+                "dat_files": platform_dats,
+                "extra_dat_files": extra_dat_files,
+                "automatic_source": automatic,
                 "status": status,
                 "entries": dat_file.entry_count if dat_file else 0,
                 "checked_at": dat_file.checked_at if dat_file else None,
@@ -113,6 +131,8 @@ def get_unmapped_dat_files(*, refresh: bool = False) -> list[dict] | None:
 
     tree = _fetch_tree()
     used_paths = {source.dat_path for source in DAT_SOURCES.values()}
+    for sources in EXTRA_DAT_SOURCES.values():
+        used_paths.update(source.dat_path for source in sources)
     used_names = {PurePosixPath(path).name for path in used_paths}
     unmapped = []
     for path in _available_dat_paths(tree):

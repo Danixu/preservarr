@@ -180,6 +180,14 @@ class Platform(models.Model):
         return reverse("platforms:detail", args=[self.pk])
 
     @property
+    def dat_file(self):
+        """Primary DAT kept for compatibility with single-DAT callers."""
+        return (
+            self.dat_files.filter(is_primary=True).first()
+            or self.dat_files.order_by("pk").first()
+        )
+
+    @property
     def native_extension_list(self) -> list[str]:
         """Extensions explicitly configured for this platform."""
         return normalize_extensions(self.extensions)

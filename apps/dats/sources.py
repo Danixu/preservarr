@@ -28,6 +28,9 @@ class DatSource:
     dat_path: str
     source: str
     clone_list: str = ""
+    role: str = "primary"
+    label: str = ""
+    is_primary: bool = True
 
     @property
     def dat_url(self) -> str:
@@ -214,5 +217,109 @@ DAT_SOURCES: dict[str, DatSource] = {
 }
 
 
+EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
+    "nds": [
+        DatSource(
+            "metadat/no-intro/Nintendo - Nintendo DS (Download Play).dat",
+            "no-intro",
+            role="extras",
+            label="Download Play",
+            is_primary=False,
+        )
+    ],
+    "3ds": [
+        DatSource(
+            "metadat/no-intro/Nintendo - Nintendo 3DS (Digital).dat",
+            "no-intro",
+            role="digital",
+            label="Digital",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Nintendo - New Nintendo 3DS (Digital).dat",
+            "no-intro",
+            role="digital",
+            label="New Nintendo 3DS Digital",
+            is_primary=False,
+        ),
+    ],
+    "wii": [
+        DatSource(
+            "metadat/no-intro/Nintendo - Wii (Digital).dat",
+            "no-intro",
+            role="digital",
+            label="Digital",
+            is_primary=False,
+        )
+    ],
+    "wiiu": [
+        DatSource(
+            "metadat/no-intro/Nintendo - Wii U (Digital).dat",
+            "no-intro",
+            role="digital",
+            label="Digital",
+            is_primary=False,
+        )
+    ],
+    "xbox360": [
+        DatSource(
+            "metadat/no-intro/Microsoft - XBOX 360 (Games on Demand).dat",
+            "no-intro",
+            role="digital",
+            label="Games on Demand",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Microsoft - XBOX 360 (Title Updates).dat",
+            "no-intro",
+            role="updates",
+            label="Title Updates",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Microsoft - Xbox 360 (Digital).dat",
+            "no-intro",
+            role="digital",
+            label="Digital",
+            is_primary=False,
+        ),
+    ],
+    "psp": [
+        DatSource(
+            "metadat/no-intro/Sony - PlayStation Portable (PSN).dat",
+            "no-intro",
+            role="digital",
+            label="PSN",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Sony - PlayStation Portable (PSX2PSP).dat",
+            "no-intro",
+            role="extras",
+            label="PSX2PSP",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Sony - PlayStation Portable (UMD Music).dat",
+            "no-intro",
+            role="music",
+            label="UMD Music",
+            is_primary=False,
+        ),
+        DatSource(
+            "metadat/no-intro/Sony - PlayStation Portable (UMD Video).dat",
+            "no-intro",
+            role="video",
+            label="UMD Video",
+            is_primary=False,
+        ),
+    ],
+}
+
+
 def source_for(slug: str) -> DatSource | None:
     return DAT_SOURCES.get(slug)
+
+
+def extra_sources_for(slug: str) -> list[DatSource]:
+    return list(EXTRA_DAT_SOURCES.get(slug, []))

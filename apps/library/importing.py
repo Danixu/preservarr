@@ -70,14 +70,14 @@ def _safe_name(value: str) -> str:
 
 
 def _dat_lookup(platform):
-    dat_file = getattr(platform, "dat_file", None)
+    dat_files = list(platform.dat_files.all())
     by_full = {}
     by_name = {}
     by_loose = {}
     by_crc = {}
-    if dat_file is None:
+    if not dat_files:
         return by_full, by_name, by_loose, by_crc
-    rows = DatGame.objects.filter(dat=dat_file).values_list(
+    rows = DatGame.objects.filter(dat__in=dat_files).values_list(
         "name", "rom_name", "variant_group", "crc"
     )
     for name, rom_name, variant_group, crc in rows.iterator():

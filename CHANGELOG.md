@@ -17,6 +17,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Administrator **Server logs** viewer with file, level and text filters.
   Application logs are written to a rotating file under `data/logs/`, with a
   writable temporary fallback when the data directory is read-only.
+- Full-instance **backups and restore** for administrators. Archives include
+  the database in its native format (SQLite backup file or PostgreSQL
+  `pg_dump`), cover art, DAT files and clone lists. Backups can be scheduled,
+  downloaded, pruned by retention and restored from the web interface after
+  validation, with an automatic safety copy. A `backup` management command
+  covers CLI and external cron use.
 
 ## [0.8.1] - 2026-12-13
 

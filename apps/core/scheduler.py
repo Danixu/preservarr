@@ -68,6 +68,7 @@ _SKIP_COMMANDS = {
     "apply_one_game_one_rom",
     "rebuild_search_index",
     "check_dat_sources",
+    "backup",
 }
 
 
@@ -95,6 +96,14 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
                         settings, "PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS", 24
                     )
                 ),
+            ),
+        ),
+        (
+            ScheduledTask.Kind.BACKUP,
+            bool(getattr(settings, "PRESERVARR_BACKUP_SCHEDULE", True)),
+            max(
+                1,
+                int(getattr(settings, "PRESERVARR_BACKUP_INTERVAL_HOURS", 24)),
             ),
         ),
     ]
@@ -146,7 +155,17 @@ def reschedule_task(task: ScheduledTask, now=None) -> None:
 
 def _dispatch(task: ScheduledTask) -> str:
     """Queue the job behind ``task`` and return a short status message."""
-    from apps.core.tasks import start_dat_sync, start_library_scan_all
+    from apps.core.tasks import (
+        start_backup,
+        start_dat_sync,
+        start_library_scan_all,
+    )
+
+    if task.kind == ScheduledTask.Kind.BACKUP:
+        _job, started = start_backup(None)
+        if started:
+            return _("Instance backup queued.")
+        return _("A backup was already queued or running.")
 
     if task.kind == ScheduledTask.Kind.DAT_SYNC:
         _job, started = start_dat_sync(None)

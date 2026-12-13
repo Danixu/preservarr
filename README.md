@@ -35,6 +35,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Activity history** and a dashboard with statistics. The sidebar counters (unmatched files and active queue items) and the dashboard stat cards, status breakdown, recent games, recent activity, last scan and destination free space refresh automatically without reloading the page.
 - **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors.
 - **Server logs** viewer for administrators, with level and text filters and rotated log files. Logs are written to `data/logs/preservarr.log` and rotated automatically.
+- **Full-instance backups** for administrators: native SQLite or PostgreSQL dump, covers, DAT files and clone lists in one archive, with scheduled runs, retention, download and a validated restore flow that creates a safety copy first.
 - **Mandatory authentication** across the entire web interface (login/logout).
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
 - **Django admin** at `/admin/` for advanced management.
@@ -244,6 +245,13 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_WEBHOOK_INTERVAL` | `5` | Seconds between webhook delivery queue checks |
 | `PRESERVARR_LIBRARY_PATH` | empty | Overrides the library folder (useful in Docker) |
 | `PRESERVARR_IMPORT_PATH` | `/data/import` | Default folder for the global importer (`DATA_DIR/import`) |
+| `PRESERVARR_BACKUP_DIR` | `$DATA_DIR/backups` | Folder for backup archives |
+| `PRESERVARR_BACKUP_SCHEDULE` | `true` | Enable the scheduled backup task |
+| `PRESERVARR_BACKUP_INTERVAL_HOURS` | `24` | Hours between scheduled backups |
+| `PRESERVARR_BACKUP_RETENTION` | `7` | Automatic backups kept before pruning |
+| `PRESERVARR_BACKUP_TIMEOUT` | `3600` | Maximum seconds for a PostgreSQL dump or restore |
+| `PRESERVARR_BACKUP_INCLUDE_MEDIA` | `true` | Include cover art in backups |
+| `PRESERVARR_BACKUP_INCLUDE_DATS` | `true` | Include DAT files and clone lists in backups |
 | `PRESERVARR_PORT` | `8787` | Reference port |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
 | `PRESERVARR_LANGUAGE` | `en-us` | Django language |
@@ -427,6 +435,24 @@ services:
 Run migrations once after switching the URL. Existing SQLite data is not
 migrated automatically; export/import the database or start from a fresh
 catalogue and rescan the library.
+
+### Backups
+
+Administrators can create, download, restore and delete backups from
+**System → Backups**, or run `python manage.py backup` from the command line.
+Archives contain the database, cover art, DAT files and clone lists. The
+database is stored in the native format of the configured engine:
+
+- **SQLite** uses the online backup API and stores a complete `.sqlite3` file.
+- **PostgreSQL** uses `pg_dump --format=custom` and restores with `pg_restore`.
+  The Docker image includes the PostgreSQL client tools; on a host install the
+  matching `postgresql-client` package.
+
+Restoring replaces the live database and files. The archive is validated before
+anything changes, a safety backup is created first, and a backup can only be
+restored on the same database engine it was created from. The archive itself
+contains credentials and API keys stored in the database, so keep the backup
+directory private.
 
 ### Full-text search
 

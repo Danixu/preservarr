@@ -16,6 +16,27 @@ urlpatterns = [
     path("", views.DashboardView.as_view(), name="home"),
     path("metrics/", views.MetricsView.as_view(), name="metrics"),
     path("logs/", views.LogsView.as_view(), name="logs"),
+    path("backups/", views.BackupsView.as_view(), name="backups"),
+    path(
+        "backups/create/",
+        views.BackupCreateView.as_view(),
+        name="backup_create",
+    ),
+    path(
+        "backups/<str:name>/download/",
+        views.BackupDownloadView.as_view(),
+        name="backup_download",
+    ),
+    path(
+        "backups/<str:name>/delete/",
+        views.BackupDeleteView.as_view(),
+        name="backup_delete",
+    ),
+    path(
+        "backups/restore/",
+        views.BackupRestoreView.as_view(),
+        name="backup_restore",
+    ),
     path(
         "login/",
         login_not_required(views.PreservarrLoginView.as_view()),

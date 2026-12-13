@@ -5,15 +5,6 @@ to the changelog.
 
 ## High priority
 
-### Backups and restore
-
-- [ ] Scheduled backups of the database, configuration, covers, DATs and clone
-  lists.
-- [ ] Restore flow from the web interface with validation before replacing the
-  live data.
-- [ ] Support both SQLite and PostgreSQL backup formats.
-- [ ] Show backup status, last successful backup and storage usage.
-
 ### Health alerts
 
 - [ ] Alert when disk free space falls below a configurable threshold.
@@ -92,6 +83,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 532 tests passing.
+- Test suite: 553 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

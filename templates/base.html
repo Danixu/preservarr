@@ -66,6 +66,9 @@
         <a class="nav-link {% nav_class 'logs' %}" href="{% url 'core:logs' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="logs" %}</span>{% trans "Logs" %}
         </a>
+        <a class="nav-link {% nav_class 'backups' %}" href="{% url 'core:backups' %}">
+          <span class="nav-icon">{% include "includes/icon.html" with name="backups" %}</span>{% trans "Backups" %}
+        </a>
         <a class="nav-link {% nav_class 'users' %}" href="{% url 'core:users' %}">
           <span class="nav-icon">{% include "includes/icon.html" with name="users" %}</span>{% trans "Users" %}
         </a>

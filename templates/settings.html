@@ -61,6 +61,21 @@
 
     <section class="settings-section">
       <div class="settings-section-head">
+        <h3>{% trans "Account security" %}</h3>
+        <p>{% trans "Password rules and login protection for this instance." %}</p>
+      </div>
+      <div class="form-grid">
+        {% include "crud/_field.html" with field=form.password_min_length %}
+        {% include "crud/_field.html" with field=form.password_require_upper %}
+        {% include "crud/_field.html" with field=form.password_require_lower %}
+        {% include "crud/_field.html" with field=form.password_require_digit %}
+        {% include "crud/_field.html" with field=form.password_require_symbol %}
+        {% include "crud/_field.html" with field=form.require_2fa_admins %}
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <div class="settings-section-head">
         <h3>1G1R</h3>
         <p>{% trans "Keep only one release per game. The order below decides which regional variant wins." %}</p>
       </div>

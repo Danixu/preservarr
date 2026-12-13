@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Account security**: WebAuthn passkeys for passwordless sign-in, a
+  configurable password policy, cache-backed login and 2FA throttling,
+  session device/IP/last-seen details, and an optional setting to require 2FA
+  or a passkey for administrators. The requirement is disabled by default.
+  OIDC/SSO was intentionally not added.
 - **Import workflow**: a configurable watch folder that imports files as they
   appear, preview reports before committing, CRC-based duplicate detection,
   naming rules with an optional `{title}`/`{platform}`/`{region}`/`{dat}`/

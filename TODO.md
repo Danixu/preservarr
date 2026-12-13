@@ -3,17 +3,6 @@
 Actionable backlog for the project. Completed items should be removed or moved
 to the changelog.
 
-## Medium priority
-
-### Security
-
-- [ ] Passkeys/WebAuthn.
-- [ ] OIDC/SSO authentication.
-- [ ] Configurable password policy.
-- [ ] Rate limiting for login and 2FA verification.
-- [ ] Option to require 2FA for administrators.
-- [ ] Session names/devices and last seen IP.
-
 ## Low priority
 
 ### API
@@ -39,6 +28,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 608 tests passing.
+- Test suite: 617 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

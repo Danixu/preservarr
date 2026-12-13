@@ -364,6 +364,33 @@ If the error still appears on a busy server, increase
 limited number of parallel workers (`PRESERVARR_WORKERS`), so this margin
 covers normal competition between those jobs and web requests.
 
+### SQLite maintenance
+
+SQLite does not need regular maintenance for small libraries, but after large
+imports, catalogue rebuilds or many deletions it can help to refresh its query
+statistics and reclaim free pages.
+
+`ANALYZE` is safe to run while the app is running, preferably with no large
+background jobs active:
+
+```bash
+docker compose exec preservarr python -c \
+  "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); c.execute('ANALYZE'); c.close()"
+```
+
+`VACUUM` rewrites the database and needs exclusive access. Stop the container,
+run it with the app entrypoint bypassed, then start the container again:
+
+```bash
+docker compose stop preservarr
+docker compose run --rm --entrypoint python preservarr -c \
+  "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); c.execute('VACUUM'); c.close()"
+docker compose start preservarr
+```
+
+If you use PostgreSQL, use its own maintenance tools instead; `VACUUM` and
+`ANALYZE` are handled by autovacuum there.
+
 ### PostgreSQL
 
 For a multiuser or busier instance, set `PRESERVARR_DATABASE_URL` to a

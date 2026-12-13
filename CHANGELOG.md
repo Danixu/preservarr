@@ -62,6 +62,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Added query-count regression tests for the Games landing page, Unmatched
   files, dashboard revision handling and notification polling. These guard the
   caching and N+1 fixes as the project evolves.
+- Documented SQLite `ANALYZE` and `VACUUM` maintenance for large libraries.
 - Audited REST API list serializers for per-row relationship queries and added
   query-count regression tests for games, files, history, download queue and
   scans. Fixed the missing `status_display` serializer method on library scans.

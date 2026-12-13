@@ -17,8 +17,6 @@ to the changelog.
 
 ### Additional opportunities
 
-- [ ] Add SQLite maintenance guidance: `ANALYZE`, database-size checks and
-  occasional `VACUUM`.
 
 ## Technical status
 

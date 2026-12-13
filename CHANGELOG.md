@@ -17,8 +17,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Files** and **Unmatched files** now have a platform filter, so a single
   platform can be reviewed or cleaned without touching the rest of the library.
 
+### Changed
+
+- Toolbar selects now share the same compact styling and custom arrow as the
+  rest of the form controls.
+
 ### Fixed
 
+- Pagination summaries now show the current page, total pages and entry count
+  again instead of blank placeholders.
+- Deleting files keeps the active platform filter for the next deletion, and
+  clears it automatically only when that platform has no entries left.
 - Background job progress no longer mixes processed item IDs with queue
   counters. Automatic searches now count only their missing-game targets, and
   DAT/catalogue jobs update the message and progress bar together so they

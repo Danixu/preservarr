@@ -108,7 +108,7 @@
 
   {% if is_paginated %}
   <div class="pagination">
-    <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} entries{% endblocktrans %}</span>
+    <span>{% blocktrans with page=page_obj.number pages=paginator.num_pages count=paginator.count %}Page {{ page }} of {{ pages }} · {{ count }} entries{% endblocktrans %}</span>
     <div class="pages">
       {% if page_obj.has_previous %}
         <a href="?page={{ page_obj.previous_page_number }}{% if extra_query %}&amp;{{ extra_query }}{% endif %}">{% trans "Previous" %}</a>

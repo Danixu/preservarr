@@ -35,7 +35,7 @@
 {% if is_paginated %}
 <div class="pagination">
   {% if page_obj.has_previous %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
-  <span class="muted">{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }}{% endblocktrans %}</span>
+  <span class="muted">{% blocktrans with page=page_obj.number pages=paginator.num_pages %}Page {{ page }} of {{ pages }}{% endblocktrans %}</span>
   {% if page_obj.has_next %}<a class="btn btn-ghost btn-sm" href="?page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>{% endif %}
 </div>
 {% endif %}

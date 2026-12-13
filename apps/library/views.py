@@ -1,5 +1,6 @@
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
 from django.contrib import messages
@@ -25,11 +26,27 @@ def _remove_file_from_disk(game_file) -> None:
     target.unlink(missing_ok=True)
 
 
-def _bulk_redirect(request, fallback):
+def _drop_empty_platform_filter(target, remaining_files):
+    """Remove the platform filter when no files remain for that platform."""
+    parsed = urlsplit(target)
+    params = parse_qs(parsed.query, keep_blank_values=True)
+    platform_ids = params.get("platform")
+    if not platform_ids:
+        return target
+    if remaining_files.filter(root__platform_id=platform_ids[0]).exists():
+        return target
+    params.pop("platform", None)
+    query = urlencode(params, doseq=True)
+    return urlunsplit(parsed._replace(query=query))
+
+
+def _bulk_redirect(request, fallback, remaining_files=None):
     target = request.POST.get("next")
     if target and url_has_allowed_host_and_scheme(
         target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     ):
+        if remaining_files is not None:
+            target = _drop_empty_platform_filter(target, remaining_files)
         return redirect(target)
     return redirect(fallback)
 
@@ -40,6 +57,21 @@ def _bulk_ids(request):
         for value in request.POST.getlist("ids")
         if str(value).isdigit()
     ]
+
+
+class FilteredFileDeleteRedirectMixin:
+    """Keep the platform filter after deleting files unless it is now empty."""
+
+    unmatched_only = False
+
+    def get_success_url(self):
+        target = super().get_success_url()
+        remaining = GameFile.objects.all()
+        if self.unmatched_only:
+            remaining = remaining.filter(game__isnull=True)
+        if self.object is not None:
+            remaining = remaining.exclude(pk=self.object.pk)
+        return _drop_empty_platform_filter(target, remaining)
 
 
 class GameFileListView(SearchListView):
@@ -97,7 +129,7 @@ class GameFileListView(SearchListView):
         )
 
 
-class GameFileDeleteView(PreservarrDeleteView):
+class GameFileDeleteView(FilteredFileDeleteRedirectMixin, PreservarrDeleteView):
     model = GameFile
     nav = "files"
     page_title = gettext_lazy("Remove file record")
@@ -114,7 +146,9 @@ class GameFileDeleteView(PreservarrDeleteView):
         return context
 
 
-class GameFileDiskDeleteView(PreservarrDeleteView):
+class GameFileDiskDeleteView(
+    FilteredFileDeleteRedirectMixin, PreservarrDeleteView
+):
     model = GameFile
     nav = "files"
     page_title = gettext_lazy("Delete file from disk")
@@ -137,7 +171,7 @@ class GameFileDiskDeleteView(PreservarrDeleteView):
                 _("Could not delete %(file)s: %(error)s")
                 % {"file": self.object.file_name, "error": exc},
             )
-            return redirect(self.success_url)
+            return redirect(self.get_success_url())
         return super().form_valid(form)
 
 
@@ -167,7 +201,9 @@ class FileBulkDeleteView(View):
             )
             % {"count": count},
         )
-        return _bulk_redirect(request, self.success_url_name)
+        return _bulk_redirect(
+            request, self.success_url_name, self.get_queryset()
+        )
 
 
 class UnmatchedFileBulkRecordDeleteView(FileBulkDeleteView):
@@ -182,13 +218,16 @@ class FileBulkDiskDeleteView(View):
     unmatched_only = False
     success_url_name = "library:files"
 
-    def post(self, request):
-        files = GameFile.objects.filter(
-            pk__in=_bulk_ids(request)
-        )
+    def get_queryset(self):
+        queryset = GameFile.objects.all()
         if self.unmatched_only:
-            files = files.filter(game__isnull=True)
-        files = files.select_related("root")
+            queryset = queryset.filter(game__isnull=True)
+        return queryset
+
+    def post(self, request):
+        files = self.get_queryset().filter(
+            pk__in=_bulk_ids(request)
+        ).select_related("root")
         deleted = 0
         failed = 0
         for game_file in files:
@@ -219,7 +258,9 @@ class FileBulkDiskDeleteView(View):
                 )
                 % {"count": failed},
             )
-        return _bulk_redirect(request, self.success_url_name)
+        return _bulk_redirect(
+            request, self.success_url_name, self.get_queryset()
+        )
 
 
 class UnmatchedFileBulkDiskDeleteView(FileBulkDiskDeleteView):
@@ -348,8 +389,11 @@ class UnmatchedFileListView(GameFileListView):
         return context
 
 
-class UnmatchedFileRecordDeleteView(PreservarrDeleteView):
+class UnmatchedFileRecordDeleteView(
+    FilteredFileDeleteRedirectMixin, PreservarrDeleteView
+):
     model = GameFile
+    unmatched_only = True
     nav = "unmatched"
     page_title = gettext_lazy("Remove file record")
     success_url = reverse_lazy("library:unmatched")
@@ -370,6 +414,7 @@ class UnmatchedFileRecordDeleteView(PreservarrDeleteView):
 
 class UnmatchedFileDiskDeleteView(GameFileDiskDeleteView):
     nav = "unmatched"
+    unmatched_only = True
     success_url = reverse_lazy("library:unmatched")
 
     def get_queryset(self):

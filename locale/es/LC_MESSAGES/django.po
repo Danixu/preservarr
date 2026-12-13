@@ -4686,3 +4686,15 @@ msgstr "Nombre (A-Z)"
 
 msgid "No results for the selected filter."
 msgstr "No hay resultados para el filtro seleccionado."
+
+msgid "Page %(page)s of %(pages)s · %(count)s entries"
+msgstr "Página %(page)s de %(pages)s · %(count)s entradas"
+
+msgid "Page %(page)s of %(pages)s · %(count)s games"
+msgstr "Página %(page)s de %(pages)s · %(count)s juegos"
+
+msgid "Page %(page)s of %(pages)s · %(count)s platforms"
+msgstr "Página %(page)s de %(pages)s · %(count)s plataformas"
+
+msgid "Page %(page)s of %(pages)s"
+msgstr "Página %(page)s de %(pages)s"

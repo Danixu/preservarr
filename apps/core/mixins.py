@@ -5,6 +5,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.db.models import Q
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 
@@ -201,6 +202,16 @@ class PreservarrDeleteView(PageMixin, DeleteView):
         elif self.success_url:
             context["cancel_url"] = str(self.success_url)
         return context
+
+    def get_success_url(self):
+        target = self.request.POST.get("next") or self.request.GET.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return target
+        return super().get_success_url()
 
     def form_valid(self, form):
         response = super().form_valid(form)

@@ -1595,6 +1595,69 @@ class FileListViewTests(TestCase):
         self.assertContains(response, "data-bulk-bar")
         self.assertContains(response, "data-bulk-select")
 
+    def test_delete_keeps_platform_filter_when_entries_remain(self):
+        GameFile.objects.create(
+            root=self.root,
+            relative_path="Second Game.sfc",
+            file_name="Second Game.sfc",
+        )
+        next_url = f"{reverse('library:files')}?platform={self.platform.pk}"
+
+        response = self.client.post(
+            reverse("library:file_disk_delete", args=[self.game_file.pk]),
+            {"next": next_url},
+        )
+
+        self.assertRedirects(
+            response, next_url, fetch_redirect_response=False
+        )
+
+    def test_delete_clears_platform_filter_when_last_entry_is_deleted(self):
+        next_url = f"{reverse('library:files')}?platform={self.platform.pk}"
+
+        response = self.client.post(
+            reverse("library:file_disk_delete", args=[self.game_file.pk]),
+            {"next": next_url},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("library:files"),
+            fetch_redirect_response=False,
+        )
+
+    def test_bulk_delete_keeps_platform_filter_when_entries_remain(self):
+        second = GameFile.objects.create(
+            root=self.root,
+            relative_path="Second Game.sfc",
+            file_name="Second Game.sfc",
+        )
+        next_url = f"{reverse('library:files')}?platform={self.platform.pk}"
+
+        response = self.client.post(
+            reverse("library:files_bulk_delete"),
+            {"ids": [self.game_file.pk], "next": next_url},
+        )
+
+        self.assertRedirects(
+            response, next_url, fetch_redirect_response=False
+        )
+        self.assertTrue(GameFile.objects.filter(pk=second.pk).exists())
+
+    def test_bulk_delete_clears_platform_filter_when_all_entries_go(self):
+        next_url = f"{reverse('library:files')}?platform={self.platform.pk}"
+
+        response = self.client.post(
+            reverse("library:files_bulk_delete"),
+            {"ids": [self.game_file.pk], "next": next_url},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("library:files"),
+            fetch_redirect_response=False,
+        )
+
     def test_file_list_can_filter_by_platform(self):
         other = Platform.objects.create(name="Files Genesis")
         other_root = RootFolder.objects.create(
@@ -1698,6 +1761,24 @@ class UnmatchedFileViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Remove from catalogue"')
         self.assertContains(response, 'data-tooltip="Ignore file"')
         self.assertNotContains(response, "Keep file, remove record")
+
+    def test_unmatched_delete_clears_platform_filter_when_last_entry_goes(self):
+        next_url = (
+            f"{reverse('library:unmatched')}?platform={self.platform.pk}"
+        )
+
+        response = self.client.post(
+            reverse(
+                "library:unmatched_disk_delete", args=[self.unmatched.pk]
+            ),
+            {"next": next_url},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("library:unmatched"),
+            fetch_redirect_response=False,
+        )
 
     def test_unmatched_list_can_filter_by_platform(self):
         other = Platform.objects.create(name="Unmatched Genesis")

@@ -85,7 +85,7 @@
 
 {% if is_paginated %}
 <nav class="pagination panel">
-  <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms{% endblocktrans %}</span>
+  <span>{% blocktrans with page=page_obj.number pages=paginator.num_pages count=paginator.count %}Page {{ page }} of {{ pages }} · {{ count }} platforms{% endblocktrans %}</span>
   <div class="pages">
     {% if page_obj.has_previous %}
       <a href="?page={{ page_obj.previous_page_number }}&amp;sort={{ sort }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Previous" %}</a>

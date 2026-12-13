@@ -252,7 +252,7 @@
 {% if is_paginated %}
 <nav class="pagination panel" aria-label="{% trans "Pagination" %}">
   <div class="pagination-summary">
-    <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} games{% endblocktrans %}</span>
+    <span>{% blocktrans with page=page_obj.number pages=paginator.num_pages count=paginator.count %}Page {{ page }} of {{ pages }} · {{ count }} games{% endblocktrans %}</span>
     <form class="page-jump" method="get">
       {% for key, value in request.GET.items %}
         {% if key != "page" and key != "letter" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}

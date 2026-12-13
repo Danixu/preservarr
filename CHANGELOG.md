@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Added
 
 - **Roles and multiuser security**: administrator, editor and viewer roles
@@ -22,7 +24,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and are no longer returned by serializers.
 - **Read-only mode** in Settings blocks changes from editors and viewers
   during maintenance, and safe security headers are enabled by default.
-
+- Expanded automatic DAT coverage with 69 additional Libretro mappings,
+  including Sinclair ZX81, Enterprise 128, DOS, ScummVM, Uzebox, WASM-4,
+  PlayStation Minis, Neo Geo MVS, PC-98, PC-FX, FM Towns, Jaguar CD, CD32,
+  CDTV and several handheld and console families. The libretro `dat/` tree is
+  now used in addition to `metadat/`.
 - RomM sync now has its own page with a platform selector, options to create
   games, update metadata or link files, and a **dry run** mode that previews
   the result without changing the database. The page also shows the last sync
@@ -50,6 +56,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   credentials** and **RomM integration**. RomM remains visible because it is
   also used by the one-way sync; IGDB, TheGamesDB, MobyGames and ScreenScraper
   are only shown when selected as the metadata provider.
+- Adding a platform from the catalogue modal now closes the modal and reloads
+  the catalogue instead of navigating to the new platform, making it possible
+  to add several platforms in a row.
+- Settings labels and help texts are fully translatable; remaining English
+  strings in the Spanish catalogue were translated.
 
 ## [0.4.0] - 2026-12-12
 

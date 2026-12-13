@@ -75,6 +75,31 @@ urlpatterns = [
         name="login_2fa",
     ),
     path(
+        "login/passkey/options/",
+        login_not_required(views.PasskeyAuthenticationOptionsView.as_view()),
+        name="passkey_login_options",
+    ),
+    path(
+        "login/passkey/verify/",
+        login_not_required(views.PasskeyAuthenticationVerifyView.as_view()),
+        name="passkey_login_verify",
+    ),
+    path(
+        "profile/passkeys/options/",
+        views.PasskeyRegistrationOptionsView.as_view(),
+        name="passkey_register_options",
+    ),
+    path(
+        "profile/passkeys/verify/",
+        views.PasskeyRegistrationVerifyView.as_view(),
+        name="passkey_register_verify",
+    ),
+    path(
+        "profile/passkeys/<int:pk>/delete/",
+        views.PasskeyDeleteView.as_view(),
+        name="passkey_delete",
+    ),
+    path(
         "logout/",
         login_not_required(auth_views.LogoutView.as_view()),
         name="logout",

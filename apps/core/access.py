@@ -13,6 +13,9 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 PERSONAL_VIEWS = {
     "core:profile",
     "core:profile_2fa",
+    "core:passkey_register_options",
+    "core:passkey_register_verify",
+    "core:passkey_delete",
     "core:set_language",
     "core:logout",
     "core:notifications_read_all",

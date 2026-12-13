@@ -1,12 +1,15 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.core import mail
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.models import ApiKey, AppSetting, UserProfile
+from apps.core.models import ApiKey, AppSetting, Passkey, UserProfile
 from apps.core.roles import is_admin, is_last_admin
 from apps.core.totp import generate_secret, totp_code
 from apps.history.models import HistoryEvent
@@ -290,6 +293,139 @@ class TwoFactorLoginTests(RoleTestCase):
         profile.refresh_from_db()
         self.assertTrue(profile.totp_enabled)
         self.assertEqual(len(profile.totp_recovery_codes), 8)
+
+
+class SecurityHardeningTests(RoleTestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = self.make_user("security", UserProfile.Role.EDITOR)
+
+    def test_login_is_rate_limited(self):
+        with override_settings(
+            PRESERVARR_LOGIN_MAX_ATTEMPTS=2,
+            PRESERVARR_LOGIN_WINDOW_SECONDS=300,
+        ):
+            for _index in range(2):
+                response = self.client.post(
+                    reverse("core:login"),
+                    {
+                        "username": "security",
+                        "password": "wrong-password",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+            response = self.client.post(
+                reverse("core:login"),
+                {"username": "security", "password": "Sup3rSecret!"},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_two_factor_is_rate_limited(self):
+        profile = self.user.preservarr_profile
+        profile.totp_secret = generate_secret()
+        profile.totp_enabled = True
+        profile.save(update_fields=["totp_secret", "totp_enabled"])
+        self.client.post(
+            reverse("core:login"),
+            {"username": "security", "password": "Sup3rSecret!"},
+        )
+        with override_settings(
+            PRESERVARR_2FA_MAX_ATTEMPTS=2,
+            PRESERVARR_2FA_WINDOW_SECONDS=300,
+        ):
+            for _index in range(2):
+                self.client.post(
+                    reverse("core:login_2fa"), {"code": "000000"}
+                )
+            response = self.client.post(
+                reverse("core:login_2fa"), {"code": "000000"}
+            )
+            self.assertContains(response, "Too many invalid codes")
+
+    def test_password_policy_is_configurable(self):
+        setting = AppSetting.get_solo()
+        setting.password_min_length = 12
+        setting.password_require_digit = True
+        setting.save(
+            update_fields=["password_min_length", "password_require_digit"]
+        )
+        with self.assertRaises(ValidationError):
+            validate_password("short")
+        with self.assertRaises(ValidationError):
+            validate_password("LongEnoughPassword")
+        validate_password("LongEnoughPassw0rd")
+
+    def test_optional_admin_2fa_requirement_defaults_off(self):
+        admin = self.make_user(
+            "admin-security", UserProfile.Role.ADMIN, staff=True
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("games:list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(AppSetting.get_solo().require_2fa_admins)
+
+    def test_admin_2fa_requirement_can_be_enabled(self):
+        admin = self.make_user(
+            "admin-security", UserProfile.Role.ADMIN, staff=True
+        )
+        setting = AppSetting.get_solo()
+        setting.require_2fa_admins = True
+        setting.save(update_fields=["require_2fa_admins"])
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("games:list"))
+
+        self.assertRedirects(response, reverse("core:profile"))
+
+    def test_passkey_satisfies_the_admin_requirement(self):
+        admin = self.make_user(
+            "admin-security", UserProfile.Role.ADMIN, staff=True
+        )
+        Passkey.objects.create(
+            user=admin,
+            name="Phone",
+            credential_id="test-credential",
+            public_key="test-key",
+        )
+        setting = AppSetting.get_solo()
+        setting.require_2fa_admins = True
+        setting.save(update_fields=["require_2fa_admins"])
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("games:list"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_login_records_session_metadata(self):
+        self.client.post(
+            reverse("core:login"),
+            {"username": "security", "password": "Sup3rSecret!"},
+        )
+
+        self.assertEqual(
+            self.client.session.get("preservarr_session_ip"), "127.0.0.1"
+        )
+        self.assertIn(
+            "preservarr_session_device", self.client.session
+        )
+
+    def test_passkey_options_are_available(self):
+        response = self.client.get(reverse("core:passkey_login_options"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("challenge", response.json())
+
+    def test_passkey_registration_options_require_login(self):
+        response = self.client.get(reverse("core:passkey_register_options"))
+        self.assertIn(response.status_code, {302, 403})
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("core:passkey_register_options"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("challenge", response.json())
 
 
 @override_settings(

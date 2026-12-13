@@ -94,6 +94,41 @@
 
   <section class="panel">
     <div class="panel-head">
+      <h2>{% trans "Passkeys" %}</h2>
+      {% if passkeys %}<span class="badge badge-success">{{ passkeys|length }}</span>{% endif %}
+    </div>
+    <div class="panel-body">
+      <p class="muted">{% trans "Sign in with a passkey stored on this device instead of typing a password." %}</p>
+      {% if passkeys %}
+      <div class="key-list" style="margin-top:12px;">
+        {% for passkey in passkeys %}
+        <div class="key-row">
+          <span>
+            <span class="key-name">{{ passkey.name }}</span>
+            <span class="muted" style="margin-left:8px;">{% blocktrans with date=passkey.created_at|date:"M j, Y" %}added {{ date }}{% endblocktrans %}</span>
+            {% if passkey.last_used_at %}<span class="muted" style="margin-left:8px;">· {% blocktrans with date=passkey.last_used_at|date:"M j, H:i" %}last used {{ date }}{% endblocktrans %}</span>{% endif %}
+          </span>
+          <form method="post" action="{% url 'core:passkey_delete' passkey.pk %}" onsubmit="return confirm('{% trans "Delete this passkey?" %}');">
+            {% csrf_token %}
+            <button class="btn btn-ghost btn-sm danger" type="submit">{% trans "Delete" %}</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <form id="passkey-form" style="margin-top:14px;display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
+        <div class="field" style="margin:0;min-width:220px;">
+          <label for="passkey-name">{% trans "Passkey name" %}</label>
+          <input class="input" id="passkey-name" name="name" placeholder="{% trans "My phone" %}" maxlength="120">
+        </div>
+        <button class="btn btn-primary btn-sm" type="button" id="passkey-add">{% trans "Add passkey" %}</button>
+      </form>
+      <p class="muted" id="passkey-status" style="font-size:11.5px;margin-top:8px;"></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
       <h2>{% trans "Active sessions" %}</h2>
       <form method="post">
         {% csrf_token %}
@@ -108,7 +143,10 @@
         <div class="key-row">
           <span>
             <span class="key-name">{% if session.current %}{% trans "This device" %}{% else %}{% trans "Other device" %}{% endif %}</span>
+            {% if session.device %}<span class="muted" style="margin-left:8px;">{{ session.device }}</span>{% endif %}
+            {% if session.ip %}<span class="muted" style="margin-left:8px;">· {{ session.ip }}</span>{% endif %}
             <span class="muted" style="margin-left:8px;">{% blocktrans with date=session.expire_date|date:"M j, Y H:i" %}expires {{ date }}{% endblocktrans %}</span>
+            {% if session.last_seen %}<div class="cell-sub">{% blocktrans with date=session.last_seen|date:"M j, Y H:i" %}last seen {{ date }}{% endblocktrans %}</div>{% endif %}
           </span>
           {% if session.current %}<span class="badge badge-success">{% trans "Current" %}</span>{% endif %}
         </div>
@@ -138,4 +176,73 @@
     </div>
   </section>
 </div>
+<script>
+(function () {
+  const button = document.getElementById("passkey-add");
+  const status = document.getElementById("passkey-status");
+  const nameInput = document.getElementById("passkey-name");
+  if (!button) return;
+  if (!window.PublicKeyCredential) {
+    button.disabled = true;
+    status.textContent = "{% trans "This browser does not support passkeys." %}";
+    return;
+  }
+  function csrfToken() {
+    const match = document.cookie.match(/(^|;)\s*csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[2]) : "";
+  }
+  function fromBase64Url(value) {
+    const text = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = text + "=".repeat((4 - text.length % 4) % 4);
+    const binary = atob(padded);
+    return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  }
+  function toBase64Url(value) {
+    const bytes = new Uint8Array(value);
+    let binary = "";
+    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+  button.addEventListener("click", async () => {
+    status.textContent = "{% trans "Waiting for the device…" %}";
+    try {
+      const response = await fetch("{% url 'core:passkey_register_options' %}");
+      const options = await response.json();
+      if (!response.ok) throw new Error(options.error || "Passkey setup failed.");
+      options.challenge = fromBase64Url(options.challenge);
+      options.user.id = fromBase64Url(options.user.id);
+      options.excludeCredentials = (options.excludeCredentials || []).map((item) => ({
+        ...item,
+        id: fromBase64Url(item.id),
+      }));
+      const credential = await navigator.credentials.create({ publicKey: options });
+      const payload = {
+        name: nameInput.value || "Passkey",
+        credential: {
+          id: credential.id,
+          rawId: toBase64Url(credential.rawId),
+          type: credential.type,
+          response: {
+            clientDataJSON: toBase64Url(credential.response.clientDataJSON),
+            attestationObject: toBase64Url(credential.response.attestationObject),
+            transports: credential.response.getTransports ? credential.response.getTransports() : [],
+          },
+          clientExtensionResults: credential.getClientExtensionResults(),
+        },
+      };
+      const verify = await fetch("{% url 'core:passkey_register_verify' %}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+        body: JSON.stringify(payload),
+      });
+      const result = await verify.json();
+      if (!verify.ok) throw new Error(result.error || "Passkey registration failed.");
+      status.textContent = "{% trans "Passkey registered. Reload the page to see it." %}";
+      window.location.reload();
+    } catch (error) {
+      status.textContent = error.message || String(error);
+    }
+  });
+})();
+</script>
 {% endblock %}

@@ -58,11 +58,84 @@
       <button type="submit" class="btn btn-primary">{% trans "Sign in" %}</button>
     </form>
 
+    <div style="margin-top:12px;">
+      <button type="button" class="btn btn-ghost" id="passkey-login">{% trans "Sign in with a passkey" %}</button>
+      <p class="muted" id="passkey-login-status" style="font-size:11.5px;margin-top:6px;"></p>
+    </div>
+
     <p class="auth-foot">
       <a href="{% url 'core:password_reset' %}">{% trans "Forgot your password?" %}</a>
       <a href="{% url 'core:health' %}">{% trans "System health" %}</a>
       <span>v{{ preservarr_version }}</span>
     </p>
   </main>
+  <script>
+    (function () {
+      const button = document.getElementById("passkey-login");
+      const status = document.getElementById("passkey-login-status");
+      if (!button) return;
+      if (!window.PublicKeyCredential) {
+        button.disabled = true;
+        status.textContent = "{% trans "This browser does not support passkeys." %}";
+        return;
+      }
+      function csrfToken() {
+        const match = document.cookie.match(/(^|;)\s*csrftoken=([^;]+)/);
+        return match ? decodeURIComponent(match[2]) : "";
+      }
+      function fromBase64Url(value) {
+        const text = value.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = text + "=".repeat((4 - text.length % 4) % 4);
+        const binary = atob(padded);
+        return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      }
+      function toBase64Url(value) {
+        const bytes = new Uint8Array(value);
+        let binary = "";
+        bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+      button.addEventListener("click", async () => {
+        status.textContent = "{% trans "Waiting for the passkey…" %}";
+        try {
+          const response = await fetch("{% url 'core:passkey_login_options' %}");
+          const options = await response.json();
+          if (!response.ok) throw new Error(options.error || "Passkey sign-in failed.");
+          options.challenge = fromBase64Url(options.challenge);
+          options.allowCredentials = (options.allowCredentials || []).map((item) => ({
+            ...item,
+            id: fromBase64Url(item.id),
+          }));
+          const credential = await navigator.credentials.get({ publicKey: options });
+          const payload = {
+            credential: {
+              id: credential.id,
+              rawId: toBase64Url(credential.rawId),
+              type: credential.type,
+              response: {
+                clientDataJSON: toBase64Url(credential.response.clientDataJSON),
+                authenticatorData: toBase64Url(credential.response.authenticatorData),
+                signature: toBase64Url(credential.response.signature),
+                userHandle: credential.response.userHandle
+                  ? toBase64Url(credential.response.userHandle)
+                  : null,
+              },
+              clientExtensionResults: credential.getClientExtensionResults(),
+            },
+          };
+          const verify = await fetch("{% url 'core:passkey_login_verify' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+            body: JSON.stringify(payload),
+          });
+          const result = await verify.json();
+          if (!verify.ok) throw new Error(result.error || "Passkey sign-in failed.");
+          window.location.href = result.redirect || "/";
+        } catch (error) {
+          status.textContent = error.message || String(error);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -428,7 +428,28 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "apps.core.password_policy.ConfiguredPasswordValidator"},
 ]
+
+# Login throttling. Uses the configured cache backend.
+PRESERVARR_LOGIN_MAX_ATTEMPTS = max(
+    1, int(os.environ.get("PRESERVARR_LOGIN_MAX_ATTEMPTS", "5"))
+)
+PRESERVARR_LOGIN_WINDOW_SECONDS = max(
+    30, int(os.environ.get("PRESERVARR_LOGIN_WINDOW_SECONDS", "300"))
+)
+PRESERVARR_2FA_MAX_ATTEMPTS = max(
+    1, int(os.environ.get("PRESERVARR_2FA_MAX_ATTEMPTS", "5"))
+)
+PRESERVARR_2FA_WINDOW_SECONDS = max(
+    30, int(os.environ.get("PRESERVARR_2FA_WINDOW_SECONDS", "300"))
+)
+PRESERVARR_WEBAUTHN_RP_ID = os.environ.get(
+    "PRESERVARR_WEBAUTHN_RP_ID", ""
+)
+PRESERVARR_WEBAUTHN_RP_NAME = os.environ.get(
+    "PRESERVARR_WEBAUTHN_RP_NAME", "Preservarr"
+)
 
 # --- I18N ---------------------------------------------------------------
 LANGUAGE_CODE = os.environ.get("PRESERVARR_LANGUAGE", "en-us")

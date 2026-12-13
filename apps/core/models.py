@@ -130,6 +130,34 @@ class AppSetting(models.Model):
             "watch folder."
         ),
     )
+    password_min_length = models.PositiveSmallIntegerField(
+        default=8,
+        verbose_name=_("Minimum password length"),
+    )
+    password_require_upper = models.BooleanField(
+        default=False,
+        verbose_name=_("Require uppercase letter"),
+    )
+    password_require_lower = models.BooleanField(
+        default=False,
+        verbose_name=_("Require lowercase letter"),
+    )
+    password_require_digit = models.BooleanField(
+        default=False,
+        verbose_name=_("Require digit"),
+    )
+    password_require_symbol = models.BooleanField(
+        default=False,
+        verbose_name=_("Require symbol"),
+    )
+    require_2fa_admins = models.BooleanField(
+        default=False,
+        verbose_name=_("Require 2FA or a passkey for administrators"),
+        help_text=_(
+            "When enabled, administrators must configure TOTP or a passkey "
+            "before using the rest of the application."
+        ),
+    )
     unmonitor_deleted = models.BooleanField(
         default=True,
         verbose_name=_("Unmonitor deleted games"),
@@ -693,6 +721,31 @@ class IntegrityIssue(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()}: {self.path or self.detail[:60]}"
+
+
+class Passkey(models.Model):
+    """WebAuthn credential registered by a user."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="passkeys",
+    )
+    name = models.CharField(max_length=120, default="Passkey")
+    credential_id = models.TextField(unique=True)
+    public_key = models.TextField()
+    sign_count = models.PositiveBigIntegerField(default=0)
+    transports = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "passkey"
+        verbose_name_plural = "passkeys"
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.user})"
 
 
 class UserProfile(models.Model):

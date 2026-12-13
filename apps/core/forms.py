@@ -62,6 +62,7 @@ class AppSettingForm(StyledModelForm):
             "import_naming",
             "watch_folder_mode",
             "watch_folder_processed",
+            "password_min_length",
         ):
             if name in self.fields:
                 self.fields[name].required = False
@@ -167,6 +168,8 @@ class AppSettingForm(StyledModelForm):
             instance.watch_folder_mode = AppSetting.WatchMode.COPY
         if not instance.watch_folder_processed:
             instance.watch_folder_processed = "_processed"
+        if not instance.password_min_length:
+            instance.password_min_length = 8
         if "regions_order" in self.data:
             instance.one_game_one_rom_regions = normalize_region_priority(
                 self.cleaned_data.get("regions_order", "")
@@ -192,6 +195,12 @@ class AppSettingForm(StyledModelForm):
             "watch_folder_path",
             "watch_folder_mode",
             "watch_folder_processed",
+            "password_min_length",
+            "password_require_upper",
+            "password_require_lower",
+            "password_require_digit",
+            "password_require_symbol",
+            "require_2fa_admins",
             "unmonitor_deleted",
             "delete_empty_folders",
             "read_only_mode",

@@ -574,7 +574,28 @@ class PreservarrLoginView(LoginView):
         context["no_users"] = not get_user_model().objects.exists()
         return context
 
+    def post(self, request, *args, **kwargs):
+        from apps.core.security import is_login_locked
+
+        if is_login_locked(request):
+            form = self.get_form()
+            form.add_error(
+                None,
+                _("Too many failed sign-in attempts. Try again later."),
+            )
+            return self.form_invalid(form)
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        from apps.core.security import record_login_failure
+
+        record_login_failure(self.request)
+        return super().form_invalid(form)
+
     def form_valid(self, form):
+        from apps.core.security import clear_login_failures
+
+        clear_login_failures(self.request)
         user = form.get_user()
         remember = bool(form.cleaned_data.get("remember_me"))
         profile = profile_for(user)
@@ -590,6 +611,9 @@ class PreservarrLoginView(LoginView):
         auth_login(self.request, user)
         # None uses SESSION_COOKIE_AGE; 0 expires when the browser closes.
         self.request.session.set_expiry(None if remember else 0)
+        from apps.core.security import session_metadata
+
+        self.request.session.update(session_metadata(self.request))
         self.record_login(user)
         return redirect(self.get_success_url())
 
@@ -627,9 +651,25 @@ class Login2FAView(View):
         )
 
     def post(self, request):
+        from apps.core.security import (
+            clear_2fa_failures,
+            is_2fa_locked,
+            record_2fa_failure,
+            session_metadata,
+        )
+
         user = self.get_user(request)
         if user is None:
             return redirect("core:login")
+        if is_2fa_locked(request, user):
+            return render(
+                request,
+                self.template_name,
+                {
+                    "error": _("Too many invalid codes. Try again later."),
+                    "next": request.session.get("preservarr_2fa_next", ""),
+                },
+            )
         profile = profile_for(user)
         code = request.POST.get("code", "").strip()
         remaining = None
@@ -642,6 +682,7 @@ class Login2FAView(View):
             )
             valid = remaining is not None
         if not valid:
+            record_2fa_failure(request, user)
             return render(
                 request,
                 self.template_name,
@@ -650,6 +691,7 @@ class Login2FAView(View):
                     "next": request.session.get("preservarr_2fa_next", ""),
                 },
             )
+        clear_2fa_failures(request, user)
         if remaining is not None:
             profile.totp_recovery_codes = remaining
             profile.save(update_fields=["totp_recovery_codes"])
@@ -666,6 +708,7 @@ class Login2FAView(View):
             request.session.pop(key, None)
         auth_login(request, user)
         request.session.set_expiry(None if remember else 0)
+        request.session.update(session_metadata(request))
         from apps.history.models import HistoryEvent
         from apps.history.services import record
 
@@ -683,6 +726,111 @@ class Login2FAView(View):
         ):
             next_url = str(settings.LOGIN_REDIRECT_URL)
         return redirect(next_url)
+
+
+class PasskeyRegistrationOptionsView(View):
+    def get(self, request):
+        from apps.core.passkeys import PasskeyError, registration_options
+
+        try:
+            options = registration_options(request, request.user)
+        except Exception as exc:  # noqa: BLE001 - report to the UI
+            return JsonResponse({"error": str(exc)}, status=400)
+        return HttpResponse(options, content_type="application/json")
+
+
+class PasskeyRegistrationVerifyView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.passkeys import (
+            PasskeyError,
+            complete_registration,
+            parse_json_body,
+        )
+
+        try:
+            payload = parse_json_body(request)
+            passkey = complete_registration(
+                request,
+                request.user,
+                payload.get("credential") or {},
+                payload.get("name") or "",
+            )
+        except PasskeyError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        return JsonResponse(
+            {
+                "id": passkey.pk,
+                "name": passkey.name,
+                "created_at": passkey.created_at.isoformat(),
+            }
+        )
+
+
+class PasskeyAuthenticationOptionsView(View):
+    def get(self, request):
+        from apps.core.passkeys import authentication_options
+
+        try:
+            options = authentication_options(request)
+        except Exception as exc:  # noqa: BLE001 - report to the UI
+            return JsonResponse({"error": str(exc)}, status=400)
+        return HttpResponse(options, content_type="application/json")
+
+
+class PasskeyAuthenticationVerifyView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.passkeys import (
+            PasskeyError,
+            complete_authentication,
+            parse_json_body,
+        )
+        from apps.core.security import session_metadata
+
+        try:
+            payload = parse_json_body(request)
+            user = complete_authentication(
+                request, payload.get("credential") or {}
+            )
+        except PasskeyError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        if not user.is_active:
+            return JsonResponse({"error": "This account is inactive."}, status=403)
+        auth_login(request, user)
+        request.session.update(session_metadata(request))
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.LOGIN,
+            _("Signed in with a passkey."),
+            source="web",
+            user=user,
+            data={"username": user.get_username()},
+        )
+        next_url = request.GET.get("next") or ""
+        if not url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            next_url = str(settings.LOGIN_REDIRECT_URL)
+        return JsonResponse({"redirect": next_url})
+
+
+class PasskeyDeleteView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        from apps.core.models import Passkey
+
+        passkey = get_object_or_404(Passkey, pk=pk, user=request.user)
+        passkey.delete()
+        messages.success(request, _("Passkey deleted."))
+        return redirect("core:profile")
 
 
 class SettingsView(PageMixin, UpdateView):
@@ -910,11 +1058,21 @@ def _profile_sessions(user, current_key: str) -> list[dict]:
             continue
         if str(data.get("_auth_user_id")) != str(user.pk):
             continue
+        last_seen = data.get("preservarr_session_last_seen")
+        try:
+            from datetime import datetime
+
+            last_seen = datetime.fromisoformat(last_seen) if last_seen else None
+        except (TypeError, ValueError):
+            last_seen = None
         sessions.append(
             {
                 "key": session.session_key,
                 "expire_date": session.expire_date,
                 "current": session.session_key == current_key,
+                "ip": data.get("preservarr_session_ip", ""),
+                "device": data.get("preservarr_session_device", ""),
+                "last_seen": last_seen,
             }
         )
     return sorted(sessions, key=lambda item: item["expire_date"], reverse=True)
@@ -937,6 +1095,7 @@ class ProfileView(PageMixin, View):
             self.template_name,
             {
                 "profile": profile,
+                "passkeys": request.user.passkeys.all(),
                 "language_choices": [
                     ("", _("Server default")),
                     ("en", "English"),

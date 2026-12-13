@@ -84,6 +84,9 @@ class CurrentUserMiddleware:
             user if user is not None and user.is_authenticated else None
         )
         try:
+            from apps.core.security import touch_session
+
+            touch_session(request)
             return self.get_response(request)
         finally:
             reset_current_user(token)
@@ -115,6 +118,37 @@ class RoleAccessMiddleware:
 
         if view_name in access.ADMIN_ONLY_VIEWS and not is_admin:
             raise PermissionDenied
+
+        if is_admin:
+            from apps.core.models import AppSetting
+
+            setting = AppSetting.get_solo()
+            required = bool(getattr(setting, "require_2fa_admins", False))
+            if (
+                required
+                and not user.preservarr_profile.totp_enabled
+                and not user.passkeys.exists()
+                and view_name
+                not in {
+                    "core:profile",
+                    "core:logout",
+                    "core:login_2fa",
+                    "core:passkey_register_options",
+                    "core:passkey_register_verify",
+                }
+            ):
+                from django.contrib import messages
+                from django.shortcuts import redirect
+                from django.utils.translation import gettext as _
+
+                messages.warning(
+                    request,
+                    _(
+                        "Administrators must configure two-factor "
+                        "authentication or a passkey before continuing."
+                    ),
+                )
+                return redirect("core:profile")
 
         if not is_safe and role == UserProfile.Role.VIEWER:
             if view_name not in access.VIEWER_ALLOWED_WRITES:

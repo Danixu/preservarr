@@ -4,6 +4,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -69,7 +70,9 @@ class BackupArchiveTests(BackupTestCase):
         self.assertEqual(result["files"]["dats"]["files"], 2)
 
         manifest = validate_backup(path)
-        self.assertEqual(manifest["preservarr_version"], "0.8.1")
+        self.assertEqual(
+            manifest["preservarr_version"], settings.PRESERVARR_VERSION
+        )
 
         with tarfile.open(path, "r:gz") as archive:
             names = set(archive.getnames())
@@ -117,7 +120,7 @@ class BackupArchiveTests(BackupTestCase):
         path = self.backup_dir / "unsafe.tar.gz"
         manifest = {
             "format": 1,
-            "preservarr_version": "0.8.1",
+            "preservarr_version": settings.PRESERVARR_VERSION,
             "created_at": timezone.now().isoformat(),
             "database": None,
             "files": {},
@@ -138,7 +141,7 @@ class BackupArchiveTests(BackupTestCase):
         path = self.backup_dir / "postgres.tar.gz"
         manifest = {
             "format": 1,
-            "preservarr_version": "0.8.1",
+            "preservarr_version": settings.PRESERVARR_VERSION,
             "created_at": timezone.now().isoformat(),
             "database": {
                 "engine": "postgresql",

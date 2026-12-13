@@ -72,7 +72,7 @@ class PlatformListView(SearchListView):
         context.update(
             {
                 "catalog_url": reverse("platforms:catalog"),
-                "managed_count": Platform.objects.filter(managed=True).count(),
+                "managed_count": Platform.objects.managed().count(),
                 "available_count": Platform.objects.filter(managed=False).count(),
                 "sort": self.get_sort(),
                 "sort_choices": PLATFORM_SORT_CHOICES,
@@ -127,7 +127,7 @@ class PlatformCatalogView(PageMixin, ListView):
             {
                 "active_filter": self.get_active_filter(),
                 "search_query": self.request.GET.get("q", ""),
-                "managed_count": Platform.objects.filter(managed=True).count(),
+                "managed_count": Platform.objects.managed().count(),
                 "available_count": Platform.objects.filter(managed=False).count(),
                 "total_count": Platform.objects.count(),
                 "list_url": reverse("platforms:list"),
@@ -144,7 +144,7 @@ class PlatformDetailView(PageMixin, DetailView):
     nav = "platforms"
 
     def get_queryset(self):
-        return Platform.objects.filter(managed=True)
+        return Platform.objects.managed()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -253,7 +253,7 @@ class PlatformUpdateView(PlatformFormContextMixin, PreservarrUpdateView):
     cancel_url_name = "platforms:list"
 
     def get_queryset(self):
-        return Platform.objects.filter(managed=True)
+        return Platform.objects.managed()
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -328,9 +328,7 @@ class PlatformRommSyncView(PageMixin, View):
         from apps.core.models import BackgroundJob
         from apps.games.metadata import romm_configured
 
-        platforms = Platform.objects.filter(managed=True).order_by(
-            "sort_order", "name"
-        )
+        platforms = Platform.objects.managed().ordered()
         latest = (
             BackgroundJob.objects.filter(
                 kind=BackgroundJob.Kind.ROMM_SYNC

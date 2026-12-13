@@ -17,7 +17,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        platforms = Platform.objects.filter(managed=True)
+        platforms = Platform.objects.managed()
         if options["platform"]:
             platforms = platforms.filter(slug__in=options["platform"])
 

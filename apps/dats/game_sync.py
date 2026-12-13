@@ -353,7 +353,7 @@ def reapply_all_one_game_one_rom() -> dict:
     from apps.platforms.models import Platform
 
     totals = {"created": 0, "removed": 0, "platforms": 0}
-    for platform in Platform.objects.filter(managed=True):
+    for platform in Platform.objects.managed():
         result = reapply_one_game_one_rom(platform)
         totals["created"] += result.get("created", 0)
         totals["removed"] += result.get("removed", 0)

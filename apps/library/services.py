@@ -58,7 +58,7 @@ def sync_platform_roots() -> int:
     base = library_base_path()
     created = 0
 
-    for platform in Platform.objects.filter(managed=True).order_by("sort_order"):
+    for platform in Platform.objects.managed().ordered():
         target = str(platform_library_path(platform, base))
         root = RootFolder.objects.filter(platform=platform).order_by("pk").first()
         if root is None:

@@ -27,6 +27,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   state and hidden ID fields are now shared through `PreservarrUtils`,
   removing repeated implementations across the release, queue, import,
   games and generic list scripts.
+- Platform queries now use shared `managed()` and `ordered()` queryset
+  helpers, and background tasks use one helper to mark jobs as running.
+  This removes repeated platform-filtering and job-start code across views,
+  commands and workers.
 
 ### Fixed
 

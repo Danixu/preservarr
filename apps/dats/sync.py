@@ -294,7 +294,7 @@ def platforms_due_for_sync():
     cutoff = timezone.now() - timedelta(
         hours=settings.PRESERVARR_DAT_SYNC_INTERVAL_HOURS
     )
-    platforms = Platform.objects.filter(managed=True).order_by("sort_order", "name")
+    platforms = Platform.objects.managed().ordered()
     due = []
     for platform in platforms:
         dat_file = DatFile.objects.filter(platform=platform).first()

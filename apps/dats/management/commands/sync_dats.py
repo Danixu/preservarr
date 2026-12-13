@@ -38,9 +38,7 @@ class Command(BaseCommand):
         if options["due"]:
             platforms = platforms_due_for_sync()
         else:
-            platforms = Platform.objects.filter(managed=True).order_by(
-                "sort_order", "name"
-            )
+            platforms = Platform.objects.managed().ordered()
 
         if options["platform"]:
             platforms = [p for p in platforms if p.slug in options["platform"]]

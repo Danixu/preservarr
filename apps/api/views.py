@@ -35,9 +35,9 @@ class PlatformViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only: platforms come from the predefined RomM catalogue."""
 
     queryset = (
-        Platform.objects.filter(managed=True)
+        Platform.objects.managed()
         .annotate(game_count=Count("games"))
-        .order_by("sort_order", "name")
+        .ordered()
     )
     serializer_class = PlatformSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -163,7 +163,7 @@ def system_status(request, version=None, **kwargs):
             "version": request.version,
             "games": Game.objects.count(),
             "monitored": Game.objects.filter(monitored=True).count(),
-            "platforms": Platform.objects.filter(managed=True).count(),
+            "platforms": Platform.objects.managed().count(),
             "files": GameFile.objects.count(),
             "library_size": GameFile.objects.aggregate(total=Sum("size_bytes"))["total"]
             or 0,

@@ -57,6 +57,19 @@ def notify(
     )
 
 
+def _mark_job_running(job, message, *, extra_fields=()):
+    """Mark a queued or resumed job as running with one save."""
+    if job.started_at is None:
+        job.started_at = timezone.now()
+    job.status = BackgroundJob.Status.RUNNING
+    job.message = message
+    job.save(
+        update_fields=list(
+            {"status", "started_at", "message", *extra_fields}
+        )
+    )
+
+
 class ProgressTracker:
     """Thread-safe progress counter that flushes to the job every second."""
 
@@ -164,13 +177,12 @@ def _run_cover_update(job_id: int) -> None:
 
         if job.status == BackgroundJob.Status.CANCELLED:
             return
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Updating covers for %(platform)s…") % {
-            "platform": platform.name
-        }
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(
+            job,
+            _("Updating covers for %(platform)s…") % {
+                "platform": platform.name
+            },
+        )
 
         tracker.start()
         from apps.games.covers import update_platform_covers
@@ -758,13 +770,12 @@ def _run_metadata_update(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Updating metadata for %(platform)s…") % {
-            "platform": platform.name
-        }
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(
+            job,
+            _("Updating metadata for %(platform)s…") % {
+                "platform": platform.name
+            },
+        )
 
         tracker.start()
         from apps.games.metadata import update_platform_metadata
@@ -917,17 +928,16 @@ def _run_library_scan(job_id: int) -> None:
 
         if job.status == BackgroundJob.Status.CANCELLED:
             return
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
         full = bool((job.data or {}).get("full"))
         data = dict(job.data or {})
         done_roots = set(data.get("done_roots") or [])
         previous = dict(data.get("counts") or {})
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Scanning library for %(platform)s…") % {
-            "platform": platform.name
-        }
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(
+            job,
+            _("Scanning library for %(platform)s…") % {
+                "platform": platform.name
+            },
+        )
 
         tracker.start()
         from apps.library.services import scan_platform
@@ -1058,15 +1068,14 @@ def _run_folder_import(job_id: int) -> None:
         # import does not start from zero. The processed paths let the scanner
         # skip files that were already finished.
         data.setdefault("items", [])
-        job.status = BackgroundJob.Status.RUNNING
-        job.started_at = job.started_at or timezone.now()
-        job.message = (
+        job.data = data
+        _mark_job_running(
+            job,
             _("Resuming import from %(path)s…") % {"path": path}
             if processed
-            else _("Importing files from %(path)s…") % {"path": path}
+            else _("Importing files from %(path)s…") % {"path": path},
+            extra_fields=("data",),
         )
-        job.data = data
-        job.save(update_fields=["status", "started_at", "message", "data"])
 
         def on_item(item):
             data.setdefault("items", []).append(item)
@@ -1317,15 +1326,13 @@ def _run_torrent_download(job_id: int) -> None:
 
         release = Release(**data["release"])
         reuse = bool(data.get("reuse"))
-        job.status = BackgroundJob.Status.RUNNING
-        job.started_at = job.started_at or timezone.now()
-        job.message = (
+        _mark_job_running(
+            job,
             _("Adding another file from the existing torrent for %(game)s…")
             % {"game": game.title}
             if reuse
-            else _("Preparing torrent for %(game)s…") % {"game": game.title}
+            else _("Preparing torrent for %(game)s…") % {"game": game.title},
         )
-        job.save(update_fields=["status", "started_at", "message"])
 
         _prepare_torrent_item(item, release, client, reuse=reuse)
         job.status = BackgroundJob.Status.SUCCESS
@@ -1425,23 +1432,17 @@ def _run_download_batch(job_id: int) -> None:
         pending_ids: set[int] = set(data.get("pending_ids") or [])
         torrent_clients: dict[int, object] = {}
 
-        job.status = BackgroundJob.Status.RUNNING
-        job.started_at = job.started_at or timezone.now()
         job.progress_current = min(len(entries), max(0, next_index - 1))
         job.progress_total = len(entries)
-        job.message = ngettext(
-            "Processing %(count)s download…",
-            "Processing %(count)s downloads…",
-            len(entries),
-        ) % {"count": len(entries)}
-        job.save(
-            update_fields=[
-                "status",
-                "started_at",
-                "message",
-                "progress_current",
-                "progress_total",
-            ]
+        _mark_job_running(
+            job,
+            ngettext(
+                "Processing %(count)s download…",
+                "Processing %(count)s downloads…",
+                len(entries),
+            )
+            % {"count": len(entries)},
+            extra_fields=("progress_current", "progress_total"),
         )
 
         for index, entry in enumerate(entries, start=1):
@@ -1800,13 +1801,10 @@ def _run_game_download(job_id: int) -> None:
             return
 
         release = Release(**data["release"])
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Downloading %(title)s…") % {
-            "title": release.title
-        }
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(
+            job,
+            _("Downloading %(title)s…") % {"title": release.title},
+        )
 
         tracker.start()
         if release.size:
@@ -2050,23 +2048,13 @@ def _run_indexer_search(job_id: int) -> None:
                 "current": "",
             }
         )
-        job.status = BackgroundJob.Status.RUNNING
-        job.started_at = job.started_at or timezone.now()
-        job.message = _("Searching indexers for %(game)s…") % {
-            "game": game.title
-        }
         job.progress_current = finished
         job.progress_total = len(indexer_entries)
         job.data = data
-        job.save(
-            update_fields=[
-                "status",
-                "started_at",
-                "message",
-                "progress_current",
-                "progress_total",
-                "data",
-            ]
+        _mark_job_running(
+            job,
+            _("Searching indexers for %(game)s…") % {"game": game.title},
+            extra_fields=("progress_current", "progress_total", "data"),
         )
 
         indexer_map = {
@@ -2315,8 +2303,6 @@ def _run_platform_auto_search(job_id: int) -> None:
             **dict(data.get("counts") or {}),
         }
         batch_entries: list[dict] = list(data.get("batch_entries") or [])
-        job.status = BackgroundJob.Status.RUNNING
-        job.started_at = job.started_at or timezone.now()
         job.progress_current = len(done & target_ids)
         job.progress_total = len(games)
         data.update(
@@ -2328,18 +2314,12 @@ def _run_platform_auto_search(job_id: int) -> None:
             }
         )
         job.data = data
-        job.message = _("Searching %(count)s missing games…") % {
-            "count": len(games)
-        }
-        job.save(
-            update_fields=[
-                "status",
-                "started_at",
-                "progress_current",
-                "progress_total",
-                "data",
-                "message",
-            ]
+        _mark_job_running(
+            job,
+            _("Searching %(count)s missing games…") % {
+                "count": len(games)
+            },
+            extra_fields=("progress_current", "progress_total", "data"),
         )
 
         busy_ids = set(
@@ -2580,9 +2560,7 @@ def start_library_scan_all(user=None) -> list[BackgroundJob]:
     from apps.platforms.models import Platform
 
     jobs = []
-    platforms = Platform.objects.filter(managed=True).order_by(
-        "sort_order", "name"
-    )
+    platforms = Platform.objects.managed().ordered()
     for platform in platforms:
         job, started = start_library_scan(platform, user)
         if started:
@@ -2595,19 +2573,13 @@ def _run_dat_sync(job_id: int) -> None:
     close_old_connections()
     try:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Updating DAT catalogues…")
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(job, _("Updating DAT catalogues…"))
 
         from apps.dats.sync import sync_platform_dat
         from apps.platforms.models import Platform
 
         platforms = list(
-            Platform.objects.filter(managed=True).order_by(
-                "sort_order", "name"
-            )
+            Platform.objects.managed().ordered()
         )
         data = dict(job.data or {})
         done = set(data.get("done_ids") or [])
@@ -2727,16 +2699,10 @@ def _run_romm_sync(job_id: int) -> None:
         from apps.platforms.models import Platform
 
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Synchronising with RomM…")
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(job, _("Synchronising with RomM…"))
 
         platforms = list(
-            Platform.objects.filter(managed=True).order_by(
-                "sort_order", "name"
-            )
+            Platform.objects.managed().ordered()
         )
         data = dict(job.data or {})
         platform_id = data.get("platform_id")
@@ -2933,11 +2899,7 @@ def _run_catalogue_reset(job_id: int) -> None:
     close_old_connections()
     try:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
-        if job.status == BackgroundJob.Status.QUEUED:
-            job.started_at = timezone.now()
-        job.status = BackgroundJob.Status.RUNNING
-        job.message = _("Resetting the game catalogue…")
-        job.save(update_fields=["status", "started_at", "message"])
+        _mark_job_running(job, _("Resetting the game catalogue…"))
 
         from apps.dats.sync import sync_platform_dat
         from apps.games.models import Game
@@ -2945,9 +2907,7 @@ def _run_catalogue_reset(job_id: int) -> None:
         from apps.platforms.models import Platform
 
         platforms = list(
-            Platform.objects.filter(managed=True).order_by(
-                "sort_order", "name"
-            )
+            Platform.objects.managed().ordered()
         )
         platform_ids = [platform.pk for platform in platforms]
         data = dict(job.data or {})

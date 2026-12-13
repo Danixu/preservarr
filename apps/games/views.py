@@ -76,7 +76,7 @@ class GamePlatformIndexView(PageMixin, ListView):
         return normalize_platform_sort(self.request.GET.get("sort"))
 
     def get_queryset(self):
-        queryset = Platform.objects.filter(managed=True)
+        queryset = Platform.objects.managed()
         query = self.request.GET.get("q", "").strip()
         if query:
             queryset = queryset.filter(

@@ -20,7 +20,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        platforms = Platform.objects.filter(managed=True).order_by("sort_order")
+        platforms = Platform.objects.managed().ordered()
         if options["platform"]:
             platforms = platforms.filter(slug__in=options["platform"])
 

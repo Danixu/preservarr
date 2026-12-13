@@ -88,7 +88,7 @@ def dashboard_statistics() -> dict:
         "monitored_count": Game.objects.filter(monitored=True).count(),
         "owned_count": statuses["owned"],
         "monitored_missing_count": monitored_missing,
-        "platform_count": Platform.objects.filter(managed=True).count(),
+        "platform_count": Platform.objects.managed().count(),
         "file_count": library_stats["files"] or 0,
         "library_size": library_stats["size"] or 0,
     }
@@ -351,7 +351,7 @@ class SettingsView(PageMixin, UpdateView):
                 from apps.core.tasks import start_metadata_update
 
                 queued = 0
-                for platform in Platform.objects.filter(managed=True):
+                for platform in Platform.objects.managed():
                     _job, started = start_metadata_update(
                         platform, self.request.user
                     )

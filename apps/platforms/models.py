@@ -15,8 +15,21 @@ from apps.platforms.formats import (
 )
 
 
+class PlatformQuerySet(models.QuerySet):
+    """Common platform filters shared by views and background tasks."""
+
+    def managed(self):
+        return self.filter(managed=True)
+
+    def ordered(self):
+        """Keep the catalogue order that groups platforms by manufacturer."""
+        return self.order_by("sort_order", "name")
+
+
 class Platform(models.Model):
     """A console, computer or handheld supported by the library."""
+
+    objects = PlatformQuerySet.as_manager()
 
     name = models.CharField(max_length=120, unique=True)
     slug = models.SlugField(max_length=160, unique=True, blank=True)

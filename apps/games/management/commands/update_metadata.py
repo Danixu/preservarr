@@ -25,7 +25,7 @@ class Command(BaseCommand):
                 "Configure the selected metadata provider in Settings first."
             )
 
-        platforms = Platform.objects.filter(managed=True)
+        platforms = Platform.objects.managed()
         if options["platform"]:
             platforms = platforms.filter(slug__in=options["platform"])
 

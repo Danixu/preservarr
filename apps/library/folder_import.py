@@ -84,7 +84,7 @@ def import_folder(
         result["error"] = "not_found"
         return result
 
-    platforms = list(Platform.objects.filter(managed=True))
+    platforms = list(Platform.objects.managed())
     if not platforms:
         result["error"] = "no_platforms"
         return result

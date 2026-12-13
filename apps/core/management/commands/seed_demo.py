@@ -261,7 +261,7 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("Demo data ready."))
         self.stdout.write(
-            f"  {Platform.objects.filter(managed=True).count()} managed platforms "
+            f"  {Platform.objects.managed().count()} managed platforms "
             f"({Platform.objects.count()} in the RomM catalog)"
         )
         self.stdout.write(f"  {Game.objects.count()} games")

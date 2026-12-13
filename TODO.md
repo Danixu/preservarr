@@ -12,8 +12,6 @@ to the changelog.
 
 ### User experience
 
-- [ ] Move the initial DAT download and catalogue build when adding a platform
-  to a background job instead of blocking the HTTP request.
 - [ ] Move `reapply_one_game_one_rom()` when editing a platform and
   `reapply_all_one_game_one_rom()` when changing Settings to background jobs
   with progress and notifications.
@@ -52,6 +50,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 495 tests passing.
+- Test suite: 496 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

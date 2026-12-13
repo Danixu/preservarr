@@ -2587,10 +2587,15 @@ def _run_dat_sync(job_id: int) -> None:
         from apps.dats.sync import sync_platform_dat
         from apps.platforms.models import Platform
 
-        platforms = list(
-            Platform.objects.managed().ordered()
-        )
+        platforms = list(Platform.objects.managed().ordered())
         data = dict(job.data or {})
+        platform_id = data.get("platform_id")
+        if platform_id:
+            platforms = [
+                platform
+                for platform in platforms
+                if platform.pk == int(platform_id)
+            ]
         done = set(data.get("done_ids") or [])
         counts = {
             "updated": 0,
@@ -2887,16 +2892,23 @@ def start_romm_sync(
     return job, True
 
 
-def start_dat_sync(user) -> tuple[BackgroundJob, bool]:
-    """Queue one DAT refresh for every managed platform."""
-    active = active_job(None, BackgroundJob.Kind.DAT_SYNC)
+def start_dat_sync(user, platform=None) -> tuple[BackgroundJob, bool]:
+    """Queue a DAT refresh for one platform or every managed platform."""
+    active = active_job(platform, BackgroundJob.Kind.DAT_SYNC)
     if active is not None:
         return active, False
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.DAT_SYNC,
+        platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
-        message=_("Waiting to update DAT catalogues…"),
+        message=(
+            _("Waiting to download the DAT catalogue for %(platform)s…")
+            % {"platform": platform.name}
+            if platform is not None
+            else _("Waiting to update DAT catalogues…")
+        ),
+        data={"platform_id": platform.pk} if platform is not None else {},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

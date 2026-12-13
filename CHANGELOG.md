@@ -16,6 +16,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Per-platform game counts and the filtered 1G1R/version game IDs are cached
   in a versioned shared cache. The cache is invalidated after catalogue
   changes, scans, DAT syncs, downloads, platform changes and settings saves.
+- Adding a platform now queues its first DAT download as a background job
+  instead of blocking the HTTP request. The platform is usable immediately and
+  the user is notified when its catalogue is ready.
 
 ## [0.5.1] - 2026-12-13
 

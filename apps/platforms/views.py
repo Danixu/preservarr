@@ -24,7 +24,7 @@ from apps.core.mixins import (
 from apps.core.models import AppSetting
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
-from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.dats.sync import import_dat_file
 from apps.platforms.formats import CHD_CODEC_CHOICES
 from apps.games.models import Game
 from apps.games.regions import (
@@ -515,51 +515,26 @@ class PlatformAddView(PlatformFormContextMixin, FormContextMixin, UpdateView):
         else:
             platform.games.update(monitored=False)
 
-        try:
-            result = sync_platform_dat(platform)
-        except Exception as exc:  # the platform is already added
-            result = {"status": "error", "error": str(exc), "entries": 0}
-        status = result.get("status")
-        if status == "updated":
+        from apps.core.tasks import start_dat_sync
+
+        _job, started = start_dat_sync(self.request.user, platform)
+        if started:
             messages.info(
-                self.request,
-                _("DAT downloaded: %(count)s entries.")
-                % {"count": result.get("entries", 0)},
-            )
-        elif status == "unchanged":
-            messages.info(
-                self.request,
-                _("DAT is already up to date: %(count)s entries.")
-                % {"count": result.get("entries", 0)},
-            )
-        elif status == "manual":
-            messages.info(
-                self.request,
-                _("Using the manually imported DAT: %(count)s entries.")
-                % {"count": result.get("entries", 0)},
-            )
-        elif status == "unsupported":
-            messages.warning(
                 self.request,
                 _(
-                    "No automatic DAT source is available for %(platform)s. "
-                    "You can import one manually."
+                    "DAT download queued for %(platform)s. You will be "
+                    "notified when it finishes."
                 )
                 % {"platform": platform.name},
             )
-        elif status == "error":
-            messages.warning(
+        else:
+            messages.info(
                 self.request,
-                _("The DAT could not be downloaded: %(error)s")
-                % {"error": result.get("error") or _("unknown error")},
+                _(
+                    "A DAT update is already running for %(platform)s."
+                )
+                % {"platform": platform.name},
             )
-
-        if status not in {"updated", "unchanged"}:
-            # Use a cached or manually imported DAT when the download did not
-            # run, and apply the platform's catalogue filters.
-            from apps.dats.game_sync import reapply_one_game_one_rom
-
-            reapply_one_game_one_rom(platform)
 
         messages.success(
             self.request,

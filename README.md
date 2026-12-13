@@ -658,8 +658,8 @@ client and Preservarr see exactly the same path, leave them empty.
 
 Use **Test connection** to check access to the selected client.
 
-Neither client offers callbacks, so Preservarr polls them periodically
-(`sync_downloads`, every 5 s in Docker). The queue moves from *Queued* to
+Neither client offers callbacks, so Preservarr runs a persistent
+`sync_downloads --loop` worker in Docker and polls at the configured interval. The queue moves from *Queued* to
 *Downloading* and then to *Completed*. When finished, the content is copied to
 the platform folder and scanned automatically.
 

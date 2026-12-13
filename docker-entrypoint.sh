@@ -7,14 +7,11 @@ python manage.py migrate --noinput
 # (apps/core/scheduler.py) and can be configured from Settings.
 
 # Poll qBittorrent and import completed torrents into the library.
+# The command keeps its own event loop and handles SIGTERM itself.
 SYNC_PID=""
 if [ "${PRESERVARR_DOWNLOAD_SYNC:-true}" = "true" ]; then
-  (
-    while true; do
-      python manage.py sync_downloads || true
-      sleep "${PRESERVARR_DOWNLOAD_SYNC_INTERVAL:-5}"
-    done
-  ) &
+  python manage.py sync_downloads --loop \
+    --interval "${PRESERVARR_DOWNLOAD_SYNC_INTERVAL:-5}" &
   SYNC_PID=$!
 fi
 

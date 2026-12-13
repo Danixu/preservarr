@@ -1595,6 +1595,26 @@ class FileListViewTests(TestCase):
         self.assertContains(response, "data-bulk-bar")
         self.assertContains(response, "data-bulk-select")
 
+    def test_file_list_can_filter_by_platform(self):
+        other = Platform.objects.create(name="Files Genesis")
+        other_root = RootFolder.objects.create(
+            path=str(Path(self.tmp.name) / "genesis"), platform=other
+        )
+        GameFile.objects.create(
+            root=other_root,
+            relative_path="Other Game.md",
+            file_name="Other Game.md",
+        )
+
+        response = self.client.get(
+            reverse("library:files"), {"platform": other.pk}
+        )
+
+        self.assertContains(response, "Other Game.md")
+        self.assertNotContains(response, "Files Game.sfc")
+        self.assertContains(response, "All platforms")
+        self.assertEqual(response.context["filter_value"], str(other.pk))
+
     def test_delete_disk_removes_file_and_record(self):
         response = self.client.post(
             reverse("library:file_disk_delete", args=[self.game_file.pk])
@@ -1678,6 +1698,26 @@ class UnmatchedFileViewTests(TestCase):
         self.assertContains(response, 'data-tooltip="Remove from catalogue"')
         self.assertContains(response, 'data-tooltip="Ignore file"')
         self.assertNotContains(response, "Keep file, remove record")
+
+    def test_unmatched_list_can_filter_by_platform(self):
+        other = Platform.objects.create(name="Unmatched Genesis")
+        other_root = RootFolder.objects.create(
+            path=str(Path(self.tmp.name) / "genesis"), platform=other
+        )
+        GameFile.objects.create(
+            root=other_root,
+            relative_path="Other Lost Game.md",
+            file_name="Other Lost Game.md",
+        )
+
+        response = self.client.get(
+            reverse("library:unmatched"), {"platform": other.pk}
+        )
+
+        self.assertContains(response, "Other Lost Game.md")
+        self.assertNotContains(response, "Lost Game.nes")
+        self.assertContains(response, "All platforms")
+        self.assertEqual(response.context["filter_value"], str(other.pk))
 
     def test_ignore_hides_file_without_deleting_it(self):
         response = self.client.post(

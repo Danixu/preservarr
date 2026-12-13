@@ -10,12 +10,27 @@
 
 {% block content %}
 <section class="panel">
-  {% if search_enabled %}
+  {% if search_enabled or filter_choices %}
   <div class="list-toolbar">
+    {% if search_enabled %}
     <form method="get" role="search">
+      {% if filter_value %}<input type="hidden" name="{{ filter_param }}" value="{{ filter_value }}">{% endif %}
       <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search…" %}" aria-label="{% trans "Search" %}">
-      {% if search_query %}<a class="clear-search" href="?" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
+      {% if search_query %}<a class="clear-search" href="?{% if filter_query %}{{ filter_query }}{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
     </form>
+    {% endif %}
+    {% if filter_choices %}
+    <form method="get" class="sort-form">
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      <label class="sort-label" for="list-filter-{{ filter_param }}">{{ filter_label }}</label>
+      <select id="list-filter-{{ filter_param }}" name="{{ filter_param }}" onchange="this.form.submit()">
+        <option value="">{{ filter_all_label }}</option>
+        {% for value, label in filter_choices %}
+        <option value="{{ value }}"{% if filter_value == value|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
     <span class="result-count">{% blocktrans count counter=paginator.count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktrans %}</span>
   </div>
   {% endif %}
@@ -85,8 +100,8 @@
   {% else %}
   <div class="empty-state">
     <div class="empty-icon">{% include "includes/icon.html" with name="layers" %}</div>
-    <h3>{% if search_query %}No matches{% else %}Nothing here yet{% endif %}</h3>
-    <p>{% if search_query %}No results for “{{ search_query }}”. Try a different search.{% else %}{{ empty_message }}{% endif %}</p>
+    <h3>{% if search_query or filter_value %}No matches{% else %}Nothing here yet{% endif %}</h3>
+    <p>{% if search_query %}No results for “{{ search_query }}”. Try a different search.{% elif filter_value %}{% trans "No results for the selected filter." %}{% else %}{{ empty_message }}{% endif %}</p>
     {% if show_add %}<a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
   </div>
   {% endif %}
@@ -96,12 +111,12 @@
     <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} entries{% endblocktrans %}</span>
     <div class="pages">
       {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Previous" %}</a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if extra_query %}&amp;{{ extra_query }}{% endif %}">{% trans "Previous" %}</a>
       {% else %}
         <span class="disabled">{% trans "Previous" %}</span>
       {% endif %}
       {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Next" %}</a>
+        <a href="?page={{ page_obj.next_page_number }}{% if extra_query %}&amp;{{ extra_query }}{% endif %}">{% trans "Next" %}</a>
       {% else %}
         <span class="disabled">{% trans "Next" %}</span>
       {% endif %}

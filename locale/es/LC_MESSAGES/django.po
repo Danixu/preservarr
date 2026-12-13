@@ -4683,3 +4683,6 @@ msgstr "Ordenar por"
 
 msgid "Name (A-Z)"
 msgstr "Nombre (A-Z)"
+
+msgid "No results for the selected filter."
+msgstr "No hay resultados para el filtro seleccionado."

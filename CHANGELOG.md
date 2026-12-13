@@ -12,6 +12,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Platform lists in **Games**, **Platforms** and **Platform catalog** can now
   be sorted by manufacturer (the existing grouping) or alphabetically by name.
   The selected order is preserved across searches, filters and pagination.
+- **Files** and **Unmatched files** now have a platform filter, so a single
+  platform can be reviewed or cleaned without touching the rest of the library.
 
 ### Fixed
 

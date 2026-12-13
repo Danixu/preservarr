@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -50,6 +52,20 @@ class SearchListView(PageMixin, ListView):
     bulk_secondary_warning = gettext_lazy("This action cannot be undone.")
     empty_message = gettext_lazy("Nothing here yet.")
     select_related: list[str] = []
+    filter_param: str | None = None
+    filter_field: str | None = None
+    filter_label = ""
+    filter_all_label = gettext_lazy("All")
+
+    def get_filter_choices(self):
+        return []
+
+    def get_filter_value(self) -> str:
+        if not self.filter_param:
+            return ""
+        value = self.request.GET.get(self.filter_param, "").strip()
+        allowed = {str(choice[0]) for choice in self.get_filter_choices()}
+        return value if value in allowed else ""
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -61,6 +77,9 @@ class SearchListView(PageMixin, ListView):
             for field in self.search_fields:
                 filters |= Q(**{f"{field}__icontains": query})
             queryset = queryset.filter(filters)
+        filter_value = self.get_filter_value()
+        if self.filter_field and filter_value:
+            queryset = queryset.filter(**{self.filter_field: filter_value})
         return queryset
 
     def get_context_data(self, **kwargs):
@@ -71,11 +90,31 @@ class SearchListView(PageMixin, ListView):
         can_write = can_edit(self.request.user) and (
             is_admin(self.request.user) or not actions_require_admin
         )
+        search_query = self.request.GET.get("q", "")
+        filter_value = self.get_filter_value()
+        filter_choices = self.get_filter_choices()
+        extra_params = {}
+        if search_query:
+            extra_params["q"] = search_query
+        if filter_value:
+            extra_params[self.filter_param] = filter_value
+        filter_params = (
+            {self.filter_param: filter_value}
+            if self.filter_param and filter_value
+            else {}
+        )
         context.update(
             {
                 "columns": self.columns,
-                "search_query": self.request.GET.get("q", ""),
+                "search_query": search_query,
                 "search_enabled": bool(self.search_fields),
+                "filter_param": self.filter_param,
+                "filter_label": self.filter_label,
+                "filter_all_label": self.filter_all_label,
+                "filter_choices": filter_choices,
+                "filter_value": filter_value,
+                "filter_query": urlencode(filter_params),
+                "extra_query": urlencode(extra_params),
                 "show_add": bool(self.add_url_name) and can_write,
                 "show_row_actions": can_write,
                 "show_bulk_actions": bool(self.bulk_actions) and can_write,

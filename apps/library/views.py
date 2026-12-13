@@ -13,6 +13,7 @@ from django.views import View
 
 from apps.core.mixins import PreservarrDeleteView, SearchListView
 from apps.library.models import GameFile, LibraryScan
+from apps.platforms.models import Platform
 
 
 def _remove_file_from_disk(game_file) -> None:
@@ -70,6 +71,10 @@ class GameFileListView(SearchListView):
         "Only the catalogue records are removed. Files stay on disk."
     )
     empty_message = gettext_lazy("No files indexed yet. Run a library scan.")
+    filter_param = "platform"
+    filter_field = "root__platform_id"
+    filter_label = gettext_lazy("Platform")
+    filter_all_label = gettext_lazy("All platforms")
     columns = [
         {"label": gettext_lazy("File"), "field": "file_name", "subfield": "relative_path"},
         {"label": gettext_lazy("Game"), "field": "game.title"},
@@ -78,6 +83,18 @@ class GameFileListView(SearchListView):
         {"label": gettext_lazy("Validation"), "field": "validation", "kind": "badge"},
         {"label": gettext_lazy("ROM CRC32"), "field": "crc32", "kind": "mono"},
     ]
+
+    def get_filter_choices(self):
+        platform_ids = (
+            GameFile.objects.exclude(root__platform__isnull=True)
+            .values_list("root__platform_id", flat=True)
+            .distinct()
+        )
+        return list(
+            Platform.objects.filter(pk__in=platform_ids)
+            .order_by("name")
+            .values_list("pk", "name")
+        )
 
 
 class GameFileDeleteView(PreservarrDeleteView):
@@ -263,6 +280,19 @@ class UnmatchedFileListView(GameFileListView):
         "Only the catalogue records are removed. Files stay on disk."
     )
     empty_message = gettext_lazy("No unmatched files. Everything is linked.")
+    def get_filter_choices(self):
+        platform_ids = (
+            GameFile.objects.filter(game__isnull=True)
+            .exclude(root__platform__isnull=True)
+            .values_list("root__platform_id", flat=True)
+            .distinct()
+        )
+        return list(
+            Platform.objects.filter(pk__in=platform_ids)
+            .order_by("name")
+            .values_list("pk", "name")
+        )
+
     columns = [
         {
             "label": gettext_lazy("File"),

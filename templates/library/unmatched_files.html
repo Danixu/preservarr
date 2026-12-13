@@ -6,11 +6,11 @@
     {% include "includes/icon.html" with name="files" %}{% trans "All files" %}
   </a>
   {% if show_ignored %}
-    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}">
+    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}{% if filter_query %}?{{ filter_query }}{% endif %}">
       {% include "includes/icon.html" with name="cancel" %}{% trans "Back to unmatched" %}
     </a>
   {% elif ignored_files_count %}
-    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}?ignored=1">
+    <a class="btn btn-ghost" href="{% url 'library:unmatched' %}?ignored=1{% if filter_query %}&amp;{{ filter_query }}{% endif %}">
       {% include "includes/icon.html" with name="eye-off" %}{% trans "Show ignored" %}<span class="pill">{{ ignored_files_count }}</span>
     </a>
   {% endif %}

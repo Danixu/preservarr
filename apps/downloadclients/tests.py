@@ -1180,6 +1180,22 @@ class DownloadSyncTests(TestCase):
 
 
 class SyncDownloadsCommandTests(TestCase):
+    def test_sync_all_without_clients_returns_ok(self):
+        from apps.downloadclients.sync import sync_all
+
+        result = sync_all()
+
+        self.assertEqual(
+            result,
+            {
+                "tracked": 0,
+                "updated": 0,
+                "imported": 0,
+                "failed": 0,
+                "errors": [],
+            },
+        )
+
     def _run(self, result, *, debug):
         stdout = StringIO()
         stderr = StringIO()

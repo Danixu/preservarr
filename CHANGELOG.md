@@ -53,10 +53,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `/static/` and `/media/`, proxies Django on an internal port, disables
   buffering for SSE endpoints and stops both processes cleanly on `SIGTERM`.
   WhiteNoise and the Django media-serving route were removed from production.
-- Download synchronisation now runs as one persistent
-  `sync_downloads --loop` process instead of starting a new Django process
-  every few seconds. It handles `SIGTERM` itself and is stopped with the other
-  container processes.
+- Download synchronisation now runs as an in-process background worker started
+  with the application, instead of a shell loop that launched a new Django
+  process every few seconds. A file lock ensures only one Gunicorn worker polls
+  the clients, and instances without download clients return immediately.
 - Further reduced DAT memory pressure: XML DATs are parsed with `iterparse`
   and cleared as they are consumed, parsed entries use slotted dataclasses,
   and folder imports reuse the already-known platform instead of reloading it

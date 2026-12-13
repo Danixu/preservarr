@@ -33,6 +33,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 503 tests passing.
+- Test suite: 504 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

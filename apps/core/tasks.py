@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 STALE_JOB_HOURS = 6
 _worker_lock = threading.Lock()
 _worker_threads: list[threading.Thread] = []
+_download_sync_thread: threading.Thread | None = None
 _worker_wakeup = threading.Event()
 
 
@@ -455,15 +456,10 @@ def _worker_count() -> int:
     return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 2)))
 
 
-def _lock_path(slot: int) -> Path:
-    return Path(settings.DATA_DIR) / f"background_worker_{slot}.lock"
-
-
-def _try_slot_lock(slot: int):
+def _try_lock(name: str):
+    path = Path(settings.DATA_DIR) / name
     try:
-        descriptor = os.open(
-            _lock_path(slot), os.O_CREAT | os.O_RDWR, 0o644
-        )
+        descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     except OSError:
         return None
     try:
@@ -472,6 +468,55 @@ def _try_slot_lock(slot: int):
         os.close(descriptor)
         return None
     return descriptor
+
+
+def _try_slot_lock(slot: int):
+    return _try_lock(f"background_worker_{slot}.lock")
+
+
+def _download_sync_loop() -> None:
+    """Poll download clients in one process, shared by all web workers."""
+    from apps.downloadclients.sync import sync_all
+
+    descriptor = None
+    interval = max(
+        1, int(getattr(settings, "PRESERVARR_DOWNLOAD_SYNC_INTERVAL", 5))
+    )
+    while True:
+        if descriptor is None:
+            descriptor = _try_lock("download_sync.lock")
+            if descriptor is None:
+                time.sleep(interval)
+                continue
+        try:
+            close_old_connections()
+            sync_all()
+        except Exception:  # pragma: no cover - keep the worker alive
+            logger.exception("Download sync worker failed")
+        finally:
+            close_old_connections()
+        time.sleep(interval)
+
+
+def ensure_download_sync_worker() -> None:
+    """Start the download polling loop once per process when enabled."""
+    global _download_sync_thread
+    if "test" in sys.argv:
+        return
+    if not getattr(settings, "PRESERVARR_DOWNLOAD_SYNC", True):
+        return
+    with _worker_lock:
+        if (
+            _download_sync_thread is not None
+            and _download_sync_thread.is_alive()
+        ):
+            return
+        _download_sync_thread = threading.Thread(
+            target=_download_sync_loop,
+            name="preservarr-download-sync",
+            daemon=True,
+        )
+        _download_sync_thread.start()
 
 
 def _release_slot_lock(descriptor) -> None:
@@ -703,6 +748,7 @@ def ensure_cover_worker() -> None:
             )
             thread.start()
             _worker_threads.append(thread)
+    ensure_download_sync_worker()
 
 
 def resume_background_workers() -> int:

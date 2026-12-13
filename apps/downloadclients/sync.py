@@ -593,10 +593,15 @@ def sync_all(*, force: bool = False) -> dict:
     """Poll every enabled qBittorrent client."""
     totals = {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
     errors = []
-    clients = DownloadClient.objects.filter(
-        enabled=True,
-        implementation=DownloadClient.Implementation.QBITTORRENT,
-    ).order_by("priority", "name")
+    clients = list(
+        DownloadClient.objects.filter(
+            enabled=True,
+            implementation=DownloadClient.Implementation.QBITTORRENT,
+        ).order_by("priority", "name")
+    )
+    if not clients:
+        totals["errors"] = errors
+        return totals
     for client in clients:
         result = sync_client(client, force=force)
         if result.get("error"):

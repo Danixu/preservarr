@@ -658,8 +658,9 @@ client and Preservarr see exactly the same path, leave them empty.
 
 Use **Test connection** to check access to the selected client.
 
-Neither client offers callbacks, so Preservarr runs a persistent
-`sync_downloads --loop` worker in Docker and polls at the configured interval. The queue moves from *Queued* to
+Neither client offers callbacks, so Preservarr runs an in-process background
+worker that polls at the configured interval. If no clients are enabled it
+returns immediately, and only one Gunicorn worker takes the polling lock. The queue moves from *Queued* to
 *Downloading* and then to *Completed*. When finished, the content is copied to
 the platform folder and scanned automatically.
 

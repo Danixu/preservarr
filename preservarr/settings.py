@@ -169,6 +169,41 @@ PRESERVARR_BACKUP_INCLUDE_MEDIA = env_bool(
 PRESERVARR_BACKUP_INCLUDE_DATS = env_bool(
     "PRESERVARR_BACKUP_INCLUDE_DATS", True
 )
+
+# Health checks and alerts. The scheduled task runs every hour by default and
+# only sends notifications when a check changes state (with optional repeats).
+PRESERVARR_HEALTH_ENABLED = env_bool("PRESERVARR_HEALTH_ENABLED", True)
+PRESERVARR_HEALTH_SCHEDULE = env_bool("PRESERVARR_HEALTH_SCHEDULE", True)
+PRESERVARR_HEALTH_INTERVAL_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_INTERVAL_HOURS", "1"))
+)
+PRESERVARR_HEALTH_REPEAT_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_REPEAT_HOURS", "24"))
+)
+PRESERVARR_HEALTH_DISK_PERCENT = float(
+    os.environ.get("PRESERVARR_HEALTH_DISK_PERCENT", "10")
+)
+PRESERVARR_HEALTH_DISK_GB = float(
+    os.environ.get("PRESERVARR_HEALTH_DISK_GB", "5")
+)
+PRESERVARR_HEALTH_JOB_FAILURES = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_JOB_FAILURES", "3"))
+)
+PRESERVARR_HEALTH_JOB_WINDOW_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_JOB_WINDOW_HOURS", "24"))
+)
+PRESERVARR_HEALTH_DAT_STALE_DAYS = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_DAT_STALE_DAYS", "14"))
+)
+PRESERVARR_HEALTH_TIMEOUT = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_TIMEOUT", "10"))
+)
+PRESERVARR_HEALTH_DB_SLOW_MS = max(
+    100, int(os.environ.get("PRESERVARR_HEALTH_DB_SLOW_MS", "2000"))
+)
+PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS", "24"))
+)
 PRESERVARR_API_THROTTLE_RATE = os.environ.get(
     "PRESERVARR_API_THROTTLE_RATE", "240/min"
 )

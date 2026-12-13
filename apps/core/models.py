@@ -368,6 +368,7 @@ class BackgroundJob(models.Model):
         CATALOGUE_FILTER = "catalogue_filter", _("Catalogue filters")
         ROMM_SYNC = "romm_sync", _("RomM synchronisation")
         BACKUP = "backup", _("Instance backup")
+        HEALTH = "health", _("Health checks")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
@@ -446,6 +447,7 @@ class ScheduledTask(models.Model):
         DAT_SYNC = "dat_sync", _("DAT update")
         LIBRARY_SCAN = "library_scan", _("Library scan")
         BACKUP = "backup", _("Instance backup")
+        HEALTH = "health", _("Health checks")
 
     class Status(models.TextChoices):
         SUCCESS = "success", _("Success")
@@ -474,6 +476,33 @@ class ScheduledTask(models.Model):
         """Move ``next_run_at`` one interval ahead of the current moment."""
         now = now or timezone.now()
         self.next_run_at = now + timedelta(hours=self.interval_hours)
+
+
+class HealthStatus(models.Model):
+    """Last result of one system health check."""
+
+    class Status(models.TextChoices):
+        OK = "ok", _("OK")
+        WARNING = "warning", _("Warning")
+        ERROR = "error", _("Error")
+
+    key = models.CharField(max_length=40, unique=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.OK
+    )
+    message = models.TextField(blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    changed_at = models.DateTimeField(null=True, blank=True)
+    alerted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["key"]
+        verbose_name = "health status"
+        verbose_name_plural = "health statuses"
+
+    def __str__(self) -> str:
+        return f"{self.key}: {self.status}"
 
 
 class UserProfile(models.Model):
@@ -588,6 +617,11 @@ class Notification(models.Model):
     title = models.CharField(max_length=200)
     message = models.TextField(blank=True)
     url = models.CharField(max_length=1024, blank=True)
+    category = models.CharField(
+        max_length=40,
+        blank=True,
+        help_text="Optional alert type, used to filter webhook deliveries.",
+    )
     read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -642,6 +676,14 @@ class Webhook(models.Model):
         choices=Notification.Level.choices,
         default=Notification.Level.INFO,
         help_text="Only send notifications at or above this level.",
+    )
+    alert_types = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Health alert types to receive. Leave empty to receive every "
+            "alert type."
+        ),
     )
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -23,6 +23,14 @@ MAX_ATTEMPTS = 3
 RETRY_DELAYS = (60, 300, 900)
 
 
+def _accepts_alert(webhook: Webhook, notification: Notification) -> bool:
+    """Health alerts can be limited per webhook; other notifications always pass."""
+    if not notification.category:
+        return True
+    selected = webhook.alert_types or []
+    return not selected or notification.category in selected
+
+
 def queue_notification_deliveries(notification: Notification) -> int:
     """Create delivery rows for every enabled webhook that accepts the level."""
     rank = LEVEL_RANK.get(notification.level, 0)
@@ -30,6 +38,7 @@ def queue_notification_deliveries(notification: Notification) -> int:
         webhook
         for webhook in Webhook.objects.filter(enabled=True)
         if LEVEL_RANK.get(webhook.min_level, 0) <= rank
+        and _accepts_alert(webhook, notification)
     ]
     if not webhooks:
         return 0

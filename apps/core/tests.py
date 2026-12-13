@@ -1146,15 +1146,17 @@ class SchedulerTests(TestCase):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
-        self.assertEqual(len(tasks), 3)
-        dat_sync, library_scan, backup = tasks
+        self.assertEqual(len(tasks), 4)
+        dat_sync, library_scan, backup, health = tasks
         self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
         self.assertEqual(library_scan.kind, ScheduledTask.Kind.LIBRARY_SCAN)
         self.assertEqual(backup.kind, ScheduledTask.Kind.BACKUP)
+        self.assertEqual(health.kind, ScheduledTask.Kind.HEALTH)
         self.assertLess(
             dat_sync.next_run_at, library_scan.next_run_at
         )
         self.assertLess(library_scan.next_run_at, backup.next_run_at)
+        self.assertLess(backup.next_run_at, health.next_run_at)
 
     @patch("apps.core.tasks.start_library_scan_all")
     @patch("apps.core.tasks.start_dat_sync")
@@ -1197,6 +1199,22 @@ class SchedulerTests(TestCase):
 
         self.assertEqual(processed, 1)
         start_backup.assert_called_once_with(None)
+
+    @patch("apps.core.tasks.start_health_check")
+    def test_health_task_is_queued(self, start_health_check):
+        start_health_check.return_value = (Mock(), True)
+        now = timezone.now()
+        ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.HEALTH,
+            enabled=True,
+            interval_hours=1,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 1)
+        start_health_check.assert_called_once_with(None)
 
     @patch("apps.core.tasks.start_library_scan_all")
     @patch("apps.core.tasks.start_dat_sync")

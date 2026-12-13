@@ -5097,3 +5097,213 @@ msgstr "Las copias programadas se ejecutan en segundo plano. Las copias automát
 
 msgid "Download"
 msgstr "Descargar"
+
+msgid "Low disk space"
+msgstr "Poco espacio en disco"
+
+msgid "Repeated job failures"
+msgstr "Fallos repetidos de tareas"
+
+msgid "Stale DAT catalogue"
+msgstr "Catálogo DAT desactualizado"
+
+msgid "Download client unreachable"
+msgstr "Cliente de descargas inaccesible"
+
+msgid "Metadata provider unreachable"
+msgstr "Proveedor de metadatos inaccesible"
+
+msgid "Indexer unreachable"
+msgstr "Indexador inaccesible"
+
+msgid "Database locks or slow queries"
+msgstr "Bloqueos de base de datos o consultas lentas"
+
+msgid "Data directory"
+msgstr "Carpeta de datos"
+
+msgid "Library folder"
+msgstr "Carpeta de biblioteca"
+
+msgid "Not accessible"
+msgstr "No accesible"
+
+msgid "All storage locations have enough free space."
+msgstr "Todas las ubicaciones de almacenamiento tienen suficiente espacio libre."
+
+msgid "%(count)s storage location(s) are low on free space or unreachable."
+msgstr "%(count)s ubicación(es) de almacenamiento tienen poco espacio libre o no son accesibles."
+
+msgid "Background jobs are not failing repeatedly."
+msgstr "Las tareas de fondo no están fallando repetidamente."
+
+msgid "%(count)s background jobs failed in the last %(hours)s hours (threshold: %(threshold)s)."
+msgstr "%(count)s tareas de fondo fallaron en las últimas %(hours)s horas (umbral: %(threshold)s)."
+
+msgid "Managed platform DAT files are up to date."
+msgstr "Los DAT de las plataformas gestionadas están actualizados."
+
+msgid "%(count)s managed platform DAT(s) have not been checked in %(days)s days."
+msgstr "%(count)s DAT de plataformas gestionadas no se han comprobado en %(days)s días."
+
+msgid "No download clients are configured."
+msgstr "No hay clientes de descargas configurados."
+
+msgid "All enabled download clients respond."
+msgstr "Todos los clientes de descargas activos responden."
+
+msgid "%(count)s download client(s) could not be reached."
+msgstr "No se pudo contactar con %(count)s cliente(s) de descargas."
+
+msgid "The metadata provider is not configured."
+msgstr "El proveedor de metadatos no está configurado."
+
+msgid "The metadata provider could not be reached: %(error)s"
+msgstr "No se pudo contactar con el proveedor de metadatos: %(error)s"
+
+msgid "The metadata provider responds."
+msgstr "El proveedor de metadatos responde."
+
+msgid "No indexers are enabled."
+msgstr "No hay indexadores activos."
+
+msgid "No indexers need an external connectivity check."
+msgstr "Ningún indexador necesita una comprobación de conectividad externa."
+
+msgid "All reachable indexers respond."
+msgstr "Todos los indexadores accesibles responden."
+
+msgid "%(count)s indexer(s) could not be reached."
+msgstr "No se pudo contactar con %(count)s indexador(es)."
+
+msgid "The test query took %(elapsed)s ms (limit %(limit)s ms)."
+msgstr "La consulta de prueba tardó %(elapsed)s ms (límite %(limit)s ms)."
+
+msgid "%(count)s database lock message(s) in the last %(hours)s hours."
+msgstr "%(count)s mensaje(s) de bloqueo de base de datos en las últimas %(hours)s horas."
+
+msgid "The database responds normally."
+msgstr "La base de datos responde con normalidad."
+
+msgid "Health recovered: %(check)s"
+msgstr "Salud recuperada: %(check)s"
+
+msgid "Health alert: %(check)s"
+msgstr "Alerta de salud: %(check)s"
+
+msgid "The check itself failed: %(error)s"
+msgstr "La comprobación en sí falló: %(error)s"
+
+msgid "Health"
+msgstr "Salud"
+
+msgid "System checks and alert thresholds"
+msgstr "Comprobaciones del sistema y umbrales de alerta"
+
+msgid "System health checks queued."
+msgstr "Comprobaciones de salud del sistema en cola."
+
+msgid "Health checks are already queued or running."
+msgstr "Ya hay comprobaciones de salud en cola o en ejecución."
+
+msgid "Running system health checks…"
+msgstr "Ejecutando comprobaciones de salud del sistema…"
+
+msgid "Health checks completed: %(warnings)s warning(s), %(errors)s error(s)."
+msgstr "Comprobaciones de salud completadas: %(warnings)s aviso(s), %(errors)s error(es)."
+
+msgid "Health checks failed: %(error)s"
+msgstr "Error en las comprobaciones de salud: %(error)s"
+
+msgid "Waiting to run system health checks…"
+msgstr "Esperando para ejecutar las comprobaciones de salud del sistema…"
+
+msgid "Health checks queued."
+msgstr "Comprobaciones de salud en cola."
+
+msgid "Health checks were already queued or running."
+msgstr "Ya había comprobaciones de salud en cola o en ejecución."
+
+msgid "Health alert types"
+msgstr "Tipos de alertas de salud"
+
+msgid "Choose which health alerts this webhook receives. Leave all unchecked to receive every alert type."
+msgstr "Elige qué alertas de salud recibe este webhook. Deja todas desmarcadas para recibir todos los tipos."
+
+msgid "Run checks now"
+msgstr "Ejecutar comprobaciones ahora"
+
+msgid "Health checks are disabled. Set PRESERVARR_HEALTH_ENABLED=true to enable them."
+msgstr "Las comprobaciones de salud están desactivadas. Define PRESERVARR_HEALTH_ENABLED=true para activarlas."
+
+msgid "Overall status"
+msgstr "Estado general"
+
+msgid "Healthy"
+msgstr "Correcto"
+
+msgid "Not checked"
+msgstr "Sin comprobar"
+
+msgid "Latest system checks"
+msgstr "Últimas comprobaciones del sistema"
+
+msgid "OK"
+msgstr "Correcto"
+
+msgid "Warnings"
+msgstr "Avisos"
+
+msgid "Errors"
+msgstr "Errores"
+
+msgid "System checks"
+msgstr "Comprobaciones del sistema"
+
+msgid "Check"
+msgstr "Comprobación"
+
+msgid "Changed"
+msgstr "Cambió"
+
+msgid "Alert thresholds"
+msgstr "Umbrales de alerta"
+
+msgid "Disk free space"
+msgstr "Espacio libre en disco"
+
+msgid "GiB"
+msgstr "GiB"
+
+msgid "Stale DAT age"
+msgstr "Antigüedad de DAT desactualizado"
+
+msgid "days"
+msgstr "días"
+
+msgid "Repeat alert after"
+msgstr "Repetir alerta tras"
+
+msgid "Slow database query"
+msgstr "Consulta lenta de base de datos"
+
+msgid "Database lock window"
+msgstr "Ventana de bloqueos de base de datos"
+
+msgid "Connectivity timeout"
+msgstr "Tiempo de espera de conectividad"
+
+msgid "Thresholds are configured with PRESERVARR_HEALTH_* environment variables. Alerts are sent when a check changes state and repeated after the configured interval."
+msgstr "Los umbrales se configuran con variables de entorno PRESERVARR_HEALTH_*. Las alertas se envían cuando una comprobación cambia de estado y se repiten tras el intervalo configurado."
+
+msgid "Alert types"
+msgstr "Tipos de alerta"
+
+msgid "Each webhook can choose which alert types it receives from Settings → External notifications."
+msgstr "Cada webhook puede elegir qué tipos de alerta recibe desde Ajustes → Notificaciones externas."
+
+msgid "Recent checks"
+msgstr "Comprobaciones recientes"
+
+msgid "No health checks have run yet."
+msgstr "Todavía no se ha ejecutado ninguna comprobación de salud."

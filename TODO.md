@@ -5,15 +5,6 @@ to the changelog.
 
 ## High priority
 
-### Health alerts
-
-- [ ] Alert when disk free space falls below a configurable threshold.
-- [ ] Alert when background jobs fail repeatedly.
-- [ ] Alert when a managed platform DAT is stale beyond a configured age.
-- [ ] Alert when a download client, metadata provider or indexer is unreachable.
-- [ ] Alert on database lock/slow-query conditions.
-- [ ] Let each webhook choose which alert types it receives.
-
 ### Historical metrics
 
 - [ ] Record daily snapshots of library size, file count and games by status.
@@ -83,6 +74,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 553 tests passing.
+- Test suite: 571 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

@@ -36,6 +36,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Administrator metrics** page with library status, download queue, background jobs, DAT coverage, webhook deliveries, users, storage roots, largest platforms and recent errors.
 - **Server logs** viewer for administrators, with level and text filters and rotated log files. Logs are written to `data/logs/preservarr.log` and rotated automatically.
 - **Full-instance backups** for administrators: native SQLite or PostgreSQL dump, covers, DAT files and clone lists in one archive, with scheduled runs, retention, download and a validated restore flow that creates a safety copy first.
+- **Health checks and alerts** for disk space, repeated job failures, stale DATs, download clients, metadata providers, indexers and database locks or slow queries. Administrators can review the latest state, run checks and choose which alert types each webhook receives.
 - **Mandatory authentication** across the entire web interface (login/logout).
 - **Versioned REST API** (`/api/v1/`) protected with API keys.
 - **Django admin** at `/admin/` for advanced management.
@@ -252,6 +253,18 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_BACKUP_TIMEOUT` | `3600` | Maximum seconds for a PostgreSQL dump or restore |
 | `PRESERVARR_BACKUP_INCLUDE_MEDIA` | `true` | Include cover art in backups |
 | `PRESERVARR_BACKUP_INCLUDE_DATS` | `true` | Include DAT files and clone lists in backups |
+| `PRESERVARR_HEALTH_ENABLED` | `true` | Enable system health checks |
+| `PRESERVARR_HEALTH_SCHEDULE` | `true` | Enable the scheduled health check task |
+| `PRESERVARR_HEALTH_INTERVAL_HOURS` | `1` | Hours between scheduled health checks |
+| `PRESERVARR_HEALTH_REPEAT_HOURS` | `24` | Repeat an unchanged alert after this many hours |
+| `PRESERVARR_HEALTH_DISK_PERCENT` | `10` | Warn when a storage location has less free space than this percentage |
+| `PRESERVARR_HEALTH_DISK_GB` | `5` | Warn when a storage location has less free space than this many GiB |
+| `PRESERVARR_HEALTH_JOB_FAILURES` | `3` | Failed background jobs that trigger an alert |
+| `PRESERVARR_HEALTH_JOB_WINDOW_HOURS` | `24` | Window used to count failed background jobs |
+| `PRESERVARR_HEALTH_DAT_STALE_DAYS` | `14` | Days before a managed DAT counts as stale |
+| `PRESERVARR_HEALTH_TIMEOUT` | `10` | Timeout in seconds for health connectivity checks |
+| `PRESERVARR_HEALTH_DB_SLOW_MS` | `2000` | Slow database query threshold in milliseconds |
+| `PRESERVARR_HEALTH_DB_LOCK_WINDOW_HOURS` | `24` | Window for scanning logs for database lock messages |
 | `PRESERVARR_PORT` | `8787` | Reference port |
 | `PRESERVARR_TIME_ZONE` | `UTC` | Time zone |
 | `PRESERVARR_LANGUAGE` | `en-us` | Django language |
@@ -453,6 +466,17 @@ anything changes, a safety backup is created first, and a backup can only be
 restored on the same database engine it was created from. The archive itself
 contains credentials and API keys stored in the database, so keep the backup
 directory private.
+
+### Health checks
+
+Administrators can inspect the latest check results and run a new round from
+**System → Health**, or with `python manage.py check_health`. The checks cover
+disk space, repeated background-job failures, stale managed DATs, download
+clients, the metadata provider, indexers, and database locks or slow queries.
+Alerts are in-app notifications and are also delivered through the configured
+webhooks. Each webhook can subscribe to specific alert types; leaving every
+type unchecked means it receives all of them. Thresholds and timing are
+configured with the `PRESERVARR_HEALTH_*` environment variables.
 
 ### Full-text search
 

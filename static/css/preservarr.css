@@ -860,6 +860,10 @@ a.icon-btn {
   background: var(--warning);
 }
 
+.stat-card.accent-danger::after {
+  background: var(--danger);
+}
+
 .stat-card.accent-info::after {
   background: var(--info);
 }

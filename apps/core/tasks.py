@@ -51,6 +51,7 @@ def notify(
     *,
     level: str = Notification.Level.INFO,
     url: str = "",
+    category: str = "",
 ) -> Notification | None:
     """Create a notification for ``user`` if there is a recipient."""
     if user is None:
@@ -61,6 +62,7 @@ def notify(
         title=title,
         message=message,
         url=url,
+        category=category,
     )
 
 
@@ -439,6 +441,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.CATALOGUE_FILTER: "Catalogue filters",
         BackgroundJob.Kind.ROMM_SYNC: "RomM synchronisation",
         BackgroundJob.Kind.BACKUP: "Instance backup",
+        BackgroundJob.Kind.HEALTH: "Health checks",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -731,6 +734,8 @@ def _run_job(job_id: int) -> None:
                 _run_catalogue_filter(job_id)
             elif job.kind == BackgroundJob.Kind.BACKUP:
                 _run_backup(job_id)
+            elif job.kind == BackgroundJob.Kind.HEALTH:
+                _run_health_check(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -3093,6 +3098,78 @@ def _run_backup(job_id: int) -> None:
             logger.exception("Could not record failed backup job %s", job_id)
     finally:
         close_old_connections()
+
+
+def _run_health_check(job_id: int) -> None:
+    """Run all health checks and store their latest state."""
+    close_old_connections()
+    try:
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        _mark_job_running(job, _("Running system health checks…"))
+        from apps.core.health import run_health_checks
+
+        outcome = run_health_checks()
+        results = outcome.get("results", [])
+        warnings = sum(
+            1 for result in results if result["status"] == "warning"
+        )
+        errors = sum(1 for result in results if result["status"] == "error")
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = _(
+            "Health checks completed: %(warnings)s warning(s), "
+            "%(errors)s error(s)."
+        ) % {"warnings": warnings, "errors": errors}
+        job.data = outcome
+        job.progress_current = len(results)
+        job.progress_total = len(results)
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Health check job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Health checks failed: %(error)s") % {
+                "error": exc
+            }
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+        except Exception:
+            logger.exception("Could not record failed health job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_health_check(user) -> tuple[BackgroundJob, bool]:
+    """Queue one round of system health checks."""
+    active = BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.HEALTH,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+    ).first()
+    if active is not None:
+        return active, False
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.HEALTH,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to run system health checks…"),
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
 
 
 def start_backup(user) -> tuple[BackgroundJob, bool]:

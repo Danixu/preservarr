@@ -49,6 +49,11 @@ from apps.indexers.services import Release
 from apps.library.models import GameFile
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
+from apps.platforms.sorting import (
+    PLATFORM_SORT_CHOICES,
+    normalize_platform_sort,
+    platform_order_fields,
+)
 
 MISSING_STATUSES = (Game.Status.MISSING,)
 
@@ -67,16 +72,17 @@ class GamePlatformIndexView(PageMixin, ListView):
     page_title = gettext_lazy("Games")
     page_subtitle = gettext_lazy("Choose a platform to browse its catalogue")
 
+    def get_sort(self) -> str:
+        return normalize_platform_sort(self.request.GET.get("sort"))
+
     def get_queryset(self):
-        queryset = Platform.objects.filter(managed=True).order_by(
-            "sort_order", "name"
-        )
+        queryset = Platform.objects.filter(managed=True)
         query = self.request.GET.get("q", "").strip()
         if query:
             queryset = queryset.filter(
                 Q(name__icontains=query) | Q(manufacturer__icontains=query)
             )
-        return queryset
+        return queryset.order_by(*platform_order_fields(self.get_sort()))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -92,6 +98,8 @@ class GamePlatformIndexView(PageMixin, ListView):
             {
                 "search_query": self.request.GET.get("q", ""),
                 "manage_platforms_url": reverse("platforms:list"),
+                "sort": self.get_sort(),
+                "sort_choices": PLATFORM_SORT_CHOICES,
             }
         )
         return context

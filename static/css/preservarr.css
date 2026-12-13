@@ -1130,6 +1130,7 @@ tr:hover .row-actions {
 
 .list-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
@@ -2164,6 +2165,44 @@ tr:hover .row-actions {
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
+}
+
+.sort-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-toolbar .sort-form {
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+.sort-form select {
+  height: 34px;
+  padding: 0 30px 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.sort-form select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.filter-bar .sort-form select {
+  height: 32px;
+}
+
+.sort-label {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .filter-search {

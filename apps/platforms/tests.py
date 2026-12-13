@@ -221,6 +221,64 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, "Nintendo Entertainment System")
         self.assertNotContains(response, "Atari 2600")
 
+    def test_managed_platform_list_can_sort_by_name(self):
+        first = Platform.objects.create(
+            name="Zeta Managed",
+            manufacturer="Alpha",
+            sort_order=1,
+            managed=True,
+        )
+        second = Platform.objects.create(
+            name="Alpha Managed",
+            manufacturer="Zeta",
+            sort_order=2,
+            managed=True,
+        )
+
+        default = self.client.get(reverse("platforms:list"))
+        ordered = [
+            platform
+            for platform in default.context["object_list"]
+            if platform.pk in {first.pk, second.pk}
+        ]
+        self.assertEqual([platform.pk for platform in ordered], [first.pk, second.pk])
+
+        response = self.client.get(
+            reverse("platforms:list"), {"sort": "name"}
+        )
+        ordered = [
+            platform
+            for platform in response.context["object_list"]
+            if platform.pk in {first.pk, second.pk}
+        ]
+        self.assertEqual([platform.pk for platform in ordered], [second.pk, first.pk])
+
+    def test_catalog_can_sort_by_name(self):
+        first = Platform.objects.create(
+            name="Zeta Sorting Test",
+            manufacturer="Alpha",
+            sort_order=1,
+        )
+        second = Platform.objects.create(
+            name="Alpha Sorting Test",
+            manufacturer="Zeta",
+            sort_order=2,
+        )
+
+        response = self.client.get(
+            reverse("platforms:catalog"),
+            {"q": "Sorting Test", "sort": "name"},
+        )
+        ordered = [platform.pk for platform in response.context["object_list"]]
+        self.assertEqual(ordered, [second.pk, first.pk])
+
+        response = self.client.get(
+            reverse("platforms:catalog"),
+            {"q": "Sorting Test"},
+        )
+        ordered = [platform.pk for platform in response.context["object_list"]]
+        self.assertEqual(ordered, [first.pk, second.pk])
+
     def test_catalog_search(self):
         response = self.client.get(reverse("platforms:catalog"), {"q": "atari"})
         self.assertEqual(response.status_code, 200)

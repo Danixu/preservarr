@@ -43,6 +43,38 @@ class GameViewTests(TestCase):
         self.assertContains(response, "Super Nintendo")
         self.assertContains(response, "1 owned")
 
+    def test_platform_index_can_sort_by_name(self):
+        first = Platform.objects.create(
+            name="Zeta Console",
+            manufacturer="Alpha",
+            sort_order=1,
+            managed=True,
+        )
+        second = Platform.objects.create(
+            name="Alpha Console",
+            manufacturer="Zeta",
+            sort_order=2,
+            managed=True,
+        )
+        self.platform.managed = True
+        self.platform.save(update_fields=["managed"])
+
+        default = self.client.get(reverse("games:list"))
+        ordered = [
+            platform
+            for platform in default.context["object_list"]
+            if platform.pk in {first.pk, second.pk}
+        ]
+        self.assertEqual([platform.pk for platform in ordered], [first.pk, second.pk])
+
+        response = self.client.get(reverse("games:list"), {"sort": "name"})
+        ordered = [
+            platform
+            for platform in response.context["object_list"]
+            if platform.pk in {first.pk, second.pk}
+        ]
+        self.assertEqual([platform.pk for platform in ordered], [second.pk, first.pk])
+
     def test_platform_catalogue_lists_games(self):
         response = self.client.get(reverse("games:platform", args=[self.platform.pk]))
         self.assertEqual(response.status_code, 200)

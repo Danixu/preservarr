@@ -4677,3 +4677,9 @@ msgstr "Enviar teclas como"
 #: templates/settings.html:258
 msgid "header. Read keys can only list data; write keys can change games and downloads; admin keys manage settings and services."
 msgstr "cabecera. Las claves de lectura solo pueden listar datos; las de escritura pueden cambiar juegos y descargas; las de administración gestionan ajustes y servicios."
+
+msgid "Sort by"
+msgstr "Ordenar por"
+
+msgid "Name (A-Z)"
+msgstr "Nombre (A-Z)"

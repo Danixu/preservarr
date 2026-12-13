@@ -22,19 +22,30 @@
     <span class="muted">{% blocktrans %}{{ available_count }} available · {{ total_count }} supported by RomM{% endblocktrans %}</span>
   </div>
   <div class="filter-bar">
-    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?{% if search_query %}q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
       {% trans "All" %} <strong>{{ total_count }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'managed' %}active{% endif %}" href="?status=managed{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'managed' %}active{% endif %}" href="?status=managed&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
       {% trans "Managed" %} <strong>{{ managed_count }}</strong>
     </a>
-    <a class="filter-chip {% if active_filter == 'available' %}active{% endif %}" href="?status=available{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+    <a class="filter-chip {% if active_filter == 'available' %}active{% endif %}" href="?status=available&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
       {% trans "Available" %} <strong>{{ available_count }}</strong>
     </a>
     <form class="filter-search" method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
+      <input type="hidden" name="sort" value="{{ sort }}">
       <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search all platforms…" %}" aria-label="{% trans "Search all platforms" %}">
-      {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}" aria-label="{% trans "Clear search" %}">×</a>{% endif %}
+      {% if search_query %}<a class="clear-search" href="?sort={{ sort }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}" aria-label="{% trans "Clear search" %}">×</a>{% endif %}
+    </form>
+    <form method="get" class="sort-form">
+      {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      <label class="sort-label" for="catalog-platform-sort">{% trans "Sort by" %}</label>
+      <select id="catalog-platform-sort" name="sort" onchange="this.form.submit()">
+        {% for value, label in sort_choices %}
+        <option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
     </form>
   </div>
 </section>
@@ -77,10 +88,10 @@
   <span>{% blocktrans %}Page {{ page_obj.number }} of {{ paginator.num_pages }} · {{ paginator.count }} platforms{% endblocktrans %}</span>
   <div class="pages">
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Previous" %}</a>
+      <a href="?page={{ page_obj.previous_page_number }}&amp;sort={{ sort }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Previous" %}</a>
     {% else %}<span class="disabled">{% trans "Previous" %}</span>{% endif %}
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Next" %}</a>
+      <a href="?page={{ page_obj.next_page_number }}&amp;sort={{ sort }}{% if active_filter != 'all' %}&amp;status={{ active_filter }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">{% trans "Next" %}</a>
     {% else %}<span class="disabled">{% trans "Next" %}</span>{% endif %}
   </div>
 </nav>

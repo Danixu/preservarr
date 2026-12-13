@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Platform lists in **Games**, **Platforms** and **Platform catalog** can now
+  be sorted by manufacturer (the existing grouping) or alphabetically by name.
+  The selected order is preserved across searches, filters and pagination.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

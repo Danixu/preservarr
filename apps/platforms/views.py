@@ -36,6 +36,11 @@ from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.forms import DatImportForm, PlatformForm
 from apps.platforms.models import Platform
+from apps.platforms.sorting import (
+    PLATFORM_SORT_CHOICES,
+    normalize_platform_sort,
+    platform_order_fields,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +55,16 @@ class PlatformListView(SearchListView):
     empty_message = gettext_lazy("You are not managing any platform yet.")
     columns = []
 
+    def get_sort(self) -> str:
+        return normalize_platform_sort(self.request.GET.get("sort"))
+
     def get_queryset(self):
         return (
             super()
             .get_queryset()
             .filter(managed=True)
             .annotate(game_count=Count("games", distinct=True))
-            .order_by("sort_order", "name")
+            .order_by(*platform_order_fields(self.get_sort()))
         )
 
     def get_context_data(self, **kwargs):
@@ -66,6 +74,8 @@ class PlatformListView(SearchListView):
                 "catalog_url": reverse("platforms:catalog"),
                 "managed_count": Platform.objects.filter(managed=True).count(),
                 "available_count": Platform.objects.filter(managed=False).count(),
+                "sort": self.get_sort(),
+                "sort_choices": PLATFORM_SORT_CHOICES,
             }
         )
         return context
@@ -85,6 +95,9 @@ class PlatformCatalogView(PageMixin, ListView):
         status = self.request.GET.get("status", "all")
         return status if status in {"all", "managed", "available"} else "all"
 
+    def get_sort(self) -> str:
+        return normalize_platform_sort(self.request.GET.get("sort"))
+
     def get_queryset(self):
         queryset = Platform.objects.all()
         active_filter = self.get_active_filter()
@@ -101,9 +114,12 @@ class PlatformCatalogView(PageMixin, ListView):
                 | Q(slug__icontains=query)
             )
 
-        if active_filter == "all":
-            return queryset.order_by("-managed", "sort_order", "name")
-        return queryset.order_by("sort_order", "name")
+        return queryset.order_by(
+            *platform_order_fields(
+                self.get_sort(),
+                managed_first=active_filter == "all",
+            )
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -115,6 +131,8 @@ class PlatformCatalogView(PageMixin, ListView):
                 "available_count": Platform.objects.filter(managed=False).count(),
                 "total_count": Platform.objects.count(),
                 "list_url": reverse("platforms:list"),
+                "sort": self.get_sort(),
+                "sort_choices": PLATFORM_SORT_CHOICES,
             }
         )
         return context

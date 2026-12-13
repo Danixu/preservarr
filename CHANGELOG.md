@@ -19,8 +19,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Toolbar selects now share the same compact styling and custom arrow as the
-  rest of the form controls.
+- Form inputs and selects now share a single CSS base for borders, radius,
+  background, typography and focus states. Page-specific rules only adjust
+  size or colour, removing duplicated control styles and keeping toolbar
+  selects consistent with the rest of the interface.
 
 ### Fixed
 

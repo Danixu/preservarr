@@ -387,6 +387,70 @@ a.icon-btn {
   display: none;
 }
 
+/* Shared form-control base. Sizes and colours are layered on top below. */
+.input,
+.select,
+.textarea,
+.global-search input,
+.list-toolbar input[type="search"],
+.filter-search input[type="search"],
+.page-jump input[type="number"],
+.language-switch select,
+.queue-filters select,
+.filter-selects select,
+.sort-form select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+
+.textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.select,
+.language-switch select,
+.queue-filters select,
+.filter-selects select,
+.sort-form select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus,
+.global-search input:focus,
+.list-toolbar input[type="search"]:focus,
+.filter-search input[type="search"]:focus,
+.page-jump input[type="number"]:focus,
+.language-switch select:focus,
+.queue-filters select:focus,
+.filter-selects select:focus,
+.sort-form select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
 .global-search {
   position: relative;
   flex: 1;
@@ -413,23 +477,12 @@ a.icon-btn {
   width: 100%;
   height: 38px;
   padding: 0 14px 0 36px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
+  background-color: var(--panel);
   font-size: 13px;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .global-search input::placeholder {
   color: var(--muted-2);
-}
-
-.global-search input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .topbar-meta {
@@ -695,19 +748,10 @@ a.icon-btn {
 
 .language-switch select {
   height: 30px;
-  padding: 0 22px 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
+  padding: 0 32px 0 9px;
+  background-color: var(--panel);
   color: var(--text-soft);
-  font: inherit;
   font-size: 11px;
-}
-
-.language-switch select:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .user-name {
@@ -1147,18 +1191,7 @@ tr:hover .row-actions {
   width: 100%;
   height: 34px;
   padding: 0 34px 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
   font-size: 12.5px;
-  outline: none;
-}
-
-.list-toolbar input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .list-toolbar .clear-search {
@@ -1192,12 +1225,7 @@ tr:hover .row-actions {
 
 .queue-filters select {
   height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
+  padding: 0 32px 0 11px;
   font-size: 12.5px;
 }
 
@@ -1493,44 +1521,6 @@ tr:hover .row-actions {
   color: var(--accent);
 }
 
-.input,
-.select,
-.textarea {
-  width: 100%;
-  min-height: 38px;
-  padding: 8px 11px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.textarea {
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.select {
-  appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  padding-right: 32px;
-}
-
-.input:focus,
-.select:focus,
-.textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
 .field-check {
   flex-direction: row;
   flex-wrap: wrap;
@@ -1774,19 +1764,8 @@ tr:hover .row-actions {
   width: 68px;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
   font-size: 12px;
   text-align: center;
-}
-
-.page-jump input[type="number"]:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .page-jump .page-total,
@@ -2158,12 +2137,7 @@ tr:hover .row-actions {
 
 .filter-selects select {
   height: 32px;
-  padding: 0 30px 0 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
+  padding: 0 32px 0 11px;
   font-size: 12.5px;
 }
 
@@ -2181,24 +2155,7 @@ tr:hover .row-actions {
 .sort-form select {
   height: 34px;
   padding: 0 32px 0 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background-color: var(--panel-2);
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  color: var(--text);
-  font: inherit;
   font-size: 12.5px;
-  outline: none;
-  appearance: none;
-}
-
-.sort-form select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .filter-bar .sort-form select {
@@ -2251,19 +2208,8 @@ tr:hover .row-actions {
 .filter-search input {
   width: 100%;
   height: 32px;
-  padding: 0 30px 0 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--text);
-  font: inherit;
+  padding: 0 32px 0 11px;
   font-size: 12.5px;
-  outline: none;
-}
-
-.filter-search input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .filter-search .clear-search {

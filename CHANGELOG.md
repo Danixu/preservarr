@@ -41,6 +41,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   variant data they need instead of loading full model objects, and the
   catalogue builder requests only the game columns it uses. This lowers memory
   pressure during scans, imports and DAT synchronisation.
+- Added optional PostgreSQL support through `PRESERVARR_DATABASE_URL`, with
+  SQLite remaining the default and SQLite-only options applied conditionally.
+- Added backend-aware full-text search for games and files. SQLite uses FTS5
+  with a contains fallback, while PostgreSQL uses `SearchVector` over a GIN
+  index. The index is maintained through model signals and can be rebuilt with
+  `manage.py rebuild_search_index`.
 
 ## [0.5.1] - 2026-12-13
 

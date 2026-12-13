@@ -1658,6 +1658,13 @@ class FileListViewTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_file_list_search_uses_game_title(self):
+        response = self.client.get(
+            reverse("library:files"), {"q": "Files Game"}
+        )
+
+        self.assertContains(response, "Files Game.sfc")
+
     def test_file_list_can_filter_by_platform(self):
         other = Platform.objects.create(name="Files Genesis")
         other_root = RootFolder.objects.create(

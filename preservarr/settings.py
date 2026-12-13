@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlparse
 
 from preservarr import __version__
 
@@ -230,26 +231,59 @@ if "test" in sys.argv:
 # --- Database -----------------------------------------------------------
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"),
-        "OPTIONS": {
-            # Seconds a connection waits for a lock before raising
-            # "database is locked".
-            "timeout": PRESERVARR_SQLITE_TIMEOUT,
-            # Serialise writers at BEGIN so they wait instead of deadlocking
-            # while upgrading a deferred read transaction.
-            "transaction_mode": "IMMEDIATE",
-            "init_command": (
-                "PRAGMA journal_mode=WAL;"
-                "PRAGMA synchronous=NORMAL;"
-                f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
-                "PRAGMA temp_store=MEMORY"
+def _database_config() -> dict:
+    """Build the Django database config from SQLite defaults or a URL."""
+    database_url = os.environ.get("PRESERVARR_DATABASE_URL", "").strip()
+    if not database_url:
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.environ.get(
+                "PRESERVARR_DB_PATH", DATA_DIR / "db.sqlite3"
             ),
-        },
+            "OPTIONS": {
+                # Seconds a connection waits for a lock before raising
+                # "database is locked".
+                "timeout": PRESERVARR_SQLITE_TIMEOUT,
+                # Serialise writers at BEGIN so they wait instead of
+                # deadlocking while upgrading a deferred read transaction.
+                "transaction_mode": "IMMEDIATE",
+                "init_command": (
+                    "PRAGMA journal_mode=WAL;"
+                    "PRAGMA synchronous=NORMAL;"
+                    f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
+                    "PRAGMA temp_store=MEMORY"
+                ),
+            },
+        }
+
+    parsed = urlparse(database_url)
+    schemes = {
+        "postgres": "django.db.backends.postgresql",
+        "postgresql": "django.db.backends.postgresql",
+        "pgsql": "django.db.backends.postgresql",
     }
-}
+    engine = schemes.get(parsed.scheme.lower())
+    if engine is None:
+        raise ValueError(
+            "PRESERVARR_DATABASE_URL must use the postgres:// or "
+            "postgresql:// scheme."
+        )
+    options = {
+        key: value for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+    }
+    return {
+        "ENGINE": engine,
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "",
+        "PORT": str(parsed.port or ""),
+        "OPTIONS": options,
+        "CONN_MAX_AGE": int(os.environ.get("PRESERVARR_DB_CONN_MAX_AGE", "60")),
+    }
+
+
+DATABASES = {"default": _database_config()}
 
 # --- Authentication -----------------------------------------------------
 LOGIN_URL = "/login/"

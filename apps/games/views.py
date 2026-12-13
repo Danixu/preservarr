@@ -23,7 +23,8 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.models import BackgroundJob
+from apps.core.models import BackgroundJob, SearchDocument
+from apps.core.search import search_object_ids
 from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.tasks import (
     active_cover_job,
@@ -190,9 +191,7 @@ class PlatformGamesView(PageMixin, ListView):
         query = self.request.GET.get("q", "").strip()
         if query:
             queryset = queryset.filter(
-                Q(title__icontains=query)
-                | Q(developer__icontains=query)
-                | Q(publisher__icontains=query)
+                pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
             )
         self._filtered_games = queryset.order_by("sort_title", "title")
         return self._filtered_games
@@ -348,10 +347,7 @@ class GameSearchView(SearchListView):
         if not query:
             return queryset.none()
         return queryset.filter(
-            Q(title__icontains=query)
-            | Q(developer__icontains=query)
-            | Q(publisher__icontains=query)
-            | Q(platform__name__icontains=query)
+            pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
         )
 
 

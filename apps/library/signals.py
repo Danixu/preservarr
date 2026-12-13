@@ -1,5 +1,27 @@
-from django.db.models.signals import post_migrate
+from django.db.models.signals import post_delete, post_migrate, post_save
 from django.dispatch import receiver
+
+
+@receiver(post_save, sender="library.GameFile")
+def update_file_search_document(sender, instance, **kwargs):
+    from apps.core.search import reindex_file
+
+    reindex_file(instance)
+
+
+@receiver(post_delete, sender="library.GameFile")
+def delete_file_search_document(sender, instance, **kwargs):
+    from apps.core.search import delete_file_document
+
+    delete_file_document(instance.pk)
+
+
+@receiver(post_save, sender="library.RootFolder")
+def update_root_search_documents(sender, instance, **kwargs):
+    if instance.platform_id:
+        from apps.core.search import reindex_files_for_platform
+
+        reindex_files_for_platform(instance.platform)
 
 
 @receiver(post_migrate)

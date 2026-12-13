@@ -81,6 +81,7 @@ class GameFileListView(SearchListView):
     page_title = gettext_lazy("Files")
     page_subtitle = gettext_lazy("ROM files discovered in the library")
     search_fields = ["file_name", "relative_path", "game__title", "root__path"]
+    full_text_kind = "file"
     select_related = ["root", "root__platform", "game", "game__platform"]
     delete_url_name = "library:file_disk_delete"
     delete_as_icon = True

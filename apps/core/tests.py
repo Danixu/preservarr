@@ -1,7 +1,9 @@
 from datetime import timedelta
+from unittest import skipUnless
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -1073,10 +1075,55 @@ class BackgroundJobPollTests(AuthenticatedTestCase):
         self.assertEqual(payload["jobs"][0]["total"], 20)
 
 
+class DatabaseConfigTests(TestCase):
+    def test_postgres_url_builds_a_postgresql_connection(self):
+        import os
+
+        from preservarr.settings import _database_config
+
+        with patch.dict(
+            os.environ,
+            {
+                "PRESERVARR_DATABASE_URL": (
+                    "postgresql://user:p%40ss@db.example:5433/library"
+                    "?sslmode=require"
+                )
+            },
+            clear=False,
+        ):
+            config = _database_config()
+
+        self.assertEqual(
+            config["ENGINE"], "django.db.backends.postgresql"
+        )
+        self.assertEqual(config["NAME"], "library")
+        self.assertEqual(config["USER"], "user")
+        self.assertEqual(config["PASSWORD"], "p@ss")
+        self.assertEqual(config["HOST"], "db.example")
+        self.assertEqual(config["PORT"], "5433")
+        self.assertEqual(config["OPTIONS"]["sslmode"], "require")
+        self.assertNotIn("transaction_mode", config["OPTIONS"])
+
+    def test_sqlite_is_the_default_backend(self):
+        import os
+
+        from preservarr.settings import _database_config
+
+        with patch.dict(
+            os.environ,
+            {"PRESERVARR_DATABASE_URL": ""},
+            clear=False,
+        ):
+            config = _database_config()
+
+        self.assertEqual(config["ENGINE"], "django.db.backends.sqlite3")
+        self.assertIn("transaction_mode", config["OPTIONS"])
+
+
+@skipUnless(connection.vendor == "sqlite", "SQLite-specific settings")
 class SQLiteConcurrencySettingsTests(TestCase):
     def test_sqlite_wait_timeout_is_configured(self):
         from django.conf import settings
-        from django.db import connection
 
         options = settings.DATABASES["default"]["OPTIONS"]
         self.assertEqual(options["transaction_mode"], "IMMEDIATE")

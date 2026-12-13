@@ -65,6 +65,7 @@ _SKIP_COMMANDS = {
     "localize_covers",
     "optimize_covers",
     "apply_one_game_one_rom",
+    "rebuild_search_index",
 }
 
 

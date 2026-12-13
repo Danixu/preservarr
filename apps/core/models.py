@@ -537,6 +537,35 @@ class UserProfile(models.Model):
         return self.effective_role in {self.Role.ADMIN, self.Role.EDITOR}
 
 
+class SearchDocument(models.Model):
+    """Backend-neutral text document used by full-text search."""
+
+    KIND_GAME = "game"
+    KIND_FILE = "file"
+    KIND_CHOICES = [
+        (KIND_GAME, "Game"),
+        (KIND_FILE, "File"),
+    ]
+
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    object_id = models.PositiveBigIntegerField()
+    text = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["kind", "object_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "object_id"],
+                name="unique_search_document",
+            ),
+        ]
+        indexes = [models.Index(fields=["kind", "object_id"])]
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.object_id}"
+
+
 class Notification(models.Model):
     """In-app notification shown in the topbar bell."""
 

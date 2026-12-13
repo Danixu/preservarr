@@ -57,6 +57,7 @@ class SearchListView(PageMixin, ListView):
     filter_field: str | None = None
     filter_label = ""
     filter_all_label = gettext_lazy("All")
+    full_text_kind: str | None = None
 
     def load_filter_choices(self):
         return []
@@ -78,7 +79,13 @@ class SearchListView(PageMixin, ListView):
         if self.select_related:
             queryset = queryset.select_related(*self.select_related)
         query = self.request.GET.get("q", "").strip()
-        if query and self.search_fields:
+        if query and self.full_text_kind:
+            from apps.core.search import search_object_ids
+
+            queryset = queryset.filter(
+                pk__in=search_object_ids(self.full_text_kind, query)
+            )
+        elif query and self.search_fields:
             filters = Q()
             for field in self.search_fields:
                 filters |= Q(**{f"{field}__icontains": query})

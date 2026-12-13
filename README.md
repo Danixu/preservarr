@@ -219,6 +219,8 @@ Configuration is read from environment variables (see `.env.example`):
 | `DJANGO_ALLOWED_HOSTS` | `*` when DEBUG | Allowed hosts, comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
+| `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
+| `PRESERVARR_DB_CONN_MAX_AGE` | `60` | PostgreSQL persistent connection age in seconds |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
@@ -353,6 +355,55 @@ If the error still appears on a busy server, increase
 `PRESERVARR_SQLITE_TIMEOUT` (for example to `60`). Background jobs run with a
 limited number of parallel workers (`PRESERVARR_WORKERS`), so this margin
 covers normal competition between those jobs and web requests.
+
+### PostgreSQL
+
+For a multiuser or busier instance, set `PRESERVARR_DATABASE_URL` to a
+PostgreSQL URL:
+
+```bash
+PRESERVARR_DATABASE_URL=postgresql://preservarr:secret@postgres:5432/preservarr
+```
+
+The SQLite-only `PRAGMA` options are not applied in that case. A minimal
+Compose service looks like:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: preservarr
+      POSTGRES_USER: preservarr
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U preservarr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+```
+
+Run migrations once after switching the URL. Existing SQLite data is not
+migrated automatically; export/import the database or start from a fresh
+catalogue and rescan the library.
+
+### Full-text search
+
+Game and file searches use a small backend-specific index:
+
+- **SQLite**: FTS5 virtual table and triggers, with an `icontains` fallback if
+  the SQLite build has no FTS5 support.
+- **PostgreSQL**: a GIN index over `to_tsvector('simple', text)` and
+  `SearchVector` queries.
+
+The index is updated automatically when games and files are saved. Rebuild it
+at any time with:
+
+```bash
+python manage.py rebuild_search_index
+```
 
 ## Authentication and users
 

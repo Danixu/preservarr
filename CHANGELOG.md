@@ -14,6 +14,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Administrator **Metrics** page with library status, download queue states,
   background job totals, DAT coverage, webhook deliveries, active users,
   storage roots, largest platforms and recent errors.
+- Administrator **Server logs** viewer with file, level and text filters.
+  Application logs are written to a rotating file under `data/logs/`, with a
+  writable temporary fallback when the data directory is read-only.
 
 ## [0.8.1] - 2026-12-13
 

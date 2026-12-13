@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{% trans "Server logs" %}</h2>
+    {% if selected %}<span class="badge badge-muted">{{ selected }}</span>{% endif %}
+  </div>
+  <form method="get" class="filter-bar">
+    <label class="sort-label" for="log-file">{% trans "File" %}</label>
+    <select id="log-file" name="file" class="select" onchange="this.form.submit()">
+      {% for log in files %}
+      <option value="{{ log.name }}"{% if log.name == selected %} selected{% endif %}>{{ log.name }}</option>
+      {% empty %}
+      <option value="">{% trans "No log files yet" %}</option>
+      {% endfor %}
+    </select>
+
+    <label class="sort-label" for="log-level">{% trans "Level" %}</label>
+    <select id="log-level" name="level" class="select" onchange="this.form.submit()">
+      <option value="">{% trans "All levels" %}</option>
+      {% for item in levels %}
+      <option value="{{ item }}"{% if item == level %} selected{% endif %}>{{ item }}</option>
+      {% endfor %}
+    </select>
+
+    <input type="hidden" name="limit" value="{{ limit }}">
+    <div class="filter-search" style="margin-left:0;">
+      <input type="search" name="q" value="{{ query }}" placeholder="{% trans "Search logs…" %}" aria-label="{% trans "Search logs" %}">
+    </div>
+    <button type="submit" class="btn btn-ghost btn-sm">{% trans "Filter" %}</button>
+    {% if selected %}
+    <a class="btn btn-ghost btn-sm" href="?_refresh=1">{% trans "Refresh" %}</a>
+    {% endif %}
+  </form>
+
+  <div class="panel-body">
+    {% if error %}
+    <p class="error">{{ error }}</p>
+    {% elif lines %}
+    <pre class="log-viewer">{% for line in lines %}{{ line }}
+{% endfor %}</pre>
+    {% else %}
+    <p class="muted">{% trans "No log lines match these filters." %}</p>
+    {% endif %}
+  </div>
+  <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+    <p class="muted" style="font-size:11.5px;">
+      {% blocktrans with limit=limit %}Showing the last {{ limit }} matching lines. Logs rotate automatically.{% endblocktrans %}
+    </p>
+  </div>
+</section>
+{% endblock %}

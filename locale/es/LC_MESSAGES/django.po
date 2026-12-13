@@ -4942,3 +4942,30 @@ msgstr "%(total)s en total · %(staff)s administradores"
 
 msgid "%(count)s DAT files · %(entries)s entries"
 msgstr "%(count)s archivos DAT · %(entries)s entradas"
+
+msgid "Logs"
+msgstr "Registros"
+
+msgid "Server logs"
+msgstr "Registros del servidor"
+
+msgid "Recent messages written by the application"
+msgstr "Mensajes recientes escritos por la aplicación"
+
+msgid "No log files yet"
+msgstr "Todavía no hay archivos de registro"
+
+msgid "All levels"
+msgstr "Todos los niveles"
+
+msgid "Search logs…"
+msgstr "Buscar en los registros…"
+
+msgid "Search logs"
+msgstr "Buscar en los registros"
+
+msgid "No log lines match these filters."
+msgstr "Ninguna línea de registro coincide con estos filtros."
+
+msgid "Showing the last %(limit)s matching lines. Logs rotate automatically."
+msgstr "Mostrando las últimas %(limit)s líneas coincidentes. Los registros rotan automáticamente."

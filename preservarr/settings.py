@@ -413,6 +413,18 @@ if PRESERVARR_HTTPS:
 
 # --- Logging ------------------------------------------------------------
 LOG_LEVEL = os.environ.get("PRESERVARR_LOG_LEVEL", "INFO").upper()
+LOGS_DIR = DATA_DIR / "logs"
+try:
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    probe = LOGS_DIR / ".write-test"
+    probe.write_text("", encoding="utf-8")
+    probe.unlink(missing_ok=True)
+except OSError:
+    # Local development may use a data directory owned by root. Keep the app
+    # usable and put logs in a writable temporary directory instead.
+    LOGS_DIR = Path(tempfile.gettempdir()) / f"preservarr-logs-{_data_tag}"
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+LOG_FILE = LOGS_DIR / "preservarr.log"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -421,9 +433,21 @@ LOGGING = {
     },
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+        "file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOG_FILE),
+            "maxBytes": 5 * 1024 * 1024,
+            "backupCount": 3,
+            "encoding": "utf-8",
+            "formatter": "simple",
+        },
     },
-    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "root": {"handlers": ["console", "file"], "level": LOG_LEVEL},
     "loggers": {
-        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.request": {
+            "handlers": ["console", "file"],
+            "level": "WARNING",
+            "propagate": False,
+        },
     },
 }

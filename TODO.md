@@ -5,6 +5,6 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 528 tests passing.
+- Test suite: 532 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

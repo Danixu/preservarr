@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load preservarr %}
+
+{% block content %}
+<div class="stack">
+  <div class="stat-grid">
+    <div class="stat-card accent-info">
+      <span class="stat-label">{% trans "Games" %}</span>
+      <strong class="stat-value">{{ game_total }}</strong>
+      <span class="stat-sub">{% blocktrans with owned=status_counts.owned|default:0 missing=status_counts.missing|default:0 %}{{ owned }} owned · {{ missing }} missing{% endblocktrans %}</span>
+    </div>
+    <div class="stat-card accent-success">
+      <span class="stat-label">{% trans "Files" %}</span>
+      <strong class="stat-value">{{ file_stats.files|default:0 }}</strong>
+      <span class="stat-sub">{{ file_stats.size|default:0|human_bytes }}</span>
+    </div>
+    <div class="stat-card accent-info">
+      <span class="stat-label">{% trans "Active downloads" %}</span>
+      <strong class="stat-value">{{ download_active }}</strong>
+      <span class="stat-sub">{% blocktrans with completed=download_counts.completed|default:0 failed=download_counts.failed|default:0 %}{{ completed }} completed · {{ failed }} failed{% endblocktrans %}</span>
+    </div>
+    <div class="stat-card accent-warning">
+      <span class="stat-label">{% trans "Background jobs" %}</span>
+      <strong class="stat-value">{{ jobs_active }}</strong>
+      <span class="stat-sub">{% blocktrans with error=job_counts.error|default:0 success=job_counts.success|default:0 %}{{ success }} successful · {{ error }} errors{% endblocktrans %}</span>
+    </div>
+    <div class="stat-card accent-success">
+      <span class="stat-label">{% trans "Active users" %}</span>
+      <strong class="stat-value">{{ user_active }}</strong>
+      <span class="stat-sub">{% blocktrans with total=user_total staff=user_staff %}{{ total }} total · {{ staff }} staff{% endblocktrans %}</span>
+    </div>
+    <div class="stat-card accent-warning">
+      <span class="stat-label">{% trans "Unread notifications" %}</span>
+      <strong class="stat-value">{{ unread_notifications }}</strong>
+      <span class="stat-sub">{% trans "Across all users" %}</span>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "Library status" %}</h2></div>
+      <div class="panel-body">
+        <div class="key-list">
+          <div class="key-row"><span class="key-name">{% trans "Owned" %}</span><span class="mono">{{ status_counts.owned|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Missing" %}</span><span class="mono">{{ status_counts.missing|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Downloading" %}</span><span class="mono">{{ status_counts.downloading|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Ignored" %}</span><span class="mono">{{ status_counts.ignored|default:0 }}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "Download queue" %}</h2></div>
+      <div class="panel-body">
+        <div class="key-list">
+          <div class="key-row"><span class="key-name">{% trans "Queued" %}</span><span class="mono">{{ download_counts.queued|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Downloading" %}</span><span class="mono">{{ download_counts.downloading|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Completed" %}</span><span class="mono">{{ download_counts.completed|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Failed" %}</span><span class="mono">{{ download_counts.failed|default:0 }}</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "DAT coverage" %}</h2></div>
+      <div class="panel-body">
+        <div class="key-list">
+          <div class="key-row"><span class="key-name">{% trans "Ready" %}</span><span class="mono">{{ coverage_summary.ready }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Stale" %}</span><span class="mono">{{ coverage_summary.stale }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Manual" %}</span><span class="mono">{{ coverage_summary.manual }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Missing" %}</span><span class="mono">{{ coverage_summary.missing }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "No source" %}</span><span class="mono">{{ coverage_summary.no_source }}</span></div>
+        </div>
+        <p class="muted" style="margin-top:12px;">{% blocktrans with count=dat_stats.count entries=dat_stats.entries|default:0 %}{{ count }} DAT files · {{ entries }} entries{% endblocktrans %}</p>
+        <a class="btn btn-ghost btn-sm" href="{% url 'platforms:dat_coverage' %}">{% trans "Open DAT coverage" %}</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "External notifications" %}</h2></div>
+      <div class="panel-body">
+        <div class="key-list">
+          <div class="key-row"><span class="key-name">{% trans "Enabled webhooks" %}</span><span class="mono">{{ webhook_enabled }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Queued deliveries" %}</span><span class="mono">{{ webhook_counts.queued|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Delivered" %}</span><span class="mono">{{ webhook_counts.success|default:0 }}</span></div>
+          <div class="key-row"><span class="key-name">{% trans "Failed deliveries" %}</span><span class="mono">{{ webhook_counts.failed|default:0 }}</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{% trans "Largest platforms" %}</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>{% trans "Platform" %}</th><th>{% trans "Files" %}</th><th>{% trans "Size" %}</th></tr></thead>
+        <tbody>
+          {% for row in platform_sizes %}
+          <tr><td>{{ row.game__platform__name }}</td><td class="mono">{{ row.files }}</td><td>{{ row.size|default:0|human_bytes }}</td></tr>
+          {% empty %}
+          <tr><td colspan="3" class="muted">{% trans "No files indexed yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>{% trans "Storage roots" %}</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>{% trans "Path" %}</th><th>{% trans "Platform" %}</th><th>{% trans "Free space" %}</th><th>{% trans "Total space" %}</th><th>{% trans "Accessible" %}</th></tr></thead>
+        <tbody>
+          {% for root in root_folders %}
+          <tr>
+            <td class="mono">{{ root.path }}</td>
+            <td>{{ root.platform.name|default:"—" }}</td>
+            <td>{{ root.free_space|default:0|human_bytes }}</td>
+            <td>{{ root.total_space|default:0|human_bytes }}</td>
+            <td>{% if root.accessible %}<span class="badge badge-success">{% trans "Yes" %}</span>{% else %}<span class="badge badge-danger">{% trans "No" %}</span>{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="muted">{% trans "No root folders configured." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "Recent background errors" %}</h2></div>
+      <div class="panel-body">
+        {% if latest_errors %}
+        <div class="key-list">
+          {% for job in latest_errors %}
+          <div class="key-row">
+            <span><span class="key-name">{{ job.get_kind_display }}</span>{% if job.platform %}<span class="muted"> · {{ job.platform.name }}</span>{% endif %}</span>
+            <span class="muted">{{ job.created_at|date:"M j, H:i" }}</span>
+          </div>
+          <div class="cell-sub">{{ job.message }}</div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">{% trans "No background errors." %}</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>{% trans "Failed webhook deliveries" %}</h2></div>
+      <div class="panel-body">
+        {% if failed_webhooks %}
+        <div class="key-list">
+          {% for delivery in failed_webhooks %}
+          <div class="key-row">
+            <span><span class="key-name">{{ delivery.webhook.name }}</span><span class="muted"> · {{ delivery.notification.title }}</span></span>
+            <span class="muted">{{ delivery.created_at|date:"M j, H:i" }}</span>
+          </div>
+          <div class="cell-sub">{{ delivery.last_error }}</div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted">{% trans "No failed webhook deliveries." %}</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

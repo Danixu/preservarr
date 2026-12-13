@@ -14,6 +14,7 @@ urlpatterns = [
         name="javascript-catalog",
     ),
     path("", views.DashboardView.as_view(), name="home"),
+    path("metrics/", views.MetricsView.as_view(), name="metrics"),
     path(
         "login/",
         login_not_required(views.PreservarrLoginView.as_view()),

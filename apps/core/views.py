@@ -114,6 +114,20 @@ def dashboard_panels_context(request) -> dict:
     }
 
 
+class MetricsView(PageMixin, TemplateView):
+    template_name = "core/metrics.html"
+    nav = "metrics"
+    page_title = gettext_lazy("Metrics")
+    page_subtitle = gettext_lazy("Library, queue and service health")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.metrics import metrics_context
+
+        context = super().get_context_data(**kwargs)
+        context.update(metrics_context())
+        return context
+
+
 class DashboardView(PageMixin, TemplateView):
     template_name = "dashboard.html"
     nav = "dashboard"

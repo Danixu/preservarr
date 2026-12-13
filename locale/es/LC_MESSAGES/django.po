@@ -4855,3 +4855,90 @@ msgid "%(count)s game removed."
 msgid_plural "%(count)s games removed."
 msgstr[0] "Se eliminó %(count)s juego."
 msgstr[1] "Se eliminaron %(count)s juegos."
+
+msgid "Metrics"
+msgstr "Métricas"
+
+msgid "Library, queue and service health"
+msgstr "Estado de la biblioteca, la cola y los servicios"
+
+msgid "Active downloads"
+msgstr "Descargas activas"
+
+msgid "Background jobs"
+msgstr "Tareas de fondo"
+
+msgid "Active users"
+msgstr "Usuarios activos"
+
+msgid "Unread notifications"
+msgstr "Notificaciones sin leer"
+
+msgid "Across all users"
+msgstr "En todos los usuarios"
+
+msgid "Download queue"
+msgstr "Cola de descargas"
+
+msgid "Largest platforms"
+msgstr "Plataformas más grandes"
+
+msgid "Storage roots"
+msgstr "Carpetas de almacenamiento"
+
+msgid "Free space"
+msgstr "Espacio libre"
+
+msgid "Total space"
+msgstr "Espacio total"
+
+msgid "Accessible"
+msgstr "Accesible"
+
+msgid "Recent background errors"
+msgstr "Errores recientes de tareas"
+
+msgid "Failed webhook deliveries"
+msgstr "Entregas de webhook fallidas"
+
+msgid "No background errors."
+msgstr "No hay errores de tareas."
+
+msgid "No failed webhook deliveries."
+msgstr "No hay entregas de webhook fallidas."
+
+msgid "No files indexed yet."
+msgstr "Todavía no hay archivos indexados."
+
+msgid "No root folders configured."
+msgstr "No hay carpetas raíz configuradas."
+
+msgid "Open DAT coverage"
+msgstr "Abrir cobertura de DAT"
+
+msgid "Enabled webhooks"
+msgstr "Webhooks activos"
+
+msgid "Queued deliveries"
+msgstr "Entregas en cola"
+
+msgid "Delivered"
+msgstr "Entregadas"
+
+msgid "Failed deliveries"
+msgstr "Entregas fallidas"
+
+msgid "%(owned)s owned · %(missing)s missing"
+msgstr "%(owned)s propios · %(missing)s faltantes"
+
+msgid "%(completed)s completed · %(failed)s failed"
+msgstr "%(completed)s completadas · %(failed)s fallidas"
+
+msgid "%(success)s successful · %(error)s errors"
+msgstr "%(success)s correctas · %(error)s errores"
+
+msgid "%(total)s total · %(staff)s staff"
+msgstr "%(total)s en total · %(staff)s administradores"
+
+msgid "%(count)s DAT files · %(entries)s entries"
+msgstr "%(count)s archivos DAT · %(entries)s entradas"

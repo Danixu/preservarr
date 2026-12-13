@@ -25,13 +25,6 @@ to the changelog.
 - [ ] Add performance regression tests or query-count assertions for the
   Games landing page, Unmatched files, dashboard and notification snapshots.
 
-### PostgreSQL support
-
-- [ ] Add a PostgreSQL CI job that runs migrations, the full test suite and
-  the full-text search tests.
-- [ ] Review raw SQL, case-insensitive ordering, JSON queries and migrations
-  for cross-backend compatibility under PostgreSQL.
-
 ### Additional opportunities
 
 - [ ] Audit REST API serializers and viewsets for N+1 queries, especially

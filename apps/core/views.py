@@ -10,7 +10,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.contrib.sessions.models import Session
 from django.core.paginator import Paginator
-from django.db import close_old_connections, connection
+from django.db import connection
+from apps.core.db import close_old_connections
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render

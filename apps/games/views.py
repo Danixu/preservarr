@@ -7,7 +7,7 @@ from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Substr
 from django.http import JsonResponse

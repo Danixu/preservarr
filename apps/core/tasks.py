@@ -11,6 +11,7 @@ from __future__ import annotations
 import fcntl
 import logging
 import os
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -19,7 +20,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
-from django.db import close_old_connections
+from apps.core.db import close_old_connections
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -686,6 +687,9 @@ def _queue_loop() -> None:
 
 def ensure_cover_worker() -> None:
     """Start the configured number of queue workers for this process."""
+    if "test" in sys.argv:
+        # Test databases must not be held open by daemon workers.
+        return
     with _worker_lock:
         alive = [
             thread for thread in _worker_threads if thread.is_alive()

@@ -47,6 +47,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with a contains fallback, while PostgreSQL uses `SearchVector` over a GIN
   index. The index is maintained through model signals and can be rebuilt with
   `manage.py rebuild_search_index`.
+- Added CI coverage for SQLite and PostgreSQL. The full suite now runs against
+  a real PostgreSQL service, including migrations and full-text search.
 
 ## [0.5.1] - 2026-12-13
 

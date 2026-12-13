@@ -23,6 +23,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   background, typography and focus states. Page-specific rules only adjust
   size or colour, removing duplicated control styles and keeping toolbar
   selects consistent with the rest of the interface.
+- The front-end utilities for byte formatting, table cells, bulk-selection
+  state and hidden ID fields are now shared through `PreservarrUtils`,
+  removing repeated implementations across the release, queue, import,
+  games and generic list scripts.
 
 ### Fixed
 

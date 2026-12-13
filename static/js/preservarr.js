@@ -1,3 +1,65 @@
+window.PreservarrUtils = window.PreservarrUtils || {};
+
+(function (utils) {
+  "use strict";
+
+  utils.formatBytes = function (value, emptyLabel) {
+    const size = Number(value || 0);
+    if (!size) return emptyLabel === undefined ? "0 B" : emptyLabel;
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let index = 0;
+    let amount = size;
+    while (amount >= 1024 && index < units.length - 1) {
+      amount /= 1024;
+      index += 1;
+    }
+    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
+  };
+
+  utils.createCell = function (text, options) {
+    const settings = options || {};
+    const td = document.createElement("td");
+    if (settings.className) td.className = settings.className;
+    td.textContent =
+      text === undefined || text === null || text === ""
+        ? settings.fallback || ""
+        : text;
+    return td;
+  };
+
+  utils.syncSelection = function (options) {
+    const selected = options.selected;
+    if (options.bar) options.bar.hidden = selected.size === 0;
+    if (options.countLabel) {
+      options.countLabel.textContent = String(selected.size);
+    }
+    const boxes = options.boxes || [];
+    if (options.selectAll) {
+      options.selectAll.checked =
+        boxes.length > 0 &&
+        boxes.every(function (box) {
+          return box.checked;
+        });
+      options.selectAll.indeterminate =
+        boxes.some(function (box) {
+          return box.checked;
+        }) && !options.selectAll.checked;
+    }
+  };
+
+  utils.fillHiddenIds = function (container, selected) {
+    if (!container) return;
+    container.replaceChildren();
+    selected.forEach(function (id) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "ids";
+      input.value = id;
+      container.appendChild(input);
+    });
+  };
+})(window.PreservarrUtils);
+
 (function () {
   "use strict";
 
@@ -1045,19 +1107,6 @@ window.PreservarrReleaseSearchView = function (root, config) {
     error: "badge-danger",
   };
 
-  function humanBytes(value) {
-    const size = Number(value || 0);
-    if (!size) return "—";
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let index = 0;
-    let amount = size;
-    while (amount >= 1024 && index < units.length - 1) {
-      amount /= 1024;
-      index += 1;
-    }
-    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
-  }
-
   function updateStatuses(statuses, indexers) {
     const list = root.querySelector("[data-indexer-list]");
     if (list && indexers && indexers.length) {
@@ -1152,7 +1201,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
     const sizeCell = document.createElement("td");
     sizeCell.className = "nowrap";
-    sizeCell.textContent = humanBytes(release.size);
+    sizeCell.textContent = window.PreservarrUtils.formatBytes(
+      release.size,
+      "—"
+    );
 
     const typeCell = document.createElement("td");
     const type = document.createElement("span");
@@ -1505,23 +1557,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
   }
 
   function syncSelectionUI() {
-    if (bulkBar) bulkBar.hidden = selected.size === 0;
-    if (bulkCountLabel) bulkCountLabel.textContent = String(selected.size);
-    const checkboxes = Array.from(
-      root.querySelectorAll("[data-queue-select]")
-    );
-    const selectAll = root.querySelector("[data-queue-select-all]");
-    if (selectAll) {
-      selectAll.checked =
-        checkboxes.length > 0 &&
-        checkboxes.every(function (checkbox) {
-          return checkbox.checked;
-        });
-      selectAll.indeterminate =
-        checkboxes.some(function (checkbox) {
-          return checkbox.checked;
-        }) && !selectAll.checked;
-    }
+    window.PreservarrUtils.syncSelection({
+      selected: selected,
+      bar: bulkBar,
+      countLabel: bulkCountLabel,
+      selectAll: root.querySelector("[data-queue-select-all]"),
+      boxes: Array.from(root.querySelectorAll("[data-queue-select]")),
+    });
   }
 
   function closeBulkModal() {
@@ -1530,14 +1572,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   function openBulkModal() {
     if (!bulkModal || !bulkForm || !bulkIds || !selected.size) return;
-    bulkIds.replaceChildren();
-    selected.forEach(function (id) {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "ids";
-      input.value = id;
-      bulkIds.appendChild(input);
-    });
+    window.PreservarrUtils.fillHiddenIds(bulkIds, selected);
     if (bulkCount) {
       bulkCount.textContent =
         selected.size + " " + window.PreservarrT("selected");
@@ -1629,24 +1664,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
     failed: "badge-danger",
   };
 
-  function humanBytes(value) {
-    const size = Number(value || 0);
-    if (!size) return "—";
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let index = 0;
-    let amount = size;
-    while (amount >= 1024 && index < units.length - 1) {
-      amount /= 1024;
-      index += 1;
-    }
-    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
-  }
-
   function cell(text, className) {
-    const td = document.createElement("td");
-    if (className) td.className = className;
-    td.textContent = text;
-    return td;
+    return window.PreservarrUtils.createCell(text, {
+      className: className,
+    });
   }
 
   function buildRow(item) {
@@ -1756,7 +1777,12 @@ window.PreservarrReleaseSearchView = function (root, config) {
     tr.appendChild(cell(item.client || ""));
     tr.appendChild(statusCell);
     tr.appendChild(progressCell);
-    tr.appendChild(cell(humanBytes(item.size_bytes), "nowrap"));
+    tr.appendChild(
+      cell(
+        window.PreservarrUtils.formatBytes(item.size_bytes, "—"),
+        "nowrap"
+      )
+    );
     tr.appendChild(cell(imported, "nowrap"));
     const errorCell = document.createElement("td");
     const errorText = document.createElement("div");
@@ -2350,9 +2376,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   }
 
   function cell(text) {
-    const td = document.createElement("td");
-    td.textContent = text || "—";
-    return td;
+    return window.PreservarrUtils.createCell(text, { fallback: "—" });
   }
 
   function filterParams() {
@@ -2542,20 +2566,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
   }
 
   function sync() {
-    if (bar) bar.hidden = selected.size === 0;
-    if (countLabel) countLabel.textContent = String(selected.size);
-    const all = boxes();
-    if (selectAll) {
-      selectAll.checked =
-        all.length > 0 &&
-        all.every(function (box) {
-          return box.checked;
-        });
-      selectAll.indeterminate =
-        all.some(function (box) {
-          return box.checked;
-        }) && !selectAll.checked;
-    }
+    window.PreservarrUtils.syncSelection({
+      selected: selected,
+      bar: bar,
+      countLabel: countLabel,
+      selectAll: selectAll,
+      boxes: boxes(),
+    });
   }
 
   function closeModal() {
@@ -2564,14 +2581,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   function openModal() {
     if (!modal || !modalForm || !modalIds || !selected.size) return;
-    modalIds.replaceChildren();
-    selected.forEach(function (id) {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "ids";
-      input.value = id;
-      modalIds.appendChild(input);
-    });
+    window.PreservarrUtils.fillHiddenIds(modalIds, selected);
     if (modalCount) {
       modalCount.textContent =
         selected.size + " " + window.PreservarrT("selected");
@@ -2599,14 +2609,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
 
   if (monitorForm && monitorIds) {
     monitorForm.addEventListener("submit", function () {
-      monitorIds.replaceChildren();
-      selected.forEach(function (id) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = "ids";
-        input.value = id;
-        monitorIds.appendChild(input);
-      });
+      window.PreservarrUtils.fillHiddenIds(monitorIds, selected);
     });
   }
 
@@ -3041,20 +3044,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
   }
 
   function sync() {
-    if (bar) bar.hidden = selected.size === 0;
-    if (countLabel) countLabel.textContent = String(selected.size);
-    if (selectAll) {
-      const all = boxes();
-      selectAll.checked =
-        all.length > 0 &&
-        all.every(function (box) {
-          return box.checked;
-        });
-      selectAll.indeterminate =
-        all.some(function (box) {
-          return box.checked;
-        }) && !selectAll.checked;
-    }
+    window.PreservarrUtils.syncSelection({
+      selected: selected,
+      bar: bar,
+      countLabel: countLabel,
+      selectAll: selectAll,
+      boxes: boxes(),
+    });
   }
 
   function closeModal() {
@@ -3064,14 +3060,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   function openModal(trigger) {
     if (!modal || !form || !idsBox || !selected.size) return;
     form.action = trigger.getAttribute("data-bulk-action") || "";
-    idsBox.replaceChildren();
-    selected.forEach(function (id) {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = "ids";
-      input.value = id;
-      idsBox.appendChild(input);
-    });
+    window.PreservarrUtils.fillHiddenIds(idsBox, selected);
     if (modalTitle) {
       modalTitle.textContent =
         trigger.getAttribute("data-bulk-title") ||
@@ -3231,19 +3220,6 @@ window.PreservarrReleaseSearchView = function (root, config) {
   let refreshing = false;
   const lastPanels = {};
 
-  function formatBytes(value) {
-    const size = Number(value || 0);
-    if (!size) return "0 B";
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let index = 0;
-    let amount = size;
-    while (amount >= 1024 && index < units.length - 1) {
-      amount /= 1024;
-      index += 1;
-    }
-    return amount.toFixed(index === 0 ? 0 : 1) + " " + units[index];
-  }
-
   function updateSidebar(data) {
     const count = Number(data.unmatched_files_count || 0);
     document.querySelectorAll("[data-unmatched-count]").forEach(function (el) {
@@ -3265,7 +3241,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
       if (!(key in stats)) return;
       el.textContent =
         key === "library_size"
-          ? formatBytes(stats[key])
+          ? window.PreservarrUtils.formatBytes(stats[key])
           : String(stats[key]);
     });
 

@@ -26,6 +26,17 @@ urlpatterns = [
         name="prometheus_metrics",
     ),
     path("logs/", views.LogsView.as_view(), name="logs"),
+    path("integrity/", views.IntegrityView.as_view(), name="integrity"),
+    path(
+        "integrity/run/",
+        views.IntegrityRunView.as_view(),
+        name="integrity_run",
+    ),
+    path(
+        "integrity/issues/<int:pk>/action/",
+        views.IntegrityIssueActionView.as_view(),
+        name="integrity_issue_action",
+    ),
     path(
         "health/status/",
         views.HealthStatusView.as_view(),

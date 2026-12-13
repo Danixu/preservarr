@@ -442,6 +442,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.ROMM_SYNC: "RomM synchronisation",
         BackgroundJob.Kind.BACKUP: "Instance backup",
         BackgroundJob.Kind.HEALTH: "Health checks",
+        BackgroundJob.Kind.INTEGRITY: "Library integrity",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -736,6 +737,8 @@ def _run_job(job_id: int) -> None:
                 _run_backup(job_id)
             elif job.kind == BackgroundJob.Kind.HEALTH:
                 _run_health_check(job_id)
+            elif job.kind == BackgroundJob.Kind.INTEGRITY:
+                _run_integrity_scan(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -3147,6 +3150,132 @@ def _run_health_check(job_id: int) -> None:
             logger.exception("Could not record failed health job %s", job_id)
     finally:
         close_old_connections()
+
+
+def _run_integrity_scan(job_id: int) -> None:
+    """Run or resume a full library integrity scan."""
+    close_old_connections()
+    tracker = ProgressTracker(job_id)
+    try:
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        scan_id = int((job.data or {}).get("scan_id") or 0)
+        from apps.core.models import IntegrityScan
+        from apps.library.integrity import run_integrity_scan
+
+        if not scan_id or not IntegrityScan.objects.filter(pk=scan_id).exists():
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("The integrity scan no longer exists.")
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+        _mark_job_running(job, _("Verifying library integrity…"))
+        tracker.start()
+        scan = run_integrity_scan(
+            scan_id,
+            progress=tracker,
+            cancel_check=lambda: _job_cancelled(job_id),
+        )
+        tracker.stop()
+        if scan.status == IntegrityScan.Status.CANCELLED:
+            return
+        counts = scan.counts or {}
+        issues = counts.get("total", 0)
+        job.status = (
+            BackgroundJob.Status.SUCCESS
+            if scan.status == IntegrityScan.Status.COMPLETED
+            else BackgroundJob.Status.ERROR
+        )
+        job.message = _(
+            "Integrity scan finished: %(files)s files checked, "
+            "%(issues)s issue(s) found."
+        ) % {"files": scan.progress_current, "issues": issues}
+        job.data = {
+            **(job.data or {}),
+            "scan_id": scan.pk,
+            "counts": counts,
+        }
+        job.progress_current = scan.progress_current
+        job.progress_total = scan.progress_total
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("Library integrity scan finished"),
+            job.message,
+            level=(
+                Notification.Level.WARNING
+                if issues
+                else Notification.Level.SUCCESS
+            ),
+            url=reverse("core:integrity"),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("Integrity scan job %s failed", job_id)
+        try:
+            tracker.stop()
+        except Exception:
+            pass
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("Integrity scan failed: %(error)s") % {
+                "error": exc
+            }
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+        except Exception:
+            logger.exception("Could not record failed integrity job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_integrity_scan(user) -> tuple[BackgroundJob, bool]:
+    """Queue a new integrity scan or resume the unfinished one."""
+    active = BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.INTEGRITY,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+    ).first()
+    if active is not None:
+        return active, False
+    from apps.core.models import IntegrityScan
+
+    scan = (
+        IntegrityScan.objects.filter(
+            status__in=[
+                IntegrityScan.Status.QUEUED,
+                IntegrityScan.Status.RUNNING,
+                IntegrityScan.Status.FAILED,
+            ],
+            updated_at__gte=timezone.now() - timedelta(days=30),
+        )
+        .order_by("-started_at")
+        .first()
+    )
+    if scan is None:
+        scan = IntegrityScan.objects.create()
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.INTEGRITY,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=_("Waiting to verify library integrity…"),
+        data={"scan_id": scan.pk},
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
 
 
 def start_health_check(user) -> tuple[BackgroundJob, bool]:

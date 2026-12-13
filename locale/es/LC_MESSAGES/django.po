@@ -5349,3 +5349,135 @@ msgstr "Exportación a Prometheus"
 
 msgid "The Prometheus endpoint is optional and disabled by default. Enable it with PRESERVARR_PROMETHEUS_ENABLED=true and optionally protect it with PRESERVARR_PROMETHEUS_TOKEN."
 msgstr "El endpoint de Prometheus es opcional y está desactivado por defecto. Actívalo con PRESERVARR_PROMETHEUS_ENABLED=true y, opcionalmente, protégelo con PRESERVARR_PROMETHEUS_TOKEN."
+
+msgid "Library integrity"
+msgstr "Integridad de la biblioteca"
+
+msgid "Library integrity scan queued."
+msgstr "Análisis de integridad de la biblioteca en cola."
+
+msgid "An integrity scan is already queued or running."
+msgstr "Ya hay un análisis de integridad en cola o en ejecución."
+
+msgid "An integrity scan was already queued or running."
+msgstr "Ya había un análisis de integridad en cola o en ejecución."
+
+msgid "Waiting to verify library integrity…"
+msgstr "Esperando para verificar la integridad de la biblioteca…"
+
+msgid "Verifying library integrity…"
+msgstr "Verificando la integridad de la biblioteca…"
+
+msgid "The integrity scan no longer exists."
+msgstr "El análisis de integridad ya no existe."
+
+msgid "Integrity scan finished: %(files)s files checked, %(issues)s issue(s) found."
+msgstr "Análisis de integridad finalizado: %(files)s archivos comprobados, %(issues)s problema(s) encontrados."
+
+msgid "Library integrity scan finished"
+msgstr "Análisis de integridad de la biblioteca finalizado"
+
+msgid "Integrity scan failed: %(error)s"
+msgstr "Error en el análisis de integridad: %(error)s"
+
+msgid "Full verification and file problems"
+msgstr "Verificación completa y problemas de archivos"
+
+msgid "File moved to quarantine: %(path)s"
+msgstr "Archivo movido a cuarentena: %(path)s"
+
+msgid "Issue ignored."
+msgstr "Problema ignorado."
+
+msgid "Unknown integrity action."
+msgstr "Acción de integridad desconocida."
+
+msgid "Could not handle the issue: %(error)s"
+msgstr "No se pudo gestionar el problema: %(error)s"
+
+msgid "Resume scan"
+msgstr "Reanudar análisis"
+
+msgid "Run integrity scan"
+msgstr "Ejecutar análisis de integridad"
+
+msgid "An integrity scan is running. A full pass can take many hours; progress is saved and the scan can resume later."
+msgstr "Hay un análisis de integridad en ejecución. Una pasada completa puede tardar muchas horas; el progreso se guarda y el análisis puede reanudarse más tarde."
+
+msgid "Not run"
+msgstr "Sin ejecutar"
+
+msgid "No integrity scan yet"
+msgstr "Todavía no hay ningún análisis de integridad"
+
+msgid "Files checked"
+msgstr "Archivos comprobados"
+
+msgid "Open issues"
+msgstr "Problemas abiertos"
+
+msgid "%(total)s total"
+msgstr "%(total)s en total"
+
+msgid "Corrupt files"
+msgstr "Archivos corruptos"
+
+msgid "duplicates"
+msgstr "duplicados"
+
+msgid "Problems"
+msgstr "Problemas"
+
+msgid "%(count)s matching issues"
+msgstr "%(count)s problemas coincidentes"
+
+msgid "All types"
+msgstr "Todos los tipos"
+
+msgid "Path"
+msgstr "Ruta"
+
+msgid "Quarantine"
+msgstr "Cuarentena"
+
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgid "No issues match these filters."
+msgstr "Ningún problema coincide con estos filtros."
+
+msgid "Scan history"
+msgstr "Historial de análisis"
+
+msgid "Issues"
+msgstr "Problemas"
+
+msgid "No scans yet."
+msgstr "Todavía no hay análisis."
+
+msgid "Quarantined files are moved to {{ quarantine_dir }} and can be recovered manually. Full scans are scheduled monthly when enabled."
+msgstr "Los archivos en cuarentena se mueven a {{ quarantine_dir }} y se pueden recuperar manualmente. Los análisis completos se programan mensualmente cuando están activados."
+
+msgid "Corrupt or unreadable"
+msgstr "Corrupto o ilegible"
+
+msgid "Duplicate file"
+msgstr "Archivo duplicado"
+
+msgid "Wrong game or name"
+msgstr "Juego o nombre incorrecto"
+
+msgid "Unexpected file"
+msgstr "Archivo inesperado"
+
+msgid "Missing expected DAT file"
+msgstr "Falta un archivo esperado del DAT"
+
+msgid "Quarantined"
+msgstr "En cuarentena"
+
+msgid "Resolved"
+msgstr "Resuelto"
+
+msgid "Move this file to quarantine?"
+msgstr "¿Mover este archivo a cuarentena?"

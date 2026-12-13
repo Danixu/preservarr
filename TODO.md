@@ -3,22 +3,6 @@
 Actionable backlog for the project. Completed items should be removed or moved
 to the changelog.
 
-## High priority
-
-### Library integrity
-
-Full verification can take many hours on a large library, so it should default
-to a monthly schedule and run as a resumable background job.
-
-- [ ] Schedule full CRC verification against the current DAT, monthly by
-  default.
-- [ ] Make the verification resumable and report progress, since a full pass
-  can take many hours.
-- [ ] Detect corrupted, duplicated, misnamed and unexpected files.
-- [ ] Report games with multiple or missing expected files.
-- [ ] Offer repair actions and optional quarantine instead of immediate delete.
-- [ ] Add an integrity report page with problem counts and history.
-
 ## Medium priority
 
 ### Multiple DATs per platform
@@ -72,6 +56,6 @@ to a monthly schedule and run as a resumable background job.
 
 ## Technical status
 
-- Test suite: 584 tests passing.
+- Test suite: 600 tests passing.
 - No pending database migrations.
 - No unresolved `TODO` or `FIXME` markers in the application code.

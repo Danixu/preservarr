@@ -71,6 +71,7 @@ _SKIP_COMMANDS = {
     "backup",
     "check_health",
     "snapshot_metrics",
+    "integrity_scan",
 }
 
 
@@ -124,6 +125,18 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
                 int(getattr(settings, "PRESERVARR_METRICS_INTERVAL_HOURS", 24)),
             ),
         ),
+        (
+            ScheduledTask.Kind.INTEGRITY,
+            bool(getattr(settings, "PRESERVARR_INTEGRITY_SCHEDULE", False)),
+            max(
+                24,
+                int(
+                    getattr(
+                        settings, "PRESERVARR_INTEGRITY_INTERVAL_HOURS", 720
+                    )
+                ),
+            ),
+        ),
     ]
 
 
@@ -132,9 +145,14 @@ def ensure_default_tasks(now=None) -> list[ScheduledTask]:
     now = now or timezone.now()
     tasks = []
     for index, (kind, enabled, interval) in enumerate(_task_defaults()):
-        first_run = now + timedelta(
-            minutes=FIRST_RUN_MINUTES + index * STAGGER_MINUTES
-        )
+        # A full integrity pass can take hours, so its first automatic run is
+        # one whole interval away instead of starting shortly after startup.
+        if kind == ScheduledTask.Kind.INTEGRITY:
+            first_run = now + timedelta(hours=interval)
+        else:
+            first_run = now + timedelta(
+                minutes=FIRST_RUN_MINUTES + index * STAGGER_MINUTES
+            )
         task, created = ScheduledTask.objects.get_or_create(
             kind=kind,
             defaults={
@@ -177,8 +195,15 @@ def _dispatch(task: ScheduledTask) -> str:
         start_backup,
         start_dat_sync,
         start_health_check,
+        start_integrity_scan,
         start_library_scan_all,
     )
+
+    if task.kind == ScheduledTask.Kind.INTEGRITY:
+        _job, started = start_integrity_scan(None)
+        if started:
+            return _("Library integrity scan queued.")
+        return _("An integrity scan was already queued or running.")
 
     if task.kind == ScheduledTask.Kind.METRICS:
         from apps.core.snapshots import record_snapshot

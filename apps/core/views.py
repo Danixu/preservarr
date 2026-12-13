@@ -142,6 +142,114 @@ class LogsView(PageMixin, TemplateView):
         return context
 
 
+class IntegrityView(PageMixin, TemplateView):
+    template_name = "core/integrity.html"
+    nav = "integrity"
+    page_title = gettext_lazy("Library integrity")
+    page_subtitle = gettext_lazy("Full verification and file problems")
+
+    def get_context_data(self, **kwargs):
+        from apps.core.models import IntegrityIssue, IntegrityScan
+        from apps.library.integrity import issue_counts
+
+        context = super().get_context_data(**kwargs)
+        scan = IntegrityScan.objects.order_by("-started_at").first()
+        status = self.request.GET.get("status", "open")
+        kind = self.request.GET.get("kind", "")
+        issues = IntegrityIssue.objects.none()
+        counts = {}
+        if scan is not None:
+            counts = issue_counts(scan)
+            issues = scan.issues.select_related(
+                "platform", "game", "game_file"
+            ).order_by("kind", "path", "pk")
+            if status:
+                issues = issues.filter(status=status)
+            if kind:
+                issues = issues.filter(kind=kind)
+        page = Paginator(issues, 100).get_page(
+            self.request.GET.get("page") or 1
+        )
+        context.update(
+            {
+                "scan": scan,
+                "issues_page": page,
+                "issues": page.object_list,
+                "counts": counts,
+                "kinds": IntegrityIssue.Kind.choices,
+                "statuses": IntegrityIssue.Status.choices,
+                "selected_kind": kind,
+                "selected_status": status,
+                "scan_history": IntegrityScan.objects.order_by(
+                    "-started_at"
+                )[:10],
+                "quarantine_dir": str(
+                    settings.PRESERVARR_INTEGRITY_QUARANTINE_DIR
+                ),
+                "active_job": BackgroundJob.objects.filter(
+                    kind=BackgroundJob.Kind.INTEGRITY,
+                    status__in=[
+                        BackgroundJob.Status.QUEUED,
+                        BackgroundJob.Status.RUNNING,
+                    ],
+                    created_at__gte=timezone.now() - timedelta(hours=6),
+                ).first(),
+            }
+        )
+        return context
+
+
+class IntegrityRunView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.tasks import start_integrity_scan
+
+        _job, started = start_integrity_scan(request.user)
+        if started:
+            messages.success(request, _("Library integrity scan queued."))
+        else:
+            messages.info(
+                request,
+                _("An integrity scan is already queued or running."),
+            )
+        return redirect("core:integrity")
+
+
+class IntegrityIssueActionView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        from apps.core.models import IntegrityIssue
+        from apps.library.integrity import (
+            IntegrityError,
+            ignore_issue,
+            quarantine_issue,
+        )
+
+        issue = get_object_or_404(IntegrityIssue, pk=pk)
+        action = request.POST.get("action", "")
+        try:
+            if action == "quarantine":
+                destination = quarantine_issue(issue)
+                messages.success(
+                    request,
+                    _("File moved to quarantine: %(path)s")
+                    % {"path": destination},
+                )
+            elif action == "ignore":
+                ignore_issue(issue)
+                messages.success(request, _("Issue ignored."))
+            else:
+                messages.error(request, _("Unknown integrity action."))
+        except IntegrityError as exc:
+            messages.error(
+                request, _("Could not handle the issue: %(error)s")
+                % {"error": exc}
+            )
+        return redirect("core:integrity")
+
+
 class HealthStatusView(PageMixin, TemplateView):
     template_name = "core/health.html"
     nav = "health"

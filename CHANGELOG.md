@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The platform games table can be sorted by any column: title, region,
+  release year, status, verification state or number of files, in ascending
+  or descending order.
+
 ## [0.11.0] - 2026-12-13
 
 ### Added

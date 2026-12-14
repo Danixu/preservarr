@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from apps.core.db import close_old_connections
-from django.db.models import Count, Q, Sum
+from django.db.models import Case, Count, F, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import Substr
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -150,6 +150,24 @@ class PlatformGamesView(PageMixin, ListView):
             view = self.request.COOKIES.get(VIEW_COOKIE, "table")
         return view if view in {"posters", "table"} else "table"
 
+    def get_sort(self) -> tuple[str, str]:
+        sort = self.request.GET.get("sort", "title")
+        allowed = {
+            "title",
+            "region",
+            "year",
+            "status",
+            "verified",
+            "files",
+        }
+        if sort not in allowed:
+            sort = "title"
+        default_dir = "desc" if sort in {"verified", "files"} else "asc"
+        direction = self.request.GET.get("dir", default_dir)
+        if direction not in {"asc", "desc"}:
+            direction = default_dir
+        return sort, direction
+
     def render_to_response(self, context, **response_kwargs):
         response = super().render_to_response(context, **response_kwargs)
         view = self.request.GET.get("view")
@@ -195,11 +213,11 @@ class PlatformGamesView(PageMixin, ListView):
             queryset = queryset.filter(
                 pk__in=search_object_ids(SearchDocument.KIND_GAME, query)
             )
-        self._filtered_games = queryset.order_by("sort_title", "title")
+        self._filtered_games = queryset
         return self._filtered_games
 
     def get_queryset(self):
-        return self.filtered_queryset().select_related("platform").annotate(
+        queryset = self.filtered_queryset().select_related("platform").annotate(
             file_count=Count("files", distinct=True),
             valid_file_count=Count(
                 "files",
@@ -222,6 +240,41 @@ class PlatformGamesView(PageMixin, ListView):
                 distinct=True,
             ),
         )
+        queryset = queryset.annotate(
+            status_rank=Case(
+                When(status=Game.Status.OWNED, then=Value(0)),
+                When(status=Game.Status.DOWNLOADING, then=Value(1)),
+                When(status=Game.Status.MISSING, then=Value(2)),
+                When(status=Game.Status.IGNORED, then=Value(3)),
+                default=Value(4),
+                output_field=IntegerField(),
+            ),
+            verification_rank=Case(
+                When(invalid_file_count__gt=0, then=Value(0)),
+                When(file_count=0, then=Value(2)),
+                When(valid_file_count=F("file_count"), then=Value(4)),
+                When(valid_file_count__gt=0, then=Value(3)),
+                When(unsupported_file_count=F("file_count"), then=Value(1)),
+                default=Value(2),
+                output_field=IntegerField(),
+            ),
+        )
+        sort, direction = self.get_sort()
+        descending = direction == "desc"
+        primary = {
+            "title": "sort_title",
+            "region": "region",
+            "year": "release_year",
+            "status": "status_rank",
+            "verified": "verification_rank",
+            "files": "file_count",
+        }[sort]
+        if descending:
+            primary = f"-{primary}"
+        order = [primary]
+        if sort != "title":
+            order.extend(["sort_title", "title"])
+        return queryset.order_by(*order)
 
     def build_alphabet(self, queryset, per_page: int) -> list[dict]:
         """First page for each starting letter, based on the sort order."""
@@ -266,9 +319,18 @@ class PlatformGamesView(PageMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         counts = cached_platform_game_counts(self.platform)
+        sort, sort_dir = self.get_sort()
         params = self.request.GET.copy()
         params.pop("view", None)
         params.pop("page", None)
+        params.pop("sort", None)
+        params.pop("dir", None)
+        sort_query = params.urlencode()
+
+        view_params = self.request.GET.copy()
+        view_params.pop("view", None)
+        view_params.pop("page", None)
+        view_query = view_params.urlencode()
 
         page_params = self.request.GET.copy()
         page_params.pop("page", None)
@@ -281,6 +343,8 @@ class PlatformGamesView(PageMixin, ListView):
                 self.get_active_region(),
                 self.request.GET.get("q", "").strip(),
                 str(self.paginate_by or 1),
+                sort,
+                sort_dir,
             )
         )
         alphabet = cached_platform_alphabet(
@@ -312,7 +376,11 @@ class PlatformGamesView(PageMixin, ListView):
                 "region_filter": self.get_active_region(),
                 "region_choices": Game.Region.choices,
                 "view_mode": self.get_view_mode(),
-                "query_string": params.urlencode(),
+                "query_string": sort_query,
+                "view_query": view_query,
+                "sort": sort,
+                "sort_dir": sort_dir,
+                "show_alphabet": sort == "title" and sort_dir == "asc",
                 "pagination_query": pagination_query,
                 "page_link_prefix": f"?{pagination_query}&" if pagination_query else "?",
                 "alphabet": alphabet,

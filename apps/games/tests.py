@@ -139,6 +139,75 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
 
+    def test_platform_table_can_sort_by_every_column(self):
+        from apps.games.cache import invalidate_catalogue_cache
+
+        self.game.release_year = 1995
+        self.game.region = Game.Region.USA
+        self.game.save(update_fields=["release_year", "region"])
+        older = Game.objects.create(
+            title="Older Game",
+            platform=self.platform,
+            release_year=1990,
+            region=Game.Region.JAPAN,
+            status=Game.Status.MISSING,
+        )
+        empty = Game.objects.create(
+            title="Empty Game",
+            platform=self.platform,
+            release_year=2000,
+            region=Game.Region.EUROPE,
+            status=Game.Status.MISSING,
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/platform-sort-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="mario-1.sfc",
+            file_name="mario-1.sfc",
+            validation=GameFile.Validation.VALID,
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="mario-2.sfc",
+            file_name="mario-2.sfc",
+            validation=GameFile.Validation.VALID,
+        )
+        GameFile.objects.create(
+            root=root,
+            game=older,
+            relative_path="older.sfc",
+            file_name="older.sfc",
+            validation=GameFile.Validation.INVALID,
+        )
+        invalidate_catalogue_cache()
+        url = reverse("games:platform", args=[self.platform.pk])
+
+        by_files = self.client.get(url, {"sort": "files", "dir": "desc"})
+        self.assertEqual(
+            [game.pk for game in by_files.context["object_list"]],
+            [self.game.pk, older.pk, empty.pk],
+        )
+        by_year = self.client.get(url, {"sort": "year", "dir": "asc"})
+        self.assertEqual(
+            [game.pk for game in by_year.context["object_list"]],
+            [older.pk, self.game.pk, empty.pk],
+        )
+        by_verified = self.client.get(
+            url, {"sort": "verified", "dir": "desc"}
+        )
+        self.assertEqual(
+            by_verified.context["object_list"][0].pk, self.game.pk
+        )
+        by_region = self.client.get(url, {"sort": "region", "dir": "asc"})
+        self.assertEqual(
+            by_region.context["object_list"][0].region,
+            Game.Region.EUROPE,
+        )
+
     def test_platform_counts_match_paginator_with_multiple_files(self):
         other = Game.objects.create(
             title="Second Game",

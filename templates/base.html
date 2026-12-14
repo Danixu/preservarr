@@ -7,7 +7,7 @@
   <title>{% block title %}{{ page_title|default:"Preservarr" }} · {{ app_settings.instance_name|default:"Preservarr" }}{% endblock %}</title>
   <meta name="theme-color" content="#10131a">
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}?v={{ static_version }}">
+  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
 </head>
 <body{% if user.is_authenticated %} data-live-stats-url="{% url 'core:live_stats' %}"{% endif %}>
   <div class="app-shell">
@@ -168,7 +168,7 @@
   </div>
   {% endif %}
   <script src="{% url 'core:javascript-catalog' %}"></script>
-  <script src="{% static 'js/preservarr.js' %}?v={{ static_version }}"></script>
+  <script src="{% static 'js/preservarr.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

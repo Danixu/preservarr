@@ -90,7 +90,6 @@ def preservarr(request):
         "unmatched_files_count": unmatched_files_count,
         "queue_active_count": queue_active_count,
         "preservarr_version": settings.PRESERVARR_VERSION,
-        "static_version": getattr(settings, "STATIC_ASSET_VERSION", ""),
         "notifications_unread_count": unread_count,
         "recent_notifications": recent_notifications,
         "latest_notification_id": latest_notification_id,

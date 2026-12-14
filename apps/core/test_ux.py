@@ -8,7 +8,16 @@ from apps.history.models import HistoryEvent
 
 
 class StaticAssetVersionTests(TestCase):
-    def test_static_assets_include_a_cache_busting_version(self):
+    def test_static_storage_uses_manifest_and_minification(self):
+        from django.contrib.staticfiles.storage import staticfiles_storage
+
+        from apps.core.storage import MinifyingManifestStaticFilesStorage
+
+        self.assertIsInstance(
+            staticfiles_storage, MinifyingManifestStaticFilesStorage
+        )
+
+    def test_static_assets_use_the_configured_storage(self):
         user = get_user_model().objects.create_user(
             username="asset-version", password="secret"
         )
@@ -16,8 +25,8 @@ class StaticAssetVersionTests(TestCase):
 
         response = self.client.get(reverse("core:profile"))
 
-        self.assertContains(response, "css/preservarr.css?v=")
-        self.assertContains(response, "js/preservarr.js?v=")
+        self.assertContains(response, "css/preservarr")
+        self.assertContains(response, "js/preservarr")
 
 
 class SavedViewTests(TestCase):

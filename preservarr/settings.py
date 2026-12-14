@@ -473,23 +473,9 @@ MEDIA_ROOT = DATA_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        "BACKEND": "apps.core.storage.MinifyingManifestStaticFilesStorage",
     },
 }
-
-
-def _static_asset_version() -> str:
-    digest = hashlib.sha256()
-    for relative in ("css/preservarr.css", "js/preservarr.js"):
-        path = BASE_DIR / "static" / relative
-        try:
-            digest.update(path.read_bytes())
-        except OSError:
-            continue
-    return digest.hexdigest()[:12]
-
-
-STATIC_ASSET_VERSION = _static_asset_version()
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

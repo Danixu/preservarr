@@ -4,7 +4,7 @@
 {% block page_actions %}
 <form method="post" action="{% url 'core:integrity_run' %}">
   {% csrf_token %}
-  <button type="submit" class="btn btn-primary"{% if active_job %} disabled{% endif %}>{% include "includes/icon.html" with name="integrity" %}{% if scan and scan.status == "failed" or scan and scan.status == "running" %}{% trans "Resume scan" %}{% else %}{% trans "Run integrity scan" %}{% endif %}</button>
+  <button type="submit" class="btn btn-primary" data-tooltip="{% trans "Verify every indexed file against its platform DATs; progress is saved and can resume later" %}"{% if active_job %} disabled{% endif %}>{% include "includes/icon.html" with name="integrity" %}{% if scan and scan.status == "failed" or scan and scan.status == "running" %}{% trans "Resume scan" %}{% else %}{% trans "Run integrity scan" %}{% endif %}</button>
 </form>
 {% endblock %}
 
@@ -140,13 +140,13 @@
                 <form method="post" action="{% url 'core:integrity_issue_action' issue.pk %}" style="display:inline;" onsubmit="return confirm('{% trans "Move this file to quarantine?" %}');">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="quarantine">
-                  <button type="submit" class="btn btn-danger btn-sm">{% include "includes/icon.html" with name="trash" %}{% trans "Quarantine" %}</button>
+                  <button type="submit" class="btn btn-danger btn-sm" data-tooltip="{% trans "Move this file to the quarantine folder without permanently deleting it" %}">{% include "includes/icon.html" with name="trash" %}{% trans "Quarantine" %}</button>
                 </form>
                 {% endif %}
                 <form method="post" action="{% url 'core:integrity_issue_action' issue.pk %}" style="display:inline;">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="ignore">
-                  <button type="submit" class="btn btn-ghost btn-sm">{% trans "Ignore" %}</button>
+                  <button type="submit" class="btn btn-ghost btn-sm" data-tooltip="{% trans "Mark this issue as ignored without touching the file" %}">{% trans "Ignore" %}</button>
                 </form>
               </span>
               {% else %}

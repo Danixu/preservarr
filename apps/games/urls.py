@@ -59,6 +59,11 @@ urlpatterns = [
         name="bulk_status",
     ),
     path(
+        "bulk-delete-files/",
+        views.GameBulkDeleteFilesView.as_view(),
+        name="bulk_delete_files",
+    ),
+    path(
         "bulk-delete/",
         views.GameBulkDeleteView.as_view(),
         name="bulk_delete",

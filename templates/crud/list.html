@@ -4,7 +4,7 @@
 
 {% block page_actions %}
   {% if show_add %}
-    <a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>
+    <a class="btn btn-primary" href="{{ add_url }}" data-tooltip="{% trans "Create a new entry" %}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>
   {% endif %}
 {% endblock %}
 
@@ -50,6 +50,20 @@
   </div>
   {% endif %}
 
+  <div class="saved-view-bar" style="justify-content:flex-end;">
+    <form method="get" class="sort-form">
+      {% for key, value in request.GET.items %}
+        {% if key != "page" and key != "per_page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% endfor %}
+      <label class="sort-label" for="per-page-{{ request.resolver_match.url_name }}">{% trans "Per page" %}</label>
+      <select id="per-page-{{ request.resolver_match.url_name }}" name="per_page" data-tooltip="{% trans "Number of entries shown per page" %}" onchange="this.form.submit()">
+        {% for option in per_page_options %}
+        <option value="{{ option }}"{% if option == per_page %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
   {% if saved_views or current_query %}
   <div class="saved-view-bar">
     {% if saved_views %}
@@ -60,19 +74,19 @@
       <form method="post" action="{% url 'core:saved_view_delete' view.pk %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button type="submit" class="saved-view-remove" aria-label="{% trans "Delete saved view" %}">&times;</button>
+        <button type="submit" class="saved-view-remove" aria-label="{% trans "Delete saved view" %}" data-tooltip="{% trans "Delete this saved view" %}">&times;</button>
       </form>
     </span>
     {% endfor %}
     {% endif %}
     <details class="saved-view-save">
-      <summary>{% trans "Save current view" %}</summary>
+      <summary data-tooltip="{% trans "Save the current search and filters as a reusable view" %}">{% trans "Save current view" %}</summary>
       <form method="post" action="{% url 'core:saved_view_create' %}">
         {% csrf_token %}
         <input type="hidden" name="path" value="{{ current_path }}">
         <input type="hidden" name="query" value="{{ current_query }}">
-        <input class="input" type="text" name="name" maxlength="100" placeholder="{% trans "View name" %}" required>
-        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Save" %}</button>
+        <input class="input" type="text" name="name" maxlength="100" placeholder="{% trans "View name" %}" required data-tooltip="{% trans "Name for this saved view" %}">
+        <button class="btn btn-ghost btn-sm" type="submit" data-tooltip="{% trans "Save this search and filter combination" %}">{% trans "Save" %}</button>
       </form>
     </details>
   </div>
@@ -86,12 +100,14 @@
       <div class="table-actions" style="margin-left:auto;">
         {% if bulk_secondary_url %}
         <button class="btn btn-ghost btn-sm" type="button" data-bulk-open
+          data-tooltip="{% trans "Apply the secondary action to the selected entries" %}"
           data-bulk-action="{{ bulk_secondary_url }}"
           data-bulk-title="{{ bulk_secondary_title }}"
           data-bulk-warning="{{ bulk_secondary_warning }}"
           data-bulk-confirm="{{ bulk_secondary_label }}">{{ bulk_secondary_label }}</button>
         {% endif %}
         <button class="btn btn-danger btn-sm" type="button" data-bulk-open
+          data-tooltip="{% trans "Apply the main bulk action to the selected entries" %}"
           data-bulk-action="{{ bulk_primary_url }}"
           data-bulk-title="{{ bulk_primary_title }}"
           data-bulk-warning="{{ bulk_primary_warning }}"
@@ -145,7 +161,7 @@
     <div class="empty-icon">{% include "includes/icon.html" with name="layers" %}</div>
     <h3>{% if search_query or filter_value %}No matches{% else %}Nothing here yet{% endif %}</h3>
     <p>{% if search_query %}No results for “{{ search_query }}”. Try a different search.{% elif filter_value %}{% trans "No results for the selected filter." %}{% else %}{{ empty_message }}{% endif %}</p>
-    {% if show_add %}<a class="btn btn-primary" href="{{ add_url }}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
+    {% if show_add %}<a class="btn btn-primary" href="{{ add_url }}" data-tooltip="{% trans "Create a new entry" %}">{% include "includes/icon.html" with name="plus" %}{{ add_label }}</a>{% endif %}
   </div>
   {% endif %}
 

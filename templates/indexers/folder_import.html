@@ -18,18 +18,21 @@
           type="button"
           data-folder-browse
           data-browse-url="{% url 'importer:browse' %}"
+          data-tooltip="{% trans "Browse folders visible to Preservarr" %}"
         >{% trans "Browse…" %}</button>
         <button
           class="btn btn-ghost"
           type="submit"
           name="action"
           value="preview"
+          data-tooltip="{% trans "Check what would be imported, duplicated or unmatched without copying anything" %}"
           {% if import_job and import_job.is_active %}disabled{% endif %}
         >{% trans "Preview" %}</button>
         <button
           class="btn btn-primary"
           type="submit"
           data-import-submit
+          data-tooltip="{% trans "Import all recognised files from this folder into their matching platforms" %}"
           {% if import_job and import_job.is_active %}disabled{% endif %}
         >{% trans "Import folder" %}</button>
       </div>

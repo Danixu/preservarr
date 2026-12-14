@@ -100,14 +100,14 @@
     <form class="filter-selects" method="get">
       {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
-      <select name="status" data-game-status-filter aria-label="{% trans "Filter by status" %}" onchange="this.form.requestSubmit()">
+      <select name="status" data-game-status-filter aria-label="{% trans "Filter by status" %}" data-tooltip="{% trans "Filter the list by game status" %}" onchange="this.form.requestSubmit()">
         <option value="all" data-game-option="total" data-game-label="{% trans "All" %}"{% if active_filter == 'all' %} selected{% endif %}>{% trans "All" %} ({{ counts.total }})</option>
         <option value="owned" data-game-option="owned" data-game-label="{% trans "Owned" %}"{% if active_filter == 'owned' %} selected{% endif %}>{% trans "Owned" %} ({{ counts.owned }})</option>
         <option value="missing" data-game-option="missing" data-game-label="{% trans "Missing" %}"{% if active_filter == 'missing' %} selected{% endif %}>{% trans "Missing" %} ({{ counts.missing }})</option>
         <option value="downloading" data-game-option="downloading" data-game-label="{% trans "Downloading" %}"{% if active_filter == 'downloading' %} selected{% endif %}>{% trans "Downloading" %} ({{ counts.downloading }})</option>
         <option value="unverified" data-game-option="unverified" data-game-label="{% trans "Unverified" %}"{% if active_filter == 'unverified' %} selected{% endif %}>{% trans "Unverified" %} ({{ counts.unverified }})</option>
       </select>
-      <select name="region" data-game-region-filter aria-label="{% trans "Filter by region" %}" onchange="this.form.requestSubmit()">
+      <select name="region" data-game-region-filter aria-label="{% trans "Filter by region" %}" data-tooltip="{% trans "Filter the list by game region" %}" onchange="this.form.requestSubmit()">
         <option value="">{% trans "All regions" %}</option>
         {% for value, label in region_choices %}
         <option value="{{ value }}"{% if region_filter == value %} selected{% endif %}>{{ label }}</option>
@@ -118,13 +118,24 @@
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
       {% if region_filter %}<input type="hidden" name="region" value="{{ region_filter }}">{% endif %}
       {% if view_mode == 'table' %}<input type="hidden" name="view" value="table">{% endif %}
-      <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search this platform…" %}" aria-label="{% trans "Search games on this platform" %}">
+      <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search this platform…" %}" aria-label="{% trans "Search games on this platform" %}" data-tooltip="{% trans "Search games by title, hashes, developer or publisher" %}">
       {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if region_filter %}&amp;region={{ region_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
     </form>
     <div class="view-switch" role="group" aria-label="{% trans "Game view" %}">
-      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
-      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=table">{% trans "Table" %}</a>
+      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=posters" data-tooltip="{% trans "Show games as poster cards" %}">{% trans "Posters" %}</a>
+      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=table" data-tooltip="{% trans "Show games as a sortable table" %}">{% trans "Table" %}</a>
     </div>
+    <form method="get" class="sort-form">
+      {% for key, value in request.GET.items %}
+        {% if key != "page" and key != "per_page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% endfor %}
+      <label class="sort-label" for="platform-per-page">{% trans "Per page" %}</label>
+      <select id="platform-per-page" name="per_page" data-tooltip="{% trans "Number of games shown per page" %}" onchange="this.form.submit()">
+        {% for option in per_page_options %}
+        <option value="{{ option }}"{% if option == per_page %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </form>
   </div>
 </section>
 
@@ -150,20 +161,26 @@
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <div data-games-bulk-monitor-ids></div>
-        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="1">{% trans "Monitor" %}</button>
-        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="0">{% trans "Unmonitor" %}</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="1" data-tooltip="{% trans "Monitor selected games and keep them as download targets" %}">{% trans "Monitor" %}</button>
+        <button class="btn btn-ghost btn-sm" type="submit" name="monitor" value="0" data-tooltip="{% trans "Stop monitoring selected games" %}">{% trans "Unmonitor" %}</button>
       </form>
       <form method="post" action="{% url 'games:bulk_status' %}" data-games-bulk-status-form style="display:inline-flex;gap:4px;align-items:center;">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <div data-games-bulk-status-ids></div>
-        <select name="status" class="select" style="height:30px;">
+        <select name="status" class="select" style="height:30px;" data-tooltip="{% trans "Choose the status to apply to the selected games" %}">
           <option value="ignored">{% trans "Ignore" %}</option>
           <option value="missing">{% trans "Mark missing" %}</option>
         </select>
-        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Apply" %}</button>
+        <button class="btn btn-ghost btn-sm" type="submit" data-tooltip="{% trans "Apply the selected status to the selected games" %}">{% trans "Apply" %}</button>
       </form>
-      <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
+      <form method="post" action="{% url 'games:bulk_delete_files' %}" data-games-bulk-files-form style="display:inline;" onsubmit="return confirm('{% trans "Delete all files from disk for the selected games? The game entries will be kept." %}');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div data-games-bulk-files-ids></div>
+        <button class="btn btn-danger btn-sm" type="submit" data-tooltip="{% trans "Delete the files from disk for the selected games but keep their catalogue entries" %}">{% trans "Delete files" %}</button>
+      </form>
+      <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open data-tooltip="{% trans "Delete the selected games from the catalogue without touching files on disk" %}">{% trans "Delete selected" %}</button>
     </div>
   </div>
   <table class="data-table">
@@ -171,32 +188,32 @@
       <tr>
         <th class="select-col"><input type="checkbox" data-games-select-all aria-label="{% trans "Select all" %}"></th>
         <th>
-          <a class="sort-link{% if sort == 'title' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=title&amp;dir={% if sort == 'title' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'title' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=title&amp;dir={% if sort == 'title' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
             {% trans "Game" %}{% if sort == 'title' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>
         <th>
-          <a class="sort-link{% if sort == 'region' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=region&amp;dir={% if sort == 'region' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'region' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=region&amp;dir={% if sort == 'region' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
             {% trans "Region" %}{% if sort == 'region' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>
         <th>
-          <a class="sort-link{% if sort == 'year' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=year&amp;dir={% if sort == 'year' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'year' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=year&amp;dir={% if sort == 'year' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
             {% trans "Year" %}{% if sort == 'year' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>
         <th>
-          <a class="sort-link{% if sort == 'status' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=status&amp;dir={% if sort == 'status' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'status' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=status&amp;dir={% if sort == 'status' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
             {% trans "Status" %}{% if sort == 'status' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>
         <th>
-          <a class="sort-link{% if sort == 'verified' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=verified&amp;dir={% if sort == 'verified' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'verified' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=verified&amp;dir={% if sort == 'verified' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
             {% trans "Verified" %}{% if sort == 'verified' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>
         <th>
-          <a class="sort-link{% if sort == 'files' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=files&amp;dir={% if sort == 'files' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
+          <a data-tooltip="{% trans "Sort by this column" %}" class="sort-link{% if sort == 'files' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=files&amp;dir={% if sort == 'files' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
             {% trans "Files" %}{% if sort == 'files' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
           </a>
         </th>

@@ -1226,6 +1226,52 @@ class GameViewTests(TestCase):
         self.assertEqual(other.status, Game.Status.IGNORED)
         self.assertFalse(self.game.monitored)
 
+    def test_bulk_delete_files_keeps_game_entries(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root_path = Path(temporary.name)
+        root = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        first_path = root_path / "first.sfc"
+        second_path = root_path / "second.sfc"
+        first_path.write_bytes(b"one")
+        second_path.write_bytes(b"two")
+        for path in (first_path, second_path):
+            GameFile.objects.create(
+                root=root,
+                game=self.game,
+                relative_path=path.name,
+                file_name=path.name,
+                validation=GameFile.Validation.INVALID,
+            )
+        self.game.status = Game.Status.OWNED
+        self.game.save(update_fields=["status"])
+        target = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.post(
+            reverse("games:bulk_delete_files"),
+            {"ids": [self.game.pk], "next": target},
+        )
+
+        self.assertRedirects(response, target)
+        self.assertFalse(first_path.exists())
+        self.assertFalse(second_path.exists())
+        self.assertFalse(GameFile.objects.filter(game=self.game).exists())
+        self.game.refresh_from_db()
+        self.assertTrue(Game.objects.filter(pk=self.game.pk).exists())
+        self.assertEqual(self.game.status, Game.Status.MISSING)
+
+    def test_platform_games_supports_per_page_selector(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk]),
+            {"per_page": "30"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page_obj"].paginator.per_page, 30)
+        self.assertContains(response, "Per page")
+
     def test_bulk_delete_games_returns_to_the_platform(self):
         other = Game.objects.create(
             title="Bulk Other", platform=self.platform

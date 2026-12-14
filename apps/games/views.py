@@ -115,6 +115,7 @@ class PlatformGamesView(PageMixin, ListView):
     model = Game
     template_name = "games/platform_games.html"
     paginate_by = 60
+    per_page_options = (30, 60, 120, 240)
     nav = "games"
 
     def dispatch(self, request, *args, **kwargs):
@@ -129,6 +130,17 @@ class PlatformGamesView(PageMixin, ListView):
         if self._catalogue_ids is not None:
             queryset = queryset.filter(pk__in=self._catalogue_ids)
         return queryset
+
+    def get_paginate_by(self, queryset):
+        options = set(self.per_page_options)
+        options.add(self.paginate_by)
+        try:
+            value = int(self.request.GET.get("per_page", ""))
+        except (TypeError, ValueError):
+            value = 0
+        if value in options and value > 0:
+            return value
+        return self.paginate_by
 
     def get_active_filter(self) -> str:
         status = self.request.GET.get("status", "all")
@@ -337,12 +349,13 @@ class PlatformGamesView(PageMixin, ListView):
         page_params.pop("letter", None)
         pagination_query = page_params.urlencode()
 
+        per_page = self.get_paginate_by(self.filtered_queryset())
         alphabet_signature = "|".join(
             (
                 self.get_active_filter(),
                 self.get_active_region(),
                 self.request.GET.get("q", "").strip(),
-                str(self.paginate_by or 1),
+                str(per_page or 1),
                 sort,
                 sort_dir,
             )
@@ -351,7 +364,7 @@ class PlatformGamesView(PageMixin, ListView):
             self.platform,
             alphabet_signature,
             lambda: self.build_alphabet(
-                self.filtered_queryset(), self.paginate_by or 1
+                self.filtered_queryset(), per_page or 1
             ),
         )
         page_obj = context.get("page_obj")
@@ -376,6 +389,10 @@ class PlatformGamesView(PageMixin, ListView):
                 "region_filter": self.get_active_region(),
                 "region_choices": Game.Region.choices,
                 "view_mode": self.get_view_mode(),
+                "per_page": per_page,
+                "per_page_options": sorted(
+                    set((*self.per_page_options, self.paginate_by))
+                ),
                 "query_string": sort_query,
                 "view_query": view_query,
                 "sort": sort,
@@ -1276,6 +1293,92 @@ class GameBulkStatusView(View):
             )
         else:
             messages.info(request, _("Select at least one game."))
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:list")
+
+
+class GameBulkDeleteFilesView(View):
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from apps.core.models import AppSetting
+
+        ids = [
+            int(value)
+            for value in request.POST.getlist("ids")
+            if str(value).isdigit()
+        ]
+        games = Game.objects.filter(pk__in=ids)
+        files = list(
+            GameFile.objects.filter(game__in=games).select_related(
+                "root", "game"
+            )
+        )
+        deleted = 0
+        missing = 0
+        errors = []
+        seen: set[tuple[int, str]] = set()
+        for game_file in files:
+            key = (game_file.root_id, game_file.relative_path)
+            if key in seen:
+                continue
+            seen.add(key)
+            root = Path(game_file.root.path).resolve()
+            path = game_file.full_path.resolve()
+            if not path.is_relative_to(root):
+                errors.append(
+                    f"{game_file.file_name}: outside its library root"
+                )
+                continue
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                missing += 1
+            except OSError as exc:
+                errors.append(f"{game_file.file_name}: {exc}")
+                continue
+            else:
+                deleted += 1
+            GameFile.objects.filter(
+                root_id=game_file.root_id,
+                relative_path=game_file.relative_path,
+            ).delete()
+
+        remaining = Game.objects.filter(
+            pk__in=ids, files__isnull=True
+        )
+        fields = {"status": Game.Status.MISSING}
+        if AppSetting.get_solo().unmonitor_deleted:
+            fields["monitored"] = False
+        updated = remaining.update(**fields)
+        if deleted or missing:
+            invalidate_catalogue_cache()
+            messages.success(
+                request,
+                _(
+                    "Deleted %(deleted)s files from disk; %(missing)s were "
+                    "already missing. %(games)s games marked as missing."
+                )
+                % {
+                    "deleted": deleted,
+                    "missing": missing,
+                    "games": updated,
+                },
+            )
+        else:
+            messages.info(request, _("No files were deleted."))
+        if errors:
+            messages.warning(
+                request,
+                _("Some files could not be deleted: %(errors)s")
+                % {"errors": "; ".join(errors[:5])},
+            )
         target = request.POST.get("next")
         if target and url_has_allowed_host_and_scheme(
             target,

@@ -4,7 +4,7 @@
 {% block page_actions %}
 <form method="post" action="{% url 'core:health_run' %}">
   {% csrf_token %}
-  <button type="submit" class="btn btn-primary">{% include "includes/icon.html" with name="health" %}{% trans "Run checks now" %}</button>
+  <button type="submit" class="btn btn-primary" data-tooltip="{% trans "Queue all system health checks now" %}">{% include "includes/icon.html" with name="health" %}{% trans "Run checks now" %}</button>
 </form>
 {% endblock %}
 

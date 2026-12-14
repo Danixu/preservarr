@@ -5,7 +5,7 @@
 {% block page_actions %}
 <form method="post" action="{% url 'core:backup_create' %}">
   {% csrf_token %}
-  <button type="submit" class="btn btn-primary">{% include "includes/icon.html" with name="backups" %}{% trans "Create backup" %}</button>
+  <button type="submit" class="btn btn-primary" data-tooltip="{% trans "Queue a new backup of the database, covers, DATs and clone lists" %}">{% include "includes/icon.html" with name="backups" %}{% trans "Create backup" %}</button>
 </form>
 {% endblock %}
 
@@ -78,11 +78,11 @@
             <td class="actions">
               <span class="table-actions">
                 {% if backup.valid %}
-                <a class="btn btn-ghost btn-sm" href="{% url 'core:backup_download' backup.name %}">{% include "includes/icon.html" with name="downloads" %}{% trans "Download" %}</a>
+                <a class="btn btn-ghost btn-sm" href="{% url 'core:backup_download' backup.name %}" data-tooltip="{% trans "Download this backup archive" %}">{% include "includes/icon.html" with name="downloads" %}{% trans "Download" %}</a>
                 {% endif %}
                 <form method="post" action="{% url 'core:backup_delete' backup.name %}" style="display:inline;" onsubmit="return confirm('{% trans "Delete this backup?" %}');">
                   {% csrf_token %}
-                  <button type="submit" class="btn btn-danger btn-sm">{% include "includes/icon.html" with name="trash" %}{% trans "Delete" %}</button>
+                  <button type="submit" class="btn btn-danger btn-sm" data-tooltip="{% trans "Permanently delete this backup archive" %}">{% include "includes/icon.html" with name="trash" %}{% trans "Delete" %}</button>
                 </form>
               </span>
             </td>
@@ -127,7 +127,7 @@
           </div>
         </div>
         <div class="panel-body" style="border-top:1px solid var(--border-soft);">
-          <button type="submit" class="btn btn-danger btn-sm">{% trans "Restore backup" %}</button>
+          <button type="submit" class="btn btn-danger btn-sm" data-tooltip="{% trans "Validate and restore this archive after creating a safety backup" %}">{% trans "Restore backup" %}</button>
         </div>
       </form>
     </section>

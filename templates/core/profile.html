@@ -108,7 +108,7 @@
           <input class="checkbox" type="checkbox" id="notify-api" name="notify_api"{% if profile.notify_api %} checked{% endif %}>
           <label for="notify-api">{% trans "Receive API action notifications" %}</label>
         </div>
-        <button class="btn btn-primary btn-sm" type="submit">{% trans "Save preferences" %}</button>
+        <button class="btn btn-primary btn-sm" type="submit" data-tooltip="{% trans "Save these notification preferences for your account" %}">{% trans "Save preferences" %}</button>
       </form>
     </div>
   </section>
@@ -131,7 +131,7 @@
           </span>
           <form method="post" action="{% url 'core:passkey_delete' passkey.pk %}" onsubmit="return confirm('{% trans "Delete this passkey?" %}');">
             {% csrf_token %}
-            <button class="btn btn-ghost btn-sm danger" type="submit">{% trans "Delete" %}</button>
+            <button class="btn btn-ghost btn-sm danger" type="submit" data-tooltip="{% trans "Remove this passkey from your account" %}">{% trans "Delete" %}</button>
           </form>
         </div>
         {% endfor %}
@@ -142,7 +142,7 @@
           <label for="passkey-name">{% trans "Passkey name" %}</label>
           <input class="input" id="passkey-name" name="name" placeholder="{% trans "My phone" %}" maxlength="120">
         </div>
-        <button class="btn btn-primary btn-sm" type="button" id="passkey-add">{% trans "Add passkey" %}</button>
+        <button class="btn btn-primary btn-sm" type="button" id="passkey-add" data-tooltip="{% trans "Register a passkey on this device for passwordless sign-in" %}">{% trans "Add passkey" %}</button>
       </form>
       <p class="muted" id="passkey-status" style="font-size:11.5px;margin-top:8px;"></p>
     </div>

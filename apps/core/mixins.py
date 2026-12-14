@@ -59,6 +59,18 @@ class SearchListView(PageMixin, ListView):
     filter_all_label = gettext_lazy("All")
     full_text_kind: str | None = None
     extra_filters: list[dict] = []
+    per_page_options = (25, 50, 100, 200)
+
+    def get_paginate_by(self, queryset):
+        options = set(self.per_page_options)
+        options.add(self.paginate_by)
+        try:
+            value = int(self.request.GET.get("per_page", ""))
+        except (TypeError, ValueError):
+            value = 0
+        if value in options and value > 0:
+            return value
+        return self.paginate_by
 
     def load_filter_choices(self):
         return []
@@ -112,6 +124,13 @@ class SearchListView(PageMixin, ListView):
             extra_params["q"] = search_query
         if filter_value:
             extra_params[self.filter_param] = filter_value
+        per_page = (
+            context.get("paginator").per_page
+            if context.get("paginator") is not None
+            else self.paginate_by
+        )
+        if self.request.GET.get("per_page"):
+            extra_params["per_page"] = per_page
         extra_filter_context = []
         for spec in self.extra_filters:
             param = spec.get("param", "")
@@ -146,6 +165,10 @@ class SearchListView(PageMixin, ListView):
         context.update(
             {
                 "columns": self.columns,
+                "per_page": per_page,
+                "per_page_options": sorted(
+                    set((*self.per_page_options, self.paginate_by))
+                ),
                 "extra_filters": extra_filter_context,
                 "saved_views": saved_views,
                 "current_path": self.request.path,

@@ -5674,3 +5674,126 @@ msgstr "Los webhooks de email requieren una dirección."
 
 msgid "Deluge"
 msgstr "Deluge"
+
+msgid "Per page"
+msgstr "Por página"
+
+msgid "Delete files"
+msgstr "Borrar archivos"
+
+msgid "Delete all files from disk for the selected games? The game entries will be kept."
+msgstr "¿Borrar todos los archivos del disco de los juegos seleccionados? Las entradas de los juegos se conservarán."
+
+msgid "Deleted %(deleted)s files from disk; %(missing)s were already missing. %(games)s games marked as missing."
+msgstr "Se borraron %(deleted)s archivos del disco; %(missing)s ya faltaban. %(games)s juegos marcados como faltantes."
+
+msgid "No files were deleted."
+msgstr "No se borró ningún archivo."
+
+msgid "Some files could not be deleted: %(errors)s"
+msgstr "Algunos archivos no se pudieron borrar: %(errors)s"
+
+msgid "Filter the list by game status"
+msgstr "Filtrar la lista por estado del juego"
+
+msgid "Filter the list by game region"
+msgstr "Filtrar la lista por región del juego"
+
+msgid "Search games by title, hashes, developer or publisher"
+msgstr "Buscar juegos por título, hashes, desarrollador o distribuidora"
+
+msgid "Show games as poster cards"
+msgstr "Mostrar los juegos como tarjetas de portada"
+
+msgid "Show games as a sortable table"
+msgstr "Mostrar los juegos como tabla ordenable"
+
+msgid "Number of games shown per page"
+msgstr "Número de juegos mostrados por página"
+
+msgid "Monitor selected games and keep them as download targets"
+msgstr "Monitorizar los juegos seleccionados y mantenerlos como objetivos de descarga"
+
+msgid "Stop monitoring selected games"
+msgstr "Dejar de monitorizar los juegos seleccionados"
+
+msgid "Choose the status to apply to the selected games"
+msgstr "Elige el estado que aplicar a los juegos seleccionados"
+
+msgid "Apply the selected status to the selected games"
+msgstr "Aplicar el estado seleccionado a los juegos seleccionados"
+
+msgid "Delete the files from disk for the selected games but keep their catalogue entries"
+msgstr "Borrar los archivos del disco de los juegos seleccionados pero conservar sus entradas del catálogo"
+
+msgid "Delete the selected games from the catalogue without touching files on disk"
+msgstr "Eliminar los juegos seleccionados del catálogo sin tocar los archivos del disco"
+
+msgid "Sort by this column"
+msgstr "Ordenar por esta columna"
+
+msgid "Create a new entry"
+msgstr "Crear una entrada nueva"
+
+msgid "Number of entries shown per page"
+msgstr "Número de entradas mostradas por página"
+
+msgid "Delete this saved view"
+msgstr "Eliminar esta vista guardada"
+
+msgid "Save the current search and filters as a reusable view"
+msgstr "Guardar la búsqueda y filtros actuales como una vista reutilizable"
+
+msgid "Name for this saved view"
+msgstr "Nombre para esta vista guardada"
+
+msgid "Save this search and filter combination"
+msgstr "Guardar esta combinación de búsqueda y filtros"
+
+msgid "Apply the secondary action to the selected entries"
+msgstr "Aplicar la acción secundaria a las entradas seleccionadas"
+
+msgid "Apply the main bulk action to the selected entries"
+msgstr "Aplicar la acción masiva principal a las entradas seleccionadas"
+
+msgid "Browse folders visible to Preservarr"
+msgstr "Explorar las carpetas visibles para Preservarr"
+
+msgid "Check what would be imported, duplicated or unmatched without copying anything"
+msgstr "Comprobar qué se importaría, duplicaría o no coincidiría sin copiar nada"
+
+msgid "Import all recognised files from this folder into their matching platforms"
+msgstr "Importar todos los archivos reconocidos de esta carpeta a sus plataformas correspondientes"
+
+msgid "Queue a new backup of the database, covers, DATs and clone lists"
+msgstr "Encolar una nueva copia de seguridad de la base de datos, portadas, DAT y listas de clones"
+
+msgid "Download this backup archive"
+msgstr "Descargar este archivo de copia de seguridad"
+
+msgid "Permanently delete this backup archive"
+msgstr "Eliminar permanentemente este archivo de copia de seguridad"
+
+msgid "Validate and restore this archive after creating a safety backup"
+msgstr "Validar y restaurar este archivo después de crear una copia de seguridad"
+
+msgid "Queue all system health checks now"
+msgstr "Ejecutar ahora todas las comprobaciones de salud del sistema"
+
+msgid "Verify every indexed file against its platform DATs; progress is saved and can resume later"
+msgstr "Verificar todos los archivos indexados contra los DAT de su plataforma; el progreso se guarda y se puede reanudar"
+
+msgid "Move this file to the quarantine folder without permanently deleting it"
+msgstr "Mover este archivo a la carpeta de cuarentena sin eliminarlo permanentemente"
+
+msgid "Mark this issue as ignored without touching the file"
+msgstr "Marcar este problema como ignorado sin tocar el archivo"
+
+msgid "Save these notification preferences for your account"
+msgstr "Guardar estas preferencias de notificaciones para tu cuenta"
+
+msgid "Register a passkey on this device for passwordless sign-in"
+msgstr "Registrar una passkey en este dispositivo para iniciar sesión sin contraseña"
+
+msgid "Remove this passkey from your account"
+msgstr "Eliminar esta passkey de tu cuenta"

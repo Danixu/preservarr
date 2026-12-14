@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   development profiling.
 - Query-count regression tests for history, download queue, files and the
   dashboard, plus tests for the heavy-job scheduling limit.
+- `Permissions-Policy` and `Content-Security-Policy-Report-Only` headers, with
+  `PRESERVARR_CSP_REPORT_ONLY=false` to enforce the CSP. Nginx now sends the
+  same security headers for `/static/` and `/media/`.
 
 ### Changed
 
@@ -56,6 +59,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   different primary key.
 - Download reconciliation no longer runs a `files.exists()` query per
   downloading game; the file presence is loaded in one query.
+- Container builds pass a build-only secret to `collectstatic`, so the image
+  still builds with `DEBUG` disabled and no runtime secret configured.
 
 ## [0.13.1] - 2026-12-14
 

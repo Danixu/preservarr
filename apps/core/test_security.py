@@ -17,6 +17,29 @@ from apps.platforms.models import Platform
 User = get_user_model()
 
 
+class SecurityHeaderTests(TestCase):
+    def test_csp_is_report_only_by_default(self):
+        response = self.client.get(reverse("core:login"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("camera=()", response.headers["Permissions-Policy"])
+        policy = response.headers["Content-Security-Policy-Report-Only"]
+        self.assertIn("default-src 'self'", policy)
+        self.assertNotIn("Content-Security-Policy", response.headers)
+
+    @override_settings(PRESERVARR_CSP_REPORT_ONLY=False)
+    def test_csp_can_be_enforced(self):
+        response = self.client.get(reverse("core:login"))
+
+        self.assertIn(
+            "default-src 'self'",
+            response.headers["Content-Security-Policy"],
+        )
+        self.assertNotIn(
+            "Content-Security-Policy-Report-Only", response.headers
+        )
+
+
 class RoleTestCase(TestCase):
     def make_user(self, username, role=UserProfile.Role.EDITOR, staff=False):
         user = User.objects.create_user(

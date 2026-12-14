@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
 from django.utils import translation
@@ -41,6 +42,32 @@ def resolve_language(request) -> str:
         if language in {"en", "es"}:
             return language
     return "en"
+
+
+class SecurityHeadersMiddleware:
+    """Add Permissions-Policy and a report-only/enforced CSP."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        permissions_policy = getattr(
+            settings, "PRESERVARR_PERMISSIONS_POLICY", ""
+        )
+        if permissions_policy:
+            response.headers["Permissions-Policy"] = permissions_policy
+        policy = getattr(
+            settings, "PRESERVARR_CONTENT_SECURITY_POLICY", ""
+        )
+        if policy:
+            header = (
+                "Content-Security-Policy-Report-Only"
+                if getattr(settings, "PRESERVARR_CSP_REPORT_ONLY", True)
+                else "Content-Security-Policy"
+            )
+            response.headers[header] = policy
+        return response
 
 
 class LanguagePreferenceMiddleware:

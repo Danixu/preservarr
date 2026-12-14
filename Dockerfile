@@ -31,7 +31,11 @@ RUN apt-get update \
 COPY . .
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 
-RUN python manage.py collectstatic --noinput
+# collectstatic does not need a runtime secret, but settings now rejects the
+# insecure placeholder outside DEBUG. Keep this build-only value out of ENV.
+ARG PRESERVARR_BUILD_SECRET_KEY=build-only-collectstatic-secret-0123456789
+RUN DJANGO_SECRET_KEY="$PRESERVARR_BUILD_SECRET_KEY" \
+    python manage.py collectstatic --noinput
 
 EXPOSE 8787
 

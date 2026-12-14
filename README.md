@@ -306,6 +306,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_HEAVY_WORKERS` | `1` | IO-heavy jobs (scans, imports, downloads, DAT updates, backups) allowed at once |
 | `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
 | `PRESERVARR_API_THROTTLE_RATE` | `240/min` | Per-key rate limit for the REST API |
+| `PRESERVARR_CSP_REPORT_ONLY` | `true` | Send CSP as Report-Only instead of enforcing it |
 | `PRESERVARR_HTTPS` | `false` | Enable secure cookies, HSTS and SSL redirects |
 | `PRESERVARR_SSL_REDIRECT` | `true` | Redirect HTTP to HTTPS when `PRESERVARR_HTTPS` is enabled |
 | `PRESERVARR_HSTS_SECONDS` | `31536000` | HSTS max-age when `PRESERVARR_HTTPS` is enabled |
@@ -652,8 +653,14 @@ migrating storage.
 
 Safe defaults are enabled: `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, HTTP-only session and
-CSRF cookies. Set `PRESERVARR_HTTPS=true` behind HTTPS to enable secure
-cookies, HSTS and SSL redirects.
+CSRF cookies, plus a restrictive `Permissions-Policy` and a Content Security
+Policy. Django serves the CSP as **Content-Security-Policy-Report-Only** by
+default so existing customisations do not break; set
+`PRESERVARR_CSP_REPORT_ONLY=false` to enforce it. The bundled Nginx config
+adds the same headers to `/static/` and `/media/` responses.
+
+Set `PRESERVARR_HTTPS=true` behind HTTPS to enable secure cookies, HSTS and SSL
+redirects.
 
 ### Email
 

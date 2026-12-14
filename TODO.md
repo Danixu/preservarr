@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 662 tests passing (`python manage.py test`).
+- Test suite: 664 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -72,7 +72,10 @@ to the changelog.
 - [x] **API keys only in the header**: `?apikey=` support was removed;
   requests must send `X-Api-Key`. Added a regression test and updated the API
   schema, README and docs.
-- [ ] **Harden HTTP headers**: add CSP/Permissions-Policy (start report-only) and apply security headers to Nginx-served `/static/` and `/media/` as well.
+- [x] **Harden HTTP headers**: added `Permissions-Policy` and a
+  `Content-Security-Policy-Report-Only` header (set
+  `PRESERVARR_CSP_REPORT_ONLY=false` to enforce). The bundled Nginx config now
+  sends the same security headers for `/static/` and `/media/` responses.
 - [ ] **Container hardening (nice-to-have)**: run as non-root where practical and tighten `/data` permissions; keep Nginx/Gunicorn behavior intact.
 - [ ] **Review external-URL handling**: validate webhook/indexer/download URLs (scheme/timeout/size limits); consider an optional block for private/link-local targets to reduce SSRF risk.
 - [ ] **Review subprocess/path handling**: confirm subprocess calls use argument lists (no `shell=True`) and validate paths/inputs in backup, CHD/7z and import flows.

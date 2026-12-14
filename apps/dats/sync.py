@@ -7,12 +7,13 @@ import shutil
 from datetime import timedelta
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.outbound import open_url, read_limited
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import (
@@ -55,9 +56,11 @@ def _request(url: str, etag: str = "", last_modified: str = ""):
         headers["If-Modified-Since"] = last_modified
     request = Request(url, headers=headers)
     try:
-        with urlopen(request, timeout=settings.PRESERVARR_DAT_TIMEOUT) as response:
+        with open_url(
+            request, timeout=settings.PRESERVARR_DAT_TIMEOUT
+        ) as response:
             return {
-                "content": response.read(),
+                "content": read_limited(response, 256 * 1024 * 1024),
                 "etag": response.headers.get("ETag", ""),
                 "last_modified": response.headers.get("Last-Modified", ""),
             }

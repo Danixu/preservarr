@@ -6,6 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import ApiKey, AppSetting, UserProfile, Webhook
+from apps.core.outbound import UnsafeURLError, validate_outbound_url
 from apps.games.regions import normalize_region_priority
 
 
@@ -156,6 +157,24 @@ class AppSettingForm(StyledModelForm):
                 normalize_region_priority(self.instance.one_game_one_rom_regions)
             )
 
+    def clean_url_base(self):
+        value = (self.cleaned_data.get("url_base") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_outbound_url(value, max_length=255)
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_romm_url(self):
+        value = (self.cleaned_data.get("romm_url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_outbound_url(value, max_length=255).rstrip("/")
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
     def save(self, commit=True):
         instance = super().save(commit=False)
         if not instance.metadata_language:
@@ -224,6 +243,13 @@ class AppSettingForm(StyledModelForm):
 
 
 class WebhookForm(StyledModelForm):
+    # Accept internal service names (e.g. http://gluetun:8088/hook); the
+    # shared validator checks scheme, host and port.
+    url = forms.CharField(
+        label=_("URL"),
+        max_length=1024,
+        required=False,
+    )
     alert_types = forms.MultipleChoiceField(
         required=False,
         widget=forms.CheckboxSelectMultiple,
@@ -255,6 +281,15 @@ class WebhookForm(StyledModelForm):
             "alert_types",
             "enabled",
         ]
+
+    def clean_url(self):
+        value = (self.cleaned_data.get("url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_outbound_url(value, max_length=1024)
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
 
     def clean(self):
         cleaned = super().clean()

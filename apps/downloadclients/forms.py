@@ -1,6 +1,11 @@
 from django import forms
 
 from apps.core.forms import StyledModelForm
+from apps.core.outbound import (
+    UnsafeURLError,
+    validate_host,
+    validate_outbound_url,
+)
 from apps.downloadclients.models import DownloadClient, DownloadItem
 
 
@@ -52,8 +57,22 @@ class DownloadClientForm(StyledModelForm):
             or DownloadClient.Implementation.QBITTORRENT
         )
 
+    def clean_host(self):
+        try:
+            return validate_host(self.cleaned_data.get("host") or "")
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
     def clean(self):
         cleaned = super().clean()
+        host = cleaned.get("host")
+        port = cleaned.get("port")
+        if host and port:
+            scheme = "https" if cleaned.get("use_ssl") else "http"
+            try:
+                validate_outbound_url(f"{scheme}://{host}:{port}")
+            except UnsafeURLError as exc:
+                self.add_error("host", str(exc))
         remote = (cleaned.get("remote_path") or "").strip()
         local = (cleaned.get("local_path") or "").strip()
         if bool(remote) != bool(local):

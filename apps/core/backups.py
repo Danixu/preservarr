@@ -25,7 +25,8 @@ import subprocess
 import tarfile
 import tempfile
 from contextlib import contextmanager
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from pathlib import Path
 
 from django.conf import settings
@@ -143,6 +144,8 @@ def _postgres_args() -> list[str]:
 
 
 def _run_pg(executable: str, args: list[str]) -> str:
+    if executable not in {"pg_dump", "pg_restore"}:
+        raise BackupError(f"Unsupported PostgreSQL helper: {executable}")
     path = shutil.which(executable)
     if path is None:
         raise BackupError(

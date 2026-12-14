@@ -209,7 +209,7 @@ class GameViewTests(TestCase):
         )
 
     def test_platform_counts_match_paginator_with_multiple_files(self):
-        other = Game.objects.create(
+        Game.objects.create(
             title="Second Game",
             platform=self.platform,
             status=Game.Status.OWNED,
@@ -1573,6 +1573,66 @@ class CoverServiceTests(TestCase):
             self.assertEqual(image.format, "WEBP")
 
 
+class CoverValidationTests(TestCase):
+    class Headers(dict):
+        def __init__(self, content_type):
+            super().__init__()
+            self.content_type = content_type
+
+        def get_content_type(self):
+            return self.content_type
+
+    class Response:
+        def __init__(self, data, content_type):
+            self.data = data
+            self.headers = CoverValidationTests.Headers(content_type)
+            self.position = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            return None
+
+        def read(self, size=-1):
+            if size is None or size < 0:
+                chunk = self.data[self.position :]
+                self.position = len(self.data)
+                return chunk
+            chunk = self.data[self.position : self.position + size]
+            self.position += len(chunk)
+            return chunk
+
+    @override_settings(
+        PRESERVARR_MAX_COVER_BYTES=100,
+        PRESERVARR_VALIDATE_COVERS=True,
+    )
+    def test_cover_download_enforces_size_limit(self):
+        from apps.core.outbound import UnsafeURLError
+
+        response = self.Response(b"x" * 200, "image/png")
+        with patch("apps.games.covers.urlopen", return_value=response):
+            with self.assertRaises(UnsafeURLError):
+                covers._download_bytes("https://example.com/cover.png")
+
+    @override_settings(PRESERVARR_VALIDATE_COVERS=True)
+    def test_cover_download_rejects_non_image_mime(self):
+        data = b"\x89PNG\r\n\x1a\n" + b"x" * 2000
+        response = self.Response(data, "text/html")
+        with patch("apps.games.covers.urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                covers._download_bytes("https://example.com/cover.png")
+
+    @override_settings(PRESERVARR_MAX_COVER_PIXELS=10_000)
+    def test_cover_conversion_enforces_pixel_limit(self):
+        buffer = io.BytesIO()
+        Image.effect_noise((400, 400), 100).convert("RGB").save(
+            buffer, format="PNG"
+        )
+        with self.assertRaises(ValueError):
+            covers._to_webp(buffer.getvalue())
+
+
 class PlatformRenameTests(TestCase):
     def setUp(self):
         from apps.library.models import RootFolder
@@ -1631,6 +1691,58 @@ class PlatformRenameTests(TestCase):
         self.assertEqual(item["current"], "Mario World.sfc")
         self.assertEqual(item["target"], "Super Mario World (USA).sfc")
         self.assertEqual(item["status"], "rename")
+
+    def test_preview_uses_the_original_dat_rom_name(self):
+        from apps.dats.models import DatFile, DatGame
+
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Nintendo - SNES"
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Super Mario World (USA)",
+            rom_name="Super Mario World (USA) (Rev 1).sfc",
+            crc="F725AEC6",
+        )
+        self.game.title = "Super Mario World"
+        self.game.save()
+        game_file = self.create_file("Mario World.sfc")
+        game_file.crc32 = "f725aec6"
+        game_file.save(update_fields=["crc32"])
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(
+            data["items"][0]["target"],
+            "Super Mario World (USA) (Rev 1).sfc",
+        )
+
+    def test_preview_matches_the_dat_name_without_a_crc(self):
+        from apps.dats.models import DatFile, DatGame
+
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Nintendo - SNES"
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Super Mario World (USA)",
+            rom_name="Super Mario World (USA) (Rev 1).sfc",
+            crc="F725AEC6",
+        )
+        self.game.title = "Super Mario World"
+        self.game.save()
+        self.create_file("Mario World.sfc")
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(
+            data["items"][0]["target"],
+            "Super Mario World (USA) (Rev 1).sfc",
+        )
 
     def test_apply_renames_files_and_updates_the_index(self):
         game_file = self.create_file("Mario World.sfc")

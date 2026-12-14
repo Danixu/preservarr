@@ -102,6 +102,38 @@
   </section>
 
   <section class="panel">
+    <div class="panel-head"><h2>{% trans "Recent job performance" %}</h2></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{% trans "When" %}</th>
+            <th>{% trans "Job" %}</th>
+            <th>{% trans "Status" %}</th>
+            <th>{% trans "Duration" %}</th>
+            <th>{% trans "Files" %}</th>
+            <th>{% trans "Processed" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in recent_jobs %}
+          <tr>
+            <td>{{ job.finished_at|date:"M j, H:i" }}</td>
+            <td>{{ job.get_kind_display }}{% if job.platform %} · {{ job.platform.name }}{% endif %}</td>
+            <td><span class="badge badge-{% if job.status == 'success' %}success{% elif job.status == 'error' %}danger{% else %}muted{% endif %}">{{ job.get_status_display }}</span></td>
+            <td class="mono">{% if job.duration_ms %}{{ job.duration_ms }} ms{% else %}—{% endif %}</td>
+            <td class="mono">{{ job.processed_files|default:0 }}</td>
+            <td class="mono">{% if job.processed_bytes %}{{ job.processed_bytes|human_bytes }}{% else %}—{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="muted">{% trans "No finished jobs recorded yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
     <div class="panel-head">
       <h2>{% trans "Prometheus export" %}</h2>
       {% if prometheus_enabled %}<span class="badge badge-success">{% trans "Enabled" %}</span>{% else %}<span class="badge badge-muted">{% trans "Disabled" %}</span>{% endif %}

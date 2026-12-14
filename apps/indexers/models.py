@@ -25,7 +25,7 @@ class Indexer(models.Model):
     implementation = models.CharField(
         max_length=20, choices=Implementation.choices, default=Implementation.TORZNAB
     )
-    base_url = models.URLField(max_length=500, blank=True)
+    base_url = models.CharField(max_length=500, blank=True)
     api_key = models.CharField(max_length=255, blank=True)
     prowlarr_indexer_id = models.PositiveIntegerField(
         null=True,

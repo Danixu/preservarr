@@ -1,6 +1,5 @@
 import tempfile
 from datetime import timedelta
-from pathlib import Path
 
 from django.db import connection
 from django.test import TestCase
@@ -54,6 +53,12 @@ class ApiTests(TestCase):
 
     def test_invalid_key_is_rejected(self):
         response = self.client.get("/api/v1/games/", HTTP_X_API_KEY="wrong")
+        self.assertEqual(response.status_code, 401)
+
+    def test_query_string_api_key_is_rejected(self):
+        response = self.client.get(
+            "/api/v1/games/", {"apikey": self.api_key.key}
+        )
         self.assertEqual(response.status_code, 401)
 
     def test_platforms_are_read_only(self):
@@ -117,6 +122,21 @@ class ApiTests(TestCase):
         self.assertNotIn("key", data)
         self.assertIn("masked_key", data)
         self.assertNotIn(self.api_key.key, str(data))
+
+    def test_api_key_usage_metadata_is_recorded(self):
+        response = self.client.get(
+            "/api/v1/status/",
+            HTTP_X_API_KEY=self.api_key.key,
+            HTTP_ORIGIN="https://script.example",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.api_key.refresh_from_db()
+        self.assertIsNotNone(self.api_key.last_used_at)
+        self.assertEqual(self.api_key.last_used_ip, "127.0.0.1")
+        self.assertEqual(
+            self.api_key.last_used_origin, "https://script.example"
+        )
 
     def test_schema_and_docs_are_available(self):
         schema = self.client.get("/api/v1/schema/")

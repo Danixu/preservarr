@@ -28,6 +28,17 @@ class DatImportForm(forms.Form):
 
     DAT_SUFFIXES = {".dat", ".xml", ".txt"}
     MAX_DAT_BYTES = 256 * 1024 * 1024
+    MAX_CLONE_LIST_BYTES = 16 * 1024 * 1024
+
+    @staticmethod
+    def _ensure_text_upload(upload, label):
+        upload.seek(0)
+        sample = upload.read(4096)
+        upload.seek(0)
+        if b"\x00" in sample:
+            raise forms.ValidationError(
+                _("%(label)s is not a text file.") % {"label": label}
+            )
 
     def clean_dat_file(self):
         upload = self.cleaned_data["dat_file"]
@@ -35,18 +46,30 @@ class DatImportForm(forms.Form):
             raise forms.ValidationError(
                 _("Choose a .dat, .xml or .txt DAT file.")
             )
+        if not upload.size:
+            raise forms.ValidationError(_("The DAT file is empty."))
         if upload.size > self.MAX_DAT_BYTES:
             raise forms.ValidationError(
                 _("The DAT file is too large (maximum 256 MB).")
             )
+        self._ensure_text_upload(upload, _("DAT file"))
         return upload
 
     def clean_clone_list(self):
         upload = self.cleaned_data.get("clone_list")
-        if upload and Path(upload.name).suffix.lower() != ".json":
+        if not upload:
+            return upload
+        if Path(upload.name).suffix.lower() != ".json":
             raise forms.ValidationError(
                 _("The clone list must be a .json file.")
             )
+        if not upload.size:
+            raise forms.ValidationError(_("The clone list is empty."))
+        if upload.size > self.MAX_CLONE_LIST_BYTES:
+            raise forms.ValidationError(
+                _("The clone list is too large (maximum 16 MB).")
+            )
+        self._ensure_text_upload(upload, _("Clone list"))
         return upload
 
 

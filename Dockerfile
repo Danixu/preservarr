@@ -3,7 +3,8 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HOME=/tmp
 
 WORKDIR /app
 
@@ -31,7 +32,22 @@ RUN apt-get update \
 COPY . .
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 
-RUN python manage.py collectstatic --noinput
+# collectstatic does not need a runtime secret; keep the insecure development
+# settings only for this build step.
+RUN DJANGO_DEBUG=true python manage.py collectstatic --noinput
+
+# Run the application and Nginx without root. The default UID/GID can be
+# overridden at build time or with `user:` / PRESERVARR_UID in Compose.
+ARG PRESERVARR_UID=1000
+ARG PRESERVARR_GID=1000
+RUN groupadd --gid "${PRESERVARR_GID}" preservarr \
+    && useradd --uid "${PRESERVARR_UID}" --gid preservarr \
+        --create-home --home-dir /home/preservarr \
+        --shell /usr/sbin/nologin preservarr \
+    && install -d -o preservarr -g preservarr -m 0750 /data /app/data \
+    && chmod 0755 /app/docker-entrypoint.sh
+
+USER preservarr
 
 EXPOSE 8787
 

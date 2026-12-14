@@ -21,7 +21,6 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
-from apps.core.db import close_old_connections
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -33,6 +32,7 @@ from apps.core.app_setting_cache import (
     enable_app_setting_cache,
 )
 from apps.core.context import reset_current_user, set_current_user
+from apps.core.db import close_old_connections
 from apps.core.models import AppSetting, BackgroundJob, Notification
 
 logger = logging.getLogger(__name__)
@@ -471,8 +471,28 @@ def _expire_stale_jobs(platform, kind) -> None:
         )
 
 
+HEAVY_JOB_KINDS = frozenset(
+    {
+        BackgroundJob.Kind.SCAN,
+        BackgroundJob.Kind.IMPORT,
+        BackgroundJob.Kind.DOWNLOAD,
+        BackgroundJob.Kind.DAT_SYNC,
+        BackgroundJob.Kind.CATALOGUE_RESET,
+        BackgroundJob.Kind.ROMM_SYNC,
+        BackgroundJob.Kind.BACKUP,
+        BackgroundJob.Kind.INTEGRITY,
+    }
+)
+
+
 def _worker_count() -> int:
-    return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 2)))
+    return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 5)))
+
+
+def _heavy_job_limit() -> int:
+    return max(
+        0, int(getattr(settings, "PRESERVARR_HEAVY_WORKERS", 1))
+    )
 
 
 def _try_lock(name: str):
@@ -651,14 +671,20 @@ def recover_orphaned_jobs() -> int:
 def _claim_next_job() -> int | None:
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     while True:
-        job = (
-            BackgroundJob.objects.filter(
-                status=BackgroundJob.Status.QUEUED,
-                created_at__gte=cutoff,
-            )
-            .order_by("created_at")
-            .first()
+        queryset = BackgroundJob.objects.filter(
+            status=BackgroundJob.Status.QUEUED,
+            created_at__gte=cutoff,
         )
+        # Keep IO-heavy work below its own limit so it cannot occupy every
+        # worker and starve quick jobs (covers, metadata, searches).
+        heavy_limit = _heavy_job_limit()
+        running_heavy = BackgroundJob.objects.filter(
+            status=BackgroundJob.Status.RUNNING,
+            kind__in=HEAVY_JOB_KINDS,
+        ).count()
+        if running_heavy >= heavy_limit:
+            queryset = queryset.exclude(kind__in=HEAVY_JOB_KINDS)
+        job = queryset.order_by("created_at").first()
         if job is None:
             return None
         updated = BackgroundJob.objects.filter(
@@ -763,6 +789,7 @@ def _run_job(job_id: int) -> None:
         stop.set()
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)
+        _finalize_job_metrics(job_id)
 
 
 def _close_unfinished_job(job_id: int) -> None:
@@ -783,6 +810,104 @@ def _close_unfinished_job(job_id: int) -> None:
         )
     except Exception:  # pragma: no cover - database shutting down
         logger.exception("Could not close unfinished job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def _job_metrics_from_data(job) -> tuple[int, int]:
+    data = job.data if isinstance(job.data, dict) else {}
+    counts = data.get("counts") if isinstance(data.get("counts"), dict) else {}
+    kind = job.kind
+    files = 0
+    byte_count = 0
+    if kind in {
+        BackgroundJob.Kind.COVERS,
+        BackgroundJob.Kind.METADATA,
+        BackgroundJob.Kind.IMPORT,
+    }:
+        files = int(data.get("checked") or 0)
+    elif kind == BackgroundJob.Kind.SCAN:
+        files = int(data.get("files_found") or counts.get("files_found") or 0)
+    elif kind == BackgroundJob.Kind.INTEGRITY:
+        files = int(job.progress_current or job.progress_total or 0)
+    elif kind == BackgroundJob.Kind.ROMM_SYNC:
+        files = int(
+            counts.get("files_found") or counts.get("files_linked") or 0
+        )
+    elif kind == BackgroundJob.Kind.BACKUP:
+        backup = data.get("backup") if isinstance(data.get("backup"), dict) else {}
+        byte_count = int(backup.get("size") or 0)
+        tree = backup.get("files") if isinstance(backup.get("files"), dict) else {}
+        files = sum(
+            int(value.get("files") or 0)
+            for value in tree.values()
+            if isinstance(value, dict)
+        )
+    elif kind == BackgroundJob.Kind.DOWNLOAD:
+        mode = str(data.get("mode") or "")
+        if mode in {"torrent", "torrent_batch", "download_batch"}:
+            if job.status == BackgroundJob.Status.SUCCESS:
+                files = (
+                    1
+                    if mode == "torrent"
+                    else int(
+                        len(data.get("entries") or [])
+                        or job.progress_total
+                        or 0
+                    )
+                )
+        elif data.get("release"):
+            if job.status == BackgroundJob.Status.SUCCESS:
+                files = 1
+            byte_count = int(job.progress_current or 0)
+    return files, byte_count
+
+
+def _finalize_job_metrics(job_id: int) -> None:
+    """Record duration and processed work for a finished job."""
+    try:
+        close_old_connections()
+        job = (
+            BackgroundJob.objects.filter(pk=job_id)
+            .only(
+                "kind",
+                "status",
+                "started_at",
+                "finished_at",
+                "progress_current",
+                "progress_total",
+                "data",
+                "duration_ms",
+                "processed_files",
+                "processed_bytes",
+            )
+            .first()
+        )
+        if job is None:
+            return
+        updates = {}
+        if (
+            job.started_at
+            and job.finished_at
+            and not job.duration_ms
+        ):
+            updates["duration_ms"] = max(
+                0,
+                int(
+                    (job.finished_at - job.started_at).total_seconds()
+                    * 1000
+                ),
+            )
+        if not job.processed_files and not job.processed_bytes:
+            files, byte_count = _job_metrics_from_data(job)
+            if files:
+                updates["processed_files"] = files
+            if byte_count:
+                updates["processed_bytes"] = byte_count
+        if updates:
+            BackgroundJob.objects.filter(pk=job_id).update(**updates)
+    except Exception:  # pragma: no cover - metrics must not fail a job
+        logger.debug("Could not finalize metrics for job %s", job_id)
     finally:
         close_old_connections()
 
@@ -1814,7 +1939,6 @@ def _run_download_batch(job_id: int) -> None:
                 for entry in entries
                 if entry.get("item_id") in pending_ids
             }
-            initial_pending = len(pending_ids)
             deadline = time.monotonic() + int(
                 getattr(
                     settings,

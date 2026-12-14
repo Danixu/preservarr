@@ -1,6 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
-from django.urls import path
+from django.urls import path, re_path
 from django.views.i18n import JavaScriptCatalog
 
 from apps.core import views
@@ -128,7 +128,7 @@ urlpatterns = [
     path(
         "password-reset/<uidb64>/<token>/",
         login_not_required(
-            auth_views.PasswordResetConfirmView.as_view(
+            views.PreservarrPasswordResetConfirmView.as_view(
                 template_name="registration/password_reset_confirm.html",
                 success_url="/password-reset/complete/",
             )
@@ -184,6 +184,11 @@ urlpatterns = [
         name="api_key_create",
     ),
     path(
+        "settings/api-keys/<int:pk>/rotate/",
+        views.ApiKeyRotateView.as_view(),
+        name="api_key_rotate",
+    ),
+    path(
         "settings/api-keys/<int:pk>/delete/",
         views.ApiKeyDeleteView.as_view(),
         name="api_key_delete",
@@ -237,6 +242,16 @@ urlpatterns = [
         "health/",
         login_not_required(views.HealthView.as_view()),
         name="health",
+    ),
+    re_path(
+        r"^health/live/?$",
+        login_not_required(views.HealthLiveView.as_view()),
+        name="health_live",
+    ),
+    re_path(
+        r"^health/ready/?$",
+        login_not_required(views.HealthReadyView.as_view()),
+        name="health_ready",
     ),
     path("live/stats/", views.live_stats, name="live_stats"),
 ]

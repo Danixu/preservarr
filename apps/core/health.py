@@ -10,7 +10,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote_plus, urljoin
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.core.models import HealthStatus, Notification
+from apps.core.outbound import open_url as urlopen
 
 logger = logging.getLogger(__name__)
 
@@ -555,6 +556,39 @@ def run_health_checks(now=None) -> dict:
         results.append(result)
     sent = record_results(results, now)
     return {"enabled": True, "results": results, "notifications": sent}
+
+
+def readiness_status() -> tuple[bool, dict]:
+    """Check the dependencies required to serve requests."""
+    import os
+
+    checks: dict[str, object] = {}
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        checks["database"] = True
+    except Exception as exc:  # pragma: no cover - database unavailable
+        checks["database"] = False
+        checks["database_error"] = str(exc)[:200]
+    try:
+        from django.core.cache import caches
+
+        cache = caches["default"]
+        key = "preservarr:readiness"
+        cache.set(key, "ok", timeout=5)
+        checks["cache"] = cache.get(key) == "ok"
+    except Exception as exc:  # pragma: no cover - cache backend unavailable
+        checks["cache"] = False
+        checks["cache_error"] = str(exc)[:200]
+    try:
+        checks["data_dir"] = os.access(settings.DATA_DIR, os.W_OK)
+    except OSError:  # pragma: no cover - defensive
+        checks["data_dir"] = False
+    ready = all(
+        checks[name] for name in ("database", "cache", "data_dir")
+    )
+    return bool(ready), checks
 
 
 def health_overview() -> dict:

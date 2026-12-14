@@ -5,11 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from apps.core.db import close_old_connections
-
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
 from apps.library.importing import import_source
-from apps.library.matching import build_game_index, game_is_allowed
+from apps.library.matching import build_game_index
 from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
@@ -45,6 +44,7 @@ def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
         path
         for path in root.rglob("*")
         if path.is_file()
+        and not path.is_symlink()
         and not path.name.startswith(".")
         and path.suffix.lower() in extensions
     )

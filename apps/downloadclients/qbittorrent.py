@@ -9,9 +9,16 @@ from http.cookiejar import CookieJar
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import HTTPCookieProcessor, Request, build_opener
+from urllib.request import HTTPCookieProcessor, Request
 
 from django.conf import settings
+
+from apps.core.outbound import (
+    UnsafeURLError,
+    checked_opener,
+    read_limited,
+    validate_outbound_url,
+)
 
 
 class QBittorrentError(Exception):
@@ -41,7 +48,7 @@ class QBittorrentClient:
     def _opener(self):
         if self.opener is not None:
             return self.opener
-        self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
+        self.opener = checked_opener(HTTPCookieProcessor(CookieJar()))
         return self.opener
 
     def _url(self, path: str) -> str:
@@ -62,8 +69,9 @@ class QBittorrentClient:
         }
         if self.client.api_key:
             headers["Authorization"] = f"Bearer {self.client.api_key}"
+        url = self._url(path)
         request = Request(
-            self._url(path),
+            url,
             data=payload,
             method=method or ("POST" if payload else "GET"),
             headers=headers,
@@ -74,10 +82,15 @@ class QBittorrentClient:
             settings.PRESERVARR_INDEXER_TIMEOUT,
         )
         try:
+            validate_outbound_url(url)
             with self._opener().open(request, timeout=timeout) as response:
-                return response.read()
+                return read_limited(response)
+        except UnsafeURLError as exc:
+            raise QBittorrentError(str(exc)) from exc
         except HTTPError as exc:
-            body = exc.read().decode("utf-8", "replace").strip()
+            body = read_limited(exc, 1024 * 1024).decode(
+                "utf-8", "replace"
+            ).strip()
             if exc.code in {401, 403}:
                 self._logged_in = False
             error = QBittorrentError(

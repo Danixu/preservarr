@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 
+from apps.core.outbound import open_url as urlopen
+from apps.core.outbound import read_limited
 from apps.indexers.models import Indexer
 
 USER_AGENT = "Preservarr/1.0 (self-hosted ROM manager)"
@@ -34,7 +36,7 @@ def _fetch_indexers(base_url: str, api_key: str) -> list[dict]:
             _request(base_url, api_key, "/api/v1/indexer"),
             timeout=settings.PRESERVARR_INDEXER_TIMEOUT,
         ) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            data = json.loads(read_limited(response).decode("utf-8"))
     except HTTPError as exc:
         if exc.code in {401, 403}:
             raise ProwlarrError(

@@ -1,4 +1,6 @@
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import URLError
@@ -295,3 +297,34 @@ class HealthViewTests(TestCase):
         job = BackgroundJob.objects.get(kind=BackgroundJob.Kind.HEALTH)
         self.assertEqual(job.user, self.admin)
         self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+
+
+class HealthProbeTests(TestCase):
+    def test_live_probe_is_public(self):
+        for path in ("/health/live", "/health/live/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["status"], "ok")
+
+    def test_ready_probe_reports_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with override_settings(DATA_DIR=Path(directory)):
+                response = self.client.get("/health/ready/")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["checks"]["database"])
+        self.assertTrue(payload["checks"]["cache"])
+        self.assertTrue(payload["checks"]["data_dir"])
+
+    def test_ready_probe_returns_503_when_not_ready(self):
+        with patch(
+            "apps.core.health.readiness_status",
+            return_value=(False, {"database": False}),
+        ):
+            response = self.client.get("/health/ready")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["status"], "unavailable")

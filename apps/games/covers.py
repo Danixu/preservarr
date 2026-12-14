@@ -21,13 +21,15 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.db import OperationalError
 from django.utils import timezone
 from PIL import Image
 
+from apps.core.outbound import open_url as urlopen
+from apps.core.outbound import read_limited
 from apps.games.models import Game
 
 GITHUB_ROOT_URL = "https://api.github.com/repos/libretro-thumbnails/{repo}/contents/"
@@ -211,7 +213,8 @@ def _request_json(url: str):
         },
     )
     with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
-        return json.load(response)
+        payload = read_limited(response)
+    return json.loads(payload.decode("utf-8", "replace"))
 
 
 def _fetch_index(repo: str) -> tuple[str, ...]:
@@ -328,21 +331,37 @@ def _download_bytes(url: str) -> tuple[bytes, str]:
         url,
         headers={"User-Agent": f"Preservarr/{settings.PRESERVARR_VERSION}"},
     )
+    max_bytes = int(
+        getattr(settings, "PRESERVARR_MAX_COVER_BYTES", 10 * 1024 * 1024)
+    )
     with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
         content_type = response.headers.get_content_type()
-        data = response.read()
-    if settings.PRESERVARR_VALIDATE_COVERS:
-        if len(data) < MIN_COVER_BYTES:
-            raise ValueError("Cover image is empty or too small.")
-        if not content_type.startswith("image/") and not _looks_like_image(data):
-            raise ValueError("Cover source did not return an image.")
+        data = read_limited(response, max_bytes)
+    if len(data) < MIN_COVER_BYTES:
+        raise ValueError("Cover image is empty or too small.")
+    if not _looks_like_image(data):
+        raise ValueError("Cover source did not return a supported image.")
+    if (
+        content_type
+        and not content_type.startswith("image/")
+        and content_type not in {"application/octet-stream", "binary/octet-stream"}
+        and settings.PRESERVARR_VALIDATE_COVERS
+    ):
+        raise ValueError("Cover source did not return an image.")
     return data, content_type
 
 
 def _to_webp(data: bytes) -> bytes:
     """Convert any supported image to a compact WebP file."""
+    max_pixels = int(
+        getattr(settings, "PRESERVARR_MAX_COVER_PIXELS", 25_000_000)
+    )
     try:
         with Image.open(io.BytesIO(data)) as image:
+            if image.width * image.height > max_pixels:
+                raise ValueError(
+                    "Cover image dimensions exceed the configured limit."
+                )
             image.load()
             if getattr(image, "is_animated", False):
                 image.seek(0)

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 from django.conf import settings
-
 from webauthn import (
     generate_authentication_options,
     generate_registration_options,
@@ -55,9 +54,9 @@ def _take_challenge(request) -> bytes:
 
 
 def registration_options(request, user) -> str:
-    from apps.core.models import AppSetting
-
     from webauthn.helpers.structs import PublicKeyCredentialDescriptor
+
+    from apps.core.models import AppSetting
 
     exclude = [
         PublicKeyCredentialDescriptor(

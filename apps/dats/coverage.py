@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from pathlib import PurePosixPath
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.core.outbound import open_url, read_limited
 from apps.dats.models import DatFile
 from apps.dats.sources import (
     DAT_SOURCES,
@@ -105,8 +106,8 @@ def _fetch_tree() -> dict:
             "User-Agent": "Preservarr DAT coverage check",
         },
     )
-    with urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8"))
+    with open_url(request, timeout=30) as response:
+        return json.loads(read_limited(response).decode("utf-8"))
 
 
 def _available_dat_paths(tree: dict) -> list[str]:

@@ -20,11 +20,11 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import OperationalError, ProgrammingError
-from apps.core.db import close_old_connections
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.core.db import close_old_connections
 from apps.core.models import ScheduledTask
 
 logger = logging.getLogger(__name__)

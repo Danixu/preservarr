@@ -112,6 +112,7 @@ class Game(models.Model):
         indexes = [
             models.Index(fields=["status"]),
             models.Index(fields=["monitored"]),
+            models.Index(fields=["status", "monitored"]),
             models.Index(fields=["platform", "sort_title", "title"]),
             models.Index(fields=["platform", "status", "monitored"]),
         ]

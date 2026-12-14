@@ -5,11 +5,12 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.core.models import Notification
+from apps.core.models import BackgroundJob, Notification
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.games.models import Game
+from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, RootFolder
 from apps.platforms.models import Platform
-
 
 CACHE_SETTINGS = {
     "default": {
@@ -124,3 +125,194 @@ class QueryCountRegressionTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertLessEqual(len(queries), 10)
+
+    def test_history_page_does_not_scale_queries_per_row(self):
+        platform = self._platform("Perf history")
+        for index in range(25):
+            game = Game.objects.create(
+                title=f"History game {index}", platform=platform
+            )
+            HistoryEvent.objects.create(
+                event_type=HistoryEvent.EventType.IMPORTED,
+                game=game,
+                user=self.user,
+                message=f"Imported game {index}",
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("history:list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), 20)
+
+    def test_queue_page_does_not_scale_queries_per_row(self):
+        platform = self._platform("Perf queue")
+        client = DownloadClient.objects.create(
+            name="Perf queue client", host="localhost", port=8080
+        )
+        for index in range(25):
+            game = Game.objects.create(
+                title=f"Queue game {index}", platform=platform
+            )
+            DownloadItem.objects.create(
+                client=client,
+                game=game,
+                title=f"Queue release {index}",
+                status=DownloadItem.Status.QUEUED,
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("downloads:queue"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), 15)
+
+    def test_file_page_does_not_scale_queries_per_row(self):
+        platform = self._platform("Perf files")
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-performance-files", platform=platform
+        )
+        for index in range(25):
+            game = Game.objects.create(
+                title=f"File game {index}", platform=platform
+            )
+            GameFile.objects.create(
+                root=root,
+                game=game,
+                relative_path=f"File game {index}.rom",
+                file_name=f"File game {index}.rom",
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(reverse("library:files"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(len(queries), 20)
+
+    def test_dashboard_aggregates_use_a_fixed_number_of_queries(self):
+        from apps.core.views import _compute_dashboard_statistics
+
+        platform = self._platform("Perf dashboard stats")
+        for index in range(10):
+            Game.objects.create(
+                title=f"Stats game {index}",
+                platform=platform,
+                status=(
+                    Game.Status.OWNED if index % 2 else Game.Status.MISSING
+                ),
+            )
+        root = RootFolder.objects.create(
+            path="/tmp/preservarr-performance-stats", platform=platform
+        )
+        GameFile.objects.create(
+            root=root,
+            relative_path="stats.rom",
+            file_name="stats.rom",
+            size_bytes=10,
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            stats = _compute_dashboard_statistics()
+
+        self.assertEqual(stats["game_count"], 10)
+        self.assertEqual(stats["file_count"], 1)
+        self.assertLessEqual(len(queries), 3)
+
+    def test_dashboard_statistics_are_cached_by_catalogue_revision(self):
+        from apps.core.views import dashboard_statistics
+
+        platform = self._platform("Perf dashboard cache")
+        Game.objects.create(title="Cached game", platform=platform)
+        first = dashboard_statistics()
+
+        with CaptureQueriesContext(connection) as queries:
+            second = dashboard_statistics()
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(queries), 0)
+
+
+class HeavyJobSchedulingTests(TestCase):
+    """Heavy background jobs must not occupy every queue worker."""
+
+    def _job(self, kind, status=BackgroundJob.Status.QUEUED):
+        return BackgroundJob.objects.create(kind=kind, status=status)
+
+    def test_quick_job_is_claimed_while_a_heavy_job_is_running(self):
+        from apps.core.tasks import _claim_next_job
+
+        self._job(BackgroundJob.Kind.SCAN, BackgroundJob.Status.RUNNING)
+        heavy = self._job(BackgroundJob.Kind.IMPORT)
+        quick = self._job(BackgroundJob.Kind.COVERS)
+
+        self.assertEqual(_claim_next_job(), quick.pk)
+        heavy.refresh_from_db()
+        self.assertEqual(heavy.status, BackgroundJob.Status.QUEUED)
+
+    def test_heavy_job_is_claimed_when_no_heavy_job_is_running(self):
+        from apps.core.tasks import _claim_next_job
+
+        heavy = self._job(BackgroundJob.Kind.SCAN)
+
+        self.assertEqual(_claim_next_job(), heavy.pk)
+
+    @override_settings(PRESERVARR_HEAVY_WORKERS=0)
+    def test_heavy_jobs_can_be_disabled(self):
+        from apps.core.tasks import _claim_next_job
+
+        self._job(BackgroundJob.Kind.SCAN)
+
+        self.assertIsNone(_claim_next_job())
+
+
+class JobMetricsTests(TestCase):
+    def test_finalize_records_duration_and_processed_files(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.core.tasks import _finalize_job_metrics
+
+        now = timezone.now()
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.SUCCESS,
+            started_at=now - timedelta(seconds=2),
+            finished_at=now,
+            data={"checked": 12},
+        )
+
+        _finalize_job_metrics(job.pk)
+
+        job.refresh_from_db()
+        self.assertGreaterEqual(job.duration_ms, 2000)
+        self.assertEqual(job.processed_files, 12)
+        self.assertEqual(job.processed_bytes, 0)
+
+    def test_finalize_records_backup_size_and_file_count(self):
+        from django.utils import timezone
+
+        from apps.core.tasks import _finalize_job_metrics
+
+        now = timezone.now()
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.BACKUP,
+            status=BackgroundJob.Status.SUCCESS,
+            started_at=now,
+            finished_at=now,
+            data={
+                "backup": {
+                    "size": 4096,
+                    "files": {
+                        "media": {"files": 2},
+                        "dats": {"files": 3},
+                    },
+                }
+            },
+        )
+
+        _finalize_job_metrics(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.processed_files, 5)
+        self.assertEqual(job.processed_bytes, 4096)

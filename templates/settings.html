@@ -303,11 +303,20 @@
             <span class="badge badge-muted" style="height:19px;margin-left:4px;">{{ key.scope_labels|join:", " }}</span>
             <span class="muted" style="margin-left:6px;">{{ key.masked_key }}</span>
             {% if key.expires_at %}<span class="muted" style="margin-left:6px;">· {% blocktrans with date=key.expires_at|date:"M j, Y" %}expires {{ date }}{% endblocktrans %}</span>{% endif %}
+            {% if key.last_used_at %}
+              <span class="muted" style="margin-left:6px;">· {% blocktrans with date=key.last_used_at|date:"M j, Y H:i" %}last used {{ date }}{% endblocktrans %}{% if key.last_used_ip %} ({{ key.last_used_ip }}{% if key.last_used_origin %}, {{ key.last_used_origin|truncatechars:48 }}{% endif %}){% endif %}</span>
+            {% endif %}
           </span>
-          <form method="post" action="{% url 'core:api_key_delete' key.pk %}" onsubmit="return confirm('{% trans "Revoke this API key?" %}');">
-            {% csrf_token %}
-            <button class="btn btn-ghost btn-sm danger" type="submit">{% trans "Revoke" %}</button>
-          </form>
+          <div class="table-actions">
+            <form method="post" action="{% url 'core:api_key_rotate' key.pk %}" onsubmit="return confirm('{% trans "Rotate this API key? The current secret stops working immediately." %}');">
+              {% csrf_token %}
+              <button class="btn btn-ghost btn-sm" type="submit">{% trans "Rotate" %}</button>
+            </form>
+            <form method="post" action="{% url 'core:api_key_delete' key.pk %}" onsubmit="return confirm('{% trans "Revoke this API key?" %}');">
+              {% csrf_token %}
+              <button class="btn btn-ghost btn-sm danger" type="submit">{% trans "Revoke" %}</button>
+            </form>
+          </div>
         </div>
         {% endfor %}
       </div>

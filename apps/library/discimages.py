@@ -236,7 +236,11 @@ def _chd_info(path: Path) -> tuple[str, dict[str, int]]:
             timeout=CHDMAN_TIMEOUT,
         )
     except subprocess.TimeoutExpired as exc:
-        raise DiscImageError("chdman timed out while reading the image.") from exc
+        raise DiscImageError(
+            "chdman timed out while reading the image."
+        ) from exc
+    except OSError as exc:
+        raise DiscImageError(f"Could not run chdman: {exc}") from exc
     if result.returncode != 0:
         message = (result.stderr or result.stdout).strip()
         raise DiscImageError(f"chdman info failed: {message}")
@@ -312,6 +316,8 @@ def _read_block(
             raise DiscImageError(
                 f"chdman {command} timed out."
             ) from exc
+        except OSError as exc:
+            raise DiscImageError(f"Could not run chdman: {exc}") from exc
         if result.returncode != 0:
             message = result.stderr.decode("utf-8", "replace").strip()
             raise DiscImageError(

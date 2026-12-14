@@ -11,10 +11,12 @@ import base64
 import json
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 
+from apps.core.outbound import UnsafeURLError, read_limited
+from apps.core.outbound import open_url as urlopen
 from apps.downloadclients.qbittorrent import (
     QBittorrentClient,
     QBittorrentError,
@@ -86,7 +88,9 @@ class TransmissionClient(QBittorrentClient):
         )
         try:
             with urlopen(request, timeout=self._timeout()) as response:
-                body = response.read()
+                body = read_limited(response)
+        except UnsafeURLError as exc:
+            raise QBittorrentError(str(exc)) from exc
         except HTTPError as exc:
             if exc.code == 409 and retry:
                 self._session_id = (

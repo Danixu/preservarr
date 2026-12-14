@@ -659,6 +659,42 @@ game (
         )
         self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
 
+    def test_import_rejects_binary_dat_content(self):
+        response = self.client.post(
+            reverse("platforms:import_dat", args=[self.platform.pk]),
+            {
+                "dat_file": SimpleUploadedFile(
+                    "arcade.dat", self.DAT_TEXT.encode() + b"\x00"
+                )
+            },
+        )
+
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
+
+    def test_import_rejects_oversized_clone_list(self):
+        from apps.platforms.forms import DatImportForm
+
+        with patch.object(DatImportForm, "MAX_CLONE_LIST_BYTES", 10):
+            response = self.client.post(
+                reverse("platforms:import_dat", args=[self.platform.pk]),
+                {
+                    "dat_file": SimpleUploadedFile(
+                        "arcade.dat", self.DAT_TEXT.encode()
+                    ),
+                    "clone_list": SimpleUploadedFile(
+                        "clones.json", b'{"a": "' + b"x" * 20 + b'"}'
+                    ),
+                },
+            )
+
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
+
     def test_platform_page_shows_import_form(self):
         response = self.client.get(
             reverse("platforms:detail", args=[self.platform.pk])

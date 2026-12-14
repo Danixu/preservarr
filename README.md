@@ -89,6 +89,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
+# Local development: enables DEBUG and the development settings.
+cp .env.example .env
+
 python manage.py migrate
 python manage.py seed_demo          # sample data (optional)
 python manage.py runserver 0.0.0.0:8787
@@ -123,12 +126,25 @@ docker compose up -d --build
 ```
 
 The container applies migrations on startup and stores the database and library in `./data`.
+The image runs as an unprivileged user (UID/GID `1000` by default). If your
+host user has different IDs, set `PRESERVARR_UID` and `PRESERVARR_GID` in
+`.env`, and make sure `./data` is writable by that user:
+
+```bash
+mkdir -p data
+sudo chown -R "$(id -u):$(id -g)" data
+```
+
+The container also drops all Linux capabilities and sets
+`no-new-privileges`, uses `umask 027`, and keeps the top-level data directory
+at mode `750`. Existing files keep their current permissions; you can tighten
+them manually with `chmod -R o-rwx data` if needed.
 
 Nginx runs inside the container on port **8787** and proxies Django/Gunicorn on
 an internal port. It serves `/static/` from `/app/staticfiles/` and `/media/`
 from `/data/media/`, so cover art and static assets do not consume Gunicorn
-workers. Both Nginx and Gunicorn are stopped gracefully when the container
-receives `SIGTERM`.
+workers. Both Nginx and Gunicorn run as an unprivileged user and are stopped
+gracefully when the container receives `SIGTERM`.
 
 ### 3. Published Docker image
 
@@ -154,6 +170,9 @@ A minimal run:
 docker run -d \
   --name preservarr \
   --restart unless-stopped \
+  --user "$(id -u):$(id -g)" \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
   -p 8787:8787 \
   -v "$PWD/data:/data" \
   -e PRESERVARR_DATA_DIR=/data \
@@ -192,6 +211,11 @@ make docker-dev
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
+The development overlay uses the Compose `ports: !override` syntax, so it
+requires **Docker Compose v2.24 or newer**. On older versions, edit
+`docker-compose.dev.yml` to remove the base `ports` entry or use a separate
+dev compose file instead.
+
 The development compose file:
 
 - mounts the entire project at `/app`;
@@ -227,10 +251,12 @@ Configuration is read from environment variables (see `.env.example`):
 
 | Variable | Default | Description |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | insecure development key | Change it in production |
-| `DJANGO_DEBUG` | `true` | Disable it in production |
-| `DJANGO_ALLOWED_HOSTS` | `*` when DEBUG | Allowed hosts, comma-separated |
+| `DJANGO_SECRET_KEY` | insecure development key | Required outside DEBUG; startup fails while it is a placeholder |
+| `DJANGO_DEBUG` | `false` | Set to `true` only for local development |
+| `DJANGO_ALLOWED_HOSTS` | `*` only when DEBUG | Allowed hosts, comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
+| `PRESERVARR_UID` | `1000` | Host UID used to run the Docker container |
+| `PRESERVARR_GID` | `1000` | Host GID used to run the Docker container |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
 | `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
 | `PRESERVARR_NGINX` | `true` | Start the bundled Nginx server in the container |
@@ -294,8 +320,21 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_LIBRARY_SCAN` | `true` | Default state of the scheduled library scan |
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Default hours between automatic scans |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Days of scan history shown in the interface |
-| `PRESERVARR_WORKERS` | `2` | Number of background tasks that can run in parallel |
+| `PRESERVARR_WORKERS` | `5` | Number of background tasks that can run in parallel |
+| `PRESERVARR_HEAVY_WORKERS` | `1` | IO-heavy jobs (scans, imports, downloads, DAT updates, backups) allowed at once |
+| `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
 | `PRESERVARR_API_THROTTLE_RATE` | `240/min` | Per-key rate limit for the REST API |
+| `PRESERVARR_CSP_REPORT_ONLY` | `true` | Send CSP as Report-Only instead of enforcing it |
+| `PRESERVARR_SESSION_AGE_HOURS` | `336` | Lifetime of persistent sign-in sessions (14 days) |
+| `PRESERVARR_STRICT_OUTBOUND_URLS` | `false` | Block outbound URLs resolving to private/loopback/link-local addresses |
+| `PRESERVARR_HTTP_TIMEOUT` | `30` | Default timeout for outbound HTTP requests without a specific setting |
+| `PRESERVARR_MAX_RESPONSE_BYTES` | `16777216` | Maximum size for metadata, feeds, HTML, JSON, covers and webhook responses |
+| `PRESERVARR_MAX_DOWNLOAD_BYTES` | `68719476736` | Maximum direct ROM download size (`0` disables the limit) |
+| `PRESERVARR_MAX_IMPORT_BYTES` | `68719476736` | Maximum extracted/imported file size (`0` disables the limit) |
+| `PRESERVARR_MAX_ARCHIVE_MEMBERS` | `5000` | Maximum files extracted from one import archive |
+| `PRESERVARR_MAX_BACKUP_UPLOAD_BYTES` | `2147483648` | Maximum uploaded backup archive size (2 GiB) |
+| `PRESERVARR_MAX_COVER_BYTES` | `10485760` | Maximum downloaded cover size (10 MiB) |
+| `PRESERVARR_MAX_COVER_PIXELS` | `25000000` | Maximum cover image pixel count |
 | `PRESERVARR_HTTPS` | `false` | Enable secure cookies, HSTS and SSL redirects |
 | `PRESERVARR_SSL_REDIRECT` | `true` | Redirect HTTP to HTTPS when `PRESERVARR_HTTPS` is enabled |
 | `PRESERVARR_HSTS_SECONDS` | `31536000` | HSTS max-age when `PRESERVARR_HTTPS` is enabled |
@@ -325,6 +364,14 @@ Configuration is read from environment variables (see `.env.example`):
 | `MOBYGAMES_API_KEY` | empty | API key for MobyGames metadata |
 
 Instance settings (name, theme, language, renaming, etc.) are edited from **Settings** in the interface.
+
+With `DJANGO_DEBUG=false`, Preservarr refuses to start while
+`DJANGO_SECRET_KEY` is empty, the development default, or one of the
+`change-me...` placeholders. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
 
 ### Scheduled tasks
 
@@ -468,6 +515,28 @@ Run migrations once after switching the URL. Existing SQLite data is not
 migrated automatically; export/import the database or start from a fresh
 catalogue and rescan the library.
 
+### Scaling and database choice
+
+SQLite is the right default for a personal instance. Consider PostgreSQL when
+the library reaches tens of thousands of games, several background workers run
+continuously against the same tables, or the application receives frequent
+concurrent writes from the web UI and the scheduler. PostgreSQL handles those
+write conflicts better than SQLite's single-writer model.
+
+Workers can be tuned independently:
+
+- `PRESERVARR_WORKERS` controls the total queue concurrency (default `5`).
+- `PRESERVARR_HEAVY_WORKERS` caps IO-heavy jobs (scans, imports, downloads,
+  DAT updates, backups) so they cannot occupy every worker (default `1`).
+  Increase it only when the storage can handle parallel scans or imports.
+- `PRESERVARR_SEARCH_WORKERS` controls concurrent indexer searches inside a
+  platform search.
+
+Catalogue counters, dashboard aggregates and platform counts are cached under
+a revision key and refreshed automatically when the catalogue changes. If the
+dashboard still feels slow on a very large library, check the slow-query
+signal under **System → Health** before increasing worker counts.
+
 ### Backups
 
 Administrators can create, download, restore and delete backups from
@@ -497,6 +566,17 @@ webhooks. Each webhook can subscribe to specific alert types; leaving every
 type unchecked means it receives all of them. Thresholds and timing are
 configured with the `PRESERVARR_HEALTH_*` environment variables.
 
+For container/orchestrator probes:
+
+- `GET /health/live` (or `/health/live/`) returns `200` with the version when
+  the web process is running. It does not touch the database.
+- `GET /health/ready` (or `/health/ready/`) checks the database, cache backend
+  and data-directory write access, returning `200` when ready and `503` with
+  per-check details otherwise.
+- `GET /health/` remains available as the simple database connectivity check.
+- All three endpoints are public so Docker/Kubernetes can call them without a
+  session. The bundled Compose healthcheck uses `/health/ready/`.
+
 ### Historical metrics
 
 A daily background task stores a snapshot with the number of files, library
@@ -504,6 +584,10 @@ size, games by status, per-platform growth, download activity and job
 durations. The last 30 snapshots are shown on the **Metrics** page, and
 `python manage.py snapshot_metrics` records one on demand. Snapshots are kept
 for `PRESERVARR_METRICS_RETENTION_DAYS` days.
+
+Each finished background job also records its duration, number of processed
+files and processed bytes. The ten most recent jobs are listed under
+**Recent job performance** on the Metrics page to help spot bottlenecks.
 
 An optional Prometheus exporter is available at `/metrics/prometheus/`. It is
 disabled by default and can be enabled with `PRESERVARR_PROMETHEUS_ENABLED=true`.
@@ -601,6 +685,13 @@ Successful web, passkey and two-factor logins are recorded in **History** with
 the responsible user. Password resets use the email configuration described
 below.
 
+Persistent session lifetime is configurable with
+`PRESERVARR_SESSION_AGE_HOURS` (14 days by default). Changing a password,
+resetting a password, enabling/disabling two-factor authentication or adding
+and deleting passkeys invalidates the user's other sessions and rotates the
+current session key. Deactivating or changing another user's password from the
+user administration also signs that user out everywhere.
+
 ### Read-only mode
 
 **Settings → Read-only mode** blocks changes from editors and viewers while
@@ -612,8 +703,37 @@ migrating storage.
 
 Safe defaults are enabled: `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, HTTP-only session and
-CSRF cookies. Set `PRESERVARR_HTTPS=true` behind HTTPS to enable secure
-cookies, HSTS and SSL redirects.
+CSRF cookies, plus a restrictive `Permissions-Policy` and a Content Security
+Policy. Django serves the CSP as **Content-Security-Policy-Report-Only** by
+default so existing customisations do not break; set
+`PRESERVARR_CSP_REPORT_ONLY=false` to enforce it. The bundled Nginx config
+adds the same headers to `/static/` and `/media/` responses.
+
+Set `PRESERVARR_HTTPS=true` behind HTTPS to enable secure cookies, HSTS and SSL
+redirects.
+
+### Outbound URL validation
+
+Preservarr validates every URL used for webhooks, indexers, RomM, metadata
+providers, direct downloads and download-client connections:
+
+- Only `http://` and `https://` URLs are accepted, with a valid host and port.
+- Requests use explicit timeouts and reject redirects to unsupported schemes.
+- Text/JSON/feed/HTML/cover responses are capped by
+  `PRESERVARR_MAX_RESPONSE_BYTES` (16 MiB by default).
+- Direct ROM downloads are capped by `PRESERVARR_MAX_DOWNLOAD_BYTES` (64 GiB by
+  default; set `0` to disable).
+- Downloaded covers must be valid images below `PRESERVARR_MAX_COVER_BYTES`
+  and `PRESERVARR_MAX_COVER_PIXELS`.
+- Import archives are capped by `PRESERVARR_MAX_IMPORT_BYTES` and
+  `PRESERVARR_MAX_ARCHIVE_MEMBERS`; backup uploads and DAT/clone-list uploads
+  also have size and format checks.
+- Internal service names such as `http://gluetun:8888` and LAN IP addresses are
+  **allowed by default**, because self-hosted services commonly live on the
+  same Docker network.
+- Set `PRESERVARR_STRICT_OUTBOUND_URLS=true` to reject hostnames that resolve to
+  loopback, private, link-local or reserved addresses. Keep it disabled if
+  Preservarr talks to services on your local network.
 
 ### Email
 
@@ -876,8 +996,8 @@ JSON endpoints are kept as a fallback for browsers without `EventSource`.
 
 A platform's listing includes the **Preview renaming** button. It opens a modal
 with the list of ROMs linked to games and shows the current name, the proposed
-name (based on the game title in the catalogue, preserving the folder and
-extension) and the status of each file. Files that already have the correct
+name (based on the original DAT ROM name, preserving the folder and extension)
+and the status of each file. Files that already have the correct
 name are marked as *Already correct*; files that would collide with another
 file or whose original no longer exists are marked as conflicted or missing and
 are not touched.
@@ -1326,8 +1446,12 @@ python manage.py create_api_key "My script" --user admin --scope read --expires-
 New keys default to the least-privileged `read` scope. A key can be
 `read`, `write` (read plus changes to games and downloads) or `admin`
 (everything, including settings and service credentials). Keys may expire,
-are rate limited per key and are revoked from Settings or the Django admin. The
-secret is shown only once.
+are rate limited per key and can be rotated or revoked from Settings or the
+Django admin. Rotating keeps the name, scope and expiry but replaces the secret
+and clears its usage metadata. The secret is shown only once. Settings also
+shows the last use time, client IP and origin/referrer when the client sent
+one. Send it only in the `X-Api-Key` header; query-string keys (`?apikey=...`)
+are rejected because they leak into logs, history and referrers.
 
 ```bash
 curl -H "X-Api-Key: YOUR_KEY" http://localhost:8787/api/v1/status/
@@ -1391,9 +1515,41 @@ The command accepts `--format emulationstation`, `--format retroarch` or
 
 ## Tests
 
+Preservarr uses Django's built-in test runner (`manage.py test`); `pytest` is
+not required or used by the project.
+
 ```bash
 python manage.py test
+# or
+make test
+
+# optional development tooling (adds ruff on top of the runtime requirements)
+pip install -r requirements-dev.txt
+
+# optional local checks
+python -m ruff check apps preservarr manage.py
+python manage.py cleanup_temp --dry-run
+
+# dependency audit
+make audit
+# or
+python -m pip_audit -r requirements.txt
 ```
+
+Dependabot checks Python packages, GitHub Actions and the Docker base image
+weekly. The **Security** GitHub Actions workflow runs `pip-audit` on pushes,
+pull requests and weekly. For an optional container scan, run for example:
+
+```bash
+docker scout cves danixu86/preservarr:latest
+# or
+trivy image danixu86/preservarr:latest
+```
+
+To profile SQL queries during development, start the app with
+`PRESERVARR_SQL_LOG=1` (or `true`). Django then logs every statement, including
+its parameters, to the console. Leave it disabled in normal use because the
+log grows quickly.
 
 They cover authentication, the initial administrator, the RomM catalogue,
 adding/removing platforms, DAT synchronisation, catalogue game population,

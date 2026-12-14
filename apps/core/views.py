@@ -1,27 +1,28 @@
 from datetime import timedelta
 
-from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
-from django.utils.translation import ngettext
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model, login as auth_login
+from django.contrib.auth import get_user_model
+from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetConfirmView
 from django.contrib.sessions.models import Session
+from django.core.cache import caches
 from django.core.paginator import Paginator
 from django.db import connection
-from apps.core.db import close_old_connections
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 from django.views.generic import ListView, TemplateView, UpdateView
 
+from apps.core.db import close_old_connections
 from apps.core.forms import (
     ApiKeyCreateForm,
     AppSettingForm,
@@ -46,7 +47,7 @@ from apps.core.models import (
     UserProfile,
     Webhook,
 )
-from apps.core.roles import is_admin, is_last_admin, profile_for
+from apps.core.roles import is_last_admin, profile_for
 from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.totp import (
     consume_recovery_code,
@@ -63,23 +64,59 @@ from apps.history.models import HistoryEvent
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.platforms.models import Platform
 
+DASHBOARD_STATS_TTL = 60
+
 
 def dashboard_statistics() -> dict:
-    """Numeric dashboard totals, shared by the page and the live endpoint."""
+    """Numeric dashboard totals, shared by the page and the live endpoint.
+
+    The aggregates are cheap but requested repeatedly by the live dashboard,
+    so the result is cached for a short time under the catalogue revision.
+    Any catalogue change (scan, import, game edit) bumps that revision and
+    forces a fresh computation.
+    """
+    from apps.games.cache import catalogue_cache_version
+
+    cache = caches["catalogue"]
+    key = f"preservarr:dashboard:stats:{catalogue_cache_version()}"
+    cached = cache.get(key)
+    if cached is not None:
+        return dict(cached)
+    stats = _compute_dashboard_statistics()
+    cache.set(key, stats, timeout=DASHBOARD_STATS_TTL)
+    return stats
+
+
+def _compute_dashboard_statistics() -> dict:
+    status_values = list(Game.Status.values)
+    aggregates = {
+        f"status_{status}": Count("id", filter=Q(status=status))
+        for status in status_values
+    }
+    aggregates.update(
+        {
+            "game_count": Count("id"),
+            "monitored_count": Count("id", filter=Q(monitored=True)),
+            "monitored_missing": Count(
+                "id",
+                filter=Q(status=Game.Status.MISSING, monitored=True),
+            ),
+            "unmonitored_missing": Count(
+                "id",
+                filter=Q(status=Game.Status.MISSING, monitored=False),
+            ),
+        }
+    )
+    game_stats = Game.objects.aggregate(**aggregates)
     status_counts = {
-        row["status"]: row["total"]
-        for row in Game.objects.values("status").annotate(total=Count("id"))
+        status: game_stats[f"status_{status}"] for status in status_values
     }
     library_stats = GameFile.objects.aggregate(
         files=Count("id"), size=Sum("size_bytes")
     )
-    game_count = Game.objects.count()
-    missing_games = Game.objects.filter(status=Game.Status.MISSING)
-    monitored_missing = missing_games.filter(monitored=True).count()
-    unmonitored_missing = missing_games.filter(monitored=False).count()
     statuses = {
-        "monitored": monitored_missing,
-        "missing": unmonitored_missing,
+        "monitored": game_stats["monitored_missing"],
+        "missing": game_stats["unmonitored_missing"],
         "downloading": status_counts.get(Game.Status.DOWNLOADING, 0),
         "owned": status_counts.get(Game.Status.OWNED, 0),
         "ignored": status_counts.get(Game.Status.IGNORED, 0),
@@ -87,10 +124,10 @@ def dashboard_statistics() -> dict:
     return {
         "status_counts": status_counts,
         "statuses": statuses,
-        "game_count": game_count,
-        "monitored_count": Game.objects.filter(monitored=True).count(),
+        "game_count": game_stats["game_count"],
+        "monitored_count": game_stats["monitored_count"],
         "owned_count": statuses["owned"],
-        "monitored_missing_count": monitored_missing,
+        "monitored_missing_count": statuses["monitored"],
         "platform_count": Platform.objects.managed().count(),
         "file_count": library_stats["files"] or 0,
         "library_size": library_stats["size"] or 0,
@@ -99,10 +136,10 @@ def dashboard_statistics() -> dict:
 
 def dashboard_panels_context(request) -> dict:
     """Context for the dashboard panels that refresh live."""
+    # Keep the panel to the latest 100 games, but paginate the queryset so the
+    # database only returns the visible page instead of loading all 100 rows.
     recent_page = Paginator(
-        list(
-            Game.objects.select_related("platform").order_by("-added_at")[:100]
-        ),
+        Game.objects.select_related("platform").order_by("-added_at")[:100],
         5,
     ).get_page(request.GET.get("recent_page") or 1)
     return {
@@ -392,18 +429,48 @@ class BackupRestoreView(View):
             )
             return redirect("core:backups")
 
+        max_upload_bytes = int(
+            getattr(
+                settings,
+                "PRESERVARR_MAX_BACKUP_UPLOAD_BYTES",
+                2 * 1024**3,
+            )
+        )
         temporary = None
         try:
             if upload is not None:
+                upload_name = (upload.name or "").lower()
+                if not upload_name.endswith((".tar.gz", ".tgz")):
+                    raise BackupError(
+                        _("The backup must be a .tar.gz or .tgz archive.")
+                    )
+                if not upload.size or upload.size > max_upload_bytes:
+                    raise BackupError(
+                        _("The backup file is empty or exceeds the size limit.")
+                    )
+                upload.seek(0)
+                if upload.read(2) != b"\x1f\x8b":
+                    raise BackupError(
+                        _("The uploaded file is not a gzip archive.")
+                    )
+                upload.seek(0)
                 with tempfile.NamedTemporaryFile(
                     prefix="preservarr-upload-",
                     suffix=".tar.gz",
                     dir=backup_directory(),
                     delete=False,
                 ) as handle:
-                    for chunk in upload.chunks():
-                        handle.write(chunk)
                     temporary = Path(handle.name)
+                    written = 0
+                    for chunk in upload.chunks():
+                        written += len(chunk)
+                        if written > max_upload_bytes:
+                            raise BackupError(
+                                _(
+                                    "The backup file exceeds the size limit."
+                                )
+                            )
+                        handle.write(chunk)
                 source = temporary
             else:
                 source = backup_path(name)
@@ -576,6 +643,18 @@ class DashboardView(PageMixin, TemplateView):
             }
         )
         return context
+
+
+class PreservarrPasswordResetConfirmView(PasswordResetConfirmView):
+    """Invalidate existing sessions after a password reset."""
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        from apps.core.security import delete_user_sessions
+
+        if self.user is not None:
+            delete_user_sessions(self.user)
+        return response
 
 
 class PreservarrLoginView(LoginView):
@@ -789,7 +868,7 @@ class SavedViewDeleteView(View):
 
 class PasskeyRegistrationOptionsView(View):
     def get(self, request):
-        from apps.core.passkeys import PasskeyError, registration_options
+        from apps.core.passkeys import registration_options
 
         try:
             options = registration_options(request, request.user)
@@ -818,6 +897,9 @@ class PasskeyRegistrationVerifyView(View):
             )
         except PasskeyError as exc:
             return JsonResponse({"error": str(exc)}, status=400)
+        from apps.core.security import rotate_session_after_credential_change
+
+        rotate_session_after_credential_change(request, request.user)
         return JsonResponse(
             {
                 "id": passkey.pk,
@@ -888,6 +970,9 @@ class PasskeyDeleteView(View):
 
         passkey = get_object_or_404(Passkey, pk=pk, user=request.user)
         passkey.delete()
+        from apps.core.security import rotate_session_after_credential_change
+
+        rotate_session_after_credential_change(request, request.user)
         messages.success(request, _("Passkey deleted."))
         return redirect("core:profile")
 
@@ -1218,6 +1303,13 @@ class ProfileView(PageMixin, View):
                         "totp_recovery_codes",
                     ]
                 )
+                from apps.core.security import (
+                    rotate_session_after_credential_change,
+                )
+
+                rotate_session_after_credential_change(
+                    request, request.user
+                )
                 request.session.pop("preservarr_totp_secret", None)
                 request.session["preservarr_new_recovery_codes"] = recovery
                 messages.success(
@@ -1240,6 +1332,13 @@ class ProfileView(PageMixin, View):
                         "totp_enabled",
                         "totp_recovery_codes",
                     ]
+                )
+                from apps.core.security import (
+                    rotate_session_after_credential_change,
+                )
+
+                rotate_session_after_credential_change(
+                    request, request.user
                 )
                 request.session.pop("preservarr_totp_secret", None)
                 messages.success(request, _("Two-factor authentication disabled."))
@@ -1359,6 +1458,21 @@ class UserUpdateView(PreservarrUpdateView):
             )
             return self.form_invalid(form)
         response = super().form_valid(form)
+        from apps.core.security import (
+            delete_user_sessions,
+            rotate_session_after_credential_change,
+        )
+
+        if form.cleaned_data.get("password1"):
+            if self.object.pk == self.request.user.pk:
+                rotate_session_after_credential_change(
+                    self.request, self.object
+                )
+            else:
+                delete_user_sessions(self.object)
+        elif not active:
+            delete_user_sessions(self.object)
+
         from apps.history.models import HistoryEvent
         from apps.history.services import record
 
@@ -1472,6 +1586,36 @@ class ApiKeyCreateView(View):
         )
 
 
+class ApiKeyRotateView(View):
+    """Generate a new secret for an existing API key."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        api_key = get_object_or_404(ApiKey, pk=pk)
+        api_key.rotate()
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("API key %(name)s rotated.") % {"name": api_key.name},
+            source="web",
+            data={"scopes": api_key.scopes},
+        )
+        return render(
+            request,
+            "core/api_key_created.html",
+            {
+                "api_key": api_key,
+                "rotated": True,
+                "nav": "settings",
+                "page_title": _("API key rotated"),
+                "page_subtitle": _("Copy it now: it will not be shown again."),
+            },
+        )
+
+
 class ApiKeyDeleteView(View):
     http_method_names = ["post"]
 
@@ -1519,6 +1663,36 @@ class WebhookDeleteView(PreservarrDeleteView):
     page_title = gettext_lazy("Delete webhook")
     success_url = reverse_lazy("core:settings")
     success_message = gettext_lazy("Webhook deleted.")
+
+
+class HealthLiveView(View):
+    """Liveness probe: only checks that the web process responds."""
+
+    http_method_names = ["get", "head"]
+
+    def get(self, request, *args, **kwargs):
+        return JsonResponse(
+            {"status": "ok", "version": settings.PRESERVARR_VERSION}
+        )
+
+
+class HealthReadyView(View):
+    """Readiness probe: checks database, cache and data directory access."""
+
+    http_method_names = ["get", "head"]
+
+    def get(self, request, *args, **kwargs):
+        from apps.core.health import readiness_status
+
+        ready, checks = readiness_status()
+        return JsonResponse(
+            {
+                "status": "ok" if ready else "unavailable",
+                "version": settings.PRESERVARR_VERSION,
+                "checks": checks,
+            },
+            status=200 if ready else 503,
+        )
 
 
 class HealthView(TemplateView):

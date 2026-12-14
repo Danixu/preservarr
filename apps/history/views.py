@@ -1,5 +1,6 @@
-from apps.core.mixins import SearchListView
 from django.utils.translation import gettext_lazy
+
+from apps.core.mixins import SearchListView
 from apps.history.models import HistoryEvent
 
 

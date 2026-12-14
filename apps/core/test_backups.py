@@ -424,3 +424,50 @@ class BackupViewTests(BackupTestCase):
         self.assertEqual(
             (self.media_root / "covers" / "game.png").read_bytes(), b"cover"
         )
+
+    def test_upload_rejects_oversized_archive(self):
+        result = create_backup(include_database=False)
+        archive = (self.backup_dir / result["name"]).read_bytes()
+        (self.media_root / "covers" / "game.png").write_bytes(b"changed")
+        self.client.force_login(self.admin)
+
+        with override_settings(PRESERVARR_MAX_BACKUP_UPLOAD_BYTES=10):
+            response = self.client.post(
+                reverse("core:backup_restore"),
+                {
+                    "archive": SimpleUploadedFile(
+                        "upload.tar.gz",
+                        archive,
+                        content_type="application/gzip",
+                    ),
+                    "confirm": "yes",
+                },
+            )
+
+        self.assertRedirects(response, reverse("core:backups"))
+        self.assertEqual(
+            (self.media_root / "covers" / "game.png").read_bytes(),
+            b"changed",
+        )
+
+    def test_upload_rejects_non_gzip_archive(self):
+        (self.media_root / "covers" / "game.png").write_bytes(b"changed")
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("core:backup_restore"),
+            {
+                "archive": SimpleUploadedFile(
+                    "upload.tar.gz",
+                    b"not a gzip archive",
+                    content_type="application/gzip",
+                ),
+                "confirm": "yes",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:backups"))
+        self.assertEqual(
+            (self.media_root / "covers" / "game.png").read_bytes(),
+            b"changed",
+        )

@@ -3656,8 +3656,8 @@ msgstr "Esto elimina los juegos seleccionados de Preservarr. Los archivos ROM de
 
 #: templates/games/platform_games.html:340
 #, python-format
-msgid "%(platform.name)s · files are renamed from their catalogue game title and keep their folder and extension."
-msgstr "%(platform.name)s · Los archivos se renombran a partir del título del juego en el catálogo y conservan su carpeta y su extensión."
+msgid "%(platform.name)s · files are renamed from their original DAT ROM name and keep their folder and extension."
+msgstr "%(platform.name)s · Los archivos se renombran a partir del nombre ROM original del DAT y conservan su carpeta y su extensión."
 
 #: templates/games/platform_games.html:345
 msgid "Building the rename preview…"

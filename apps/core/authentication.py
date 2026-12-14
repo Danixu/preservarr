@@ -8,12 +8,13 @@ from apps.core.models import ApiKey
 class ApiKeyAuthentication(BaseAuthentication):
     """Authenticate requests that carry an ``X-Api-Key`` header.
 
-    The query-string variant (``?apikey=...``) is also accepted so it is
-    easy to test the API from a browser or with curl.
+    API keys are deliberately accepted only as a header. Query-string keys
+    leak through access logs, browser history and referrer headers, so they
+    are not supported.
     """
 
     def authenticate(self, request):
-        raw_key = request.headers.get("X-Api-Key") or request.query_params.get("apikey")
+        raw_key = request.headers.get("X-Api-Key")
         if not raw_key:
             return None
 
@@ -27,7 +28,18 @@ class ApiKeyAuthentication(BaseAuthentication):
         if api_key.is_expired:
             raise AuthenticationFailed("This API key has expired.")
 
-        ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
+        from apps.core.security import client_ip
+
+        origin = (
+            request.headers.get("Origin")
+            or request.headers.get("Referer")
+            or ""
+        )
+        ApiKey.objects.filter(pk=api_key.pk).update(
+            last_used_at=timezone.now(),
+            last_used_ip=client_ip(request)[:64],
+            last_used_origin=origin[:255],
+        )
         return (api_key.user, api_key)
 
     def authenticate_header(self, request):

@@ -7,6 +7,100 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Ruff configuration, a `make lint` target and a lint step in CI, with import
+  order and unused-import cleanup across the project.
+- `cleanup_temp` management command and `make clean-temp` to remove stale
+  temporary directories left by interrupted imports, DAT downloads, backups or
+  restores.
+- `requirements-dev.txt` for development-only tooling.
+- `PRESERVARR_SQL_LOG` to log every SQL statement at DEBUG level during
+  development profiling.
+- Query-count regression tests for history, download queue, files and the
+  dashboard, plus tests for the heavy-job scheduling limit.
+- `Permissions-Policy` and `Content-Security-Policy-Report-Only` headers, with
+  `PRESERVARR_CSP_REPORT_ONLY=false` to enforce the CSP. Nginx now sends the
+  same security headers for `/static/` and `/media/`.
+- Outbound URL validation and bounded downloads: http/https only, host/port
+  checks, validated redirects, explicit timeout fallback,
+  `PRESERVARR_MAX_RESPONSE_BYTES` and `PRESERVARR_MAX_DOWNLOAD_BYTES`.
+  Internal/LAN targets remain allowed by default;
+  `PRESERVARR_STRICT_OUTBOUND_URLS=true` opts into blocking private, loopback
+  and link-local addresses.
+- Dependabot configuration, `pip-audit` development dependency, `make audit`
+  and a scheduled **Security** GitHub Actions workflow.
+- `PRESERVARR_SESSION_AGE_HOURS` to configure persistent session lifetime
+  (14 days by default). Password changes/resets, 2FA and passkey changes now
+  invalidate other sessions and rotate the current session key; deactivating a
+  user also signs them out.
+- Public `/health/live` and `/health/ready` probes (database, cache and data
+  directory checks), usable with or without a trailing slash; Compose's
+  healthcheck now uses `/health/ready/`.
+- Upload/import and cover validation limits: backup uploads, DAT and clone-list
+  files have size/format checks; ZIP/7z expansion is capped by
+  `PRESERVARR_MAX_IMPORT_BYTES` and `PRESERVARR_MAX_ARCHIVE_MEMBERS`; downloaded
+  covers are limited by `PRESERVARR_MAX_COVER_BYTES`,
+  `PRESERVARR_MAX_COVER_PIXELS` and image signature/MIME validation.
+- API key rotation from Settings, preserving name/scope/expiry and clearing
+  usage metadata; API keys now record and display last-use time, client IP and
+  origin/referrer.
+- Background jobs now record duration, processed files and processed bytes;
+  the Metrics page shows recent job performance.
+
+### Changed
+
+- The default number of background workers is now `5` in the settings, matching
+  Compose and `.env.example`, so several tasks can run without blocking the
+  queue as easily.
+- Documented the Docker Compose v2.24+ requirement for the development overlay
+  and clarified that the project uses Django's test runner rather than pytest.
+- IO-heavy background jobs (scans, imports, downloads, DAT updates, backups)
+  are limited by `PRESERVARR_HEAVY_WORKERS` (default `1`) so they cannot occupy
+  every queue worker and starve quick tasks.
+- Dashboard statistics are computed with a single game aggregate and cached
+  for 60 seconds under the catalogue revision; the recent-games panel now
+  paginates the queryset directly instead of loading 100 rows into memory.
+- Indexer base URLs and webhook URLs are stored as plain strings validated by
+  the shared outbound policy, so single-label internal hosts such as
+  `http://gluetun:8888` are accepted.
+- The container now runs Nginx and Gunicorn as an unprivileged user (UID/GID
+  1000 by default, overridable with `PRESERVARR_UID`/`PRESERVARR_GID`), drops
+  all capabilities and enables `no-new-privileges` in Compose, uses `umask 027`
+  and mode `750` for the top-level data directory, and keeps Nginx temp files
+  under `/tmp/nginx`.
+- Added indexes on `Game(status, monitored)` and
+  `GameFile(game, ignored, relative_path)` / `relative_path` to support the
+  dashboard aggregates and the file list ordering.
+- `DJANGO_DEBUG` now defaults to `false`. Outside DEBUG, startup fails with a
+  clear error if `DJANGO_SECRET_KEY` is empty or still a placeholder; local
+  development must set `DJANGO_DEBUG=true` (`.env.example` does).
+
+### Removed
+
+- API key authentication through the `?apikey=` query parameter. Keys are now
+  accepted only in the `X-Api-Key` header to avoid leaking them in logs,
+  browser history and referrers.
+
+### Fixed
+
+- The **Preview renaming** action now uses the original DAT ROM name for each
+  matched file instead of the catalogue game title, so regional and release
+  tags are preserved and files are no longer renamed to an incomplete name.
+- `AppSetting` had two `save()` methods; the singleton `pk = 1` enforcement is
+  now part of the active override, so a settings row cannot be saved under a
+  different primary key.
+- Download reconciliation no longer runs a `files.exists()` query per
+  downloading game; the file presence is loaded in one query.
+- Import archives reject 7z members with absolute or `..` paths, symlinks are
+  skipped during folder imports, PostgreSQL helpers are restricted to
+  `pg_dump`/`pg_restore`, and `chdman` spawn errors are reported cleanly.
+- Updated Pillow to `>=13.0` and py7zr to `>=1.1.3` to resolve known
+  vulnerabilities reported by `pip-audit`, and updated GitHub Actions to
+  Node 24-compatible major versions.
+- Container builds run `collectstatic` with the development settings only for
+  that build step, so the image still builds with no runtime secret configured.
+
 ## [0.13.1] - 2026-12-14
 
 ### Fixed

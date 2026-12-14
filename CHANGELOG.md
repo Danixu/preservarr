@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-14
+
+### Fixed
+
+- 7z archives using filters not implemented by py7zr (such as BCJ2) are now
+  extracted with the official 7-Zip command line tool, which is included in
+  the Docker image; py7zr remains the fallback.
+
 ## [0.14.1] - 2026-12-14
 
 ### Fixed

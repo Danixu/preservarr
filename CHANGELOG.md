@@ -12,6 +12,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Bulk **Delete files** action for selected games: removes their files from
   disk while keeping the catalogue entries and marking them as missing.
 - A **Per page** selector on list pages and the platform game table.
+- Tooltips on bulk actions, list controls, import, backup, health, integrity
+  and profile buttons to clarify their purpose.
 
 ## [0.12.0] - 2026-12-14
 

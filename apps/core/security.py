@@ -126,6 +126,41 @@ def touch_session(request) -> None:
     session.modified = True
 
 
+def delete_user_sessions(user, *, keep_key: str | None = None) -> int:
+    """Delete every database session belonging to ``user``.
+
+    ``keep_key`` preserves one session (normally the current request) so it
+    can be rotated instead of being killed.
+    """
+    from django.contrib.sessions.models import Session
+    from django.utils import timezone
+
+    removed = 0
+    sessions = Session.objects.filter(expire_date__gte=timezone.now())
+    for session in sessions.iterator():
+        try:
+            data = session.get_decoded()
+        except Exception:
+            continue
+        if str(data.get("_auth_user_id")) != str(user.pk):
+            continue
+        if keep_key and session.session_key == keep_key:
+            continue
+        session.delete()
+        removed += 1
+    return removed
+
+
+def rotate_session_after_credential_change(request, user) -> None:
+    """Sign out other sessions and rotate the current session key."""
+    from django.contrib.auth import update_session_auth_hash
+
+    delete_user_sessions(
+        user, keep_key=request.session.session_key
+    )
+    update_session_auth_hash(request, user)
+
+
 def user_is_admin(user) -> bool:
     try:
         return user.preservarr_profile.role == UserProfile.Role.ADMIN

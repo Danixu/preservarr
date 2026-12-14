@@ -44,6 +44,7 @@ def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
         path
         for path in root.rglob("*")
         if path.is_file()
+        and not path.is_symlink()
         and not path.name.startswith(".")
         and path.suffix.lower() in extensions
     )

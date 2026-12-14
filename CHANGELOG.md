@@ -28,6 +28,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Internal/LAN targets remain allowed by default;
   `PRESERVARR_STRICT_OUTBOUND_URLS=true` opts into blocking private, loopback
   and link-local addresses.
+- Dependabot configuration, `pip-audit` development dependency, `make audit`
+  and a scheduled **Security** GitHub Actions workflow.
+- `PRESERVARR_SESSION_AGE_HOURS` to configure persistent session lifetime
+  (14 days by default). Password changes/resets, 2FA and passkey changes now
+  invalidate other sessions and rotate the current session key; deactivating a
+  user also signs them out.
 
 ### Changed
 
@@ -73,6 +79,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   different primary key.
 - Download reconciliation no longer runs a `files.exists()` query per
   downloading game; the file presence is loaded in one query.
+- Import archives reject 7z members with absolute or `..` paths, symlinks are
+  skipped during folder imports, PostgreSQL helpers are restricted to
+  `pg_dump`/`pg_restore`, and `chdman` spawn errors are reported cleanly.
 - Container builds run `collectstatic` with the development settings only for
   that build step, so the image still builds with no runtime secret configured.
 

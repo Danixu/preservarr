@@ -325,6 +325,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
 | `PRESERVARR_API_THROTTLE_RATE` | `240/min` | Per-key rate limit for the REST API |
 | `PRESERVARR_CSP_REPORT_ONLY` | `true` | Send CSP as Report-Only instead of enforcing it |
+| `PRESERVARR_SESSION_AGE_HOURS` | `336` | Lifetime of persistent sign-in sessions (14 days) |
 | `PRESERVARR_STRICT_OUTBOUND_URLS` | `false` | Block outbound URLs resolving to private/loopback/link-local addresses |
 | `PRESERVARR_HTTP_TIMEOUT` | `30` | Default timeout for outbound HTTP requests without a specific setting |
 | `PRESERVARR_MAX_RESPONSE_BYTES` | `16777216` | Maximum size for metadata, feeds, HTML, JSON, covers and webhook responses |
@@ -663,6 +664,13 @@ last-seen time, offers **Sign out other sessions**, and shows recent sign-ins.
 Successful web, passkey and two-factor logins are recorded in **History** with
 the responsible user. Password resets use the email configuration described
 below.
+
+Persistent session lifetime is configurable with
+`PRESERVARR_SESSION_AGE_HOURS` (14 days by default). Changing a password,
+resetting a password, enabling/disabling two-factor authentication or adding
+and deleting passkeys invalidates the user's other sessions and rotates the
+current session key. Deactivating or changing another user's password from the
+user administration also signs that user out everywhere.
 
 ### Read-only mode
 
@@ -1494,6 +1502,21 @@ pip install -r requirements-dev.txt
 # optional local checks
 python -m ruff check apps preservarr manage.py
 python manage.py cleanup_temp --dry-run
+
+# dependency audit
+make audit
+# or
+python -m pip_audit -r requirements.txt
+```
+
+Dependabot checks Python packages, GitHub Actions and the Docker base image
+weekly. The **Security** GitHub Actions workflow runs `pip-audit` on pushes,
+pull requests and weekly. For an optional container scan, run for example:
+
+```bash
+docker scout cves danixu86/preservarr:latest
+# or
+trivy image danixu86/preservarr:latest
 ```
 
 To profile SQL queries during development, start the app with

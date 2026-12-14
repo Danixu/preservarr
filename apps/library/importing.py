@@ -156,16 +156,38 @@ def _extract_zip(source: Path, workspace: Path, platform):
             yield target
 
 
+def _unsafe_archive_name(name: str) -> bool:
+    normalized = str(name or "").replace("\\", "/")
+    if not normalized:
+        return True
+    if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized):
+        return True
+    return any(part == ".." for part in Path(normalized).parts)
+
+
 def _extract_7z(source: Path, workspace: Path, platform):
     try:
         import py7zr
     except ImportError as exc:  # pragma: no cover
         raise PackingError("py7zr is not installed.") from exc
-    target_dir = Path(tempfile.mkdtemp(prefix="7z-member-", dir=workspace))
     with py7zr.SevenZipFile(source) as archive:
+        names = archive.getnames()
+        if any(_unsafe_archive_name(name) for name in names):
+            raise PackingError(
+                "The 7z archive contains an unsafe file path and was rejected."
+            )
+        target_dir = Path(
+            tempfile.mkdtemp(prefix="7z-member-", dir=workspace)
+        )
         archive.extractall(path=target_dir)
+    root = target_dir.resolve()
     for path in sorted(target_dir.rglob("*")):
-        if path.is_file() and _allowed_payload(platform, path):
+        if path.is_symlink() or not path.is_file():
+            continue
+        resolved = path.resolve()
+        if resolved != root and root not in resolved.parents:
+            continue
+        if _allowed_payload(platform, path):
             yield path
 
 
@@ -182,7 +204,8 @@ def _decompress_disc(source: Path, workspace: Path, platform):
         if platform.import_format_for(disc_image=True) == "chd":
             yield source
             return
-        if not shutil.which("chdman"):
+        executable = shutil.which("chdman")
+        if not executable:
             raise PackingError("chdman is not installed to unpack CHD.")
         target = workspace / f"{_safe_name(source.stem)}.iso"
         import subprocess
@@ -190,7 +213,7 @@ def _decompress_disc(source: Path, workspace: Path, platform):
         try:
             result = subprocess.run(
                 [
-                    "chdman",
+                    executable,
                     "extractdvd",
                     "-i",
                     str(source),
@@ -204,7 +227,11 @@ def _decompress_disc(source: Path, workspace: Path, platform):
                 timeout=1800,
             )
         except subprocess.TimeoutExpired as exc:
-            raise PackingError("chdman timed out while extracting the CHD.") from exc
+            raise PackingError(
+                "chdman timed out while extracting the CHD."
+            ) from exc
+        except OSError as exc:
+            raise PackingError(f"Could not run chdman: {exc}") from exc
         if result.returncode != 0 or not target.exists():
             message = (result.stderr or result.stdout).strip()
             raise PackingError(f"Could not extract CHD: {message}")
@@ -214,7 +241,7 @@ def _decompress_disc(source: Path, workspace: Path, platform):
 def _iter_payloads(source: Path, workspace: Path, platform):
     if source.is_dir():
         for path in sorted(source.rglob("*")):
-            if not path.is_file():
+            if path.is_symlink() or not path.is_file():
                 continue
             if path.name.startswith(".") or path.suffix.lower() == ".parts":
                 continue

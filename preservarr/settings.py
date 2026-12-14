@@ -573,6 +573,10 @@ SPECTACULAR_SETTINGS = {
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
+PRESERVARR_SESSION_AGE_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_SESSION_AGE_HOURS", "336"))
+)
+SESSION_COOKIE_AGE = PRESERVARR_SESSION_AGE_HOURS * 3600
 SESSION_COOKIE_HTTPONLY = True
 # Report-only by default so an existing customisation cannot break. Set
 # PRESERVARR_CSP_REPORT_ONLY=false to enforce the policy.

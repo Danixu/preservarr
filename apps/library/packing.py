@@ -237,7 +237,12 @@ def pack_chd(
         )
     except subprocess.TimeoutExpired as exc:
         temp.unlink(missing_ok=True)
-        raise PackingError("chdman timed out while creating the image.") from exc
+        raise PackingError(
+            "chdman timed out while creating the image."
+        ) from exc
+    except OSError as exc:
+        temp.unlink(missing_ok=True)
+        raise PackingError(f"Could not run chdman: {exc}") from exc
     if result.returncode != 0 or not temp.exists():
         temp.unlink(missing_ok=True)
         message = (result.stderr or result.stdout).strip()

@@ -1059,6 +1059,24 @@ class ImportFormatTests(TestCase):
                 archive.getnames(), ["Super Mario World (USA).sfc"]
             )
 
+    def test_unsafe_7z_member_path_is_rejected(self):
+        import py7zr
+
+        from apps.library.importing import _extract_7z
+        from apps.library.packing import PackingError
+
+        payload = self.base / "payload.sfc"
+        payload.write_bytes(b"rom-data")
+        archive_path = self.base / "unsafe.7z"
+        with py7zr.SevenZipFile(archive_path, "w") as archive:
+            archive.write(payload, arcname="../escaped.sfc")
+        workspace = self.base / "workspace"
+        workspace.mkdir()
+
+        with self.assertRaises(PackingError):
+            list(_extract_7z(archive_path, workspace, self.platform))
+        self.assertFalse((workspace / "escaped.sfc").exists())
+
     def test_nested_archive_is_extracted_before_packing(self):
         import io
         import zipfile

@@ -4,7 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -192,6 +192,150 @@ class UserManagementTests(RoleTestCase):
         self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
         self.assertTrue(is_admin(self.admin))
+
+
+class SessionHygieneTests(RoleTestCase):
+    def test_session_age_is_configurable(self):
+        self.make_user("age-user", UserProfile.Role.VIEWER)
+        with override_settings(SESSION_COOKIE_AGE=1800):
+            self.client.post(
+                reverse("core:login"),
+                {
+                    "username": "age-user",
+                    "password": "Sup3rSecret!",
+                    "remember_me": "on",
+                },
+            )
+            self.assertTrue(self.client.session.get_expiry_age() <= 1800)
+
+    def test_self_password_change_rotates_current_session(self):
+        from django.contrib.sessions.models import Session
+
+        admin = self.make_user(
+            "self-password", UserProfile.Role.ADMIN, staff=True
+        )
+        other = Client()
+        other.force_login(admin)
+        other_key = other.session.session_key
+        self.client.force_login(admin)
+        old_key = self.client.session.session_key
+
+        response = self.client.post(
+            reverse("core:user_edit", args=[admin.pk]),
+            {
+                "username": admin.username,
+                "first_name": "",
+                "last_name": "",
+                "email": "",
+                "is_active": "on",
+                "role": UserProfile.Role.ADMIN,
+                "password1": "NewSup3rSecret!",
+                "password2": "NewSup3rSecret!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotEqual(self.client.session.session_key, old_key)
+        self.assertEqual(self.client.get(reverse("core:profile")).status_code, 200)
+        self.assertFalse(Session.objects.filter(session_key=other_key).exists())
+        self.assertRedirects(
+            other.get(reverse("core:profile")),
+            f"{reverse('core:login')}?next={reverse('core:profile')}",
+        )
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("NewSup3rSecret!"))
+
+    def test_admin_password_change_signs_out_target_user(self):
+        from django.contrib.sessions.models import Session
+
+        admin = self.make_user(
+            "admin-password", UserProfile.Role.ADMIN, staff=True
+        )
+        target = self.make_user("target-password", UserProfile.Role.EDITOR)
+        other = Client()
+        other.force_login(target)
+        other_key = other.session.session_key
+        self.client.force_login(admin)
+
+        response = self.client.post(
+            reverse("core:user_edit", args=[target.pk]),
+            {
+                "username": target.username,
+                "first_name": "",
+                "last_name": "",
+                "email": "",
+                "is_active": "on",
+                "role": UserProfile.Role.EDITOR,
+                "password1": "TargetNewSecret!",
+                "password2": "TargetNewSecret!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Session.objects.filter(session_key=other_key).exists())
+        self.assertRedirects(
+            other.get(reverse("core:profile")),
+            f"{reverse('core:login')}?next={reverse('core:profile')}",
+        )
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"
+    )
+    def test_password_reset_invalidates_existing_sessions(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.contrib.sessions.models import Session
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+
+        user = self.make_user("reset-sessions", UserProfile.Role.VIEWER)
+        other = Client()
+        other.force_login(user)
+        other_key = other.session.session_key
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        url = reverse("core:password_reset_confirm", args=[uid, token])
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            response.url,
+            {
+                "new_password1": "ResetNewSecret!",
+                "new_password2": "ResetNewSecret!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Session.objects.filter(session_key=other_key).exists())
+        self.assertRedirects(
+            other.get(reverse("core:profile")),
+            f"{reverse('core:login')}?next={reverse('core:profile')}",
+        )
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("ResetNewSecret!"))
+
+    def test_enabling_two_factor_rotates_sessions(self):
+        from django.contrib.sessions.models import Session
+
+        user = self.make_user("mfa-sessions", UserProfile.Role.EDITOR)
+        other = Client()
+        other.force_login(user)
+        other_key = other.session.session_key
+        self.client.force_login(user)
+        old_key = self.client.session.session_key
+
+        self.client.post(
+            reverse("core:profile"), {"action": "start_2fa"}
+        )
+        pending = self.client.session["preservarr_totp_secret"]
+        response = self.client.post(
+            reverse("core:profile"),
+            {"action": "enable_2fa", "code": totp_code(pending)},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotEqual(self.client.session.session_key, old_key)
+        self.assertFalse(Session.objects.filter(session_key=other_key).exists())
 
 
 class ApiKeyAdminTests(RoleTestCase):

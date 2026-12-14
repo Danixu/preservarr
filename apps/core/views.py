@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetConfirmView
 from django.contrib.sessions.models import Session
 from django.core.cache import caches
 from django.core.paginator import Paginator
@@ -615,6 +615,18 @@ class DashboardView(PageMixin, TemplateView):
         return context
 
 
+class PreservarrPasswordResetConfirmView(PasswordResetConfirmView):
+    """Invalidate existing sessions after a password reset."""
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        from apps.core.security import delete_user_sessions
+
+        if self.user is not None:
+            delete_user_sessions(self.user)
+        return response
+
+
 class PreservarrLoginView(LoginView):
     template_name = "registration/login.html"
     authentication_form = PreservarrAuthenticationForm
@@ -855,6 +867,9 @@ class PasskeyRegistrationVerifyView(View):
             )
         except PasskeyError as exc:
             return JsonResponse({"error": str(exc)}, status=400)
+        from apps.core.security import rotate_session_after_credential_change
+
+        rotate_session_after_credential_change(request, request.user)
         return JsonResponse(
             {
                 "id": passkey.pk,
@@ -925,6 +940,9 @@ class PasskeyDeleteView(View):
 
         passkey = get_object_or_404(Passkey, pk=pk, user=request.user)
         passkey.delete()
+        from apps.core.security import rotate_session_after_credential_change
+
+        rotate_session_after_credential_change(request, request.user)
         messages.success(request, _("Passkey deleted."))
         return redirect("core:profile")
 
@@ -1255,6 +1273,13 @@ class ProfileView(PageMixin, View):
                         "totp_recovery_codes",
                     ]
                 )
+                from apps.core.security import (
+                    rotate_session_after_credential_change,
+                )
+
+                rotate_session_after_credential_change(
+                    request, request.user
+                )
                 request.session.pop("preservarr_totp_secret", None)
                 request.session["preservarr_new_recovery_codes"] = recovery
                 messages.success(
@@ -1277,6 +1302,13 @@ class ProfileView(PageMixin, View):
                         "totp_enabled",
                         "totp_recovery_codes",
                     ]
+                )
+                from apps.core.security import (
+                    rotate_session_after_credential_change,
+                )
+
+                rotate_session_after_credential_change(
+                    request, request.user
                 )
                 request.session.pop("preservarr_totp_secret", None)
                 messages.success(request, _("Two-factor authentication disabled."))
@@ -1396,6 +1428,21 @@ class UserUpdateView(PreservarrUpdateView):
             )
             return self.form_invalid(form)
         response = super().form_valid(form)
+        from apps.core.security import (
+            delete_user_sessions,
+            rotate_session_after_credential_change,
+        )
+
+        if form.cleaned_data.get("password1"):
+            if self.object.pk == self.request.user.pk:
+                rotate_session_after_credential_change(
+                    self.request, self.object
+                )
+            else:
+                delete_user_sessions(self.object)
+        elif not active:
+            delete_user_sessions(self.object)
+
         from apps.history.models import HistoryEvent
         from apps.history.services import record
 

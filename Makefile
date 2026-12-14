@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: help install migrate seed superuser run test lint check clean-temp scan sync-dats sync-downloads messages compilemessages docker-build docker-up docker-down docker-dev docker-dev-down
+.PHONY: help install migrate seed superuser run test lint audit check clean-temp scan sync-dats sync-downloads messages compilemessages docker-build docker-up docker-down docker-dev docker-dev-down
 
 help:
 	@echo "Preservarr commands"
@@ -11,6 +11,7 @@ help:
 	@echo "  make run           Run the development server on :8787"
 	@echo "  make test          Run the test suite"
 	@echo "  make lint          Check Python code with ruff"
+	@echo "  make audit         Audit Python dependencies with pip-audit"
 	@echo "  make clean-temp    Remove stale temporary directories in data/"
 	@echo "  make scan          Scan all configured root folders"
 	@echo "  make sync-dats     Refresh DAT catalogues for managed platforms"
@@ -41,6 +42,9 @@ test:
 
 lint:
 	$(PYTHON) -m ruff check apps preservarr manage.py
+
+audit:
+	$(PYTHON) -m pip_audit -r requirements.txt
 
 clean-temp:
 	$(PYTHON) manage.py cleanup_temp

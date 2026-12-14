@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 682 tests passing (`python manage.py test`).
+- Test suite: 688 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -89,9 +89,18 @@ to the changelog.
   such as `http://gluetun:8888` are allowed by default;
   `PRESERVARR_STRICT_OUTBOUND_URLS=true` enables optional blocking of
   loopback, private, link-local and reserved addresses.
-- [ ] **Review subprocess/path handling**: confirm subprocess calls use argument lists (no `shell=True`) and validate paths/inputs in backup, CHD/7z and import flows.
-- [ ] **Dependency/image maintenance**: add low-effort checks (Dependabot/Renovate, `pip-audit`, optional image scan) for known vulnerabilities.
-- [ ] **Session hygiene (nice-to-have)**: configurable session age and logout/rotation on password or credential changes.
+- [x] **Subprocess/path review**: all subprocess calls use argument lists
+  without `shell=True` (PostgreSQL helpers are restricted to `pg_dump` and
+  `pg_restore`, `chdman` is resolved with `shutil.which` and wrapped errors),
+  backup archive path traversal is rejected, 7z members with unsafe paths or
+  symlinks are rejected, and folder/import scans skip symlinks.
+- [x] **Dependency/image maintenance**: Dependabot watches pip, GitHub Actions
+  and Docker; `pip-audit` is in `requirements-dev.txt`, `make audit`, and a
+  scheduled Security workflow. Optional image scan commands are documented in
+  the README.
+- [x] **Session hygiene**: added `PRESERVARR_SESSION_AGE_HOURS` (14 days by
+  default), session deletion/rotation on password change/reset, 2FA changes,
+  passkey changes and user deactivation.
 
 ## Possible improvements
 

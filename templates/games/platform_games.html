@@ -125,6 +125,17 @@
       <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
       <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=table">{% trans "Table" %}</a>
     </div>
+    <form method="get" class="sort-form">
+      {% for key, value in request.GET.items %}
+        {% if key != "page" and key != "per_page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% endfor %}
+      <label class="sort-label" for="platform-per-page">{% trans "Per page" %}</label>
+      <select id="platform-per-page" name="per_page" onchange="this.form.submit()">
+        {% for option in per_page_options %}
+        <option value="{{ option }}"{% if option == per_page %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </form>
   </div>
 </section>
 
@@ -162,6 +173,12 @@
           <option value="missing">{% trans "Mark missing" %}</option>
         </select>
         <button class="btn btn-ghost btn-sm" type="submit">{% trans "Apply" %}</button>
+      </form>
+      <form method="post" action="{% url 'games:bulk_delete_files' %}" data-games-bulk-files-form style="display:inline;" onsubmit="return confirm('{% trans "Delete all files from disk for the selected games? The game entries will be kept." %}');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div data-games-bulk-files-ids></div>
+        <button class="btn btn-danger btn-sm" type="submit">{% trans "Delete files" %}</button>
       </form>
       <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open>{% trans "Delete selected" %}</button>
     </div>

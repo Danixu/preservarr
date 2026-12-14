@@ -76,6 +76,15 @@ class HistoryFilterTests(TestCase):
         self.assertContains(response, "Signed in")
         self.assertNotContains(response, "Scan finished")
 
+    def test_history_supports_per_page_selector(self):
+        response = self.client.get(
+            reverse("history:list"), {"per_page": "25"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["paginator"].per_page, 25)
+        self.assertContains(response, "Per page")
+
 
 class NotificationPreferenceTests(TestCase):
     def setUp(self):

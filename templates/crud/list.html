@@ -50,6 +50,20 @@
   </div>
   {% endif %}
 
+  <div class="saved-view-bar" style="justify-content:flex-end;">
+    <form method="get" class="sort-form">
+      {% for key, value in request.GET.items %}
+        {% if key != "page" and key != "per_page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+      {% endfor %}
+      <label class="sort-label" for="per-page-{{ request.resolver_match.url_name }}">{% trans "Per page" %}</label>
+      <select id="per-page-{{ request.resolver_match.url_name }}" name="per_page" onchange="this.form.submit()">
+        {% for option in per_page_options %}
+        <option value="{{ option }}"{% if option == per_page %} selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
   {% if saved_views or current_query %}
   <div class="saved-view-bar">
     {% if saved_views %}

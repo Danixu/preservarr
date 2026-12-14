@@ -5674,3 +5674,21 @@ msgstr "Los webhooks de email requieren una dirección."
 
 msgid "Deluge"
 msgstr "Deluge"
+
+msgid "Per page"
+msgstr "Por página"
+
+msgid "Delete files"
+msgstr "Borrar archivos"
+
+msgid "Delete all files from disk for the selected games? The game entries will be kept."
+msgstr "¿Borrar todos los archivos del disco de los juegos seleccionados? Las entradas de los juegos se conservarán."
+
+msgid "Deleted %(deleted)s files from disk; %(missing)s were already missing. %(games)s games marked as missing."
+msgstr "Se borraron %(deleted)s archivos del disco; %(missing)s ya faltaban. %(games)s juegos marcados como faltantes."
+
+msgid "No files were deleted."
+msgstr "No se borró ningún archivo."
+
+msgid "Some files could not be deleted: %(errors)s"
+msgstr "Algunos archivos no se pudieron borrar: %(errors)s"

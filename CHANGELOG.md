@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-14
+
+### Fixed
+
+- The folder importer now lists files with no DAT match (**Unmatched**) instead
+  of hiding them, and reports unreadable archives as failed entries.
+- Symlinked files inside local import folders are imported again; symlinks
+  inside uploaded archives remain rejected.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added

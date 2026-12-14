@@ -307,6 +307,10 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
 | `PRESERVARR_API_THROTTLE_RATE` | `240/min` | Per-key rate limit for the REST API |
 | `PRESERVARR_CSP_REPORT_ONLY` | `true` | Send CSP as Report-Only instead of enforcing it |
+| `PRESERVARR_STRICT_OUTBOUND_URLS` | `false` | Block outbound URLs resolving to private/loopback/link-local addresses |
+| `PRESERVARR_HTTP_TIMEOUT` | `30` | Default timeout for outbound HTTP requests without a specific setting |
+| `PRESERVARR_MAX_RESPONSE_BYTES` | `16777216` | Maximum size for metadata, feeds, HTML, JSON, covers and webhook responses |
+| `PRESERVARR_MAX_DOWNLOAD_BYTES` | `68719476736` | Maximum direct ROM download size (`0` disables the limit) |
 | `PRESERVARR_HTTPS` | `false` | Enable secure cookies, HSTS and SSL redirects |
 | `PRESERVARR_SSL_REDIRECT` | `true` | Redirect HTTP to HTTPS when `PRESERVARR_HTTPS` is enabled |
 | `PRESERVARR_HSTS_SECONDS` | `31536000` | HSTS max-age when `PRESERVARR_HTTPS` is enabled |
@@ -661,6 +665,24 @@ adds the same headers to `/static/` and `/media/` responses.
 
 Set `PRESERVARR_HTTPS=true` behind HTTPS to enable secure cookies, HSTS and SSL
 redirects.
+
+### Outbound URL validation
+
+Preservarr validates every URL used for webhooks, indexers, RomM, metadata
+providers, direct downloads and download-client connections:
+
+- Only `http://` and `https://` URLs are accepted, with a valid host and port.
+- Requests use explicit timeouts and reject redirects to unsupported schemes.
+- Text/JSON/feed/HTML/cover responses are capped by
+  `PRESERVARR_MAX_RESPONSE_BYTES` (16 MiB by default).
+- Direct ROM downloads are capped by `PRESERVARR_MAX_DOWNLOAD_BYTES` (64 GiB by
+  default; set `0` to disable).
+- Internal service names such as `http://gluetun:8888` and LAN IP addresses are
+  **allowed by default**, because self-hosted services commonly live on the
+  same Docker network.
+- Set `PRESERVARR_STRICT_OUTBOUND_URLS=true` to reject hostnames that resolve to
+  loopback, private, link-local or reserved addresses. Keep it disabled if
+  Preservarr talks to services on your local network.
 
 ### Email
 

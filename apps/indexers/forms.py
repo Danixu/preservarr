@@ -1,11 +1,12 @@
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin
 
 from django import forms
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import StyledModelForm
+from apps.core.outbound import UnsafeURLError, validate_outbound_url
 from apps.indexers.models import Indexer
 
 
@@ -28,12 +29,12 @@ class ProwlarrImportForm(forms.Form):
 
     def clean_base_url(self):
         value = self.cleaned_data["base_url"].strip().rstrip("/")
-        parsed = urlsplit(value)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        try:
+            return validate_outbound_url(value, max_length=500).rstrip("/")
+        except UnsafeURLError as exc:
             raise forms.ValidationError(
                 "Enter a full URL, for example http://prowlarr:9696."
-            )
-        return value
+            ) from exc
 
 
 IMPORT_MODES = [
@@ -100,6 +101,14 @@ class FolderImportForm(forms.Form):
 
 
 class IndexerForm(StyledModelForm):
+    # Declared as CharField so internal service names such as ``gluetun`` are
+    # accepted; clean_base_url applies the shared outbound URL validator.
+    base_url = forms.CharField(
+        label=_("Base URL"),
+        max_length=500,
+        required=False,
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["implementation"].help_text = (
@@ -116,6 +125,27 @@ class IndexerForm(StyledModelForm):
         self.fields["categories"].help_text = (
             "Optional Torznab/RSS category IDs."
         )
+
+    def clean_base_url(self):
+        value = (self.cleaned_data.get("base_url") or "").strip()
+        if not value:
+            return ""
+        try:
+            return validate_outbound_url(value, max_length=500)
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_html_search_url(self):
+        value = (self.cleaned_data.get("html_search_url") or "").strip()
+        if not value:
+            return ""
+        base = self.cleaned_data.get("base_url") or ""
+        candidate = urljoin(base, value.replace("{query}", "test"))
+        try:
+            validate_outbound_url(candidate, max_length=1024)
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        return value
 
     def clean(self):
         cleaned = super().clean()

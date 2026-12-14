@@ -14,6 +14,11 @@ from urllib.request import Request
 
 from django.conf import settings
 
+from apps.core.outbound import (
+    UnsafeURLError,
+    read_limited,
+    validate_outbound_url,
+)
 from apps.downloadclients.qbittorrent import (
     QBittorrentClient,
     QBittorrentError,
@@ -53,8 +58,9 @@ class DelugeClient(QBittorrentClient):
     def _rpc(self, method: str, params: list | None = None):
         if not self._logged_in and method != "auth.login":
             self.login()
+        url = f"{self.client.base_url.rstrip('/')}/json"
         request = Request(
-            f"{self.client.base_url.rstrip('/')}/json",
+            url,
             data=json.dumps(
                 {"method": method, "params": params or [], "id": 1}
             ).encode("utf-8"),
@@ -66,13 +72,18 @@ class DelugeClient(QBittorrentClient):
             },
         )
         try:
+            validate_outbound_url(url)
             with self._opener().open(
                 request, timeout=self._timeout()
             ) as response:
-                body = response.read()
+                body = read_limited(response)
+        except UnsafeURLError as exc:
+            raise QBittorrentError(str(exc)) from exc
         except HTTPError as exc:
             self._logged_in = False
-            message = exc.read().decode("utf-8", "replace").strip()
+            message = read_limited(exc, 1024 * 1024).decode(
+                "utf-8", "replace"
+            ).strip()
             error = QBittorrentError(
                 message or f"Deluge returned HTTP {exc.code}."
             )

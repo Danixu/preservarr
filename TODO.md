@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 664 tests passing (`python manage.py test`).
+- Test suite: 682 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -77,7 +77,13 @@ to the changelog.
   `PRESERVARR_CSP_REPORT_ONLY=false` to enforce). The bundled Nginx config now
   sends the same security headers for `/static/` and `/media/` responses.
 - [ ] **Container hardening (nice-to-have)**: run as non-root where practical and tighten `/data` permissions; keep Nginx/Gunicorn behavior intact.
-- [ ] **Review external-URL handling**: validate webhook/indexer/download URLs (scheme/timeout/size limits); consider an optional block for private/link-local targets to reduce SSRF risk.
+- [x] **Review external-URL handling**: added shared URL validation for
+  webhooks, indexers, RomM, metadata, covers, DAT downloads, download clients
+  and direct downloads (http/https only, host/port checks, validated redirects,
+  explicit timeouts and response/download size limits). Internal/LAN targets
+  such as `http://gluetun:8888` are allowed by default;
+  `PRESERVARR_STRICT_OUTBOUND_URLS=true` enables optional blocking of
+  loopback, private, link-local and reserved addresses.
 - [ ] **Review subprocess/path handling**: confirm subprocess calls use argument lists (no `shell=True`) and validate paths/inputs in backup, CHD/7z and import flows.
 - [ ] **Dependency/image maintenance**: add low-effort checks (Dependabot/Renovate, `pip-audit`, optional image scan) for known vulnerabilities.
 - [ ] **Session hygiene (nice-to-have)**: configurable session age and logout/rotation on password or credential changes.

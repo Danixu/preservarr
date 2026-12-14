@@ -10,7 +10,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote_plus, urljoin
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.core.models import HealthStatus, Notification
+from apps.core.outbound import open_url as urlopen
 
 logger = logging.getLogger(__name__)
 

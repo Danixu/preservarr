@@ -21,13 +21,15 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.db import OperationalError
 from django.utils import timezone
 from PIL import Image
 
+from apps.core.outbound import open_url as urlopen
+from apps.core.outbound import read_limited
 from apps.games.models import Game
 
 GITHUB_ROOT_URL = "https://api.github.com/repos/libretro-thumbnails/{repo}/contents/"
@@ -211,7 +213,8 @@ def _request_json(url: str):
         },
     )
     with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
-        return json.load(response)
+        payload = read_limited(response)
+    return json.loads(payload.decode("utf-8", "replace"))
 
 
 def _fetch_index(repo: str) -> tuple[str, ...]:
@@ -330,7 +333,7 @@ def _download_bytes(url: str) -> tuple[bytes, str]:
     )
     with urlopen(request, timeout=settings.PRESERVARR_COVER_TIMEOUT) as response:
         content_type = response.headers.get_content_type()
-        data = response.read()
+        data = read_limited(response)
     if settings.PRESERVARR_VALIDATE_COVERS:
         if len(data) < MIN_COVER_BYTES:
             raise ValueError("Cover image is empty or too small.")

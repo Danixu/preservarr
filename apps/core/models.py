@@ -935,7 +935,7 @@ class Webhook(models.Model):
     kind = models.CharField(
         max_length=20, choices=Kind.choices, default=Kind.GENERIC
     )
-    url = models.URLField(max_length=1024, blank=True)
+    url = models.CharField(max_length=1024, blank=True)
     email = models.EmailField(
         blank=True,
         help_text="Destination address for Email webhooks.",

@@ -7,10 +7,11 @@ import re
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 
+from apps.core.outbound import open_url as urlopen
 from apps.indexers.services import Release
 
 CHUNK = 1024 * 1024
@@ -60,11 +61,18 @@ def download_release(
             "User-Agent": "Preservarr/1.0 (self-hosted ROM manager)",
         },
     )
+    max_bytes = int(
+        getattr(settings, "PRESERVARR_MAX_DOWNLOAD_BYTES", 0) or 0
+    )
     try:
         with urlopen(
             request, timeout=settings.PRESERVARR_DOWNLOAD_TIMEOUT
         ) as response:
             length = int(response.headers.get("Content-Length") or 0)
+            if max_bytes and length > max_bytes:
+                raise DownloadError(
+                    f"Download is larger than the {max_bytes} byte limit."
+                )
             if progress is not None and length:
                 progress.set_total(length)
             written = 0
@@ -73,8 +81,12 @@ def download_release(
                     chunk = response.read(CHUNK)
                     if not chunk:
                         break
-                    handle.write(chunk)
                     written += len(chunk)
+                    if max_bytes and written > max_bytes:
+                        raise DownloadError(
+                            f"Download is larger than the {max_bytes} byte limit."
+                        )
+                    handle.write(chunk)
                     if progress is not None:
                         progress.advance(len(chunk))
             if length and written != length:

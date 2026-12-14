@@ -20,12 +20,14 @@ from urllib.parse import (
     urljoin,
     urlsplit,
 )
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from bs4 import BeautifulSoup
 from django.conf import settings
 from django.db.models import Max
 
+from apps.core.outbound import open_url as urlopen
+from apps.core.outbound import read_limited
 from apps.dats.models import DatGame
 from apps.games.titles import normalize_release_title
 from apps.indexers.models import Indexer
@@ -77,7 +79,7 @@ def _fetch_text(url: str) -> str:
         with urlopen(
             request, timeout=settings.PRESERVARR_INDEXER_TIMEOUT
         ) as response:
-            return response.read().decode("utf-8", "replace")
+            return read_limited(response).decode("utf-8", "replace")
     except HTTPError as exc:
         raise IndexerError(f"HTTP {exc.code} on {url}") from exc
     except (URLError, OSError) as exc:
@@ -143,7 +145,7 @@ def _fetch_json(url: str, headers: dict[str, str] | None = None):
         with urlopen(
             request, timeout=settings.PRESERVARR_INDEXER_TIMEOUT
         ) as response:
-            return json.loads(response.read().decode("utf-8"))
+            return json.loads(read_limited(response).decode("utf-8"))
     except HTTPError as exc:
         raise IndexerError(
             f"HTTP {exc.code} on {url}"
@@ -429,7 +431,7 @@ def _minerva_details(base: str, rom_id: int) -> dict:
             _request(f"{base}/rom?id={rom_id}"),
             timeout=settings.PRESERVARR_INDEXER_TIMEOUT,
         ) as response:
-            text = response.read().decode("utf-8", "replace")
+            text = read_limited(response).decode("utf-8", "replace")
     except (HTTPError, URLError, OSError):
         return {}
     match = _MINERVA_ROM_DATA_RE.search(text)

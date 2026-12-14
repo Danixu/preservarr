@@ -6,13 +6,14 @@ import json
 import smtplib
 from datetime import timedelta
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.models import Notification, Webhook, WebhookDelivery
+from apps.core.outbound import open_url, read_limited
 
 LEVEL_RANK = {
     Notification.Level.INFO: 0,
@@ -90,11 +91,11 @@ def _post_json(webhook: Webhook, payload: dict) -> None:
         headers=headers,
         method="POST",
     )
-    with urlopen(
+    with open_url(
         request,
         timeout=int(getattr(settings, "PRESERVARR_WEBHOOK_TIMEOUT", 10)),
     ) as response:
-        response.read()
+        read_limited(response, 1024 * 1024)
 
 
 def _send_email(webhook: Webhook, notification: Notification) -> None:

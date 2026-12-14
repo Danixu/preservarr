@@ -21,12 +21,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from django.conf import settings
 from django.utils import timezone
 from django.utils.html import strip_tags
 
+from apps.core.outbound import open_url as urlopen
+from apps.core.outbound import read_limited
 from apps.games.models import Game
 
 logger = logging.getLogger(__name__)
@@ -284,7 +286,7 @@ def _request_json(endpoint: str, extra: dict[str, str]) -> dict:
     )
     try:
         with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise MetadataError(f"ScreenScraper request failed: {exc}") from exc
 
@@ -321,7 +323,7 @@ def _romm_request(path: str, params: dict | None = None):
             timeout=REQUEST_TIMEOUT,
             context=_ssl_context(),
         ) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except HTTPError as exc:
         raise MetadataError(
             f"RomM request failed: HTTP {exc.code}"
@@ -532,7 +534,7 @@ def _igdb_token_request() -> str:
     )
     try:
         with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except HTTPError as exc:
         raise MetadataError(
             f"IGDB authentication failed: HTTP {exc.code}"
@@ -579,14 +581,14 @@ def _igdb_request(endpoint: str, body: str, retry: bool = True):
     )
     try:
         with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except HTTPError as exc:
         if exc.code == 401 and retry:
             _igdb_token = None
             return _igdb_request(endpoint, body, retry=False)
         detail = ""
         try:
-            detail = exc.read().decode("utf-8", "replace").strip()[:300]
+            detail = exc.read(4096).decode("utf-8", "replace").strip()[:300]
         except (OSError, ValueError):
             detail = ""
         message = f"IGDB request failed: HTTP {exc.code}"
@@ -841,7 +843,7 @@ def _thegamesdb_request(path: str, params: dict | None = None) -> dict:
     )
     try:
         with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except HTTPError as exc:
         raise MetadataError(
             f"TheGamesDB request failed: HTTP {exc.code}"
@@ -1112,7 +1114,7 @@ def _mobygames_request(path: str, params: dict | None = None) -> dict:
     )
     try:
         with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-            payload = response.read()
+            payload = read_limited(response)
     except HTTPError as exc:
         raise MetadataError(
             f"MobyGames request failed: HTTP {exc.code}"

@@ -22,6 +22,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `Permissions-Policy` and `Content-Security-Policy-Report-Only` headers, with
   `PRESERVARR_CSP_REPORT_ONLY=false` to enforce the CSP. Nginx now sends the
   same security headers for `/static/` and `/media/`.
+- Outbound URL validation and bounded downloads: http/https only, host/port
+  checks, validated redirects, explicit timeout fallback,
+  `PRESERVARR_MAX_RESPONSE_BYTES` and `PRESERVARR_MAX_DOWNLOAD_BYTES`.
+  Internal/LAN targets remain allowed by default;
+  `PRESERVARR_STRICT_OUTBOUND_URLS=true` opts into blocking private, loopback
+  and link-local addresses.
 
 ### Changed
 
@@ -36,6 +42,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Dashboard statistics are computed with a single game aggregate and cached
   for 60 seconds under the catalogue revision; the recent-games panel now
   paginates the queryset directly instead of loading 100 rows into memory.
+- Indexer base URLs and webhook URLs are stored as plain strings validated by
+  the shared outbound policy, so single-label internal hosts such as
+  `http://gluetun:8888` are accepted.
 - Added indexes on `Game(status, monitored)` and
   `GameFile(game, ignored, relative_path)` / `relative_path` to support the
   dashboard aggregates and the file list ordering.

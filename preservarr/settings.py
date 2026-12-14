@@ -149,6 +149,27 @@ PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS = int(
 PRESERVARR_SCAN_HISTORY_DAYS = int(
     os.environ.get("PRESERVARR_SCAN_HISTORY_DAYS", "30")
 )
+# Outbound HTTP requests validate scheme, host and port. Private/LAN targets
+# are allowed by default for self-hosted services; enable strict mode to block
+# loopback, private, link-local and reserved addresses.
+PRESERVARR_STRICT_OUTBOUND_URLS = env_bool(
+    "PRESERVARR_STRICT_OUTBOUND_URLS", False
+)
+PRESERVARR_HTTP_TIMEOUT = max(
+    1, int(os.environ.get("PRESERVARR_HTTP_TIMEOUT", "30"))
+)
+PRESERVARR_MAX_RESPONSE_BYTES = max(
+    1024 * 1024,
+    int(os.environ.get("PRESERVARR_MAX_RESPONSE_BYTES", str(16 * 1024 * 1024))),
+)
+PRESERVARR_MAX_DOWNLOAD_BYTES = max(
+    0,
+    int(
+        os.environ.get(
+            "PRESERVARR_MAX_DOWNLOAD_BYTES", str(64 * 1024 * 1024 * 1024)
+        )
+    ),
+)
 PRESERVARR_WORKERS = max(
     1, int(os.environ.get("PRESERVARR_WORKERS", "5"))
 )

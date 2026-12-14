@@ -3,6 +3,11 @@ services:
     build: .
     container_name: preservarr
     restart: unless-stopped
+    user: "${PRESERVARR_UID:-1000}:${PRESERVARR_GID:-1000}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "8787:8787"
     environment:

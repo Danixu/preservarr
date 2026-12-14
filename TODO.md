@@ -76,7 +76,12 @@ to the changelog.
   `Content-Security-Policy-Report-Only` header (set
   `PRESERVARR_CSP_REPORT_ONLY=false` to enforce). The bundled Nginx config now
   sends the same security headers for `/static/` and `/media/` responses.
-- [ ] **Container hardening (nice-to-have)**: run as non-root where practical and tighten `/data` permissions; keep Nginx/Gunicorn behavior intact.
+- [x] **Container hardening**: the image runs Nginx and Gunicorn as an
+  unprivileged user (UID/GID 1000 by default, configurable with
+  `PRESERVARR_UID`/`PRESERVARR_GID`), drops all capabilities and enables
+  `no-new-privileges` in Compose, uses `umask 027`, keeps the top-level data
+  directory at mode `750`, and uses unprivileged Nginx temp paths while
+  preserving graceful shutdown.
 - [x] **Review external-URL handling**: added shared URL validation for
   webhooks, indexers, RomM, metadata, covers, DAT downloads, download clients
   and direct downloads (http/https only, host/port checks, validated redirects,

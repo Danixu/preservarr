@@ -45,6 +45,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Indexer base URLs and webhook URLs are stored as plain strings validated by
   the shared outbound policy, so single-label internal hosts such as
   `http://gluetun:8888` are accepted.
+- The container now runs Nginx and Gunicorn as an unprivileged user (UID/GID
+  1000 by default, overridable with `PRESERVARR_UID`/`PRESERVARR_GID`), drops
+  all capabilities and enables `no-new-privileges` in Compose, uses `umask 027`
+  and mode `750` for the top-level data directory, and keeps Nginx temp files
+  under `/tmp/nginx`.
 - Added indexes on `Game(status, monitored)` and
   `GameFile(game, ignored, relative_path)` / `relative_path` to support the
   dashboard aggregates and the file list ordering.
@@ -68,8 +73,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   different primary key.
 - Download reconciliation no longer runs a `files.exists()` query per
   downloading game; the file presence is loaded in one query.
-- Container builds pass a build-only secret to `collectstatic`, so the image
-  still builds with `DEBUG` disabled and no runtime secret configured.
+- Container builds run `collectstatic` with the development settings only for
+  that build step, so the image still builds with no runtime secret configured.
 
 ## [0.13.1] - 2026-12-14
 

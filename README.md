@@ -126,12 +126,25 @@ docker compose up -d --build
 ```
 
 The container applies migrations on startup and stores the database and library in `./data`.
+The image runs as an unprivileged user (UID/GID `1000` by default). If your
+host user has different IDs, set `PRESERVARR_UID` and `PRESERVARR_GID` in
+`.env`, and make sure `./data` is writable by that user:
+
+```bash
+mkdir -p data
+sudo chown -R "$(id -u):$(id -g)" data
+```
+
+The container also drops all Linux capabilities and sets
+`no-new-privileges`, uses `umask 027`, and keeps the top-level data directory
+at mode `750`. Existing files keep their current permissions; you can tighten
+them manually with `chmod -R o-rwx data` if needed.
 
 Nginx runs inside the container on port **8787** and proxies Django/Gunicorn on
 an internal port. It serves `/static/` from `/app/staticfiles/` and `/media/`
 from `/data/media/`, so cover art and static assets do not consume Gunicorn
-workers. Both Nginx and Gunicorn are stopped gracefully when the container
-receives `SIGTERM`.
+workers. Both Nginx and Gunicorn run as an unprivileged user and are stopped
+gracefully when the container receives `SIGTERM`.
 
 ### 3. Published Docker image
 
@@ -157,6 +170,9 @@ A minimal run:
 docker run -d \
   --name preservarr \
   --restart unless-stopped \
+  --user "$(id -u):$(id -g)" \
+  --cap-drop ALL \
+  --security-opt no-new-privileges:true \
   -p 8787:8787 \
   -v "$PWD/data:/data" \
   -e PRESERVARR_DATA_DIR=/data \
@@ -239,6 +255,8 @@ Configuration is read from environment variables (see `.env.example`):
 | `DJANGO_DEBUG` | `false` | Set to `true` only for local development |
 | `DJANGO_ALLOWED_HOSTS` | `*` only when DEBUG | Allowed hosts, comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
+| `PRESERVARR_UID` | `1000` | Host UID used to run the Docker container |
+| `PRESERVARR_GID` | `1000` | Host GID used to run the Docker container |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
 | `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
 | `PRESERVARR_NGINX` | `true` | Start the bundled Nginx server in the container |

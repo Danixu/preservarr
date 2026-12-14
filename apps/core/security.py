@@ -10,7 +10,7 @@ from django.core.cache import cache
 from apps.core.models import UserProfile
 
 
-def _client_ip(request) -> str:
+def client_ip(request) -> str:
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if forwarded:
         return forwarded.split(",", 1)[0].strip()
@@ -31,7 +31,7 @@ def _load(key: str, window: int) -> dict:
 
 def login_identifier(request) -> str:
     username = (request.POST.get("username") or "").strip().casefold()
-    return f"{_client_ip(request)}:{username}"
+    return f"{client_ip(request)}:{username}"
 
 
 def is_login_locked(request) -> bool:
@@ -54,7 +54,7 @@ def clear_login_failures(request) -> None:
 
 
 def two_factor_identifier(request, user) -> str:
-    return f"{_client_ip(request)}:{user.pk}"
+    return f"{client_ip(request)}:{user.pk}"
 
 
 def is_2fa_locked(request, user) -> bool:
@@ -95,7 +95,7 @@ def session_metadata(request) -> dict:
     from django.utils import timezone
 
     return {
-        "preservarr_session_ip": _client_ip(request),
+        "preservarr_session_ip": client_ip(request),
         "preservarr_session_device": device_label(
             request.META.get("HTTP_USER_AGENT", "")
         ),

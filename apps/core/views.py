@@ -1586,6 +1586,36 @@ class ApiKeyCreateView(View):
         )
 
 
+class ApiKeyRotateView(View):
+    """Generate a new secret for an existing API key."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        api_key = get_object_or_404(ApiKey, pk=pk)
+        api_key.rotate()
+        from apps.history.models import HistoryEvent
+        from apps.history.services import record
+
+        record(
+            HistoryEvent.EventType.SETTINGS,
+            _("API key %(name)s rotated.") % {"name": api_key.name},
+            source="web",
+            data={"scopes": api_key.scopes},
+        )
+        return render(
+            request,
+            "core/api_key_created.html",
+            {
+                "api_key": api_key,
+                "rotated": True,
+                "nav": "settings",
+                "page_title": _("API key rotated"),
+                "page_subtitle": _("Copy it now: it will not be shown again."),
+            },
+        )
+
+
 class ApiKeyDeleteView(View):
     http_method_names = ["post"]
 

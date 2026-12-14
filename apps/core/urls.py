@@ -184,6 +184,11 @@ urlpatterns = [
         name="api_key_create",
     ),
     path(
+        "settings/api-keys/<int:pk>/rotate/",
+        views.ApiKeyRotateView.as_view(),
+        name="api_key_rotate",
+    ),
+    path(
         "settings/api-keys/<int:pk>/delete/",
         views.ApiKeyDeleteView.as_view(),
         name="api_key_delete",

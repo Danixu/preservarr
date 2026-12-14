@@ -1,4 +1,6 @@
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core import mail
@@ -371,6 +373,45 @@ class ApiKeyAdminTests(RoleTestCase):
         )
         self.assertRedirects(response, reverse("core:settings"))
         self.assertFalse(ApiKey.objects.filter(pk=key.pk).exists())
+
+    def test_admin_can_rotate_key_without_changing_scope_or_expiry(self):
+        expires = timezone.now() + timedelta(days=30)
+        key = ApiKey.objects.create(
+            name="rotatable",
+            scopes=["write"],
+            expires_at=expires,
+            last_used_at=timezone.now(),
+            last_used_ip="127.0.0.1",
+            last_used_origin="https://old.example",
+        )
+        old_secret = key.key
+
+        response = self.client.post(
+            reverse("core:api_key_rotate", args=[key.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        key.refresh_from_db()
+        self.assertNotEqual(key.key, old_secret)
+        self.assertEqual(key.scopes, ["write"])
+        self.assertEqual(key.expires_at, expires)
+        self.assertIsNone(key.last_used_at)
+        self.assertEqual(key.last_used_ip, "")
+        self.assertEqual(key.last_used_origin, "")
+        self.assertContains(response, key.key)
+        api_client = Client()
+        self.assertEqual(
+            api_client.get(
+                "/api/v1/status/", HTTP_X_API_KEY=old_secret
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            api_client.get(
+                "/api/v1/status/", HTTP_X_API_KEY=key.key
+            ).status_code,
+            200,
+        )
 
 
 class TwoFactorLoginTests(RoleTestCase):

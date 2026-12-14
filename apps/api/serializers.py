@@ -175,5 +175,13 @@ class ApiKeySerializer(serializers.ModelSerializer):
             "user",
             "created_at",
             "last_used_at",
+            "last_used_ip",
+            "last_used_origin",
         ]
-        read_only_fields = ["created_at", "last_used_at", "scope_labels"]
+        read_only_fields = [
+            "created_at",
+            "last_used_at",
+            "last_used_ip",
+            "last_used_origin",
+            "scope_labels",
+        ]

@@ -28,7 +28,18 @@ class ApiKeyAuthentication(BaseAuthentication):
         if api_key.is_expired:
             raise AuthenticationFailed("This API key has expired.")
 
-        ApiKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
+        from apps.core.security import client_ip
+
+        origin = (
+            request.headers.get("Origin")
+            or request.headers.get("Referer")
+            or ""
+        )
+        ApiKey.objects.filter(pk=api_key.pk).update(
+            last_used_at=timezone.now(),
+            last_used_ip=client_ip(request)[:64],
+            last_used_origin=origin[:255],
+        )
         return (api_key.user, api_key)
 
     def authenticate_header(self, request):

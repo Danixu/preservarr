@@ -42,6 +42,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `PRESERVARR_MAX_IMPORT_BYTES` and `PRESERVARR_MAX_ARCHIVE_MEMBERS`; downloaded
   covers are limited by `PRESERVARR_MAX_COVER_BYTES`,
   `PRESERVARR_MAX_COVER_PIXELS` and image signature/MIME validation.
+- API key rotation from Settings, preserving name/scope/expiry and clearing
+  usage metadata; API keys now record and display last-use time, client IP and
+  origin/referrer.
+- Background jobs now record duration, processed files and processed bytes;
+  the Metrics page shows recent job performance.
 
 ### Changed
 

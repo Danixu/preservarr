@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 699 tests passing (`python manage.py test`).
+- Test suite: 703 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -108,8 +108,11 @@ to the changelog.
   endpoints (with and without trailing slash). Readiness checks database,
   cache and data-directory access and returns `503` when unavailable; Compose
   now uses `/health/ready/` for its healthcheck.
-- [ ] **API key UX**: add rotation flow and optional usage metadata (origin/IP) while keeping current scope/expiry model.
+- [x] **API key UX**: added a rotation action that replaces the secret while
+  keeping name, scope and expiry, plus optional last-use metadata (time, IP
+  and origin/referrer) shown in Settings and exposed read-only in the API.
 - [x] **Stricter import/cover validation**: added upload size/format checks for
   backup archives, DAT and clone-list files; capped ZIP/7z members and expanded
   sizes; validated cover image bytes, MIME, size and pixel dimensions.
-- [ ] **Per-job performance metrics**: record duration and processed bytes/files to spot bottlenecks.
+- [x] **Per-job performance metrics**: background jobs now record duration,
+  processed files and processed bytes; the Metrics page lists recent jobs.

@@ -585,6 +585,10 @@ durations. The last 30 snapshots are shown on the **Metrics** page, and
 `python manage.py snapshot_metrics` records one on demand. Snapshots are kept
 for `PRESERVARR_METRICS_RETENTION_DAYS` days.
 
+Each finished background job also records its duration, number of processed
+files and processed bytes. The ten most recent jobs are listed under
+**Recent job performance** on the Metrics page to help spot bottlenecks.
+
 An optional Prometheus exporter is available at `/metrics/prometheus/`. It is
 disabled by default and can be enabled with `PRESERVARR_PROMETHEUS_ENABLED=true`.
 Set `PRESERVARR_PROMETHEUS_TOKEN` to require a bearer token or the
@@ -1442,10 +1446,12 @@ python manage.py create_api_key "My script" --user admin --scope read --expires-
 New keys default to the least-privileged `read` scope. A key can be
 `read`, `write` (read plus changes to games and downloads) or `admin`
 (everything, including settings and service credentials). Keys may expire,
-are rate limited per key and are revoked from Settings or the Django admin. The
-secret is shown only once. Send it only in the `X-Api-Key` header; query-string
-keys (`?apikey=...`) are rejected because they leak into logs, history and
-referrers.
+are rate limited per key and can be rotated or revoked from Settings or the
+Django admin. Rotating keeps the name, scope and expiry but replaces the secret
+and clears its usage metadata. The secret is shown only once. Settings also
+shows the last use time, client IP and origin/referrer when the client sent
+one. Send it only in the `X-Api-Key` header; query-string keys (`?apikey=...`)
+are rejected because they leak into logs, history and referrers.
 
 ```bash
 curl -H "X-Api-Key: YOUR_KEY" http://localhost:8787/api/v1/status/

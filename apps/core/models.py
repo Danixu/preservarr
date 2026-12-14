@@ -382,6 +382,8 @@ class ApiKey(models.Model):
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    last_used_ip = models.CharField(max_length=64, blank=True)
+    last_used_origin = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -423,6 +425,21 @@ class ApiKey(models.Model):
         if not self.key:
             self.key = secrets.token_hex(24)
         super().save(*args, **kwargs)
+
+    def rotate(self) -> None:
+        """Replace the secret while keeping scopes, expiry and ownership."""
+        self.key = secrets.token_hex(24)
+        self.last_used_at = None
+        self.last_used_ip = ""
+        self.last_used_origin = ""
+        self.save(
+            update_fields=[
+                "key",
+                "last_used_at",
+                "last_used_ip",
+                "last_used_origin",
+            ]
+        )
 
     @property
     def masked_key(self) -> str:
@@ -483,6 +500,9 @@ class BackgroundJob(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     heartbeat_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    duration_ms = models.PositiveBigIntegerField(default=0)
+    processed_files = models.PositiveIntegerField(default=0)
+    processed_bytes = models.PositiveBigIntegerField(default=0)
 
     class Meta:
         ordering = ["-created_at"]

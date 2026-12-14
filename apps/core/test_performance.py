@@ -263,3 +263,56 @@ class HeavyJobSchedulingTests(TestCase):
         self._job(BackgroundJob.Kind.SCAN)
 
         self.assertIsNone(_claim_next_job())
+
+
+class JobMetricsTests(TestCase):
+    def test_finalize_records_duration_and_processed_files(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.core.tasks import _finalize_job_metrics
+
+        now = timezone.now()
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.SUCCESS,
+            started_at=now - timedelta(seconds=2),
+            finished_at=now,
+            data={"checked": 12},
+        )
+
+        _finalize_job_metrics(job.pk)
+
+        job.refresh_from_db()
+        self.assertGreaterEqual(job.duration_ms, 2000)
+        self.assertEqual(job.processed_files, 12)
+        self.assertEqual(job.processed_bytes, 0)
+
+    def test_finalize_records_backup_size_and_file_count(self):
+        from django.utils import timezone
+
+        from apps.core.tasks import _finalize_job_metrics
+
+        now = timezone.now()
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.BACKUP,
+            status=BackgroundJob.Status.SUCCESS,
+            started_at=now,
+            finished_at=now,
+            data={
+                "backup": {
+                    "size": 4096,
+                    "files": {
+                        "media": {"files": 2},
+                        "dats": {"files": 3},
+                    },
+                }
+            },
+        )
+
+        _finalize_job_metrics(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.processed_files, 5)
+        self.assertEqual(job.processed_bytes, 4096)

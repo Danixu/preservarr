@@ -58,6 +58,11 @@ def metrics_context() -> dict:
         .select_related("platform")
         .order_by("-created_at")[:10]
     )
+    recent_jobs = (
+        BackgroundJob.objects.exclude(finished_at__isnull=True)
+        .select_related("platform")
+        .order_by("-finished_at")[:10]
+    )
     failed_webhooks = (
         WebhookDelivery.objects.filter(status=WebhookDelivery.Status.FAILED)
         .select_related("webhook", "notification")
@@ -88,6 +93,7 @@ def metrics_context() -> dict:
             "path"
         ),
         "latest_errors": latest_errors,
+        "recent_jobs": recent_jobs,
         "failed_webhooks": failed_webhooks,
         "platform_sizes": platform_sizes,
         "user_total": User.objects.count(),

@@ -42,19 +42,42 @@ class ApiKeyAdmin(admin.ModelAdmin):
         "expires_at",
         "user",
         "last_used_at",
+        "last_used_ip",
         "created_at",
     )
     list_filter = ("enabled",)
     search_fields = ("name", "key")
-    readonly_fields = ("key", "created_at", "last_used_at")
+    readonly_fields = (
+        "key",
+        "created_at",
+        "last_used_at",
+        "last_used_ip",
+        "last_used_origin",
+    )
 
 
 @admin.register(BackgroundJob)
 class BackgroundJobAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "kind", "status", "platform", "user", "finished_at")
+    list_display = (
+        "created_at",
+        "kind",
+        "status",
+        "platform",
+        "user",
+        "finished_at",
+        "duration_ms",
+        "processed_files",
+        "processed_bytes",
+    )
     list_filter = ("kind", "status")
     search_fields = ("message", "platform__name")
-    readonly_fields = ("created_at", "finished_at")
+    readonly_fields = (
+        "created_at",
+        "finished_at",
+        "duration_ms",
+        "processed_files",
+        "processed_bytes",
+    )
 
 
 @admin.register(ScheduledTask)

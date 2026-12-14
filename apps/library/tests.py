@@ -1074,6 +1074,70 @@ class ImportFormatTests(TestCase):
         self.assertTrue(result.errors)
         self.assertFalse(target.exists())
 
+    def test_7z_py7zr_fallback_extracts_without_cli(self):
+        import py7zr
+
+        from apps.library.importing import _extract_7z
+
+        payload = self.base / "fallback.sfc"
+        payload.write_bytes(b"fallback-rom")
+        archive_path = self.base / "fallback.7z"
+        with py7zr.SevenZipFile(archive_path, "w") as archive:
+            archive.write(payload, arcname="fallback.sfc")
+        workspace = self.base / "fallback-workspace"
+        workspace.mkdir()
+
+        with patch(
+            "apps.library.sevenzip.sevenzip_path", return_value=None
+        ):
+            extracted = list(
+                _extract_7z(archive_path, workspace, self.platform)
+            )
+
+        self.assertEqual([item.name for item in extracted], ["fallback.sfc"])
+        self.assertEqual(extracted[0].read_bytes(), b"fallback-rom")
+
+    def test_7z_cli_extracts_bcj2_archives(self):
+        import subprocess
+
+        from apps.library.importing import _extract_7z
+        from apps.library.sevenzip import sevenzip_path
+
+        executable = sevenzip_path()
+        if not executable:
+            self.skipTest("7-Zip command line tool is not installed.")
+        payload = self.base / "bcj2.sfc"
+        payload.write_bytes(b"bcj2-rom-data" * 100)
+        archive_path = self.base / "bcj2.7z"
+        command = [
+            executable,
+            "a",
+            "-t7z",
+            "-m0=BCJ2",
+            "-m1=LZMA2",
+            "-m2=LZMA2",
+            "-m3=LZMA2",
+            "-mb0:1",
+            "-mb0s1:2",
+            "-mb0s2:3",
+            str(archive_path),
+            str(payload),
+        ]
+        created = subprocess.run(
+            command, capture_output=True, text=True, check=False
+        )
+        if created.returncode != 0:
+            self.skipTest(f"Could not create BCJ2 fixture: {created.stderr}")
+        workspace = self.base / "bcj2-workspace"
+        workspace.mkdir()
+
+        extracted = list(
+            _extract_7z(archive_path, workspace, self.platform)
+        )
+
+        self.assertEqual([item.name for item in extracted], ["bcj2.sfc"])
+        self.assertEqual(extracted[0].read_bytes(), payload.read_bytes())
+
     def test_unsafe_7z_member_path_is_rejected(self):
         import py7zr
 

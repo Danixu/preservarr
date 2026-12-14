@@ -203,34 +203,48 @@ def _extract_7z(source: Path, workspace: Path, platform):
     except ImportError as exc:  # pragma: no cover
         raise PackingError("py7zr is not installed.") from exc
     max_bytes, max_members = _import_limits()
-    with py7zr.SevenZipFile(source) as archive:
-        names = archive.getnames()
-        if any(_unsafe_archive_name(name) for name in names):
-            raise PackingError(
-                "The 7z archive contains an unsafe file path and was rejected."
-            )
-        entries = [
-            entry
-            for entry in archive.list()
-            if not entry.is_directory
-            and _allowed_payload(
-                platform, Path(entry.filename.replace("\\", "/"))
-            )
-        ]
-        if max_members and len(entries) > max_members:
-            raise PackingError(
-                "The archive contains too many files for the import limit."
-            )
-        if max_bytes and sum(
-            int(entry.uncompressed or 0) for entry in entries
-        ) > max_bytes:
-            raise PackingError(
-                "The archive expands beyond the configured import size limit."
-            )
-        target_dir = Path(
-            tempfile.mkdtemp(prefix="7z-member-", dir=workspace)
+    try:
+        with py7zr.SevenZipFile(source) as archive:
+            names = archive.getnames()
+            if any(_unsafe_archive_name(name) for name in names):
+                raise PackingError(
+                    "The 7z archive contains an unsafe file path and was "
+                    "rejected."
+                )
+            entries = [
+                entry
+                for entry in archive.list()
+                if not entry.is_directory
+                and _allowed_payload(
+                    platform, Path(entry.filename.replace("\\", "/"))
+                )
+            ]
+    except PackingError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - py7zr raises several types
+        raise PackingError(f"Could not inspect the 7z archive: {exc}") from exc
+    if max_members and len(entries) > max_members:
+        raise PackingError(
+            "The archive contains too many files for the import limit."
         )
-        archive.extractall(path=target_dir)
+    if max_bytes and sum(
+        int(entry.uncompressed or 0) for entry in entries
+    ) > max_bytes:
+        raise PackingError(
+            "The archive expands beyond the configured import size limit."
+        )
+    target_dir = Path(
+        tempfile.mkdtemp(prefix="7z-member-", dir=workspace)
+    )
+    from apps.library.sevenzip import SevenZipError, extract_archive
+
+    try:
+        extracted = extract_archive(source, target_dir)
+    except SevenZipError as exc:
+        raise PackingError(str(exc)) from exc
+    if not extracted:
+        with py7zr.SevenZipFile(source) as archive:
+            archive.extractall(path=target_dir)
     root = target_dir.resolve()
     extracted_bytes = 0
     for path in sorted(target_dir.rglob("*")):

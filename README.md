@@ -1042,6 +1042,10 @@ When importing a download, Preservarr:
    without preserving torrent subfolders.
 
 Existing files are not overwritten.
+
+The Docker image includes the official 7-Zip tool, which is used to extract
+7z archives when available (including BCJ2 and other advanced filters);
+py7zr remains as the fallback and handles archive creation and inspection.
 - Platform icons come from the
   [RomM](https://github.com/rommapp/romm) project and Libretro/RetroArch. Full
   attribution is available in

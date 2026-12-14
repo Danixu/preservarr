@@ -17,7 +17,7 @@ COPY requirements.txt ./
 # the latest client from the PGDG repository so pg_dump/pg_restore can talk to
 # newer PostgreSQL servers than the base distribution ships.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl mame-tools build-essential gettext nginx \
+    && apt-get install -y --no-install-recommends ca-certificates curl mame-tools build-essential gettext nginx 7zip \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
         -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \

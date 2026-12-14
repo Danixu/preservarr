@@ -174,12 +174,7 @@
         </select>
         <button class="btn btn-ghost btn-sm" type="submit" data-tooltip="{% trans "Apply the selected status to the selected games" %}">{% trans "Apply" %}</button>
       </form>
-      <form method="post" action="{% url 'games:bulk_delete_files' %}" data-games-bulk-files-form style="display:inline;" onsubmit="return confirm('{% trans "Delete all files from disk for the selected games? The game entries will be kept." %}');">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <div data-games-bulk-files-ids></div>
-        <button class="btn btn-danger btn-sm" type="submit" data-tooltip="{% trans "Delete the files from disk for the selected games but keep their catalogue entries" %}">{% trans "Delete files" %}</button>
-      </form>
+      <button class="btn btn-danger btn-sm" type="button" data-games-bulk-files-open data-tooltip="{% trans "Delete the files from disk for the selected games but keep their catalogue entries" %}">{% trans "Delete files" %}</button>
       <button class="btn btn-danger btn-sm" type="button" data-games-bulk-delete-open data-tooltip="{% trans "Delete the selected games from the catalogue without touching files on disk" %}">{% trans "Delete selected" %}</button>
     </div>
   </div>
@@ -377,6 +372,32 @@
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">{% trans "Delete selected" %}</button>
         <button class="btn btn-ghost" type="button" data-games-bulk-delete-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="modal" data-games-bulk-files-modal hidden>
+  <div class="modal-backdrop" data-games-bulk-files-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="games-bulk-files-title">
+    <form method="post" action="{% url 'games:bulk_delete_files' %}" data-games-bulk-files-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}" data-games-bulk-files-next>
+      <div data-games-bulk-files-ids></div>
+      <header class="modal-header">
+        <div>
+          <h2 id="games-bulk-files-title">{% trans "Delete files from disk?" %}</h2>
+          <p class="modal-subtitle">{% trans "The selected game entries will be kept and marked as missing." %}</p>
+          <p class="modal-subtitle"><strong data-games-bulk-files-count></strong></p>
+        </div>
+        <button class="modal-close" type="button" data-games-bulk-files-close aria-label="{% trans 'Close' %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% trans "This permanently deletes every ROM file belonging to the selected games. The catalogue entries stay so the games can be downloaded again." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Delete files" %}</button>
+        <button class="btn btn-ghost" type="button" data-games-bulk-files-close>{% trans "Cancel" %}</button>
       </footer>
     </form>
   </div>

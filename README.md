@@ -1365,6 +1365,13 @@ curl -X POST -H "X-Api-Key: YOUR_KEY" -H "Content-Type: application/json" \
 These actions create an in-app notification with the `api` category, so they
 are also delivered to configured webhooks.
 
+## Static assets
+
+`collectstatic` minifies the application CSS and JavaScript and writes hashed
+filenames through Django's manifest staticfiles storage. Nginx can therefore
+serve them with long-lived immutable caching while every update gets a new
+filename automatically.
+
 ## Metadata export
 
 Generate EmulationStation `gamelist.xml` files and RetroArch `.lpl` playlists

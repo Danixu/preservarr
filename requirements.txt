@@ -9,4 +9,6 @@ py7zr>=0.22,<1.0
 lz4>=4.3,<5.0
 beautifulsoup4>=4.12,<5.0
 webauthn>=2.6,<3.0
+rcssmin>=1.1,<2.0
+rjsmin>=1.2,<2.0
 psycopg[binary]>=3.2,<4.0

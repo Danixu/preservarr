@@ -1262,6 +1262,15 @@ class GameViewTests(TestCase):
         self.assertTrue(Game.objects.filter(pk=self.game.pk).exists())
         self.assertEqual(self.game.status, Game.Status.MISSING)
 
+    def test_bulk_delete_files_uses_a_modal(self):
+        response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+
+        self.assertContains(response, "data-games-bulk-files-modal")
+        self.assertContains(response, "data-games-bulk-files-open")
+        self.assertNotContains(response, "return confirm(")
+
     def test_platform_games_supports_per_page_selector(self):
         response = self.client.get(
             reverse("games:platform", args=[self.platform.pk]),

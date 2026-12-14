@@ -7,6 +7,28 @@ from apps.core.tasks import notify
 from apps.history.models import HistoryEvent
 
 
+class StaticAssetVersionTests(TestCase):
+    def test_static_storage_uses_manifest_and_minification(self):
+        from django.contrib.staticfiles.storage import staticfiles_storage
+
+        from apps.core.storage import MinifyingManifestStaticFilesStorage
+
+        self.assertIsInstance(
+            staticfiles_storage, MinifyingManifestStaticFilesStorage
+        )
+
+    def test_static_assets_use_the_configured_storage(self):
+        user = get_user_model().objects.create_user(
+            username="asset-version", password="secret"
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("core:profile"))
+
+        self.assertContains(response, "css/preservarr")
+        self.assertContains(response, "js/preservarr")
+
+
 class SavedViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

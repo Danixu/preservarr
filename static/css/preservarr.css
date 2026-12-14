@@ -881,6 +881,25 @@ a.icon-btn {
   opacity: 0.8;
 }
 
+.sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sort-link:hover,
+.sort-link.active {
+  color: var(--text);
+}
+
+.sort-arrow {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
 .saved-view-bar {
   display: flex;
   align-items: center;

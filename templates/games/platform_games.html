@@ -122,14 +122,14 @@
       {% if search_query %}<a class="clear-search" href="?{% if active_filter != 'all' %}status={{ active_filter }}{% endif %}{% if region_filter %}&amp;region={{ region_filter }}{% endif %}{% if view_mode == 'table' %}&amp;view=table{% endif %}" aria-label="{% trans "Clear search" %}">&times;</a>{% endif %}
     </form>
     <div class="view-switch" role="group" aria-label="{% trans "Game view" %}">
-      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
-      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}view=table">{% trans "Table" %}</a>
+      <a class="{% if view_mode == 'posters' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=posters">{% trans "Posters" %}</a>
+      <a class="{% if view_mode == 'table' %}active{% endif %}" href="?{% if view_query %}{{ view_query }}&amp;{% endif %}view=table">{% trans "Table" %}</a>
     </div>
   </div>
 </section>
 
 {% if object_list %}
-{% if is_paginated %}
+{% if is_paginated and show_alphabet %}
 <nav class="alphabet-nav panel" aria-label="{% trans "Jump to a starting letter" %}">
   <span class="alphabet-title">{% trans "Jump to" %}</span>
   {% for item in alphabet %}
@@ -170,12 +170,36 @@
     <thead>
       <tr>
         <th class="select-col"><input type="checkbox" data-games-select-all aria-label="{% trans "Select all" %}"></th>
-        <th>{% trans "Game" %}</th>
-        <th>{% trans "Region" %}</th>
-        <th>{% trans "Year" %}</th>
-        <th>{% trans "Status" %}</th>
-        <th>{% trans "Verified" %}</th>
-        <th>{% trans "Files" %}</th>
+        <th>
+          <a class="sort-link{% if sort == 'title' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=title&amp;dir={% if sort == 'title' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+            {% trans "Game" %}{% if sort == 'title' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
+        <th>
+          <a class="sort-link{% if sort == 'region' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=region&amp;dir={% if sort == 'region' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+            {% trans "Region" %}{% if sort == 'region' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
+        <th>
+          <a class="sort-link{% if sort == 'year' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=year&amp;dir={% if sort == 'year' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+            {% trans "Year" %}{% if sort == 'year' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
+        <th>
+          <a class="sort-link{% if sort == 'status' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=status&amp;dir={% if sort == 'status' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}">
+            {% trans "Status" %}{% if sort == 'status' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
+        <th>
+          <a class="sort-link{% if sort == 'verified' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=verified&amp;dir={% if sort == 'verified' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
+            {% trans "Verified" %}{% if sort == 'verified' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
+        <th>
+          <a class="sort-link{% if sort == 'files' %} active{% endif %}" href="?{% if query_string %}{{ query_string }}&amp;{% endif %}sort=files&amp;dir={% if sort == 'files' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}">
+            {% trans "Files" %}{% if sort == 'files' %}<span class="sort-arrow">{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}</span>{% endif %}
+          </a>
+        </th>
         <th class="actions-col"><span class="sr-only">{% trans "Search" %}</span></th>
       </tr>
     </thead>

@@ -7,6 +7,56 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Ruff configuration, a `make lint` target and a lint step in CI, with import
+  order and unused-import cleanup across the project.
+- `cleanup_temp` management command and `make clean-temp` to remove stale
+  temporary directories left by interrupted imports, DAT downloads, backups or
+  restores.
+- `requirements-dev.txt` for development-only tooling.
+- `PRESERVARR_SQL_LOG` to log every SQL statement at DEBUG level during
+  development profiling.
+- Query-count regression tests for history, download queue, files and the
+  dashboard, plus tests for the heavy-job scheduling limit.
+
+### Changed
+
+- The default number of background workers is now `5` in the settings, matching
+  Compose and `.env.example`, so several tasks can run without blocking the
+  queue as easily.
+- Documented the Docker Compose v2.24+ requirement for the development overlay
+  and clarified that the project uses Django's test runner rather than pytest.
+- IO-heavy background jobs (scans, imports, downloads, DAT updates, backups)
+  are limited by `PRESERVARR_HEAVY_WORKERS` (default `1`) so they cannot occupy
+  every queue worker and starve quick tasks.
+- Dashboard statistics are computed with a single game aggregate and cached
+  for 60 seconds under the catalogue revision; the recent-games panel now
+  paginates the queryset directly instead of loading 100 rows into memory.
+- Added indexes on `Game(status, monitored)` and
+  `GameFile(game, ignored, relative_path)` / `relative_path` to support the
+  dashboard aggregates and the file list ordering.
+- `DJANGO_DEBUG` now defaults to `false`. Outside DEBUG, startup fails with a
+  clear error if `DJANGO_SECRET_KEY` is empty or still a placeholder; local
+  development must set `DJANGO_DEBUG=true` (`.env.example` does).
+
+### Removed
+
+- API key authentication through the `?apikey=` query parameter. Keys are now
+  accepted only in the `X-Api-Key` header to avoid leaking them in logs,
+  browser history and referrers.
+
+### Fixed
+
+- The **Preview renaming** action now uses the original DAT ROM name for each
+  matched file instead of the catalogue game title, so regional and release
+  tags are preserved and files are no longer renamed to an incomplete name.
+- `AppSetting` had two `save()` methods; the singleton `pk = 1` enforcement is
+  now part of the active override, so a settings row cannot be saved under a
+  different primary key.
+- Download reconciliation no longer runs a `files.exists()` query per
+  downloading game; the file presence is loaded in one query.
+
 ## [0.13.1] - 2026-12-14
 
 ### Fixed

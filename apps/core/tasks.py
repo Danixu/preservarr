@@ -21,7 +21,6 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
-from apps.core.db import close_old_connections
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -33,6 +32,7 @@ from apps.core.app_setting_cache import (
     enable_app_setting_cache,
 )
 from apps.core.context import reset_current_user, set_current_user
+from apps.core.db import close_old_connections
 from apps.core.models import AppSetting, BackgroundJob, Notification
 
 logger = logging.getLogger(__name__)
@@ -471,8 +471,28 @@ def _expire_stale_jobs(platform, kind) -> None:
         )
 
 
+HEAVY_JOB_KINDS = frozenset(
+    {
+        BackgroundJob.Kind.SCAN,
+        BackgroundJob.Kind.IMPORT,
+        BackgroundJob.Kind.DOWNLOAD,
+        BackgroundJob.Kind.DAT_SYNC,
+        BackgroundJob.Kind.CATALOGUE_RESET,
+        BackgroundJob.Kind.ROMM_SYNC,
+        BackgroundJob.Kind.BACKUP,
+        BackgroundJob.Kind.INTEGRITY,
+    }
+)
+
+
 def _worker_count() -> int:
-    return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 2)))
+    return max(1, int(getattr(settings, "PRESERVARR_WORKERS", 5)))
+
+
+def _heavy_job_limit() -> int:
+    return max(
+        0, int(getattr(settings, "PRESERVARR_HEAVY_WORKERS", 1))
+    )
 
 
 def _try_lock(name: str):
@@ -651,14 +671,20 @@ def recover_orphaned_jobs() -> int:
 def _claim_next_job() -> int | None:
     cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     while True:
-        job = (
-            BackgroundJob.objects.filter(
-                status=BackgroundJob.Status.QUEUED,
-                created_at__gte=cutoff,
-            )
-            .order_by("created_at")
-            .first()
+        queryset = BackgroundJob.objects.filter(
+            status=BackgroundJob.Status.QUEUED,
+            created_at__gte=cutoff,
         )
+        # Keep IO-heavy work below its own limit so it cannot occupy every
+        # worker and starve quick jobs (covers, metadata, searches).
+        heavy_limit = _heavy_job_limit()
+        running_heavy = BackgroundJob.objects.filter(
+            status=BackgroundJob.Status.RUNNING,
+            kind__in=HEAVY_JOB_KINDS,
+        ).count()
+        if running_heavy >= heavy_limit:
+            queryset = queryset.exclude(kind__in=HEAVY_JOB_KINDS)
+        job = queryset.order_by("created_at").first()
         if job is None:
             return None
         updated = BackgroundJob.objects.filter(
@@ -1814,7 +1840,6 @@ def _run_download_batch(job_id: int) -> None:
                 for entry in entries
                 if entry.get("item_id") in pending_ids
             }
-            initial_pending = len(pending_ids)
             deadline = time.monotonic() + int(
                 getattr(
                     settings,

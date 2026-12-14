@@ -315,10 +315,6 @@ class AppSetting(models.Model):
     def __str__(self) -> str:
         return self.instance_name
 
-    def save(self, *args, **kwargs):
-        self.pk = 1
-        super().save(*args, **kwargs)
-
     @classmethod
     def get_solo(cls) -> "AppSetting":
         from apps.core.app_setting_cache import (
@@ -334,6 +330,7 @@ class AppSetting(models.Model):
         return obj
 
     def save(self, *args, **kwargs):
+        self.pk = 1
         super().save(*args, **kwargs)
         from apps.core.app_setting_cache import invalidate_app_setting_cache
         from apps.games.cache import invalidate_catalogue_cache

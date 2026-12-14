@@ -1,6 +1,3 @@
-from django.utils.translation import ngettext
-from django.utils.translation import gettext_lazy
-from django.utils.translation import gettext as _
 import re
 import string
 from pathlib import Path
@@ -8,16 +5,18 @@ from urllib.parse import unquote, urlsplit
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from apps.core.db import close_old_connections
 from django.db.models import Case, Count, F, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import Substr
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 from django.views.generic import DetailView, ListView
 
+from apps.core.db import close_old_connections
 from apps.core.mixins import (
     PageMixin,
     PreservarrDeleteView,

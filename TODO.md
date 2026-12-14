@@ -3,8 +3,85 @@
 Actionable backlog for the project. Completed items should be removed or moved
 to the changelog.
 
+> Context: personal/self-hosted use. Prioritize pragmatic improvements; avoid
+> enterprise-only requirements (e.g. mandatory 2FA/SSO).
+
 ## Technical status
 
-- Test suite: 647 tests passing.
-- No pending database migrations.
+- Test suite: 662 tests passing (`python manage.py test`).
+- `python manage.py check` passes; no pending migrations (`makemigrations --check`).
+- `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
+
+## Review findings (2026-12-14)
+
+- [x] **Renaming uses the original DAT ROM name**: the preview and apply flows
+  now resolve the matching `DatGame` entry (by CRC, clone group, title, region
+  and archive member) and use its `rom_name` instead of the catalogue game
+  title. Covered by tests for CRC and non-CRC matches.
+- [x] **`PRESERVARR_WORKERS` default**: now `5` in `settings.py`, matching
+  `.env.example`, Compose and the README.
+- [x] **Lint configuration/CI**: added `pyproject.toml` with a pragmatic Ruff
+  baseline (`E4`, `E7`, `E9`, `F`, `I`), fixed the existing findings, added
+  `make lint` and a CI lint step.
+- [x] **Stale temp dirs**: added `cleanup_temp` and `make clean-temp`, plus
+  tests. Directories matching the import/DAT/backup/restore temp prefixes are
+  removed only when older than the configured age (default 24 h).
+- [x] **Test tooling**: README now states that Preservarr uses Django's test
+  runner and documents `make test`, `make lint` and `cleanup_temp --dry-run`.
+- [x] **Docker Compose dev compatibility**: README documents the v2.24+ minimum
+  for `ports: !override`.
+- [x] **Defensive broad exception handlers**: reviewed. The remaining broad
+  catches sit at intentional boundaries (unmigrated database, health checks,
+  background workers and external services) and either re-raise, log or record
+  the failure; no change was required in this pass.
+
+## Performance
+
+- [x] **Audit N+1 queries in heavy views**: history, queue, files, unmatched
+  files and the dashboard now have query-count regression tests. Also fixed an
+  N+1 in download reconciliation (`game.files.exists()` per game) by loading
+  the game ids that have files in one query.
+- [x] **Add dev profiling for slow queries**: `PRESERVARR_SQL_LOG=true` logs
+  every SQL statement through `django.db.backends` at DEBUG level; documented
+  in the README and `.env.example`.
+- [x] **Review pagination/memory use on large lists**: the dashboard recent
+  games panel now paginates the queryset directly instead of slicing 100 rows
+  into memory. History, queue, files, unmatched files and integrity already
+  paginate querysets.
+- [x] **Review indexes against real queries**: added a `(status, monitored)`
+  index for dashboard/catalogue aggregates and changed the file index to
+  `(game, ignored, relative_path)` while adding `relative_path` for the
+  default file ordering.
+- [x] **Reduce background-job contention**: added
+  `PRESERVARR_HEAVY_WORKERS` (default `1`) to cap concurrent scans, imports,
+  downloads, DAT updates, catalogue resets, RomM syncs, backups and integrity
+  scans, leaving workers free for quick jobs.
+- [x] **Cache expensive aggregates**: dashboard statistics are combined into a
+  single game aggregate plus file/platform queries and cached for 60 seconds
+  under the catalogue revision, so scans/imports invalidate them automatically.
+- [x] **Document scaling path**: README now explains when to prefer PostgreSQL
+  and how to tune the worker limits.
+
+## Security (pragmatic, personal use)
+
+- [x] **Safe defaults for deployment**: `DEBUG` now defaults to `False` and
+  startup raises `ImproperlyConfigured` outside DEBUG when `SECRET_KEY` is
+  empty or a known placeholder (the test runner and explicit `DEBUG=true`
+  development remain exempt). CI sets a test secret for `manage.py check`.
+- [x] **API keys only in the header**: `?apikey=` support was removed;
+  requests must send `X-Api-Key`. Added a regression test and updated the API
+  schema, README and docs.
+- [ ] **Harden HTTP headers**: add CSP/Permissions-Policy (start report-only) and apply security headers to Nginx-served `/static/` and `/media/` as well.
+- [ ] **Container hardening (nice-to-have)**: run as non-root where practical and tighten `/data` permissions; keep Nginx/Gunicorn behavior intact.
+- [ ] **Review external-URL handling**: validate webhook/indexer/download URLs (scheme/timeout/size limits); consider an optional block for private/link-local targets to reduce SSRF risk.
+- [ ] **Review subprocess/path handling**: confirm subprocess calls use argument lists (no `shell=True`) and validate paths/inputs in backup, CHD/7z and import flows.
+- [ ] **Dependency/image maintenance**: add low-effort checks (Dependabot/Renovate, `pip-audit`, optional image scan) for known vulnerabilities.
+- [ ] **Session hygiene (nice-to-have)**: configurable session age and logout/rotation on password or credential changes.
+
+## Possible improvements
+
+- [ ] **Health probes**: add `/health/live` and `/health/ready` endpoints for container/orchestrator checks.
+- [ ] **API key UX**: add rotation flow and optional usage metadata (origin/IP) while keeping current scope/expiry model.
+- [ ] **Stricter import/cover validation**: enforce size/MIME limits for imports/uploads and downloaded cover images.
+- [ ] **Per-job performance metrics**: record duration and processed bytes/files to spot bottlenecks.

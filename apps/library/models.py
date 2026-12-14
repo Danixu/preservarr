@@ -143,9 +143,10 @@ class GameFile(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["game", "ignored"]),
+            models.Index(fields=["game", "ignored", "relative_path"]),
             models.Index(fields=["game", "validation"]),
             models.Index(fields=["root", "crc32"]),
+            models.Index(fields=["relative_path"]),
         ]
 
     def __str__(self) -> str:

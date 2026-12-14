@@ -12,13 +12,15 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.factory import client_for
+from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
     STOP_AFTER_METADATA,
-    QBittorrentClient,
     QBittorrentError,
     QBittorrentUnavailable,
+)
+from apps.downloadclients.qbittorrent import (
+    QBittorrentClient as QBittorrentClient,
 )
 from apps.library.services import normalize_title
 
@@ -574,9 +576,17 @@ def reconcile_game_statuses(game_ids=None) -> int:
         if game_id:
             active_jobs.add(game_id)
 
+    from apps.library.models import GameFile
+
+    with_files = set(
+        GameFile.objects.filter(
+            game_id__in=[game.pk for game in candidates]
+        ).values_list("game_id", flat=True)
+    )
+
     changed = 0
     for game in candidates:
-        if game.files.exists():
+        if game.pk in with_files:
             Game.objects.filter(pk=game.pk).update(
                 status=Game.Status.OWNED
             )

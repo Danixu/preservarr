@@ -89,6 +89,9 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
+# Local development: enables DEBUG and the development settings.
+cp .env.example .env
+
 python manage.py migrate
 python manage.py seed_demo          # sample data (optional)
 python manage.py runserver 0.0.0.0:8787
@@ -192,6 +195,11 @@ make docker-dev
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
+The development overlay uses the Compose `ports: !override` syntax, so it
+requires **Docker Compose v2.24 or newer**. On older versions, edit
+`docker-compose.dev.yml` to remove the base `ports` entry or use a separate
+dev compose file instead.
+
 The development compose file:
 
 - mounts the entire project at `/app`;
@@ -227,9 +235,9 @@ Configuration is read from environment variables (see `.env.example`):
 
 | Variable | Default | Description |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | insecure development key | Change it in production |
-| `DJANGO_DEBUG` | `true` | Disable it in production |
-| `DJANGO_ALLOWED_HOSTS` | `*` when DEBUG | Allowed hosts, comma-separated |
+| `DJANGO_SECRET_KEY` | insecure development key | Required outside DEBUG; startup fails while it is a placeholder |
+| `DJANGO_DEBUG` | `false` | Set to `true` only for local development |
+| `DJANGO_ALLOWED_HOSTS` | `*` only when DEBUG | Allowed hosts, comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Trusted origins for CSRF |
 | `PRESERVARR_DATA_DIR` | `./data` | Database and library |
 | `PRESERVARR_DATABASE_URL` | empty | Optional PostgreSQL URL, e.g. `postgresql://user:pass@host:5432/preservarr` |
@@ -294,7 +302,9 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_LIBRARY_SCAN` | `true` | Default state of the scheduled library scan |
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Default hours between automatic scans |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Days of scan history shown in the interface |
-| `PRESERVARR_WORKERS` | `2` | Number of background tasks that can run in parallel |
+| `PRESERVARR_WORKERS` | `5` | Number of background tasks that can run in parallel |
+| `PRESERVARR_HEAVY_WORKERS` | `1` | IO-heavy jobs (scans, imports, downloads, DAT updates, backups) allowed at once |
+| `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
 | `PRESERVARR_API_THROTTLE_RATE` | `240/min` | Per-key rate limit for the REST API |
 | `PRESERVARR_HTTPS` | `false` | Enable secure cookies, HSTS and SSL redirects |
 | `PRESERVARR_SSL_REDIRECT` | `true` | Redirect HTTP to HTTPS when `PRESERVARR_HTTPS` is enabled |
@@ -325,6 +335,14 @@ Configuration is read from environment variables (see `.env.example`):
 | `MOBYGAMES_API_KEY` | empty | API key for MobyGames metadata |
 
 Instance settings (name, theme, language, renaming, etc.) are edited from **Settings** in the interface.
+
+With `DJANGO_DEBUG=false`, Preservarr refuses to start while
+`DJANGO_SECRET_KEY` is empty, the development default, or one of the
+`change-me...` placeholders. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
 
 ### Scheduled tasks
 
@@ -467,6 +485,28 @@ services:
 Run migrations once after switching the URL. Existing SQLite data is not
 migrated automatically; export/import the database or start from a fresh
 catalogue and rescan the library.
+
+### Scaling and database choice
+
+SQLite is the right default for a personal instance. Consider PostgreSQL when
+the library reaches tens of thousands of games, several background workers run
+continuously against the same tables, or the application receives frequent
+concurrent writes from the web UI and the scheduler. PostgreSQL handles those
+write conflicts better than SQLite's single-writer model.
+
+Workers can be tuned independently:
+
+- `PRESERVARR_WORKERS` controls the total queue concurrency (default `5`).
+- `PRESERVARR_HEAVY_WORKERS` caps IO-heavy jobs (scans, imports, downloads,
+  DAT updates, backups) so they cannot occupy every worker (default `1`).
+  Increase it only when the storage can handle parallel scans or imports.
+- `PRESERVARR_SEARCH_WORKERS` controls concurrent indexer searches inside a
+  platform search.
+
+Catalogue counters, dashboard aggregates and platform counts are cached under
+a revision key and refreshed automatically when the catalogue changes. If the
+dashboard still feels slow on a very large library, check the slow-query
+signal under **System → Health** before increasing worker counts.
 
 ### Backups
 
@@ -876,8 +916,8 @@ JSON endpoints are kept as a fallback for browsers without `EventSource`.
 
 A platform's listing includes the **Preview renaming** button. It opens a modal
 with the list of ROMs linked to games and shows the current name, the proposed
-name (based on the game title in the catalogue, preserving the folder and
-extension) and the status of each file. Files that already have the correct
+name (based on the original DAT ROM name, preserving the folder and extension)
+and the status of each file. Files that already have the correct
 name are marked as *Already correct*; files that would collide with another
 file or whose original no longer exists are marked as conflicted or missing and
 are not touched.
@@ -1327,7 +1367,9 @@ New keys default to the least-privileged `read` scope. A key can be
 `read`, `write` (read plus changes to games and downloads) or `admin`
 (everything, including settings and service credentials). Keys may expire,
 are rate limited per key and are revoked from Settings or the Django admin. The
-secret is shown only once.
+secret is shown only once. Send it only in the `X-Api-Key` header; query-string
+keys (`?apikey=...`) are rejected because they leak into logs, history and
+referrers.
 
 ```bash
 curl -H "X-Api-Key: YOUR_KEY" http://localhost:8787/api/v1/status/
@@ -1391,9 +1433,26 @@ The command accepts `--format emulationstation`, `--format retroarch` or
 
 ## Tests
 
+Preservarr uses Django's built-in test runner (`manage.py test`); `pytest` is
+not required or used by the project.
+
 ```bash
 python manage.py test
+# or
+make test
+
+# optional development tooling (adds ruff on top of the runtime requirements)
+pip install -r requirements-dev.txt
+
+# optional local checks
+python -m ruff check apps preservarr manage.py
+python manage.py cleanup_temp --dry-run
 ```
+
+To profile SQL queries during development, start the app with
+`PRESERVARR_SQL_LOG=1` (or `true`). Django then logs every statement, including
+its parameters, to the console. Leave it disabled in normal use because the
+log grows quickly.
 
 They cover authentication, the initial administrator, the RomM catalogue,
 adding/removing platforms, DAT synchronisation, catalogue game population,

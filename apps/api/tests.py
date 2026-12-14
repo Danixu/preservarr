@@ -1,6 +1,5 @@
 import tempfile
 from datetime import timedelta
-from pathlib import Path
 
 from django.db import connection
 from django.test import TestCase
@@ -54,6 +53,12 @@ class ApiTests(TestCase):
 
     def test_invalid_key_is_rejected(self):
         response = self.client.get("/api/v1/games/", HTTP_X_API_KEY="wrong")
+        self.assertEqual(response.status_code, 401)
+
+    def test_query_string_api_key_is_rejected(self):
+        response = self.client.get(
+            "/api/v1/games/", {"apikey": self.api_key.key}
+        )
         self.assertEqual(response.status_code, 401)
 
     def test_platforms_are_read_only(self):

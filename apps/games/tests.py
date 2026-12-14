@@ -209,7 +209,7 @@ class GameViewTests(TestCase):
         )
 
     def test_platform_counts_match_paginator_with_multiple_files(self):
-        other = Game.objects.create(
+        Game.objects.create(
             title="Second Game",
             platform=self.platform,
             status=Game.Status.OWNED,
@@ -1631,6 +1631,58 @@ class PlatformRenameTests(TestCase):
         self.assertEqual(item["current"], "Mario World.sfc")
         self.assertEqual(item["target"], "Super Mario World (USA).sfc")
         self.assertEqual(item["status"], "rename")
+
+    def test_preview_uses_the_original_dat_rom_name(self):
+        from apps.dats.models import DatFile, DatGame
+
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Nintendo - SNES"
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Super Mario World (USA)",
+            rom_name="Super Mario World (USA) (Rev 1).sfc",
+            crc="F725AEC6",
+        )
+        self.game.title = "Super Mario World"
+        self.game.save()
+        game_file = self.create_file("Mario World.sfc")
+        game_file.crc32 = "f725aec6"
+        game_file.save(update_fields=["crc32"])
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(
+            data["items"][0]["target"],
+            "Super Mario World (USA) (Rev 1).sfc",
+        )
+
+    def test_preview_matches_the_dat_name_without_a_crc(self):
+        from apps.dats.models import DatFile, DatGame
+
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Nintendo - SNES"
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Super Mario World (USA)",
+            rom_name="Super Mario World (USA) (Rev 1).sfc",
+            crc="F725AEC6",
+        )
+        self.game.title = "Super Mario World"
+        self.game.save()
+        self.create_file("Mario World.sfc")
+
+        data = self.client.get(
+            reverse("games:platform_rename_preview", args=[self.platform.pk])
+        ).json()
+
+        self.assertEqual(
+            data["items"][0]["target"],
+            "Super Mario World (USA) (Rev 1).sfc",
+        )
 
     def test_apply_renames_files_and_updates_the_index(self):
         game_file = self.create_file("Mario World.sfc")

@@ -15,7 +15,8 @@ import re
 import ssl
 import time
 import unicodedata
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.error import HTTPError, URLError

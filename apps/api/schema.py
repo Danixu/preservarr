@@ -12,5 +12,5 @@ class ApiKeyAuthenticationScheme(OpenApiAuthenticationExtension):
             "type": "apiKey",
             "in": "header",
             "name": "X-Api-Key",
-            "description": "Preservarr API key, or use the ?apikey= query parameter.",
+            "description": "Preservarr API key sent in the X-Api-Key header.",
         }

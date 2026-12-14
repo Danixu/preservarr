@@ -1103,7 +1103,6 @@ class ImportFormatTests(TestCase):
         )
 
         rom_source = self.base / "download-rom.zip"
-        import io
         import zipfile
 
         with zipfile.ZipFile(rom_source, "w") as archive:

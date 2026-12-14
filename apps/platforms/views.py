@@ -3,15 +3,14 @@ import tempfile
 from pathlib import Path
 
 from django.conf import settings
-from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
-from django.utils.translation import ngettext
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 from django.views.generic import DetailView, ListView, TemplateView, UpdateView
 
@@ -30,7 +29,6 @@ from apps.dats.coverage import (
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file
-from apps.platforms.formats import CHD_CODEC_CHOICES
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -39,6 +37,7 @@ from apps.games.regions import (
 )
 from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
+from apps.platforms.formats import CHD_CODEC_CHOICES
 from apps.platforms.forms import DatImportForm, PlatformForm
 from apps.platforms.models import Platform
 from apps.platforms.sorting import (

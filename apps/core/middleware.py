@@ -102,8 +102,8 @@ class RoleAccessMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        from apps.core.roles import effective_role
         from apps.core.models import AppSetting, UserProfile
+        from apps.core.roles import effective_role
 
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:

@@ -27,6 +27,7 @@ from apps.games.titles import (
     version_rank,
 )
 
+
 @dataclass(frozen=True, slots=True)
 class _DatEntry:
     """Only the DAT columns needed by the catalogue builder."""

@@ -39,10 +39,27 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 
 # --- Core ---------------------------------------------------------------
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me-before-deploying"
-)
-DEBUG = env_bool("DJANGO_DEBUG", True)
+DEFAULT_SECRET_KEY = "dev-only-insecure-key-change-me-before-deploying"
+INSECURE_SECRET_KEYS = {
+    DEFAULT_SECRET_KEY,
+    "change-me-in-production",
+    "change-me-to-a-long-random-string",
+}
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", DEFAULT_SECRET_KEY)
+DEBUG = env_bool("DJANGO_DEBUG", False)
+RUNNING_TESTS = "test" in sys.argv
+if (
+    not DEBUG
+    and (not SECRET_KEY or SECRET_KEY in INSECURE_SECRET_KEYS)
+    and not RUNNING_TESTS
+):
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is still set to an insecure placeholder. "
+        "Set a long random value for any non-debug installation, or set "
+        "DJANGO_DEBUG=true for local development."
+    )
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if DEBUG else "")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
@@ -133,7 +150,13 @@ PRESERVARR_SCAN_HISTORY_DAYS = int(
     os.environ.get("PRESERVARR_SCAN_HISTORY_DAYS", "30")
 )
 PRESERVARR_WORKERS = max(
-    1, int(os.environ.get("PRESERVARR_WORKERS", "2"))
+    1, int(os.environ.get("PRESERVARR_WORKERS", "5"))
+)
+# IO-heavy jobs (scans, imports, downloads, DAT updates, backups) are kept
+# below this limit so they cannot occupy every queue worker and starve quick
+# tasks such as cover or metadata updates.
+PRESERVARR_HEAVY_WORKERS = max(
+    0, int(os.environ.get("PRESERVARR_HEAVY_WORKERS", "1"))
 )
 PRESERVARR_SEARCH_WORKERS = max(
     1, int(os.environ.get("PRESERVARR_SEARCH_WORKERS", "4"))
@@ -514,8 +537,8 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Preservarr API",
     "DESCRIPTION": (
-        "Read and manage the Preservarr library. Authenticate with an "
-        "X-Api-Key header or ?apikey= query parameter."
+        "Read and manage the Preservarr library. Authenticate with the "
+        "X-Api-Key header."
     ),
     "VERSION": PRESERVARR_VERSION,
     "SERVE_INCLUDE_SCHEMA": False,
@@ -583,3 +606,12 @@ LOGGING = {
         },
     },
 }
+# Opt-in SQL profiling for development. Django logs every statement through
+# ``django.db.backends`` at DEBUG level; leave this off in normal use.
+PRESERVARR_SQL_LOG = env_bool("PRESERVARR_SQL_LOG", False)
+if PRESERVARR_SQL_LOG:
+    LOGGING["loggers"]["django.db.backends"] = {
+        "handlers": ["console"],
+        "level": "DEBUG",
+        "propagate": False,
+    }

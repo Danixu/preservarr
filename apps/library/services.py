@@ -14,11 +14,14 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.games.models import Game
-from apps.games.titles import normalize_loose_title as normalize_title
+from apps.games.titles import normalize_loose_title
 from apps.history.models import HistoryEvent
 from apps.library.matching import build_game_index
 from apps.library.models import GameFile, LibraryScan, RootFolder
 from apps.library.verification import DatVerifier
+
+# Backwards-compatible alias used by the importer and indexer services.
+normalize_title = normalize_loose_title
 
 
 def library_base_path() -> Path:

@@ -21,6 +21,8 @@ from apps.library.matching import build_game_index
 from apps.library.models import GameFile
 from apps.library.naming import (
     destination_names,
+)
+from apps.library.naming import (
     safe_name as _safe_name,
 )
 from apps.library.packing import (

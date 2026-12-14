@@ -5,7 +5,6 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from apps.core.models import BackgroundJob, IntegrityIssue, IntegrityScan
 from apps.dats.models import DatFile, DatGame

@@ -1,19 +1,18 @@
-from django.utils.translation import ngettext
-from django.utils.translation import gettext_lazy
-from django.utils.translation import gettext as _
 import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from apps.core.db import close_old_connections
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views import View
 
+from apps.core.db import close_old_connections
 from apps.core.mixins import (
     PreservarrCreateView,
     PreservarrDeleteView,
@@ -25,7 +24,9 @@ from apps.downloadclients.factory import client_for, test_connection
 from apps.downloadclients.forms import DownloadClientForm, DownloadItemForm
 from apps.downloadclients.models import DownloadClient, DownloadItem
 from apps.downloadclients.qbittorrent import (
-    QBittorrentClient,
+    QBittorrentClient as QBittorrentClient,
+)
+from apps.downloadclients.qbittorrent import (
     QBittorrentError,
 )
 from apps.downloadclients.sync import reconcile_game_statuses, sync_all

@@ -232,14 +232,8 @@ def _import_filters(params) -> tuple[str, str, str]:
 
 
 def _visible_import_items(job: BackgroundJob) -> list[dict]:
-    return [
-        item
-        for item in (job.data or {}).get("items", [])
-        if not (
-            item.get("status") == "unmatched"
-            and item.get("message") == "No DAT match"
-        )
-    ]
+    items = (job.data or {}).get("items", [])
+    return [item for item in items if isinstance(item, dict)]
 
 
 def _import_platforms(job: BackgroundJob) -> list[str]:

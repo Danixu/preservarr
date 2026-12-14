@@ -237,6 +237,37 @@ class FolderImportViewTests(TestCase):
         self.assertContains(response, "zelda.zip")
         self.assertNotContains(response, "sonic.zip")
 
+    def test_unmatched_files_are_listed(self):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Importing…",
+            data={
+                "items": [
+                    {
+                        "file": "unknown.nes",
+                        "game": "",
+                        "platform": "",
+                        "status": "unmatched",
+                        "message": "No DAT match",
+                    }
+                ]
+            },
+        )
+
+        response = self.client.get(
+            reverse("importer:index"), {"job": job.pk}
+        )
+        self.assertContains(response, "unknown.nes")
+        payload = self.client.get(
+            reverse("importer:status", args=[job.pk])
+        ).json()
+        self.assertEqual(payload["item_count"], 1)
+        self.assertEqual(payload["items"][0]["status"], "unmatched")
+
     def test_status_endpoint_applies_the_same_filters(self):
         job = self._filter_job()
 

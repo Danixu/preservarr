@@ -308,7 +308,7 @@ def _decompress_disc(source: Path, workspace: Path, platform):
 def _iter_payloads(source: Path, workspace: Path, platform):
     if source.is_dir():
         for path in sorted(source.rglob("*")):
-            if path.is_symlink() or not path.is_file():
+            if not path.is_file():
                 continue
             if path.name.startswith(".") or path.suffix.lower() == ".parts":
                 continue

@@ -1508,6 +1508,33 @@ class FolderImportTests(TestCase):
             self.assertTrue(game.files.exists(), game.title)
             self.assertEqual(game.files.first().validation, "valid")
 
+    def test_symlinked_files_in_the_import_folder_are_imported(self):
+        from apps.library.folder_import import import_folder
+
+        source = self.incoming / "NES Game (USA).nes"
+        external = self.base / "external-rom.nes"
+        source.rename(external)
+        source.symlink_to(external)
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        self.assertTrue(self.games[0].files.exists())
+
+    def test_unmatched_files_are_reported_to_the_callback(self):
+        from apps.library.folder_import import import_folder
+
+        items = []
+        result = import_folder(self.incoming, on_item=items.append)
+
+        self.assertEqual(result["unmatched"], 1)
+        unmatched = [
+            item for item in items if item["file"] == "Unknown Game.nes"
+        ]
+        self.assertEqual(len(unmatched), 1)
+        self.assertEqual(unmatched[0]["status"], "unmatched")
+        self.assertEqual(unmatched[0]["message"], "No DAT match")
+
     def test_similar_dat_entry_missing_from_catalogue_is_not_merged(self):
         import zlib
 

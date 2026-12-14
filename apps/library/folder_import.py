@@ -44,7 +44,6 @@ def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
         path
         for path in root.rglob("*")
         if path.is_file()
-        and not path.is_symlink()
         and not path.name.startswith(".")
         and path.suffix.lower() in extensions
     )
@@ -165,7 +164,13 @@ def import_folder(
         extension = path.suffix.lower()
         try:
             payloads = _payloads_for(path, extension)
-        except (DescriptorFileError, UnsupportedArchiveError, OSError):
+        except (
+            DescriptorFileError,
+            UnsupportedArchiveError,
+            OSError,
+        ) as exc:
+            result["failed"] += 1
+            emit(path, "failed", message=str(exc))
             continue
 
         def dat_matches(candidates):
@@ -194,6 +199,7 @@ def import_folder(
             )
         if not matches:
             result["unmatched"] += 1
+            emit(path, "unmatched", message="No DAT match")
             continue
 
         grouped: dict[tuple[int, str], list] = {}

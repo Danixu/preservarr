@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-14
+
 ### Fixed
 
 - The bulk **Delete files** action now uses a proper confirmation modal and

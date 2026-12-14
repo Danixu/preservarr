@@ -34,6 +34,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   (14 days by default). Password changes/resets, 2FA and passkey changes now
   invalidate other sessions and rotate the current session key; deactivating a
   user also signs them out.
+- Public `/health/live` and `/health/ready` probes (database, cache and data
+  directory checks), usable with or without a trailing slash; Compose's
+  healthcheck now uses `/health/ready/`.
+- Upload/import and cover validation limits: backup uploads, DAT and clone-list
+  files have size/format checks; ZIP/7z expansion is capped by
+  `PRESERVARR_MAX_IMPORT_BYTES` and `PRESERVARR_MAX_ARCHIVE_MEMBERS`; downloaded
+  covers are limited by `PRESERVARR_MAX_COVER_BYTES`,
+  `PRESERVARR_MAX_COVER_PIXELS` and image signature/MIME validation.
 
 ### Changed
 

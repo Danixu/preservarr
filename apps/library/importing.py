@@ -128,6 +128,13 @@ def _match_entry(payload: Path, by_full, by_name, by_loose, by_crc):
     return by_crc.get(f"{checksum & 0xFFFFFFFF:08X}")
 
 
+def _import_limits() -> tuple[int, int]:
+    return (
+        int(getattr(settings, "PRESERVARR_MAX_IMPORT_BYTES", 0) or 0),
+        int(getattr(settings, "PRESERVARR_MAX_ARCHIVE_MEMBERS", 5000)),
+    )
+
+
 def _allowed_payload(platform, path: Path) -> bool:
     extension = path.suffix.lower()
     allowed = {e.lower() for e in platform.extension_list}
@@ -137,7 +144,10 @@ def _allowed_payload(platform, path: Path) -> bool:
 
 
 def _extract_zip(source: Path, workspace: Path, platform):
+    max_bytes, max_members = _import_limits()
     with zipfile.ZipFile(source) as archive:
+        members = []
+        total_size = 0
         for info in archive.infolist():
             if info.is_dir() or not info.file_size:
                 continue
@@ -145,14 +155,36 @@ def _extract_zip(source: Path, workspace: Path, platform):
             candidate = Path(name)
             if not _allowed_payload(platform, candidate):
                 continue
+            members.append((info, name))
+            total_size += info.file_size
+        if max_members and len(members) > max_members:
+            raise PackingError(
+                "The archive contains too many files for the import limit."
+            )
+        if max_bytes and total_size > max_bytes:
+            raise PackingError(
+                "The archive expands beyond the configured import size limit."
+            )
+        for info, name in members:
             # Keep the original basename: it is used to match the ROM against
             # the DAT and the game. A prefix here would break that matching.
             member_dir = Path(
                 tempfile.mkdtemp(prefix="zip-member-", dir=workspace)
             )
             target = member_dir / _safe_name(name)
+            written = 0
             with archive.open(info) as reader, target.open("wb") as handle:
-                shutil.copyfileobj(reader, handle)
+                while True:
+                    chunk = reader.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if max_bytes and written > max_bytes:
+                        raise PackingError(
+                            "The archive expands beyond the configured "
+                            "import size limit."
+                        )
+                    handle.write(chunk)
             yield target
 
 
@@ -170,32 +202,63 @@ def _extract_7z(source: Path, workspace: Path, platform):
         import py7zr
     except ImportError as exc:  # pragma: no cover
         raise PackingError("py7zr is not installed.") from exc
+    max_bytes, max_members = _import_limits()
     with py7zr.SevenZipFile(source) as archive:
         names = archive.getnames()
         if any(_unsafe_archive_name(name) for name in names):
             raise PackingError(
                 "The 7z archive contains an unsafe file path and was rejected."
             )
+        entries = [
+            entry
+            for entry in archive.list()
+            if not entry.is_directory
+            and _allowed_payload(
+                platform, Path(entry.filename.replace("\\", "/"))
+            )
+        ]
+        if max_members and len(entries) > max_members:
+            raise PackingError(
+                "The archive contains too many files for the import limit."
+            )
+        if max_bytes and sum(
+            int(entry.uncompressed or 0) for entry in entries
+        ) > max_bytes:
+            raise PackingError(
+                "The archive expands beyond the configured import size limit."
+            )
         target_dir = Path(
             tempfile.mkdtemp(prefix="7z-member-", dir=workspace)
         )
         archive.extractall(path=target_dir)
     root = target_dir.resolve()
+    extracted_bytes = 0
     for path in sorted(target_dir.rglob("*")):
         if path.is_symlink() or not path.is_file():
             continue
         resolved = path.resolve()
         if resolved != root and root not in resolved.parents:
             continue
-        if _allowed_payload(platform, path):
-            yield path
+        if not _allowed_payload(platform, path):
+            continue
+        extracted_bytes += path.stat().st_size
+        if max_bytes and extracted_bytes > max_bytes:
+            raise PackingError(
+                "The archive expands beyond the configured import size limit."
+            )
+        yield path
 
 
 def _decompress_disc(source: Path, workspace: Path, platform):
+    max_bytes, _max_members = _import_limits()
     extension = source.suffix.lower()
     if extension in {".cso", ".zso"}:
         target = workspace / f"{_safe_name(source.stem)}.iso"
         with target.open("wb") as handle, CsoReader(source) as reader:
+            if max_bytes and reader.total_size > max_bytes:
+                raise PackingError(
+                    "The disc image exceeds the configured import size limit."
+                )
             for block in reader.chunks():
                 handle.write(block)
         yield target
@@ -235,6 +298,10 @@ def _decompress_disc(source: Path, workspace: Path, platform):
         if result.returncode != 0 or not target.exists():
             message = (result.stderr or result.stdout).strip()
             raise PackingError(f"Could not extract CHD: {message}")
+        if max_bytes and target.stat().st_size > max_bytes:
+            raise PackingError(
+                "The disc image exceeds the configured import size limit."
+            )
         yield target
 
 
@@ -283,6 +350,15 @@ def _write_payload(
     mode: str = "copy",
     game=None,
 ) -> None:
+    max_bytes, _max_members = _import_limits()
+    try:
+        payload_size = payload.stat().st_size
+    except OSError:
+        payload_size = 0
+    if max_bytes and payload_size > max_bytes:
+        raise PackingError(
+            "The file exceeds the configured import size limit."
+        )
     stem, member = _destination(platform, payload, entry, game)
     disc_image = is_disc_image(payload.suffix)
 
@@ -400,35 +476,44 @@ def import_source(
         tempfile.mkdtemp(prefix="preservarr-import-", dir=settings.DATA_DIR)
     )
     try:
-        for payload in _iter_payloads(source, workspace, platform):
-            if not payload.exists():
-                continue
-            try:
-                verification = verifier.verify(payload, payload.suffix)
-                if verification.validation == GameFile.Validation.INVALID:
-                    result.errors.append(
-                        f"{payload.name}: "
-                        f"{verification.note or 'CRC does not match the DAT.'}"
+        try:
+            payloads = _iter_payloads(source, workspace, platform)
+            for payload in payloads:
+                if not payload.exists():
+                    continue
+                try:
+                    verification = verifier.verify(payload, payload.suffix)
+                    if verification.validation == GameFile.Validation.INVALID:
+                        result.errors.append(
+                            f"{payload.name}: "
+                            f"{verification.note or 'CRC does not match the DAT.'}"
+                        )
+                        continue
+                    entry = _match_entry(
+                        payload, by_full, by_name, by_loose, by_crc
                     )
-                    continue
-                entry = _match_entry(
-                    payload, by_full, by_name, by_loose, by_crc
-                )
-                if restrict_to_game and not _payload_belongs_to_game(
-                    payload, entry, game, game_index
-                ):
-                    continue
-                _write_payload(
-                    payload,
-                    platform,
-                    destination_dir,
-                    entry,
-                    result,
-                    mode=mode,
-                    game=game,
-                )
-            except (PackingError, DiscImageError, OSError, ValueError) as exc:
-                result.errors.append(f"{payload.name}: {exc}")
+                    if restrict_to_game and not _payload_belongs_to_game(
+                        payload, entry, game, game_index
+                    ):
+                        continue
+                    _write_payload(
+                        payload,
+                        platform,
+                        destination_dir,
+                        entry,
+                        result,
+                        mode=mode,
+                        game=game,
+                    )
+                except (
+                    PackingError,
+                    DiscImageError,
+                    OSError,
+                    ValueError,
+                ) as exc:
+                    result.errors.append(f"{payload.name}: {exc}")
+        except (PackingError, DiscImageError, OSError, ValueError) as exc:
+            result.errors.append(f"{source.name}: {exc}")
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 

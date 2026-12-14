@@ -124,6 +124,17 @@ PRESERVARR_LIBRARY_PATH = os.environ.get("PRESERVARR_LIBRARY_PATH", "")
 PRESERVARR_IMPORT_PATH = os.environ.get(
     "PRESERVARR_IMPORT_PATH", str(DATA_DIR / "import")
 )
+PRESERVARR_MAX_IMPORT_BYTES = max(
+    0,
+    int(
+        os.environ.get(
+            "PRESERVARR_MAX_IMPORT_BYTES", str(64 * 1024 * 1024 * 1024)
+        )
+    ),
+)
+PRESERVARR_MAX_ARCHIVE_MEMBERS = max(
+    1, int(os.environ.get("PRESERVARR_MAX_ARCHIVE_MEMBERS", "5000"))
+)
 
 # SQLite is fine for a self-hosted instance, but concurrent writers (web
 # requests plus background jobs) need a longer busy timeout.  WAL lets readers
@@ -140,6 +151,17 @@ PRESERVARR_ADMIN_EMAIL = os.environ.get("PRESERVARR_ADMIN_EMAIL", "admin@localho
 PRESERVARR_FETCH_COVERS = env_bool("PRESERVARR_FETCH_COVERS", True)
 PRESERVARR_VALIDATE_COVERS = env_bool("PRESERVARR_VALIDATE_COVERS", True)
 PRESERVARR_COVER_TIMEOUT = int(os.environ.get("PRESERVARR_COVER_TIMEOUT", "10"))
+PRESERVARR_MAX_COVER_BYTES = max(
+    1024 * 1024,
+    int(
+        os.environ.get(
+            "PRESERVARR_MAX_COVER_BYTES", str(10 * 1024 * 1024)
+        )
+    ),
+)
+PRESERVARR_MAX_COVER_PIXELS = max(
+    10_000, int(os.environ.get("PRESERVARR_MAX_COVER_PIXELS", "25000000"))
+)
 
 # ROM catalogue (DAT) synchronisation. Only managed platforms are fetched.
 PRESERVARR_LIBRARY_SCAN = env_bool("PRESERVARR_LIBRARY_SCAN", True)
@@ -206,6 +228,14 @@ PRESERVARR_BACKUP_RETENTION = max(
 )
 PRESERVARR_BACKUP_TIMEOUT = max(
     60, int(os.environ.get("PRESERVARR_BACKUP_TIMEOUT", "3600"))
+)
+PRESERVARR_MAX_BACKUP_UPLOAD_BYTES = max(
+    1024 * 1024,
+    int(
+        os.environ.get(
+            "PRESERVARR_MAX_BACKUP_UPLOAD_BYTES", str(2 * 1024**3)
+        )
+    ),
 )
 PRESERVARR_BACKUP_INCLUDE_MEDIA = env_bool(
     "PRESERVARR_BACKUP_INCLUDE_MEDIA", True

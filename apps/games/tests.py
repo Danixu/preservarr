@@ -1573,6 +1573,66 @@ class CoverServiceTests(TestCase):
             self.assertEqual(image.format, "WEBP")
 
 
+class CoverValidationTests(TestCase):
+    class Headers(dict):
+        def __init__(self, content_type):
+            super().__init__()
+            self.content_type = content_type
+
+        def get_content_type(self):
+            return self.content_type
+
+    class Response:
+        def __init__(self, data, content_type):
+            self.data = data
+            self.headers = CoverValidationTests.Headers(content_type)
+            self.position = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            return None
+
+        def read(self, size=-1):
+            if size is None or size < 0:
+                chunk = self.data[self.position :]
+                self.position = len(self.data)
+                return chunk
+            chunk = self.data[self.position : self.position + size]
+            self.position += len(chunk)
+            return chunk
+
+    @override_settings(
+        PRESERVARR_MAX_COVER_BYTES=100,
+        PRESERVARR_VALIDATE_COVERS=True,
+    )
+    def test_cover_download_enforces_size_limit(self):
+        from apps.core.outbound import UnsafeURLError
+
+        response = self.Response(b"x" * 200, "image/png")
+        with patch("apps.games.covers.urlopen", return_value=response):
+            with self.assertRaises(UnsafeURLError):
+                covers._download_bytes("https://example.com/cover.png")
+
+    @override_settings(PRESERVARR_VALIDATE_COVERS=True)
+    def test_cover_download_rejects_non_image_mime(self):
+        data = b"\x89PNG\r\n\x1a\n" + b"x" * 2000
+        response = self.Response(data, "text/html")
+        with patch("apps.games.covers.urlopen", return_value=response):
+            with self.assertRaises(ValueError):
+                covers._download_bytes("https://example.com/cover.png")
+
+    @override_settings(PRESERVARR_MAX_COVER_PIXELS=10_000)
+    def test_cover_conversion_enforces_pixel_limit(self):
+        buffer = io.BytesIO()
+        Image.effect_noise((400, 400), 100).convert("RGB").save(
+            buffer, format="PNG"
+        )
+        with self.assertRaises(ValueError):
+            covers._to_webp(buffer.getvalue())
+
+
 class PlatformRenameTests(TestCase):
     def setUp(self):
         from apps.library.models import RootFolder

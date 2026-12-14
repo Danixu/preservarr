@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 688 tests passing (`python manage.py test`).
+- Test suite: 699 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -104,7 +104,12 @@ to the changelog.
 
 ## Possible improvements
 
-- [ ] **Health probes**: add `/health/live` and `/health/ready` endpoints for container/orchestrator checks.
+- [x] **Health probes**: added public `/health/live` and `/health/ready`
+  endpoints (with and without trailing slash). Readiness checks database,
+  cache and data-directory access and returns `503` when unavailable; Compose
+  now uses `/health/ready/` for its healthcheck.
 - [ ] **API key UX**: add rotation flow and optional usage metadata (origin/IP) while keeping current scope/expiry model.
-- [ ] **Stricter import/cover validation**: enforce size/MIME limits for imports/uploads and downloaded cover images.
+- [x] **Stricter import/cover validation**: added upload size/format checks for
+  backup archives, DAT and clone-list files; capped ZIP/7z members and expanded
+  sizes; validated cover image bytes, MIME, size and pixel dimensions.
 - [ ] **Per-job performance metrics**: record duration and processed bytes/files to spot bottlenecks.

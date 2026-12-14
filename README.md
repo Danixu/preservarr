@@ -330,6 +330,11 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_HTTP_TIMEOUT` | `30` | Default timeout for outbound HTTP requests without a specific setting |
 | `PRESERVARR_MAX_RESPONSE_BYTES` | `16777216` | Maximum size for metadata, feeds, HTML, JSON, covers and webhook responses |
 | `PRESERVARR_MAX_DOWNLOAD_BYTES` | `68719476736` | Maximum direct ROM download size (`0` disables the limit) |
+| `PRESERVARR_MAX_IMPORT_BYTES` | `68719476736` | Maximum extracted/imported file size (`0` disables the limit) |
+| `PRESERVARR_MAX_ARCHIVE_MEMBERS` | `5000` | Maximum files extracted from one import archive |
+| `PRESERVARR_MAX_BACKUP_UPLOAD_BYTES` | `2147483648` | Maximum uploaded backup archive size (2 GiB) |
+| `PRESERVARR_MAX_COVER_BYTES` | `10485760` | Maximum downloaded cover size (10 MiB) |
+| `PRESERVARR_MAX_COVER_PIXELS` | `25000000` | Maximum cover image pixel count |
 | `PRESERVARR_HTTPS` | `false` | Enable secure cookies, HSTS and SSL redirects |
 | `PRESERVARR_SSL_REDIRECT` | `true` | Redirect HTTP to HTTPS when `PRESERVARR_HTTPS` is enabled |
 | `PRESERVARR_HSTS_SECONDS` | `31536000` | HSTS max-age when `PRESERVARR_HTTPS` is enabled |
@@ -561,6 +566,17 @@ webhooks. Each webhook can subscribe to specific alert types; leaving every
 type unchecked means it receives all of them. Thresholds and timing are
 configured with the `PRESERVARR_HEALTH_*` environment variables.
 
+For container/orchestrator probes:
+
+- `GET /health/live` (or `/health/live/`) returns `200` with the version when
+  the web process is running. It does not touch the database.
+- `GET /health/ready` (or `/health/ready/`) checks the database, cache backend
+  and data-directory write access, returning `200` when ready and `503` with
+  per-check details otherwise.
+- `GET /health/` remains available as the simple database connectivity check.
+- All three endpoints are public so Docker/Kubernetes can call them without a
+  session. The bundled Compose healthcheck uses `/health/ready/`.
+
 ### Historical metrics
 
 A daily background task stores a snapshot with the number of files, library
@@ -703,6 +719,11 @@ providers, direct downloads and download-client connections:
   `PRESERVARR_MAX_RESPONSE_BYTES` (16 MiB by default).
 - Direct ROM downloads are capped by `PRESERVARR_MAX_DOWNLOAD_BYTES` (64 GiB by
   default; set `0` to disable).
+- Downloaded covers must be valid images below `PRESERVARR_MAX_COVER_BYTES`
+  and `PRESERVARR_MAX_COVER_PIXELS`.
+- Import archives are capped by `PRESERVARR_MAX_IMPORT_BYTES` and
+  `PRESERVARR_MAX_ARCHIVE_MEMBERS`; backup uploads and DAT/clone-list uploads
+  also have size and format checks.
 - Internal service names such as `http://gluetun:8888` and LAN IP addresses are
   **allowed by default**, because self-hosted services commonly live on the
   same Docker network.

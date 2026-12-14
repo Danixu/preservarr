@@ -1059,6 +1059,21 @@ class ImportFormatTests(TestCase):
                 archive.getnames(), ["Super Mario World (USA).sfc"]
             )
 
+    def test_archive_expansion_size_limit_is_enforced(self):
+        import zipfile
+
+        source = self.base / "oversized.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("whatever.sfc", b"x" * 100)
+
+        with override_settings(PRESERVARR_MAX_IMPORT_BYTES=10):
+            result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [])
+        self.assertTrue(result.errors)
+        self.assertFalse(target.exists())
+
     def test_unsafe_7z_member_path_is_rejected(self):
         import py7zr
 

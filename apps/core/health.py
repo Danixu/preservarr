@@ -558,6 +558,39 @@ def run_health_checks(now=None) -> dict:
     return {"enabled": True, "results": results, "notifications": sent}
 
 
+def readiness_status() -> tuple[bool, dict]:
+    """Check the dependencies required to serve requests."""
+    import os
+
+    checks: dict[str, object] = {}
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        checks["database"] = True
+    except Exception as exc:  # pragma: no cover - database unavailable
+        checks["database"] = False
+        checks["database_error"] = str(exc)[:200]
+    try:
+        from django.core.cache import caches
+
+        cache = caches["default"]
+        key = "preservarr:readiness"
+        cache.set(key, "ok", timeout=5)
+        checks["cache"] = cache.get(key) == "ok"
+    except Exception as exc:  # pragma: no cover - cache backend unavailable
+        checks["cache"] = False
+        checks["cache_error"] = str(exc)[:200]
+    try:
+        checks["data_dir"] = os.access(settings.DATA_DIR, os.W_OK)
+    except OSError:  # pragma: no cover - defensive
+        checks["data_dir"] = False
+    ready = all(
+        checks[name] for name in ("database", "cache", "data_dir")
+    )
+    return bool(ready), checks
+
+
 def health_overview() -> dict:
     """Context for the health page."""
     entries = {entry.key: entry for entry in HealthStatus.objects.all()}

@@ -429,18 +429,48 @@ class BackupRestoreView(View):
             )
             return redirect("core:backups")
 
+        max_upload_bytes = int(
+            getattr(
+                settings,
+                "PRESERVARR_MAX_BACKUP_UPLOAD_BYTES",
+                2 * 1024**3,
+            )
+        )
         temporary = None
         try:
             if upload is not None:
+                upload_name = (upload.name or "").lower()
+                if not upload_name.endswith((".tar.gz", ".tgz")):
+                    raise BackupError(
+                        _("The backup must be a .tar.gz or .tgz archive.")
+                    )
+                if not upload.size or upload.size > max_upload_bytes:
+                    raise BackupError(
+                        _("The backup file is empty or exceeds the size limit.")
+                    )
+                upload.seek(0)
+                if upload.read(2) != b"\x1f\x8b":
+                    raise BackupError(
+                        _("The uploaded file is not a gzip archive.")
+                    )
+                upload.seek(0)
                 with tempfile.NamedTemporaryFile(
                     prefix="preservarr-upload-",
                     suffix=".tar.gz",
                     dir=backup_directory(),
                     delete=False,
                 ) as handle:
-                    for chunk in upload.chunks():
-                        handle.write(chunk)
                     temporary = Path(handle.name)
+                    written = 0
+                    for chunk in upload.chunks():
+                        written += len(chunk)
+                        if written > max_upload_bytes:
+                            raise BackupError(
+                                _(
+                                    "The backup file exceeds the size limit."
+                                )
+                            )
+                        handle.write(chunk)
                 source = temporary
             else:
                 source = backup_path(name)
@@ -1603,6 +1633,36 @@ class WebhookDeleteView(PreservarrDeleteView):
     page_title = gettext_lazy("Delete webhook")
     success_url = reverse_lazy("core:settings")
     success_message = gettext_lazy("Webhook deleted.")
+
+
+class HealthLiveView(View):
+    """Liveness probe: only checks that the web process responds."""
+
+    http_method_names = ["get", "head"]
+
+    def get(self, request, *args, **kwargs):
+        return JsonResponse(
+            {"status": "ok", "version": settings.PRESERVARR_VERSION}
+        )
+
+
+class HealthReadyView(View):
+    """Readiness probe: checks database, cache and data directory access."""
+
+    http_method_names = ["get", "head"]
+
+    def get(self, request, *args, **kwargs):
+        from apps.core.health import readiness_status
+
+        ready, checks = readiness_status()
+        return JsonResponse(
+            {
+                "status": "ok" if ready else "unavailable",
+                "version": settings.PRESERVARR_VERSION,
+                "checks": checks,
+            },
+            status=200 if ready else 503,
+        )
 
 
 class HealthView(TemplateView):

@@ -7,6 +7,19 @@ from apps.core.tasks import notify
 from apps.history.models import HistoryEvent
 
 
+class StaticAssetVersionTests(TestCase):
+    def test_static_assets_include_a_cache_busting_version(self):
+        user = get_user_model().objects.create_user(
+            username="asset-version", password="secret"
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("core:profile"))
+
+        self.assertContains(response, "css/preservarr.css?v=")
+        self.assertContains(response, "js/preservarr.js?v=")
+
+
 class SavedViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

@@ -477,6 +477,20 @@ STORAGES = {
     },
 }
 
+
+def _static_asset_version() -> str:
+    digest = hashlib.sha256()
+    for relative in ("css/preservarr.css", "js/preservarr.js"):
+        path = BASE_DIR / "static" / relative
+        try:
+            digest.update(path.read_bytes())
+        except OSError:
+            continue
+    return digest.hexdigest()[:12]
+
+
+STATIC_ASSET_VERSION = _static_asset_version()
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Django REST Framework ---------------------------------------------

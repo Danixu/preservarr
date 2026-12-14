@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The bulk **Delete files** action now uses a proper confirmation modal and
+  always submits the selected games. Static CSS and JS URLs include a content
+  version so browsers no longer keep stale cached scripts after an update.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

@@ -7,7 +7,7 @@
   <title>{% blocktrans with name=app_settings.instance_name|default:"Preservarr" %}Two-factor authentication · {{ name }}{% endblocktrans %}</title>
   <meta name="theme-color" content="#10131a">
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}">
+  <link rel="stylesheet" href="{% static 'css/preservarr.css' %}?v={{ static_version }}">
 </head>
 <body class="auth-page">
   <main class="auth-card">

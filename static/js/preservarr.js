@@ -2551,8 +2551,18 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const monitorIds = root.querySelector("[data-games-bulk-monitor-ids]");
   const statusForm = root.querySelector("[data-games-bulk-status-form]");
   const statusIds = root.querySelector("[data-games-bulk-status-ids]");
-  const filesForm = root.querySelector("[data-games-bulk-files-form]");
-  const filesIds = root.querySelector("[data-games-bulk-files-ids]");
+  const filesModal = document.querySelector(
+    "[data-games-bulk-files-modal]"
+  );
+  const filesForm = filesModal
+    ? filesModal.querySelector("[data-games-bulk-files-form]")
+    : null;
+  const filesIds = filesModal
+    ? filesModal.querySelector("[data-games-bulk-files-ids]")
+    : null;
+  const filesCount = filesModal
+    ? filesModal.querySelector("[data-games-bulk-files-count]")
+    : null;
   const modal = document.querySelector("[data-games-bulk-delete-modal]");
   const modalForm = modal
     ? modal.querySelector("[data-games-bulk-delete-form]")
@@ -2621,9 +2631,36 @@ window.PreservarrReleaseSearchView = function (root, config) {
       window.PreservarrUtils.fillHiddenIds(statusIds, selected);
     });
   }
-  if (filesForm && filesIds) {
-    filesForm.addEventListener("submit", function () {
-      window.PreservarrUtils.fillHiddenIds(filesIds, selected);
+  function closeFilesModal() {
+    if (filesModal) filesModal.hidden = true;
+  }
+
+  function openFilesModal() {
+    if (!filesModal || !filesForm || !filesIds || !selected.size) return;
+    window.PreservarrUtils.fillHiddenIds(filesIds, selected);
+    if (filesCount) {
+      filesCount.textContent =
+        selected.size + " " + window.PreservarrT("selected");
+    }
+    const next = filesModal.querySelector("[data-games-bulk-files-next]");
+    if (next) next.value = window.location.pathname + window.location.search;
+    filesModal.hidden = false;
+  }
+
+  const openFilesButton = root.querySelector(
+    "[data-games-bulk-files-open]"
+  );
+  if (openFilesButton) {
+    openFilesButton.addEventListener("click", openFilesModal);
+  }
+  if (filesModal) {
+    filesModal
+      .querySelectorAll("[data-games-bulk-files-close]")
+      .forEach(function (button) {
+        button.addEventListener("click", closeFilesModal);
+      });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !filesModal.hidden) closeFilesModal();
     });
   }
 

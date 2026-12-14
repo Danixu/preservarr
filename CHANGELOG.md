@@ -82,6 +82,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Import archives reject 7z members with absolute or `..` paths, symlinks are
   skipped during folder imports, PostgreSQL helpers are restricted to
   `pg_dump`/`pg_restore`, and `chdman` spawn errors are reported cleanly.
+- Updated Pillow to `>=13.0` and py7zr to `>=1.1.3` to resolve known
+  vulnerabilities reported by `pip-audit`, and updated GitHub Actions to
+  Node 24-compatible major versions.
 - Container builds run `collectstatic` with the development settings only for
   that build step, so the image still builds with no runtime secret configured.
 

@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
 ### Added
 
 - Ruff configuration, a `make lint` target and a lint step in CI, with import

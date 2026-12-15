@@ -26,11 +26,31 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Folder imports now cache DAT and catalogue indexes (`ImportCache`) once per
   platform per batch instead of rebuilding them for every file, and reuse the
   CRC calculated during verification when matching renamed payloads.
+- Folder imports pass the already matched DAT entry/payload to
+  `import_source()`, select only the matched member from ZIP/7z archives, and
+  create the temporary import workspace only when nested archives, CHD
+  tooling or other fallbacks need it.
+- Import packing now streams archive members and disc images through the
+  compressors in bounded chunks. ZIP/7z members are decompressed on demand and
+  compressed directly into the destination archive or CSO/ZSO image without a
+  full temporary extraction; ZIP/py7z CRC failures remove the partial
+  destination. CSO/ZSO readers stream ISO blocks directly, and sources already
+  in the destination format (same-named ZIP/7z archives, CSO, ZSO and CHD) are
+  copied without recompressing them.
+- 7z handling now uses `py7zr` only; the external 7-Zip command line helper,
+  its tests and the `7zip` package from the Docker image were removed.
+  Unsupported 7z filters fail with a clear message asking to extract the
+  archive manually.
 - The importer UI filters, counts and paginates `ImportItem` rows in SQL;
   legacy import jobs containing JSON item lists are removed by migration.
 - `job.data` for folder imports now keeps only parameters and counters; file
   results are flushed to `ImportItem` rows in batches (100 items or 1 second)
   instead of rewriting the whole JSON blob for each file.
+
+### Removed
+
+- The external 7-Zip CLI helper (`apps/library/sevenzip.py`) and the `7zip`
+  Docker package.
 
 ### Fixed
 

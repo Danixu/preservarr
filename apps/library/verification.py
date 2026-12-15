@@ -25,6 +25,12 @@ from apps.library.discimages import (
     cso_payloads,
 )
 from apps.library.models import GameFile
+from apps.library.streaming import (
+    SevenZipMemberPayload,
+    StreamingError,
+    StreamPayload,
+    open_payload_stream,
+)
 
 ARCHIVE_EXTENSIONS = {".zip", ".7z"}
 DISC_EXTENSIONS = {".chd", ".cso", ".zso"}
@@ -147,12 +153,38 @@ def _crc32_file_from_offset(path: Path, offset: int) -> str:
     return f"{checksum & 0xFFFFFFFF:08X}"
 
 
+def _crc32_offsets_reader(reader, offsets) -> dict[int, int]:
+    """Compute CRC32 of everything after each offset in one streamed pass."""
+    states = {offset: 0 for offset in offsets}
+    position = 0
+    while True:
+        chunk = reader.read(1024 * 1024)
+        if not chunk:
+            break
+        end = position + len(chunk)
+        for offset in offsets:
+            if end <= offset:
+                continue
+            start = max(0, offset - position)
+            if start < len(chunk):
+                states[offset] = zlib.crc32(chunk[start:], states[offset])
+        position = end
+    return states
+
+
+def _crc32_offsets_source(source, offsets) -> dict[int, int]:
+    with open_payload_stream(source) as reader:
+        return _crc32_offsets_reader(reader, offsets)
+
+
 def _header_payloads(
-    path: Path, extension: str, payloads: list[Payload]
+    source, extension: str, payloads: list[Payload]
 ) -> list[Payload]:
     """CRC variants with common cartridge headers removed."""
     candidates: list[Payload] = []
-    if extension == ".zip":
+    is_stream = isinstance(source, StreamPayload)
+    path = None if is_stream else Path(source)
+    if extension == ".zip" and path is not None:
         try:
             with zipfile.ZipFile(path) as archive:
                 members = {
@@ -167,67 +199,74 @@ def _header_payloads(
                         continue
                     if payload.size > MAX_HEADER_CHECK_BYTES:
                         continue
-                    data = archive.read(info)
-                    for offset in offsets:
-                        if payload.size <= offset:
-                            continue
+                    active = [
+                        offset for offset in offsets if payload.size > offset
+                    ]
+                    with archive.open(info) as reader:
+                        checksums = _crc32_offsets_reader(reader, active)
+                    for offset in active:
                         candidates.append(
                             Payload(
                                 name=payload.name,
                                 size=payload.size - offset,
-                                crc32=_crc32_bytes(data[offset:]),
+                                crc32=f"{checksums[offset] & 0xFFFFFFFF:08X}",
                             )
                         )
-        except (OSError, zipfile.BadZipFile):
+        except (OSError, zipfile.BadZipFile, StreamingError):
             return []
         return candidates
 
-    if extension == ".7z":
+    if extension == ".7z" and path is not None:
         if py7zr is None:
             return []
         try:
-            with py7zr.SevenZipFile(path) as archive:
-                names = [
-                    payload.name
-                    for payload in payloads
-                    if _header_offsets(payload.name)
-                    and payload.size <= MAX_HEADER_CHECK_BYTES
+            for payload in payloads:
+                offsets = _header_offsets(payload.name)
+                if not offsets or payload.size > MAX_HEADER_CHECK_BYTES:
+                    continue
+                active = [
+                    offset for offset in offsets if payload.size > offset
                 ]
-                extracted = archive.read(names) or {}
-                for payload in payloads:
-                    offsets = _header_offsets(payload.name)
-                    stream = extracted.get(payload.name)
-                    if not offsets or stream is None:
-                        continue
-                    data = stream.read()
-                    for offset in offsets:
-                        if payload.size <= offset:
-                            continue
-                        candidates.append(
-                            Payload(
-                                name=payload.name,
-                                size=payload.size - offset,
-                                crc32=_crc32_bytes(data[offset:]),
-                            )
+                member = SevenZipMemberPayload(
+                    path,
+                    payload.name,
+                    payload.name,
+                    payload.size,
+                    crc32=payload.crc32,
+                )
+                with member.open() as reader:
+                    checksums = _crc32_offsets_reader(reader, active)
+                for offset in active:
+                    candidates.append(
+                        Payload(
+                            name=payload.name,
+                            size=payload.size - offset,
+                            crc32=f"{checksums[offset] & 0xFFFFFFFF:08X}",
                         )
+                    )
         except Exception:  # noqa: BLE001 - py7zr raises several types
             return []
         return candidates
 
-    offsets = _header_offsets(path.name)
+    offsets = _header_offsets(getattr(source, "name", None))
     if not offsets:
         return []
     for payload in payloads:
         if payload.size > MAX_HEADER_CHECK_BYTES:
             continue
-        for offset in offsets:
-            if payload.size <= offset:
-                continue
+        active = [offset for offset in offsets if payload.size > offset]
+        if not active:
+            continue
+        try:
+            checksums = _crc32_offsets_source(source, active)
+        except (OSError, StreamingError):
+            return []
+        for offset in active:
             candidates.append(
                 Payload(
                     name=payload.name,
                     size=payload.size - offset,
-                    crc32=_crc32_file_from_offset(path, offset),
+                    crc32=f"{checksums[offset] & 0xFFFFFFFF:08X}",
                 )
             )
     return candidates
@@ -267,6 +306,49 @@ def _payloads_for(path: Path, extension: str) -> list[Payload]:
     return [Payload(name=path.name, size=stat.st_size, crc32=_crc32_file(path))]
 
 
+def _payloads_for_source(source, extension: str) -> list[Payload]:
+    if not isinstance(source, StreamPayload):
+        return _payloads_for(Path(source), extension)
+    extension = extension.lower()
+    if extension in DESCRIPTOR_EXTENSIONS:
+        raise DescriptorFileError(
+            "This is a disc descriptor; its tracks are verified separately."
+        )
+    if extension in UNSUPPORTED_EXTENSIONS:
+        raise UnsupportedArchiveError(
+            f"{extension} payloads cannot be hashed against the DAT."
+        )
+    if extension in ARCHIVE_EXTENSIONS:
+        raise UnsupportedArchiveError(
+            "Nested archives must be opened before verification."
+        )
+    if extension in DISC_EXTENSIONS:
+        raise UnsupportedArchiveError(
+            f"{extension} payloads cannot be streamed for verification."
+        )
+    if source.crc32:
+        return [
+            Payload(
+                name=source.name,
+                size=source.size,
+                crc32=source.crc32.upper(),
+            )
+        ]
+    checksum = 0
+    size = 0
+    with open_payload_stream(source) as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            checksum = zlib.crc32(chunk, checksum)
+            size += len(chunk)
+    return [
+        Payload(
+            name=source.name,
+            size=size,
+            crc32=f"{checksum & 0xFFFFFFFF:08X}",
+        )
+    ]
+
+
 class DatVerifier:
     """Fast CRC lookup against one platform's DAT."""
 
@@ -304,9 +386,22 @@ class DatVerifier:
         The integrity scanner needs all payload CRCs from archives to detect
         missing files. ``verify`` keeps the previous single-result API.
         """
-        extension = (extension or path.suffix).lower()
+        return self._inspect_source(path, extension)
+
+    def verify_payload(self, payload, extension: str | None = None):
+        """Verify an uncompressed streaming payload without a temporary file."""
+        return self._inspect_source(
+            payload, extension or getattr(payload, "suffix", "")
+        )[0]
+
+    def _inspect_source(
+        self, source, extension: str
+    ) -> tuple[VerificationResult, list[Payload]]:
+        extension = (
+            extension or getattr(source, "suffix", "")
+        ).lower()
         try:
-            payloads = _payloads_for(path, extension)
+            payloads = _payloads_for_source(source, extension)
         except DescriptorFileError as exc:
             return (
                 VerificationResult(
@@ -315,7 +410,7 @@ class DatVerifier:
                 ),
                 [],
             )
-        except UnsupportedArchiveError as exc:
+        except (UnsupportedArchiveError, StreamingError) as exc:
             return (
                 VerificationResult(
                     validation=GameFile.Validation.UNSUPPORTED,
@@ -368,7 +463,7 @@ class DatVerifier:
                 )
 
         if self.has_hashes:
-            for payload in _header_payloads(path, extension, payloads):
+            for payload in _header_payloads(source, extension, payloads):
                 entry = self.by_crc.get(payload.crc32)
                 if entry is not None:
                     return (

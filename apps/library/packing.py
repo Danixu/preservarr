@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import struct
 import subprocess
 import zipfile
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 from apps.platforms.formats import CHD_CODEC_VALUES
@@ -40,7 +42,56 @@ def _finish(temp: Path, destination: Path) -> Path:
     return destination
 
 
-def pack_zip(payload: Path, destination: Path, member: str, level: int) -> Path:
+def _is_path(value) -> bool:
+    return isinstance(value, (str, os.PathLike))
+
+
+@contextmanager
+def _open_source(source):
+    """Yield a binary reader and its size for a path or stream payload."""
+    if _is_path(source):
+        path = Path(source)
+        size = path.stat().st_size
+        with path.open("rb") as handle:
+            yield handle, size
+    else:
+        size = int(getattr(source, "size", 0))
+        with source.open() as handle:
+            yield handle, size
+
+
+class _KnownSizeReader(io.BufferedIOBase):
+    """Minimal buffered stream for py7zr.writef() over a non-seekable source.
+
+    py7zr only uses tell()/seek() to learn the stream length before reading it
+    forward in blocks; the source itself is never rewound.
+    """
+
+    def __init__(self, stream, size: int):
+        self._stream = stream
+        self._size = int(size)
+        self._pos = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def read(self, size: int = -1) -> bytes:
+        data = self._stream.read(size)
+        self._pos += len(data)
+        return data
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        if whence == io.SEEK_END and offset == 0:
+            return self._size
+        if whence == io.SEEK_SET and offset == self._pos:
+            return self._pos
+        raise io.UnsupportedOperation("Stream source is not seekable.")
+
+
+def pack_zip(payload, destination: Path, member: str, level: int) -> Path:
     temp = _temporary(destination)
     try:
         with zipfile.ZipFile(
@@ -49,21 +100,36 @@ def pack_zip(payload: Path, destination: Path, member: str, level: int) -> Path:
             compression=zipfile.ZIP_DEFLATED,
             compresslevel=max(0, min(9, level)),
         ) as archive:
-            archive.write(payload, arcname=member)
+            if _is_path(payload):
+                archive.write(payload, arcname=member)
+            else:
+                with _open_source(payload) as (reader, _size):
+                    with archive.open(member, "w") as writer:
+                        shutil.copyfileobj(
+                            reader, writer, length=1024 * 1024
+                        )
     except Exception as exc:
         temp.unlink(missing_ok=True)
         raise PackingError(str(exc)) from exc
     return _finish(temp, destination)
 
 
-def pack_7z(payload: Path, destination: Path, member: str, level: int) -> Path:
+def pack_7z(payload, destination: Path, member: str, level: int) -> Path:
     if py7zr is None:
         raise PackingError("py7zr is not installed.")
     temp = _temporary(destination)
     try:
         filters = [{"id": py7zr.FILTER_LZMA2, "preset": max(0, min(9, level))}]
-        with py7zr.SevenZipFile(temp, "w", filters=filters) as archive:
-            archive.write(payload, arcname=member)
+        with py7zr.SevenZipFile(
+            temp, "w", filters=filters, blocksize=1024 * 1024
+        ) as archive:
+            if _is_path(payload):
+                archive.write(payload, arcname=member)
+            else:
+                with _open_source(payload) as (reader, size):
+                    archive.writef(
+                        _KnownSizeReader(reader, size), arcname=member
+                    )
     except Exception as exc:
         temp.unlink(missing_ok=True)
         raise PackingError(str(exc)) from exc
@@ -105,74 +171,83 @@ def _cso_index_shift(total_size: int, block_count: int) -> int:
 
 
 def _pack_iso_blocks(
-    source: Path, destination: Path, magic: bytes, codec: str, level: int
+    source, destination: Path, magic: bytes, codec: str, level: int
 ) -> Path:
-    total_size = source.stat().st_size
-    block_count = (total_size + CSO_BLOCK_SIZE - 1) // CSO_BLOCK_SIZE
-    header_size = 24
-    index_size = (block_count + 1) * 4
-    shift = _cso_index_shift(total_size, block_count)
-    alignment = 1 << shift
-    data_start = _align_up(header_size + index_size, alignment)
-
     temp = _temporary(destination)
     try:
-        with source.open("rb") as reader, temp.open("wb") as writer:
-            writer.write(
-                struct.pack(
-                    "<4sIQIBB2x",
-                    magic,
-                    header_size,
-                    total_size,
-                    CSO_BLOCK_SIZE,
-                    1,
-                    shift,
-                )
-            )
-            writer.write(b"\x00" * index_size)
-            writer.write(b"\x00" * (data_start - header_size - index_size))
+        with _open_source(source) as (reader, total_size):
+            block_count = (total_size + CSO_BLOCK_SIZE - 1) // CSO_BLOCK_SIZE
+            header_size = 24
+            index_size = (block_count + 1) * 4
+            shift = _cso_index_shift(total_size, block_count)
+            alignment = 1 << shift
+            data_start = _align_up(header_size + index_size, alignment)
 
-            offsets: list[int] = []
-            position = data_start
-            while True:
-                raw = reader.read(CSO_BLOCK_SIZE)
-                if not raw:
-                    break
-                if codec == "zlib":
-                    compressor = zlib.compressobj(
-                        max(0, min(9, level)), zlib.DEFLATED, -15
+            with temp.open("wb") as writer:
+                writer.write(
+                    struct.pack(
+                        "<4sIQIBB2x",
+                        magic,
+                        header_size,
+                        total_size,
+                        CSO_BLOCK_SIZE,
+                        1,
+                        shift,
                     )
-                    compressed = compressor.compress(raw) + compressor.flush()
-                else:
-                    compressed = lz4.block.compress(raw, store_size=False)
-                plain = len(compressed) >= len(raw)
-                payload = raw if plain else compressed
+                )
+                writer.write(b"\x00" * index_size)
+                writer.write(
+                    b"\x00" * (data_start - header_size - index_size)
+                )
 
+                offsets: list[int] = []
+                position = data_start
+                while True:
+                    raw = reader.read(CSO_BLOCK_SIZE)
+                    if not raw:
+                        break
+                    if codec == "zlib":
+                        compressor = zlib.compressobj(
+                            max(0, min(9, level)), zlib.DEFLATED, -15
+                        )
+                        compressed = (
+                            compressor.compress(raw) + compressor.flush()
+                        )
+                    else:
+                        compressed = lz4.block.compress(
+                            raw, store_size=False
+                        )
+                    plain = len(compressed) >= len(raw)
+                    payload = raw if plain else compressed
+
+                    padding = (-position) % alignment
+                    if padding:
+                        writer.write(b"\x00" * padding)
+                        position += padding
+                    entry = position >> shift
+                    if entry > CSO_INDEX_MASK:
+                        raise PackingError(
+                            "CSO/ZSO index exceeds the 31-bit offset limit."
+                        )
+                    # The high bit belongs to the block starting at this
+                    # offset.
+                    offsets.append(entry | (0x80000000 if plain else 0))
+                    writer.write(payload)
+                    position += len(payload)
+
+                if len(offsets) != block_count:
+                    raise PackingError(
+                        "CSO/ZSO block count changed while packing."
+                    )
+                # The terminating offset is also scaled down by the shift,
+                # so pad the end until it is an exact multiple of alignment.
                 padding = (-position) % alignment
                 if padding:
                     writer.write(b"\x00" * padding)
                     position += padding
-                entry = position >> shift
-                if entry > CSO_INDEX_MASK:
-                    raise PackingError(
-                        "CSO/ZSO index exceeds the 31-bit offset limit."
-                    )
-                # The high bit belongs to the block starting at this offset.
-                offsets.append(entry | (0x80000000 if plain else 0))
-                writer.write(payload)
-                position += len(payload)
-
-            if len(offsets) != block_count:
-                raise PackingError("CSO/ZSO block count changed while packing.")
-            # The terminating offset is also scaled down by the shift, so
-            # pad the end until it is an exact multiple of the alignment.
-            padding = (-position) % alignment
-            if padding:
-                writer.write(b"\x00" * padding)
-                position += padding
-            offsets.append(position >> shift)
-            writer.seek(header_size)
-            writer.write(struct.pack(f"<{len(offsets)}I", *offsets))
+                offsets.append(position >> shift)
+                writer.seek(header_size)
+                writer.write(struct.pack(f"<{len(offsets)}I", *offsets))
     except OSError as exc:
         temp.unlink(missing_ok=True)
         raise PackingError(str(exc)) from exc

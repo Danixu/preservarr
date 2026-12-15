@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 708 tests passing (`python manage.py test`).
+- Test suite: 727 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -91,32 +91,50 @@ to the changelog.
   reuses the CRC already computed during verification instead of reading the
   payload again. Added a regression test asserting indexes are built once per
   platform even when several files are imported from the same batch.
-- [ ] **Extract only the needed payload and avoid a full temp round-trip**:
-  folder import pre-checks archives from metadata, but once matched
-  `import_source()` extracts all allowed members to `DATA_DIR/preservarr-import-*`
-  and then repacks them. Read/inspect the target member directly, extract only
-  the member being imported (or stream it from the archive), and clean up only
-  on failure paths that actually create temporary files. Pass the already
-  resolved DAT entry/lookup context from `import_folder()` instead of repeating
-  the lookup inside `import_source()`.
-- [ ] **Compress in blocks and streaming**: redesign import packing so source
-  archives/members and disc images are read and written in bounded chunks
-  through the compressor (ZIP/7z deflate/LZMA2, CSO/ZSO block stream and CHD
-  tooling), without holding a whole ROM/ISO or extracted tree in memory or
-  staging a complete uncompressed copy. If the source is already in the
-  platform's destination format and keeps the same name, copy/move it without
-  decompressing and recompressing it (including CSO/ZSO and CHD where possible).
+- [ ] **Avoid loading full platform DATs into memory for folder imports**:
+  `folder_import()` already queries matching `DatGame` rows by CRC across all
+  platforms and receives their naming fields, but discards them and
+  `import_source()` later loads the complete DAT/catalogue indexes into the
+  per-platform `ImportCache` (`_dat_lookup`, `DatVerifier.by_crc` and
+  `build_game_index`). A blind folder import touching every platform can
+  therefore keep all platforms' indexes in memory (roughly 100–180 MB for
+  ~93k DAT entries/games). Pass the resolved `DatGame` entry and `Game` from
+  the CRC match into `import_source()`, verify archive members with targeted
+  candidate queries through the existing `(dat, crc)`/`crc` indexes instead of
+  a full verifier map, and compare against the given game without building a
+  full game index. Memory would then scale with the current file instead of the
+  whole catalogue. Keep a small bounded cache or fallback for standalone
+  download imports where there is no prior CRC-search step. Careful with
+  multi-member archives, headerless CRC variants, duplicate CRCs across DATs
+  and destination naming semantics.
+- [x] **Extract only the needed payload and avoid a full temp round-trip**:
+  `import_folder()` now passes the matched `DatGame` entry and payload to
+  `import_source()`, which selects only that ZIP/7z member, streams it directly
+  to the destination compressor and reuses the resolved entry instead of
+  running `_match_entry()` again. The temporary workspace is created lazily
+  only for nested archives, CHD tooling or other fallbacks and removed in
+  `finally`. Downloads and other standalone `import_source()` callers use the
+  same streaming path while preserving archive/nested-directory behavior.
+- [x] **Compress in blocks and streaming**: ZIP/7z members are exposed as
+  bounded-memory stream payloads (`ZipMemberPayload` and py7zr-backed
+  `SevenZipMemberPayload`) and compressed directly by ZIP deflate or 7z LZMA2
+  in 1 MiB chunks, without writing temporary uncompressed files. CSO/ZSO
+  sources decode blocks straight into the destination compressor/index writer,
+  and raw CSO/ZSO/CHD or same-named single-member ZIP/7z sources already in
+  the platform destination format are copied without recompression. CRC
+  failures clean up the partial destination. Only CHD creation still stages a
+  seekable input file because `chdman` requires one.
 - [ ] **Avoid rescanning the whole platform after every download import**:
   `import_source(scan=True)` and download sync currently run `scan_root()` over
   the entire platform after each imported file. Queue one scan per platform
   after a batch, or index just the written file(s), so a batch of downloads does
   not walk and re-query the whole library repeatedly.
-- [ ] **Remove the external 7-Zip CLI helper and use `py7zr` only**: delete
-  `apps/library/sevenzip.py`, its use in `_extract_7z()`, the `7zip` package from
-  the Docker image, and its tests/docs. Do not try to support every 7z filter
-  through an external binary: if `py7zr` cannot extract an archive's compression
-  method, fail with a clear error telling the user to extract that archive
-  manually before importing it.
+- [x] **Remove the external 7-Zip CLI helper and use `py7zr` only**: deleted
+  `apps/library/sevenzip.py`, removed its use from importing, dropped the
+  `7zip` Docker package and updated tests/docs. 7z archives now use py7zr
+  streaming exclusively; unsupported filters (for example BCJ2) fail with a
+  clear error telling the user to extract the archive manually before
+  importing.
 - [x] **Bound the SQLite WAL growth**: configured
   `PRAGMA wal_autocheckpoint` (`PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT`, default
   1000 pages) and `PRAGMA journal_size_limit`

@@ -950,6 +950,185 @@ class ImportFormatTests(TestCase):
                 archive.read("Super Mario World (USA).sfc"), b"rom-data"
             )
 
+    def test_raw_import_does_not_create_a_temporary_workspace(self):
+        source = self.base / "whatever.sfc"
+        source.write_bytes(b"rom-data")
+
+        with patch(
+            "apps.library.importing.tempfile.mkdtemp"
+        ) as make_temp:
+            result = self._import(source)
+
+        self.assertEqual(result.written, [self.library / "snes" / "Super Mario World (USA).zip"])
+        make_temp.assert_not_called()
+
+    def test_targeted_zip_payload_streams_only_the_requested_member(self):
+        import zipfile
+
+        from apps.library.importing import _iter_zip_payloads
+
+        source = self.base / "multi.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("nested/first.sfc", b"first")
+            archive.writestr("nested/second.sfc", b"second")
+
+        with patch(
+            "apps.library.importing.tempfile.mkdtemp"
+        ) as make_temp:
+            payloads = list(
+                _iter_zip_payloads(
+                    source,
+                    self.platform,
+                    target="nested/second.sfc",
+                )
+            )
+
+        self.assertEqual([item.name for item in payloads], ["second.sfc"])
+        self.assertEqual(payloads[0].size, len(b"second"))
+        with payloads[0].open() as reader:
+            self.assertEqual(reader.read(), b"second")
+        make_temp.assert_not_called()
+
+    def test_targeted_7z_payload_streams_only_the_requested_member(self):
+        import py7zr
+
+        from apps.library.importing import _iter_7z_payloads
+
+        first = self.base / "first.sfc"
+        first.write_bytes(b"first")
+        second = self.base / "second.sfc"
+        second.write_bytes(b"second")
+        archive_path = self.base / "multi.7z"
+        with py7zr.SevenZipFile(archive_path, "w") as archive:
+            archive.write(first, arcname="first.sfc")
+            archive.write(second, arcname="second.sfc")
+
+        with patch(
+            "apps.library.importing.tempfile.mkdtemp"
+        ) as make_temp:
+            payloads = list(
+                _iter_7z_payloads(
+                    archive_path,
+                    self.platform,
+                    target="second.sfc",
+                )
+            )
+
+        self.assertEqual([item.name for item in payloads], ["second.sfc"])
+        self.assertEqual(payloads[0].size, len(b"second"))
+        with payloads[0].open() as reader:
+            self.assertEqual(reader.read(), b"second")
+        make_temp.assert_not_called()
+
+    def test_archive_member_crc_failure_leaves_no_partial_file(self):
+        import zipfile
+
+        source = self.base / "corrupt.zip"
+        with zipfile.ZipFile(
+            source, "w", compression=zipfile.ZIP_STORED
+        ) as archive:
+            archive.writestr("Super Mario World (USA).sfc", b"rom-data")
+        damaged = source.read_bytes().replace(b"rom-data", b"rom-datX")
+        source.write_bytes(damaged)
+
+        result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [])
+        self.assertTrue(result.errors)
+        self.assertFalse(target.exists())
+        self.assertFalse(
+            target.with_name(f"{target.name}.part").exists()
+        )
+        self.assertFalse(list(self.base.glob("preservarr-import-*")))
+
+    def test_stream_packing_reads_payloads_in_bounded_chunks(self):
+        import zipfile
+        import zlib
+        from contextlib import contextmanager
+
+        import py7zr
+
+        from apps.library.packing import pack_7z, pack_zip
+        from apps.library.streaming import CHUNK_SIZE, StreamPayload
+
+        data = bytes(range(256)) * (9 * 4096)
+
+        class ChunkedPayload(StreamPayload):
+            def __init__(self):
+                super().__init__(
+                    "game.bin",
+                    len(data),
+                    crc32=f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+                )
+                self.read_sizes = []
+
+            @contextmanager
+            def open(self):
+                state = {"pos": 0}
+
+                class Reader:
+                    def read(self, size=-1):
+                        if size is None or size < 0 or size > CHUNK_SIZE:
+                            raise AssertionError(
+                                f"Unbounded read request: {size}"
+                            )
+                        self.read_sizes.append(size)
+                        chunk = data[state["pos"] : state["pos"] + size]
+                        state["pos"] += len(chunk)
+                        return chunk
+
+                reader = Reader()
+                reader.read_sizes = self.read_sizes
+                yield reader
+
+        payload = ChunkedPayload()
+        zip_target = self.base / "chunked.zip"
+        pack_zip(payload, zip_target, "game.bin", 1)
+        with zipfile.ZipFile(zip_target) as archive:
+            self.assertEqual(archive.read("game.bin"), data)
+        self.assertGreater(len(payload.read_sizes), 1)
+
+        payload = ChunkedPayload()
+        seven_target = self.base / "chunked.7z"
+        pack_7z(payload, seven_target, "game.bin", 1)
+        extracted = self.base / "chunked-7z"
+        with py7zr.SevenZipFile(seven_target) as archive:
+            archive.extract(path=extracted)
+        self.assertEqual((extracted / "game.bin").read_bytes(), data)
+        self.assertGreater(len(payload.read_sizes), 1)
+
+    def test_cso_payload_streams_in_blocks_without_temp_workspace(self):
+        from apps.library.packing import pack_cso
+        from apps.library.streaming import StreamPayload
+
+        data = b"compressible-iso-data" * 4096
+
+        class BlockPayload(StreamPayload):
+            def __init__(self):
+                super().__init__("game.iso", len(data))
+
+            def open(self):
+                from contextlib import contextmanager
+
+                @contextmanager
+                def opener():
+                    from apps.library.streaming import IteratorReader
+
+                    yield IteratorReader(
+                        data[index : index + 2048]
+                        for index in range(0, len(data), 2048)
+                    )
+
+                return opener()
+
+        target = self.base / "streamed.cso"
+        pack_cso(BlockPayload(), target, 1)
+        from apps.library.discimages import CsoReader
+
+        with CsoReader(target) as reader:
+            self.assertEqual(b"".join(reader.chunks()), data)
+
     def test_hardlink_mode_links_the_original_payload(self):
         source = self.base / "whatever.sfc"
         source.write_bytes(b"rom-data")
@@ -1074,38 +1253,80 @@ class ImportFormatTests(TestCase):
         self.assertTrue(result.errors)
         self.assertFalse(target.exists())
 
-    def test_7z_py7zr_fallback_extracts_without_cli(self):
-        import py7zr
+    def test_archive_already_in_destination_format_is_copied_as_is(self):
+        import zipfile
 
-        from apps.library.importing import _extract_7z
-
-        payload = self.base / "fallback.sfc"
-        payload.write_bytes(b"fallback-rom")
-        archive_path = self.base / "fallback.7z"
-        with py7zr.SevenZipFile(archive_path, "w") as archive:
-            archive.write(payload, arcname="fallback.sfc")
-        workspace = self.base / "fallback-workspace"
-        workspace.mkdir()
-
-        with patch(
-            "apps.library.sevenzip.sevenzip_path", return_value=None
-        ):
-            extracted = list(
-                _extract_7z(archive_path, workspace, self.platform)
+        source = self.base / "Super Mario World (USA).zip"
+        with zipfile.ZipFile(
+            source, "w", compression=zipfile.ZIP_STORED
+        ) as archive:
+            archive.writestr(
+                "Super Mario World (USA).sfc", b"rom-data"
             )
 
-        self.assertEqual([item.name for item in extracted], ["fallback.sfc"])
-        self.assertEqual(extracted[0].read_bytes(), b"fallback-rom")
+        with patch("apps.library.importing.pack_zip") as pack:
+            result = self._import(source)
 
-    def test_7z_cli_extracts_bcj2_archives(self):
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        pack.assert_not_called()
+        self.assertEqual(result.written, [target])
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+
+    def test_cso_already_in_destination_format_is_copied_without_repacking(self):
+        self.platform.extensions = ".iso"
+        self.platform.import_format = "cso"
+        self.platform.save(
+            update_fields=["extensions", "import_format"]
+        )
+        source = self.base / "Super Mario World (USA).cso"
+        _write_cso(source, b"rom-data", b"CISO")
+
+        with patch("apps.library.importing.pack_cso") as pack:
+            result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).cso"
+        pack.assert_not_called()
+        self.assertEqual(result.written, [target])
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+
+    def test_cso_to_zip_streams_iso_without_temp_workspace(self):
+        import zipfile
+
+        self.platform.extensions = ".iso"
+        self.platform.import_format = "zip"
+        self.platform.save(
+            update_fields=["extensions", "import_format"]
+        )
+        source = self.base / "Super Mario World (USA).cso"
+        payload = b"compressible-iso-data" * 128
+        _write_cso(source, payload, b"CISO")
+
+        with patch(
+            "apps.library.importing.tempfile.mkdtemp"
+        ) as make_temp:
+            result = self._import(source)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        make_temp.assert_not_called()
+        self.assertEqual(result.written, [target])
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.read("Super Mario World (USA).sfc"), payload
+            )
+
+    def test_unsupported_7z_method_reports_manual_extraction_hint(self):
         import subprocess
 
-        from apps.library.importing import _extract_7z
-        from apps.library.sevenzip import sevenzip_path
+        from apps.library.importing import _iter_7z_payloads
+        from apps.library.streaming import StreamingError
 
-        executable = sevenzip_path()
+        executable = None
+        for name in ("7zz", "7z", "7za"):
+            executable = shutil.which(name)
+            if executable:
+                break
         if not executable:
-            self.skipTest("7-Zip command line tool is not installed.")
+            self.skipTest("7z CLI is not installed to create the fixture.")
         payload = self.base / "bcj2.sfc"
         payload.write_bytes(b"bcj2-rom-data" * 100)
         archive_path = self.base / "bcj2.7z"
@@ -1128,20 +1349,19 @@ class ImportFormatTests(TestCase):
         )
         if created.returncode != 0:
             self.skipTest(f"Could not create BCJ2 fixture: {created.stderr}")
-        workspace = self.base / "bcj2-workspace"
-        workspace.mkdir()
 
-        extracted = list(
-            _extract_7z(archive_path, workspace, self.platform)
-        )
-
-        self.assertEqual([item.name for item in extracted], ["bcj2.sfc"])
-        self.assertEqual(extracted[0].read_bytes(), payload.read_bytes())
+        members = list(_iter_7z_payloads(archive_path, self.platform))
+        self.assertEqual([member.name for member in members], ["bcj2.sfc"])
+        with self.assertRaises(StreamingError) as raised:
+            with members[0].open() as reader:
+                while reader.read(1024 * 1024):
+                    pass
+        self.assertIn("manually", str(raised.exception))
 
     def test_unsafe_7z_member_path_is_rejected(self):
         import py7zr
 
-        from apps.library.importing import _extract_7z
+        from apps.library.importing import _iter_7z_payloads
         from apps.library.packing import PackingError
 
         payload = self.base / "payload.sfc"
@@ -1153,7 +1373,7 @@ class ImportFormatTests(TestCase):
         workspace.mkdir()
 
         with self.assertRaises(PackingError):
-            list(_extract_7z(archive_path, workspace, self.platform))
+            list(_iter_7z_payloads(archive_path, self.platform))
         self.assertFalse((workspace / "escaped.sfc").exists())
 
     def test_nested_archive_is_extracted_before_packing(self):
@@ -1571,6 +1791,57 @@ class FolderImportTests(TestCase):
         for game in self.games:
             self.assertTrue(game.files.exists(), game.title)
             self.assertEqual(game.files.first().validation, "valid")
+
+    def test_folder_import_archive_streams_only_matched_member(self):
+        import zipfile
+        from unittest.mock import patch
+
+        from apps.library import folder_import as folder_module
+        from apps.library import importing
+        from apps.library.folder_import import import_folder
+
+        source = self.incoming / "NES Game (USA).nes"
+        payload = source.read_bytes()
+        source.unlink()
+        archive_path = self.incoming / "NES Game (USA).zip"
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("wrapper/NES Game (USA).nes", payload)
+            archive.writestr("wrapper/Unrelated Game (USA).nes", b"other-rom")
+
+        original_stream = importing._iter_zip_payloads
+        targets = []
+
+        def recording_stream(source, platform, target=None):
+            targets.append(target)
+            return original_stream(source, platform, target=target)
+
+        original_import = folder_module.import_source
+        calls = []
+
+        def recording_import(*args, **kwargs):
+            calls.append(kwargs)
+            return original_import(*args, **kwargs)
+
+        with patch(
+            "apps.library.importing._iter_zip_payloads",
+            side_effect=recording_stream,
+        ), patch(
+            "apps.library.importing.tempfile.mkdtemp"
+        ) as make_temp, patch(
+            "apps.library.folder_import.import_source",
+            side_effect=recording_import,
+        ):
+            result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        self.assertEqual(targets, ["wrapper/NES Game (USA).nes"])
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(call["resolved_entry"] for call in calls))
+        self.assertTrue(all(call["selected_payload"] for call in calls))
+        make_temp.assert_not_called()
+        self.assertFalse(
+            list((self.base).glob("preservarr-import-*"))
+        )
 
     def test_symlinked_files_in_the_import_folder_are_imported(self):
         from apps.library.folder_import import import_folder

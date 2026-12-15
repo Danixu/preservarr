@@ -252,6 +252,8 @@ def import_folder(
                     scan=False,
                     mode=mode,
                     cache=import_cache,
+                    resolved_entry=entry,
+                    selected_payload=payload,
                 )
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1

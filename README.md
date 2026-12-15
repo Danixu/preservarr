@@ -1065,17 +1065,22 @@ on every `migrate`.
 
 When importing a download, Preservarr:
 
-1. Extracts ZIP, 7z, CSO, ZSO or CHD if needed.
+1. Reads ZIP, 7z, CSO, ZSO or CHD payloads in bounded chunks, without extracting
+   complete archive members to temporary files when compressing ZIP, 7z, CSO
+   or ZSO destinations. (CHD creation still hands a seekable input file to the
+   external `chdman` tool.)
 2. Identifies the ROM by name or CRC against the DAT.
-3. Compresses it into the platform's configured format.
+3. Compresses or converts it into the platform's configured format in blocks.
 4. Stores it **directly** in the platform's library folder, using the DAT name,
-   without preserving torrent subfolders.
+   without preserving torrent subfolders. If the source already matches the
+   destination format (for example a same-named ZIP/7z archive, CSO, ZSO or
+   CHD), it is copied without decompressing and recompressing it.
 
 Existing files are not overwritten.
 
-The Docker image includes the official 7-Zip tool, which is used to extract
-7z archives when available (including BCJ2 and other advanced filters);
-py7zr remains as the fallback and handles archive creation and inspection.
+7z archives are created, inspected and read with `py7zr`. If an archive uses a
+compression method that `py7zr` cannot decode (such as BCJ2), the import fails
+with a message asking you to extract that archive manually before importing it.
 - Platform icons come from the
   [RomM](https://github.com/rommapp/romm) project and Libretro/RetroArch. Full
   attribution is available in

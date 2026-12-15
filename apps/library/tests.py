@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -2034,7 +2035,7 @@ class FolderImportTests(TestCase):
         self.assertFalse(self.games[0].files.exists())
         self.assertTrue(self.games[1].files.exists())
 
-    def test_folder_import_loads_platform_indexes_once_per_batch(self):
+    def test_folder_import_uses_targeted_lookups_without_full_indexes(self):
         import zlib
         from unittest.mock import patch
 
@@ -2069,11 +2070,89 @@ class FolderImportTests(TestCase):
             result = import_folder(self.incoming)
 
         self.assertEqual(result["imported"], 3)
-        # Two platforms, three files: indexes are built once per platform and
-        # shared by every imported file in the batch.
-        self.assertEqual(dat_lookup.call_count, 2)
-        self.assertEqual(game_index.call_count, 2)
+        # Folder imports resolve the DAT entry and game by CRC, so they must
+        # not build the full platform DAT/catalogue indexes.
+        dat_lookup.assert_not_called()
+        game_index.assert_not_called()
         self.assertEqual(verifier.call_count, 2)
+        self.assertTrue(
+            all(call.kwargs.get("lazy") for call in verifier.call_args_list)
+        )
+
+    def test_folder_import_matches_headerless_nes_payload(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import import_folder
+
+        payload = b"headerless-nes-rom"
+        platform = Platform.objects.create(
+            name="Folder Headerless NES",
+            extensions=".nes",
+            folder_name="nes-headerless",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(platform=platform, name="NES Headerless")
+        title = "Headerless Game (USA)"
+        DatGame.objects.create(
+            dat=dat,
+            name=title,
+            rom_name=f"{title}.nes",
+            crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+        )
+        game = Game.objects.create(title=title, platform=platform)
+        header = b"\x4e\x45\x53\x1a" + (b"\x00" * 12)
+        source = self.incoming / f"{title}.nes"
+        source.write_bytes(header + payload)
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 3)
+        game_file = game.files.get()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+    def test_lazy_verifier_queries_only_requested_crcs_and_bounds_cache(self):
+        import zlib
+
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.dats.models import DatGame
+        from apps.library.verification import DatVerifier
+
+        platform = self.games[0].platform
+        for index in range(5):
+            data = f"lazy-extra-{index}".encode()
+            title = f"Lazy Game {index} (USA)"
+            DatGame.objects.create(
+                dat=platform.dat_file,
+                name=title,
+                rom_name=f"{title}.nes",
+                crc=f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
+            )
+        verifier = DatVerifier(platform, lazy=True, cache_size=2)
+        self.assertEqual(verifier.by_crc, {})
+        known_crc = DatGame.objects.filter(
+            name="NES Game (USA)"
+        ).values_list("crc", flat=True).get()
+
+        with CaptureQueriesContext(connection) as queries:
+            entry = verifier.lookup(known_crc)
+        self.assertEqual(entry[0], "NES Game (USA)")
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(len(verifier._cache), 1)
+
+        # Repeated lookups hit the bounded cache.
+        with CaptureQueriesContext(connection) as queries:
+            verifier.lookup(known_crc)
+        self.assertEqual(len(queries), 0)
+
+        for index in range(5):
+            crc = DatGame.objects.filter(
+                name=f"Lazy Game {index} (USA)"
+            ).values_list("crc", flat=True).get()
+            verifier.lookup(crc)
+        self.assertLessEqual(len(verifier._cache), 2)
 
 
 class ImportWorkflowTests(TestCase):

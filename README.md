@@ -1079,7 +1079,10 @@ When importing a download, Preservarr:
 
 Existing files are not overwritten. Imports index only the files they wrote
 rather than rescanning the entire platform, so importing many downloads does
-not repeatedly walk the whole library.
+not repeatedly walk the whole library. Folder imports also resolve the DAT
+entry and game per file with targeted CRC/title queries and a small bounded
+verifier cache, instead of loading every platform's full DAT and catalogue
+indexes into memory.
 
 7z archives are created, inspected and read with `py7zr`. If an archive uses a
 compression method that `py7zr` cannot decode (such as BCJ2), the import fails

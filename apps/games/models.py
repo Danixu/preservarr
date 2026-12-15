@@ -31,6 +31,15 @@ class Game(models.Model):
 
     title = models.CharField(max_length=255)
     sort_title = models.CharField(max_length=255, blank=True, editable=False)
+    match_variant_title = models.CharField(
+        max_length=512, blank=True, editable=False
+    )
+    match_release_title = models.CharField(
+        max_length=512, blank=True, editable=False
+    )
+    match_loose_title = models.CharField(
+        max_length=512, blank=True, editable=False
+    )
     slug = models.SlugField(max_length=255, blank=True)
     romm_id = models.PositiveBigIntegerField(
         null=True,
@@ -115,6 +124,18 @@ class Game(models.Model):
             models.Index(fields=["status", "monitored"]),
             models.Index(fields=["platform", "sort_title", "title"]),
             models.Index(fields=["platform", "status", "monitored"]),
+            models.Index(
+                fields=["platform", "match_variant_title"],
+                name="games_game_plat_variant_idx",
+            ),
+            models.Index(
+                fields=["platform", "match_release_title"],
+                name="games_game_plat_release_idx",
+            ),
+            models.Index(
+                fields=["platform", "match_loose_title"],
+                name="games_game_plat_loose_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -128,6 +149,23 @@ class Game(models.Model):
                 sort_title = sort_title[len(article) :]
                 break
         self.sort_title = sort_title
+        update_fields = kwargs.get("update_fields")
+        if not update_fields or "title" in update_fields:
+            from apps.games.titles import (
+                normalize_loose_title,
+                normalize_release_title,
+                normalize_variant_title,
+            )
+
+            self.match_variant_title = normalize_variant_title(self.title)
+            self.match_release_title = normalize_release_title(self.title)
+            self.match_loose_title = normalize_loose_title(self.title)
+            if update_fields and "title" in update_fields:
+                kwargs["update_fields"] = set(update_fields) | {
+                    "match_variant_title",
+                    "match_release_title",
+                    "match_loose_title",
+                }
         if not self.slug:
             self.slug = unique_slugify(self, self.title, max_length=255)
         super().save(*args, **kwargs)

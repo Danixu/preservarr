@@ -20,7 +20,9 @@ from apps.games.regions import (
 from apps.games.titles import (
     clean_title,
     normalize_dat_title,
+    normalize_loose_title,
     normalize_release_title,
+    normalize_variant_title,
     release_group_key,
     variant_group_key,
     version_group_key,
@@ -336,6 +338,9 @@ def sync_games_from_dat(
             Game(
                 title=title,
                 sort_title=_sort_title(title),
+                match_variant_title=normalize_variant_title(title),
+                match_release_title=normalize_release_title(title),
+                match_loose_title=normalize_loose_title(title),
                 slug=_unique_slug(title, used_slugs),
                 platform=platform,
                 region=map_region(entry.region),
@@ -348,9 +353,21 @@ def sync_games_from_dat(
     if to_create:
         Game.objects.bulk_create(to_create, batch_size=1000)
     if to_update:
+        for game in to_update:
+            game.match_variant_title = normalize_variant_title(game.title)
+            game.match_release_title = normalize_release_title(game.title)
+            game.match_loose_title = normalize_loose_title(game.title)
         Game.objects.bulk_update(
             to_update,
-            ["title", "sort_title", "region", "variant_group"],
+            [
+                "title",
+                "sort_title",
+                "match_variant_title",
+                "match_release_title",
+                "match_loose_title",
+                "region",
+                "variant_group",
+            ],
             batch_size=1000,
         )
 

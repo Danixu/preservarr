@@ -32,9 +32,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Folder imports now cache DAT and catalogue indexes (`ImportCache`) once per
-  platform per batch instead of rebuilding them for every file, and reuse the
-  CRC calculated during verification when matching renamed payloads.
+- Folder imports resolve each file's DAT entry and catalogue game with
+  targeted CRC/title queries through the existing indexes instead of loading
+  the full platform DAT and catalogue indexes into memory. Verification uses a
+  lazy CRC verifier with a small bounded cache, and catalogue matching uses
+  stored normalized title columns (`match_variant_title`,
+  `match_release_title`, `match_loose_title`), so memory scales with the
+  current file rather than the whole catalogue. Standalone download imports
+  without a prior CRC search keep the full per-platform fallback cache.
 - Imports now index only the destination files they wrote (`index_library_files`)
   instead of rescanning the whole platform after every downloaded file or
   folder-import batch. Unrelated library files are left untouched, and the

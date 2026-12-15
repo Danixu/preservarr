@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 737 tests passing (`python manage.py test`).
+- Test suite: 739 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -89,22 +89,15 @@ to the changelog.
   reuses the CRC already computed during verification instead of reading the
   payload again. Added a regression test asserting indexes are built once per
   platform even when several files are imported from the same batch.
-- [ ] **Avoid loading full platform DATs into memory for folder imports**:
-  `folder_import()` already queries matching `DatGame` rows by CRC across all
-  platforms and receives their naming fields, but discards them and
-  `import_source()` later loads the complete DAT/catalogue indexes into the
-  per-platform `ImportCache` (`_dat_lookup`, `DatVerifier.by_crc` and
-  `build_game_index`). A blind folder import touching every platform can
-  therefore keep all platforms' indexes in memory (roughly 100–180 MB for
-  ~93k DAT entries/games). Pass the resolved `DatGame` entry and `Game` from
-  the CRC match into `import_source()`, verify archive members with targeted
-  candidate queries through the existing `(dat, crc)`/`crc` indexes instead of
-  a full verifier map, and compare against the given game without building a
-  full game index. Memory would then scale with the current file instead of the
-  whole catalogue. Keep a small bounded cache or fallback for standalone
-  download imports where there is no prior CRC-search step. Careful with
-  multi-member archives, headerless CRC variants, duplicate CRCs across DATs
-  and destination naming semantics.
+- [x] **Avoid loading full platform DATs into memory for folder imports**:
+  folder imports now pass the CRC-matched `DatGame` entry and catalogue `Game`
+  into `import_source()`, verify payloads with targeted `(dat, crc)`/`crc`
+  queries through a lazy `DatVerifier` with a bounded cache, and resolve games
+  through targeted normalized-title columns (`match_variant_title`,
+  `match_release_title`, `match_loose_title`) instead of `build_game_index`.
+  Multi-member archives, headerless CRC variants, duplicate CRCs and naming
+  semantics are preserved, while standalone download imports keep the full
+  per-platform fallback lookup.
 - [x] **Extract only the needed payload and avoid a full temp round-trip**:
   `import_folder()` now passes the matched `DatGame` entry and payload to
   `import_source()`, which selects only that ZIP/7z member, streams it directly

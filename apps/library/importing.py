@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 from apps.dats.models import DatGame
 from apps.games.titles import normalize_dat_title, normalize_loose_title
 from apps.library.discimages import CsoReader, DiscImageError
-from apps.library.matching import build_game_index
+from apps.library.matching import TargetedGameMatcher, build_game_index
 from apps.library.models import GameFile
 from apps.library.naming import (
     destination_names,
@@ -133,10 +133,35 @@ class _DiscIsoPayload(StreamPayload):
 
 
 class ImportCache:
-    """Per-batch cache of DAT and catalogue indexes keyed by platform."""
+    """Per-batch cache of DAT and catalogue lookups keyed by platform.
 
-    def __init__(self):
+    Folder imports already resolved the DAT entry and game by CRC, so they use
+    the lazy verifier and targeted matcher, which keep only a small bounded
+    cache per platform. Standalone downloads without a prior CRC search fall
+    back to the full per-platform lookup built by ``for_platform``.
+    """
+
+    def __init__(self, *, cache_size: int = 256):
         self._platforms: dict[int, _PlatformLookup] = {}
+        self._verifiers: dict[int, DatVerifier] = {}
+        self._matchers: dict[int, TargetedGameMatcher] = {}
+        self._cache_size = cache_size
+
+    def verifier(self, platform) -> DatVerifier:
+        verifier = self._verifiers.get(platform.pk)
+        if verifier is None:
+            verifier = DatVerifier(
+                platform, lazy=True, cache_size=self._cache_size
+            )
+            self._verifiers[platform.pk] = verifier
+        return verifier
+
+    def matcher(self, platform) -> TargetedGameMatcher:
+        matcher = self._matchers.get(platform.pk)
+        if matcher is None:
+            matcher = TargetedGameMatcher(platform)
+            self._matchers[platform.pk] = matcher
+        return matcher
 
     def for_platform(self, platform) -> _PlatformLookup:
         cached = self._platforms.get(platform.pk)
@@ -675,13 +700,20 @@ def import_source(
     destination_dir.mkdir(parents=True, exist_ok=True)
     if cache is None:
         cache = ImportCache()
-    lookup = cache.for_platform(platform)
-    by_full = lookup.by_full
-    by_name = lookup.by_name
-    by_loose = lookup.by_loose
-    by_crc = lookup.by_crc
-    game_index = lookup.game_index
-    verifier = lookup.verifier
+    if resolved_entry is not None:
+        # The folder importer already matched the DAT entry and game by CRC:
+        # verify against the targeted indexes and avoid loading the platform.
+        verifier = cache.verifier(platform)
+        game_index = cache.matcher(platform)
+        by_full = by_name = by_loose = by_crc = None
+    else:
+        lookup = cache.for_platform(platform)
+        by_full = lookup.by_full
+        by_name = lookup.by_name
+        by_loose = lookup.by_loose
+        by_crc = lookup.by_crc
+        game_index = lookup.game_index
+        verifier = lookup.verifier
 
     workspace: Path | None = None
 
@@ -780,8 +812,8 @@ def import_source(
             result.written,
             compute_hashes=True,
             fetch_covers=False,
-            verifier=lookup.verifier,
-            game_index=lookup.game_index,
+            verifier=verifier,
+            game_index=game_index,
         )
     return result
 

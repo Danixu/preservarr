@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import zipfile
 import zlib
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -350,21 +351,40 @@ def _payloads_for_source(source, extension: str) -> list[Payload]:
 
 
 class DatVerifier:
-    """Fast CRC lookup against one platform's DAT."""
+    """Fast CRC lookup against one platform's DAT.
 
-    def __init__(self, platform, *, by_crc=None):
+    By default the platform's CRC map is loaded once for scans and integrity
+    checks. Importers that already know the DAT entry pass ``lazy=True`` so
+    each lookup queries the ``(dat, crc)``/``crc`` indexes and keeps only a
+    small bounded cache of recently checked CRCs.
+    """
+
+    def __init__(
+        self, platform, *, by_crc=None, lazy=False, cache_size=256
+    ):
         dat_files = list(platform.dat_files.all())
         self.dat_files = dat_files
         self.dat_file = next(
             (item for item in dat_files if item.is_primary),
             dat_files[0] if dat_files else None,
         )
+        self._dat_order = {
+            dat_file.pk: index for index, dat_file in enumerate(dat_files)
+        }
+        self._lazy = bool(lazy and by_crc is None)
+        self._cache: OrderedDict[str, tuple[str, str] | None] = OrderedDict()
+        self._cache_size = max(1, int(cache_size))
         if by_crc is not None:
             # An import batch already loaded the DAT entries once; reuse them
             # instead of querying every entry again for each file.
             self.by_crc = by_crc
+            self._has_hashes = bool(by_crc)
             return
-        self.by_crc: dict[str, tuple[str, str]] = {}
+        if self._lazy:
+            self.by_crc: dict[str, tuple[str, str]] = {}
+            self._has_hashes: bool | None = None
+            return
+        self.by_crc = {}
         for dat_file in dat_files:
             rows = dat_file.entries.values_list(
                 "crc", "name", "variant_group"
@@ -373,10 +393,57 @@ class DatVerifier:
                 crc = (crc or "").strip().upper()
                 if crc:
                     self.by_crc.setdefault(crc, (name, variant_group))
+        self._has_hashes = bool(self.by_crc)
 
     @property
     def has_hashes(self) -> bool:
+        if self._lazy:
+            if self._has_hashes is None:
+                from apps.dats.models import DatGame
+
+                self._has_hashes = bool(self.dat_files) and (
+                    DatGame.objects.filter(dat__in=self.dat_files)
+                    .exclude(crc="")
+                    .exists()
+                )
+            return bool(self._has_hashes)
         return bool(self.by_crc)
+
+    def lookup(self, crc: str) -> tuple[str, str] | None:
+        key = (crc or "").strip().upper()
+        if not key:
+            return None
+        if not self._lazy:
+            return self.by_crc.get(key)
+        if key in self._cache:
+            entry = self._cache[key]
+            self._cache.move_to_end(key)
+            return entry
+        entry = self._query_crc(key)
+        self._cache[key] = entry
+        if len(self._cache) > self._cache_size:
+            self._cache.popitem(last=False)
+        return entry
+
+    def _query_crc(self, crc: str) -> tuple[str, str] | None:
+        from apps.dats.models import DatGame
+
+        rows = DatGame.objects.filter(
+            dat__in=self.dat_files, crc=crc
+        ).values_list("pk", "dat_id", "name", "rom_name", "variant_group")
+        best = None
+        best_key = None
+        for pk, dat_id, name, rom_name, variant_group in rows:
+            key = (
+                self._dat_order.get(dat_id, len(self._dat_order)),
+                name or "",
+                rom_name or "",
+                pk,
+            )
+            if best_key is None or key < best_key:
+                best_key = key
+                best = (name, variant_group or "")
+        return best
 
     def inspect(
         self, path: Path, extension: str
@@ -439,7 +506,7 @@ class DatVerifier:
         is_archive = extension in ARCHIVE_EXTENSIONS
         is_disc = extension in DISC_EXTENSIONS
         for payload in payloads:
-            entry = self.by_crc.get(payload.crc32)
+            entry = self.lookup(payload.crc32)
             if entry is not None:
                 return (
                     VerificationResult(
@@ -464,7 +531,7 @@ class DatVerifier:
 
         if self.has_hashes:
             for payload in _header_payloads(source, extension, payloads):
-                entry = self.by_crc.get(payload.crc32)
+                entry = self.lookup(payload.crc32)
                 if entry is not None:
                     return (
                         VerificationResult(

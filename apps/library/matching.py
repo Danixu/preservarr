@@ -105,6 +105,66 @@ def build_game_index(platform) -> GameIndex:
     return GameIndex(exact, normalized, releases, variants, loose)
 
 
+class TargetedGameMatcher:
+    """Resolve one DAT entry or filename to a catalogue game with SQL queries.
+
+    Folder imports match files by CRC first, so they already know the DAT
+    entry and only need the one catalogue row it belongs to. This matcher
+    applies the same precedence as :class:`GameIndex` using the stored
+    normalized title columns, keeping memory bounded to the current file.
+    """
+
+    __slots__ = ("platform",)
+
+    def __init__(self, platform):
+        self.platform = platform
+
+    def _queryset(self):
+        return Game.objects.filter(platform=self.platform).order_by("pk")
+
+    def match_dat_entry(
+        self, name: str, variant_group: str = ""
+    ) -> Game | None:
+        queryset = self._queryset()
+        game = queryset.filter(title=name).first()
+        if game is None and variant_group:
+            candidate = queryset.filter(variant_group=variant_group).first()
+            if candidate is not None and normalize_loose_title(
+                candidate.title
+            ) == normalize_loose_title(name):
+                game = candidate
+        if game is None:
+            candidates = list(
+                queryset.filter(
+                    match_variant_title=normalize_variant_title(name)
+                )[:2]
+            )
+            if len(candidates) == 1:
+                game = candidates[0]
+        if game is None:
+            candidates = list(
+                queryset.filter(
+                    match_release_title=normalize_release_title(name)
+                )[:2]
+            )
+            if len(candidates) == 1:
+                game = candidates[0]
+        return game
+
+    def match_loose_title(self, stem: str) -> Game | None:
+        queryset = self._queryset()
+        game = queryset.filter(title=stem).first()
+        if game is None:
+            candidates = list(
+                queryset.filter(
+                    match_loose_title=normalize_loose_title(stem)
+                )[:2]
+            )
+            if len(candidates) == 1:
+                game = candidates[0]
+        return game
+
+
 def game_is_allowed(platform, game: GameRef, allowed_ids=None) -> bool:
     """Whether a game survives the platform's active catalogue filters."""
     if allowed_ids is None:
@@ -147,6 +207,7 @@ def resolve_loose_game(
 __all__ = [
     "GameIndex",
     "GameRef",
+    "TargetedGameMatcher",
     "build_game_index",
     "game_is_allowed",
     "resolve_dat_game",

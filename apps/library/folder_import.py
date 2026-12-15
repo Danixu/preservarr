@@ -103,7 +103,7 @@ def import_folder(
     allowed_ids: dict[int, set[int] | None] = {}
 
     def indexes_for(platform):
-        return import_cache.game_index(platform)
+        return import_cache.matcher(platform)
 
     def game_is_allowed(platform, game) -> bool:
         if platform.pk not in allowed_ids:
@@ -329,8 +329,8 @@ def import_folder(
                 paths,
                 compute_hashes=True,
                 fetch_covers=False,
-                verifier=import_cache.for_platform(platform).verifier,
-                game_index=import_cache.game_index(platform),
+                verifier=import_cache.verifier(platform),
+                game_index=import_cache.matcher(platform),
             )
     close_old_connections()
     return result

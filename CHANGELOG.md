@@ -7,6 +7,36 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Periodic SQLite `ANALYZE` task (`sqlite_analyze`), enabled by default only on
+  SQLite and scheduled weekly (`PRESERVARR_SQLITE_ANALYZE`,
+  `PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS=168`). It defers itself every
+  15 minutes while background jobs are queued or running and can be disabled
+  or rescheduled from Settings → Scheduled tasks.
+- Configurable SQLite WAL limits: `PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT`
+  (default 1000 pages) and `PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB`
+  (default 64 MiB), plus documented recovery with
+  `PRAGMA wal_checkpoint(TRUNCATE)` and `PRAGMA integrity_check`.
+- `ImportItem` model storing per-file folder-import results in normalized rows
+  linked to the job, with a `processed` flag used as the resume checkpoint.
+
+### Changed
+
+- Folder imports now cache DAT and catalogue indexes (`ImportCache`) once per
+  platform per batch instead of rebuilding them for every file, and reuse the
+  CRC calculated during verification when matching renamed payloads.
+- The importer UI filters, counts and paginates `ImportItem` rows in SQL;
+  legacy import jobs containing JSON item lists are removed by migration.
+- `job.data` for folder imports now keeps only parameters and counters; file
+  results are flushed to `ImportItem` rows in batches (100 items or 1 second)
+  instead of rewriting the whole JSON blob for each file.
+
+### Fixed
+
+- Folder imports no longer trigger quadratic `BackgroundJob.data` rewrites,
+  preventing runaway SQLite WAL growth on large imports.
+
 ## [0.14.2] - 2026-12-14
 
 ### Fixed

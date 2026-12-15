@@ -7,8 +7,7 @@ from pathlib import Path
 from apps.core.db import close_old_connections
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
-from apps.library.importing import import_source
-from apps.library.matching import build_game_index
+from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
@@ -100,13 +99,11 @@ def import_folder(
         result["error"] = "no_dat"
         return result
 
-    indexes: dict[int, tuple] = {}
+    import_cache = ImportCache()
     allowed_ids: dict[int, set[int] | None] = {}
 
     def indexes_for(platform):
-        if platform.pk not in indexes:
-            indexes[platform.pk] = build_game_index(platform)
-        return indexes[platform.pk]
+        return import_cache.game_index(platform)
 
     def game_is_allowed(platform, game) -> bool:
         if platform.pk not in allowed_ids:
@@ -254,6 +251,7 @@ def import_folder(
                     restrict_to_game=True,
                     scan=False,
                     mode=mode,
+                    cache=import_cache,
                 )
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1

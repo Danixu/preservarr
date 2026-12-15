@@ -263,6 +263,10 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_DB_CONN_MAX_AGE` | `60` | PostgreSQL persistent connection age in seconds |
 | `PRESERVARR_DB_PATH` | `$DATA_DIR/db.sqlite3` | Alternative SQLite path |
 | `PRESERVARR_SQLITE_TIMEOUT` | `30` | Seconds to wait before returning `database is locked` |
+| `PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT` | `1000` | WAL pages between automatic checkpoints (~4 MiB) |
+| `PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB` | `64` | Maximum WAL file size kept after a checkpoint, in MiB |
+| `PRESERVARR_SQLITE_ANALYZE` | `true` | Enable the weekly SQLite `ANALYZE` task |
+| `PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS` | `168` | Hours between SQLite `ANALYZE` runs (deferred while jobs are active) |
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
 | `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout for download client API calls |
 | `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Seconds the torrent listing is reused before being queried again |
@@ -445,6 +449,11 @@ Preservarr uses SQLite by default and automatically applies a configuration
 designed to keep web requests and background jobs from colliding:
 
 - **WAL**: allows reads while another process is writing.
+- **WAL checkpoints**: `wal_autocheckpoint` runs every
+  `PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT` pages (1000 by default, about 4 MiB),
+  and `journal_size_limit` truncates the WAL back to
+  `PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB` MiB (64 by default) after a
+  checkpoint instead of leaving it at its historical peak size.
 - **`busy_timeout`**: a write waits up to `PRESERVARR_SQLITE_TIMEOUT`
   seconds (30 by default) before returning `database is locked`.
 - **`IMMEDIATE` transactions**: writes reserve the lock at the start,
@@ -457,9 +466,19 @@ covers normal competition between those jobs and web requests.
 
 ### SQLite maintenance
 
-SQLite does not need regular maintenance for small libraries, but after large
-imports, catalogue rebuilds or many deletions it can help to refresh its query
-statistics and reclaim free pages.
+Preservarr schedules a weekly SQLite `ANALYZE` task
+(`PRESERVARR_SQLITE_ANALYZE`, default `true`, interval
+`PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS`, 168 h). It is skipped and retried
+every 15 minutes while background jobs are queued or running, and it is only
+enabled by default on SQLite (PostgreSQL uses its own `autovacuum`/`ANALYZE`).
+It can be disabled or rescheduled from **Settings → Scheduled tasks**. WAL
+checkpoints and `journal_size_limit` are handled automatically on every
+connection.
+
+Preservarr does **not** run scheduled `VACUUM`: it rewrites the whole database
+and needs exclusive access. For small libraries no extra maintenance is needed,
+but after large imports, catalogue rebuilds or many deletions it can help to
+refresh query statistics and reclaim free pages.
 
 `ANALYZE` is safe to run while the app is running, preferably with no large
 background jobs active:
@@ -469,8 +488,19 @@ docker compose exec preservarr python -c \
   "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); c.execute('ANALYZE'); c.close()"
 ```
 
-`VACUUM` rewrites the database and needs exclusive access. Stop the container,
-run it with the app entrypoint bypassed, then start the container again:
+If the WAL file has grown unexpectedly after an incident, stop the app and
+truncate it safely before restarting:
+
+```bash
+docker compose stop preservarr
+docker compose run --rm --entrypoint python preservarr -c \
+  "import sqlite3; c=sqlite3.connect('/data/db.sqlite3'); print(c.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchall()); print(c.execute('PRAGMA integrity_check').fetchone()); c.close()"
+docker compose start preservarr
+```
+
+`VACUUM` rewrites the database and needs exclusive access, so it is not
+scheduled automatically and should be run occasionally (for example after
+large deletions) with the app stopped:
 
 ```bash
 docker compose stop preservarr

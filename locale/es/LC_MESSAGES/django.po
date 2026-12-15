@@ -5806,3 +5806,16 @@ msgstr "Las entradas de los juegos seleccionados se conservarán y se marcarán 
 
 msgid "This permanently deletes every ROM file belonging to the selected games. The catalogue entries stay so the games can be downloaded again."
 msgstr "Esto elimina permanentemente todos los archivos ROM de los juegos seleccionados. Las entradas del catálogo se conservan para poder volver a descargar los juegos."
+
+msgid "SQLite ANALYZE"
+msgstr "ANALYZE de SQLite"
+
+msgid "Only available for SQLite."
+msgstr "Solo disponible para SQLite."
+
+msgid "SQLite ANALYZE completed."
+msgstr "ANALYZE de SQLite completado."
+
+msgid "Deferred: background tasks are still running."
+msgstr "Aplazado: todavía hay tareas en segundo plano en ejecución."
+

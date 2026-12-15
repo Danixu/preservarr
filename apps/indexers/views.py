@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -14,7 +15,7 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.models import BackgroundJob
+from apps.core.models import BackgroundJob, ImportItem
 from apps.core.sse import cached_snapshot, snapshot_stream, sse_response
 from apps.core.tasks import resume_background_workers, start_folder_import
 from apps.indexers.browser import BrowseError, allowed_roots, browse
@@ -231,45 +232,21 @@ def _import_filters(params) -> tuple[str, str, str]:
     return query, status, platform
 
 
-def _visible_import_items(job: BackgroundJob) -> list[dict]:
-    items = (job.data or {}).get("items", [])
-    return [item for item in items if isinstance(item, dict)]
-
-
 def _import_platforms(job: BackgroundJob) -> list[str]:
+    values = (
+        ImportItem.objects.filter(job=job)
+        .exclude(platform="")
+        .values_list("platform", flat=True)
+        .distinct()
+    )
     return sorted(
         {
-            str(item.get("platform") or "").strip()
-            for item in _visible_import_items(job)
-            if str(item.get("platform") or "").strip()
+            str(value or "").strip()
+            for value in values
+            if str(value or "").strip()
         },
         key=str.casefold,
     )
-
-
-def _filter_import_items(
-    items: list[dict], query: str, status: str, platform: str
-) -> list[dict]:
-    if status:
-        items = [item for item in items if item.get("status") == status]
-    if platform:
-        wanted = platform.casefold()
-        items = [
-            item
-            for item in items
-            if str(item.get("platform") or "").strip().casefold() == wanted
-        ]
-    if query:
-        needle = query.casefold()
-        items = [
-            item
-            for item in items
-            if any(
-                needle in str(item.get(field) or "").casefold()
-                for field in ("file", "path", "game", "platform", "message")
-            )
-        ]
-    return items
 
 
 def _import_items(
@@ -279,21 +256,42 @@ def _import_items(
     status: str = "",
     platform: str = "",
 ):
-    items = _filter_import_items(
-        _visible_import_items(job), query, status, platform
-    )
+    queryset = ImportItem.objects.filter(job=job)
+    if status:
+        queryset = queryset.filter(status=status)
+    if platform:
+        queryset = queryset.filter(platform__iexact=platform)
+    if query:
+        queryset = queryset.filter(
+            Q(file_name__icontains=query)
+            | Q(path__icontains=query)
+            | Q(game__icontains=query)
+            | Q(platform__icontains=query)
+            | Q(message__icontains=query)
+        )
+    count = queryset.count()
     pages = max(
         1,
-        (len(items) + IMPORT_ITEMS_PER_PAGE - 1) // IMPORT_ITEMS_PER_PAGE,
+        (count + IMPORT_ITEMS_PER_PAGE - 1) // IMPORT_ITEMS_PER_PAGE,
     )
     page = min(max(1, page), pages)
     start = (page - 1) * IMPORT_ITEMS_PER_PAGE
-    return (
-        items[start : start + IMPORT_ITEMS_PER_PAGE],
-        page,
-        pages,
-        len(items),
+    rows = queryset.order_by("pk")[start : start + IMPORT_ITEMS_PER_PAGE].values(
+        "file_name", "path", "game", "platform", "status", "message", "processed"
     )
+    items = [
+        {
+            "file": row["file_name"],
+            "path": row["path"],
+            "game": row["game"],
+            "platform": row["platform"],
+            "status": row["status"],
+            "message": row["message"],
+            "processed": row["processed"],
+        }
+        for row in rows
+    ]
+    return items, page, pages, count
 
 
 def _import_job_payload(

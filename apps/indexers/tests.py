@@ -57,7 +57,7 @@ class FolderImportViewTests(TestCase):
             user=self.user,
             status=BackgroundJob.Status.SUCCESS,
             message="Finished.",
-            data={"items": []},
+            data={},
         )
         start.return_value = job
 
@@ -90,7 +90,7 @@ class FolderImportViewTests(TestCase):
             kind=BackgroundJob.Kind.IMPORT,
             user=self.user,
             status=BackgroundJob.Status.SUCCESS,
-            data={"items": []},
+            data={},
         )
         start.return_value = job
 
@@ -120,7 +120,7 @@ class FolderImportViewTests(TestCase):
             kind=BackgroundJob.Kind.IMPORT,
             user=self.user,
             status=BackgroundJob.Status.RUNNING,
-            data={"items": []},
+            data={},
         )
 
         response = self.client.post(
@@ -144,7 +144,7 @@ class FolderImportViewTests(TestCase):
             user=self.user,
             status=BackgroundJob.Status.SUCCESS,
             message="Finished.",
-            data={"items": []},
+            data={},
         )
 
         response = self.client.get(reverse("importer:index"))
@@ -166,7 +166,7 @@ class FolderImportViewTests(TestCase):
             user=self.user,
             status=BackgroundJob.Status.RUNNING,
             message="Importing…",
-            data={"items": []},
+            data={},
         )
 
         response = self.client.get(reverse("importer:index"))
@@ -174,39 +174,49 @@ class FolderImportViewTests(TestCase):
         self.assertContains(response, "Import progress")
 
     def _filter_job(self):
-        from apps.core.models import BackgroundJob
+        from apps.core.models import BackgroundJob, ImportItem
 
-        return BackgroundJob.objects.create(
+        job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.IMPORT,
             user=self.user,
             status=BackgroundJob.Status.SUCCESS,
             message="Finished.",
-            data={
-                "items": [
-                    {
-                        "file": "mario.zip",
-                        "game": "Super Mario World",
-                        "platform": "snes",
-                        "status": "imported",
-                        "message": "",
-                    },
-                    {
-                        "file": "sonic.zip",
-                        "game": "Sonic the Hedgehog",
-                        "platform": "genesis",
-                        "status": "failed",
-                        "message": "CRC mismatch",
-                    },
-                    {
-                        "file": "zelda.zip",
-                        "game": "The Legend of Zelda",
-                        "platform": "snes",
-                        "status": "skipped",
-                        "message": "",
-                    },
-                ]
-            },
+            data={},
         )
+        for name, game, platform, status, message in (
+            (
+                "mario.zip",
+                "Super Mario World",
+                "snes",
+                ImportItem.Status.IMPORTED,
+                "",
+            ),
+            (
+                "sonic.zip",
+                "Sonic the Hedgehog",
+                "genesis",
+                ImportItem.Status.FAILED,
+                "CRC mismatch",
+            ),
+            (
+                "zelda.zip",
+                "The Legend of Zelda",
+                "snes",
+                ImportItem.Status.SKIPPED,
+                "",
+            ),
+        ):
+            ImportItem.objects.create(
+                job=job,
+                path=f"/incoming/{name}",
+                file_name=name,
+                game=game,
+                platform=platform,
+                status=status,
+                message=message,
+                processed=status != ImportItem.Status.FAILED,
+            )
+        return job
 
     def test_filters_import_results_by_name(self):
         job = self._filter_job()
@@ -238,24 +248,22 @@ class FolderImportViewTests(TestCase):
         self.assertNotContains(response, "sonic.zip")
 
     def test_unmatched_files_are_listed(self):
-        from apps.core.models import BackgroundJob
+        from apps.core.models import BackgroundJob, ImportItem
 
         job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.IMPORT,
             user=self.user,
             status=BackgroundJob.Status.RUNNING,
             message="Importing…",
-            data={
-                "items": [
-                    {
-                        "file": "unknown.nes",
-                        "game": "",
-                        "platform": "",
-                        "status": "unmatched",
-                        "message": "No DAT match",
-                    }
-                ]
-            },
+            data={},
+        )
+        ImportItem.objects.create(
+            job=job,
+            path="/incoming/unknown.nes",
+            file_name="unknown.nes",
+            status=ImportItem.Status.UNMATCHED,
+            message="No DAT match",
+            processed=True,
         )
 
         response = self.client.get(
@@ -279,6 +287,50 @@ class FolderImportViewTests(TestCase):
         data = response.json()
         self.assertEqual(data["item_count"], 1)
         self.assertEqual(data["items"][0]["file"], "zelda.zip")
+
+    def test_stored_import_items_are_filtered_and_paginated_in_the_database(self):
+        from apps.core.models import ImportItem
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            message="Finished.",
+            data={},
+        )
+        ImportItem.objects.create(
+            job=job,
+            path="/incoming/mario.zip",
+            file_name="mario.zip",
+            game="Super Mario World",
+            platform="snes",
+            status=ImportItem.Status.IMPORTED,
+            processed=True,
+        )
+        ImportItem.objects.create(
+            job=job,
+            path="/incoming/sonic.zip",
+            file_name="sonic.zip",
+            game="Sonic the Hedgehog",
+            platform="genesis",
+            status=ImportItem.Status.FAILED,
+            message="CRC mismatch",
+            processed=False,
+        )
+
+        response = self.client.get(
+            reverse("importer:index"),
+            {"job": job.pk, "status": "failed"},
+        )
+        self.assertContains(response, "sonic.zip")
+        self.assertNotContains(response, "mario.zip")
+        payload = self.client.get(
+            reverse("importer:status", args=[job.pk]),
+            {"q": "mario"},
+        ).json()
+        self.assertEqual(payload["item_count"], 1)
+        self.assertEqual(payload["items"][0]["file"], "mario.zip")
+        self.assertTrue(payload["items"][0]["processed"])
 
 
 class FolderBrowseViewTests(TestCase):

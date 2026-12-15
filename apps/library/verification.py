@@ -270,13 +270,18 @@ def _payloads_for(path: Path, extension: str) -> list[Payload]:
 class DatVerifier:
     """Fast CRC lookup against one platform's DAT."""
 
-    def __init__(self, platform):
+    def __init__(self, platform, *, by_crc=None):
         dat_files = list(platform.dat_files.all())
         self.dat_files = dat_files
         self.dat_file = next(
             (item for item in dat_files if item.is_primary),
             dat_files[0] if dat_files else None,
         )
+        if by_crc is not None:
+            # An import batch already loaded the DAT entries once; reuse them
+            # instead of querying every entry again for each file.
+            self.by_crc = by_crc
+            return
         self.by_crc: dict[str, tuple[str, str]] = {}
         for dat_file in dat_files:
             rows = dat_file.entries.values_list(

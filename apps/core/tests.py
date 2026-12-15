@@ -1138,6 +1138,27 @@ class SQLiteConcurrencySettingsTests(TestCase):
                 settings.PRESERVARR_SQLITE_TIMEOUT * 1000,
             )
 
+    def test_sqlite_wal_checkpoint_limits_are_configured(self):
+        from django.conf import settings
+
+        options = settings.DATABASES["default"]["OPTIONS"]
+        self.assertIn("wal_autocheckpoint=", options["init_command"])
+        self.assertIn("journal_size_limit=", options["init_command"])
+
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA wal_autocheckpoint")
+            self.assertEqual(
+                cursor.fetchone()[0],
+                settings.PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT,
+            )
+            cursor.execute("PRAGMA journal_size_limit")
+            self.assertEqual(
+                cursor.fetchone()[0],
+                settings.PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB
+                * 1024
+                * 1024,
+            )
+
 
 class SchedulerTests(TestCase):
     def setUp(self):
@@ -1147,13 +1168,24 @@ class SchedulerTests(TestCase):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
-        self.assertEqual(len(tasks), 6)
-        dat_sync, library_scan, backup, health, metrics, integrity = tasks
+        self.assertEqual(len(tasks), 7)
+        (
+            dat_sync,
+            library_scan,
+            backup,
+            health,
+            metrics,
+            sqlite_analyze,
+            integrity,
+        ) = tasks
         self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
         self.assertEqual(library_scan.kind, ScheduledTask.Kind.LIBRARY_SCAN)
         self.assertEqual(backup.kind, ScheduledTask.Kind.BACKUP)
         self.assertEqual(health.kind, ScheduledTask.Kind.HEALTH)
         self.assertEqual(metrics.kind, ScheduledTask.Kind.METRICS)
+        self.assertEqual(
+            sqlite_analyze.kind, ScheduledTask.Kind.SQLITE_ANALYZE
+        )
         self.assertEqual(integrity.kind, ScheduledTask.Kind.INTEGRITY)
         self.assertLess(
             dat_sync.next_run_at, library_scan.next_run_at
@@ -1161,7 +1193,10 @@ class SchedulerTests(TestCase):
         self.assertLess(library_scan.next_run_at, backup.next_run_at)
         self.assertLess(backup.next_run_at, health.next_run_at)
         self.assertLess(health.next_run_at, metrics.next_run_at)
-        self.assertLess(metrics.next_run_at, integrity.next_run_at)
+        self.assertLess(metrics.next_run_at, sqlite_analyze.next_run_at)
+        self.assertLess(sqlite_analyze.next_run_at, integrity.next_run_at)
+        self.assertTrue(sqlite_analyze.enabled)
+        self.assertEqual(sqlite_analyze.interval_hours, 168)
         self.assertTrue(integrity.enabled)
         self.assertGreater(
             integrity.next_run_at, timezone.now() + timedelta(days=20)
@@ -1240,6 +1275,54 @@ class SchedulerTests(TestCase):
 
         self.assertEqual(processed, 1)
         record_snapshot.assert_called_once_with()
+
+    @patch("apps.core.scheduler.run_sqlite_analyze")
+    def test_sqlite_analyze_task_runs_when_no_jobs_are_active(
+        self, run_sqlite_analyze
+    ):
+        run_sqlite_analyze.return_value = True
+        now = timezone.now()
+        task = ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.SQLITE_ANALYZE,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 1)
+        run_sqlite_analyze.assert_called_once_with()
+        task.refresh_from_db()
+        self.assertEqual(task.last_status, ScheduledTask.Status.SUCCESS)
+        self.assertEqual(task.last_message, "SQLite ANALYZE completed.")
+        self.assertEqual(task.last_run_at, now)
+        self.assertEqual(task.next_run_at, now + timedelta(hours=24))
+
+    @patch("apps.core.scheduler.run_sqlite_analyze")
+    def test_sqlite_analyze_task_defers_while_jobs_are_active(
+        self, run_sqlite_analyze
+    ):
+        now = timezone.now()
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SCAN,
+            status=BackgroundJob.Status.RUNNING,
+        )
+        task = ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.SQLITE_ANALYZE,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 0)
+        run_sqlite_analyze.assert_not_called()
+        task.refresh_from_db()
+        self.assertIsNone(task.last_run_at)
+        self.assertEqual(task.next_run_at, now + timedelta(minutes=15))
+        self.assertIn("Deferred", task.last_message)
 
     @patch("apps.core.tasks.start_health_check")
     def test_health_task_is_queued(self, start_health_check):

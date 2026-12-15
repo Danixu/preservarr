@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.core.db import close_old_connections
-from apps.core.models import ScheduledTask
+from apps.core.models import BackgroundJob, ScheduledTask
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ FIRST_DELAY_SECONDS = 10
 FIRST_RUN_MINUTES = 5
 STAGGER_MINUTES = 15
 MAX_INTERVAL_HOURS = 24 * 30
+ANALYZE_RETRY_MINUTES = 15
+ACTIVE_JOB_HOURS = 6
 
 _start_lock = threading.Lock()
 _thread: threading.Thread | None = None
@@ -73,6 +75,35 @@ _SKIP_COMMANDS = {
     "snapshot_metrics",
     "integrity_scan",
 }
+
+
+def _database_is_sqlite() -> bool:
+    engine = (
+        settings.DATABASES.get("default", {}).get("ENGINE", "")
+    )
+    return engine.endswith("sqlite3")
+
+
+def run_sqlite_analyze() -> bool:
+    """Refresh SQLite planner statistics; return False on other backends."""
+    from django.db import connection
+
+    if connection.vendor != "sqlite":
+        return False
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE")
+    return True
+
+
+def _has_active_jobs(now) -> bool:
+    cutoff = now - timedelta(hours=ACTIVE_JOB_HOURS)
+    return BackgroundJob.objects.filter(
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__gte=cutoff,
+    ).exists()
 
 
 def _task_defaults() -> list[tuple[str, bool, int]]:
@@ -123,6 +154,21 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             max(
                 1,
                 int(getattr(settings, "PRESERVARR_METRICS_INTERVAL_HOURS", 24)),
+            ),
+        ),
+        (
+            ScheduledTask.Kind.SQLITE_ANALYZE,
+            bool(getattr(settings, "PRESERVARR_SQLITE_ANALYZE", True))
+            and _database_is_sqlite(),
+            max(
+                1,
+                int(
+                    getattr(
+                        settings,
+                        "PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS",
+                        168,
+                    )
+                ),
             ),
         ),
         (
@@ -199,6 +245,13 @@ def _dispatch(task: ScheduledTask) -> str:
         start_library_scan_all,
     )
 
+    if task.kind == ScheduledTask.Kind.SQLITE_ANALYZE:
+        if not _database_is_sqlite():
+            return _("Only available for SQLite.")
+        if not run_sqlite_analyze():
+            return _("Only available for SQLite.")
+        return _("SQLite ANALYZE completed.")
+
     if task.kind == ScheduledTask.Kind.INTEGRITY:
         _job, started = start_integrity_scan(None)
         if started:
@@ -251,12 +304,30 @@ def run_due_tasks(now=None) -> int:
     """
     now = now or timezone.now()
     ensure_default_tasks(now)
-    due = (
+    due = list(
         ScheduledTask.objects.filter(enabled=True, next_run_at__lte=now)
         .order_by("next_run_at", "pk")
     )
+    # Queue other maintenance jobs first so the SQLite maintenance task can
+    # see whether the queue is still busy and defer itself.
+    ordered = [
+        task for task in due if task.kind != ScheduledTask.Kind.SQLITE_ANALYZE
+    ] + [
+        task for task in due if task.kind == ScheduledTask.Kind.SQLITE_ANALYZE
+    ]
     processed = 0
-    for task in due:
+    for task in ordered:
+        if task.kind == ScheduledTask.Kind.SQLITE_ANALYZE and _has_active_jobs(
+            now
+        ):
+            task.last_message = _(
+                "Deferred: background tasks are still running."
+            )
+            task.next_run_at = now + timedelta(minutes=ANALYZE_RETRY_MINUTES)
+            task.save(
+                update_fields=["last_message", "next_run_at", "updated_at"]
+            )
+            continue
         try:
             message = _dispatch(task)
             task.last_status = ScheduledTask.Status.SUCCESS

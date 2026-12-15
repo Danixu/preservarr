@@ -141,6 +141,23 @@ PRESERVARR_MAX_ARCHIVE_MEMBERS = max(
 # keep working while a writer holds the lock, and IMMEDIATE transactions avoid
 # the lock-upgrade deadlock that produces most "database is locked" errors.
 PRESERVARR_SQLITE_TIMEOUT = int(os.environ.get("PRESERVARR_SQLITE_TIMEOUT", "30"))
+# Checkpoint after this many WAL pages (about 4 MiB with the default page
+# size) and truncate the WAL back to this byte limit once checkpointed.
+PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT = max(
+    100,
+    int(os.environ.get("PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT", "1000")),
+)
+PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB = max(
+    1,
+    int(os.environ.get("PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB", "64")),
+)
+# Weekly SQLite ANALYZE refreshes the query planner statistics when no
+# background jobs are active.
+PRESERVARR_SQLITE_ANALYZE = env_bool("PRESERVARR_SQLITE_ANALYZE", True)
+PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS = max(
+    1,
+    int(os.environ.get("PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS", "168")),
+)
 
 # Bootstrap administrator created after migrations on an empty database.
 PRESERVARR_ADMIN_USERNAME = os.environ.get("PRESERVARR_ADMIN_USERNAME", "admin")
@@ -443,6 +460,9 @@ def _database_config() -> dict:
                     "PRAGMA journal_mode=WAL;"
                     "PRAGMA synchronous=NORMAL;"
                     f"PRAGMA busy_timeout={PRESERVARR_SQLITE_TIMEOUT * 1000};"
+                    f"PRAGMA wal_autocheckpoint={PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT};"
+                    "PRAGMA journal_size_limit="
+                    f"{PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB * 1024 * 1024};"
                     "PRAGMA temp_store=MEMORY"
                 ),
             },

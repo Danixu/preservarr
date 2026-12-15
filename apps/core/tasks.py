@@ -21,6 +21,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -33,11 +34,13 @@ from apps.core.app_setting_cache import (
 )
 from apps.core.context import reset_current_user, set_current_user
 from apps.core.db import close_old_connections
-from apps.core.models import AppSetting, BackgroundJob, Notification
+from apps.core.models import AppSetting, BackgroundJob, ImportItem, Notification
 
 logger = logging.getLogger(__name__)
 
 STALE_JOB_HOURS = 6
+IMPORT_ITEM_FLUSH_SIZE = 100
+IMPORT_ITEM_FLUSH_SECONDS = 1.0
 _worker_lock = threading.Lock()
 _worker_threads: list[threading.Thread] = []
 _download_sync_thread: threading.Thread | None = None
@@ -1358,12 +1361,20 @@ def _run_folder_import(job_id: int) -> None:
         from apps.library.folder_import import import_folder
 
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
-        data = job.data or {}
+        data = dict(job.data or {})
+        # Older versions stored every file item and the processed path list in
+        # this JSON column. Drop those keys so a resumed job shrinks the row
+        # immediately; file details and completion state now live in rows.
+        data.pop("items", None)
+        data.pop("processed", None)
         path = Path(str(data.get("path") or ""))
         mode = data.get("mode") or "copy"
         dry_run = bool(data.get("dry_run"))
         watch = bool(data.get("watch_folder"))
-        processed = set(data.get("processed") or [])
+        processed = set(
+            ImportItem.objects.filter(job_id=job.pk, processed=True)
+            .values_list("path", flat=True)
+        )
         if not path.is_dir():
             job.status = BackgroundJob.Status.ERROR
             job.message = _("The import folder does not exist.")
@@ -1371,10 +1382,6 @@ def _run_folder_import(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
-        # Keep the items already recorded by an interrupted run so a resumed
-        # import does not start from zero. The processed paths let the scanner
-        # skip files that were already finished.
-        data.setdefault("items", [])
         job.data = data
         if dry_run:
             running_message = _("Previewing files from %(path)s…") % {
@@ -1394,27 +1401,70 @@ def _run_folder_import(job_id: int) -> None:
             extra_fields=("data",),
         )
 
-        def on_item(item):
-            data.setdefault("items", []).append(item)
-            if item.get("status") != "failed":
-                processed.add(item["path"])
-                data["processed"] = sorted(processed)
-            job.data = data
-            job.message = _("Processing %(file)s…") % {
-                "file": item["file"]
+        pending_items: list[dict] = []
+        last_flush = [time.monotonic()]
+
+        def flush_items() -> None:
+            if not pending_items:
+                return
+            batch = list(pending_items)
+            pending_items.clear()
+            # A retried failed path updates its previous row instead of
+            # accumulating duplicates for the same job.
+            by_path = {
+                str(item.get("path") or ""): item for item in batch
             }
-            job.save(update_fields=["data", "message"])
+            paths = list(by_path)
+            rows = []
+            for source_path, item in by_path.items():
+                status = str(item.get("status") or ImportItem.Status.READY)
+                rows.append(
+                    ImportItem(
+                        job_id=job.pk,
+                        path=source_path,
+                        file_name=str(item.get("file") or "")[:512],
+                        game=str(item.get("game") or "")[:512],
+                        platform=str(item.get("platform") or "")[:255],
+                        status=status,
+                        message=str(item.get("message") or ""),
+                        # Failed files stay retryable when a job is resumed.
+                        processed=status != ImportItem.Status.FAILED,
+                    )
+                )
+            with transaction.atomic():
+                ImportItem.objects.filter(
+                    job_id=job.pk, path__in=paths
+                ).delete()
+                ImportItem.objects.bulk_create(rows, batch_size=500)
+            BackgroundJob.objects.filter(pk=job.pk).update(
+                message=_("Processing %(file)s…") % {
+                    "file": str(batch[-1].get("file") or "")
+                }
+            )
+            last_flush[0] = time.monotonic()
+
+        def on_item(item):
+            pending_items.append(item)
+            if (
+                len(pending_items) >= IMPORT_ITEM_FLUSH_SIZE
+                or time.monotonic() - last_flush[0]
+                >= IMPORT_ITEM_FLUSH_SECONDS
+            ):
+                flush_items()
 
         tracker.start()
-        result = import_folder(
-            path,
-            progress=tracker,
-            cancel_check=lambda: _job_cancelled(job_id),
-            on_item=on_item,
-            mode=mode,
-            skip_paths=set(processed),
-            dry_run=dry_run,
-        )
+        try:
+            result = import_folder(
+                path,
+                progress=tracker,
+                cancel_check=lambda: _job_cancelled(job_id),
+                on_item=on_item,
+                mode=mode,
+                skip_paths=set(processed),
+                dry_run=dry_run,
+            )
+        finally:
+            flush_items()
         tracker.stop()
         if _job_cancelled(job_id):
             return
@@ -1477,8 +1527,13 @@ def _run_folder_import(job_id: int) -> None:
                     AppSetting.get_solo().watch_folder_processed
                     or "_processed"
                 )
+                watch_items = list(
+                    ImportItem.objects.filter(
+                        job_id=job.pk, status=ImportItem.Status.IMPORTED
+                    ).values("status", "path")
+                )
                 moved = _move_watch_sources(
-                    path, data.get("items") or [], processed_name
+                    path, watch_items, processed_name
                 )
                 if moved:
                     job.message += " " + ngettext(

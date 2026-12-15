@@ -540,6 +540,53 @@ class BackgroundJob(models.Model):
         )
 
 
+class ImportItem(models.Model):
+    """One file processed by a folder import job.
+
+    Keeping file-level results in rows instead of ``BackgroundJob.data`` keeps
+    progress updates small, supports SQL filtering/pagination and doubles as
+    the resumable checkpoint for the import job.
+    """
+
+    class Status(models.TextChoices):
+        READY = "ready", _("Ready")
+        DUPLICATE = "duplicate", _("Duplicate")
+        IMPORTED = "imported", _("Imported")
+        SKIPPED = "skipped", _("Skipped")
+        UNMATCHED = "unmatched", _("Unmatched")
+        FAILED = "failed", _("Failed")
+
+    job = models.ForeignKey(
+        BackgroundJob,
+        on_delete=models.CASCADE,
+        related_name="import_items",
+    )
+    path = models.TextField()
+    file_name = models.CharField(max_length=512)
+    game = models.CharField(max_length=512, blank=True)
+    platform = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.READY
+    )
+    message = models.TextField(blank=True)
+    processed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "import item"
+        verbose_name_plural = "import items"
+        indexes = [
+            models.Index(fields=["job", "processed"]),
+            models.Index(fields=["job", "status"]),
+            models.Index(fields=["job", "platform"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.file_name} ({self.status})"
+
+
 class ScheduledTask(models.Model):
     """Periodic maintenance task handled by the in-process scheduler."""
 
@@ -549,6 +596,7 @@ class ScheduledTask(models.Model):
         BACKUP = "backup", _("Instance backup")
         HEALTH = "health", _("Health checks")
         METRICS = "metrics", _("Metrics snapshot")
+        SQLITE_ANALYZE = "sqlite_analyze", _("SQLite ANALYZE")
         INTEGRITY = "integrity", _("Library integrity")
 
     class Status(models.TextChoices):

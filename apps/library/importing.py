@@ -96,6 +96,45 @@ def _dat_lookup(platform):
     return by_full, by_name, by_loose, by_crc
 
 
+@dataclass(frozen=True, slots=True)
+class _PlatformLookup:
+    by_full: dict
+    by_name: dict
+    by_loose: dict
+    by_crc: dict
+    game_index: object
+    verifier: object
+
+
+class ImportCache:
+    """Per-batch cache of DAT and catalogue indexes keyed by platform."""
+
+    def __init__(self):
+        self._platforms: dict[int, _PlatformLookup] = {}
+
+    def for_platform(self, platform) -> _PlatformLookup:
+        cached = self._platforms.get(platform.pk)
+        if cached is None:
+            by_full, by_name, by_loose, by_crc = _dat_lookup(platform)
+            verifier_by_crc = {
+                crc: (entry.name, entry.variant_group)
+                for crc, entry in by_crc.items()
+            }
+            cached = _PlatformLookup(
+                by_full=by_full,
+                by_name=by_name,
+                by_loose=by_loose,
+                by_crc=by_crc,
+                game_index=build_game_index(platform),
+                verifier=DatVerifier(platform, by_crc=verifier_by_crc),
+            )
+            self._platforms[platform.pk] = cached
+        return cached
+
+    def game_index(self, platform):
+        return self.for_platform(platform).game_index
+
+
 def _full_key(value: str) -> str:
     """Case/punctuation-insensitive key that keeps disc and version tags."""
     return " ".join(
@@ -103,7 +142,9 @@ def _full_key(value: str) -> str:
     )
 
 
-def _match_entry(payload: Path, by_full, by_name, by_loose, by_crc):
+def _match_entry(
+    payload: Path, by_full, by_name, by_loose, by_crc, known_crc: str = ""
+):
     # Disc and side tags must survive this first pass, otherwise every disc
     # would resolve to the first DAT entry with the same base title.
     entry = by_full.get(_full_key(payload.stem))
@@ -118,7 +159,11 @@ def _match_entry(payload: Path, by_full, by_name, by_loose, by_crc):
     entry = by_loose.get(normalize_loose_title(payload.stem))
     if entry is not None:
         return entry
-    # Fall back to a CRC match for releases whose filename changed.
+    # Fall back to a CRC match for releases whose filename changed. Reuse the
+    # CRC already calculated during verification when it is available instead
+    # of reading the payload a second time.
+    if known_crc:
+        return by_crc.get(known_crc.strip().upper())
     import zlib
 
     checksum = 0
@@ -470,6 +515,7 @@ def import_source(
     restrict_to_game: bool = True,
     scan: bool = True,
     mode: str = "copy",
+    cache: ImportCache | None = None,
 ) -> ImportResult:
     """Import one downloaded file or directory into the library.
 
@@ -482,9 +528,15 @@ def import_source(
     platform = platform or game.platform
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
-    by_full, by_name, by_loose, by_crc = _dat_lookup(platform)
-    game_index = build_game_index(platform)
-    verifier = DatVerifier(platform)
+    if cache is None:
+        cache = ImportCache()
+    lookup = cache.for_platform(platform)
+    by_full = lookup.by_full
+    by_name = lookup.by_name
+    by_loose = lookup.by_loose
+    by_crc = lookup.by_crc
+    game_index = lookup.game_index
+    verifier = lookup.verifier
 
     workspace = Path(
         tempfile.mkdtemp(prefix="preservarr-import-", dir=settings.DATA_DIR)
@@ -504,7 +556,12 @@ def import_source(
                         )
                         continue
                     entry = _match_entry(
-                        payload, by_full, by_name, by_loose, by_crc
+                        payload,
+                        by_full,
+                        by_name,
+                        by_loose,
+                        by_crc,
+                        known_crc=verification.crc32,
                     )
                     if restrict_to_game and not _payload_belongs_to_game(
                         payload, entry, game, game_index
@@ -547,4 +604,4 @@ def import_source(
     return result
 
 
-__all__ = ["ImportResult", "import_source"]
+__all__ = ["ImportCache", "ImportResult", "import_source"]

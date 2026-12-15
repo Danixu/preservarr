@@ -1683,6 +1683,47 @@ class FolderImportTests(TestCase):
         self.assertFalse(self.games[0].files.exists())
         self.assertTrue(self.games[1].files.exists())
 
+    def test_folder_import_loads_platform_indexes_once_per_batch(self):
+        import zlib
+        from unittest.mock import patch
+
+        from apps.dats.models import DatGame
+        from apps.library import importing
+        from apps.library.folder_import import import_folder
+        from apps.library.verification import DatVerifier
+
+        extra_payload = b"nes-rom-second"
+        extra_title = "Second NES Game (USA)"
+        DatGame.objects.create(
+            dat=self.games[0].platform.dat_file,
+            name=extra_title,
+            rom_name=f"{extra_title}.nes",
+            crc=f"{zlib.crc32(extra_payload) & 0xFFFFFFFF:08X}",
+        )
+        Game.objects.create(
+            title=extra_title, platform=self.games[0].platform
+        )
+        (self.incoming / f"{extra_title}.nes").write_bytes(extra_payload)
+
+        with patch(
+            "apps.library.importing._dat_lookup",
+            wraps=importing._dat_lookup,
+        ) as dat_lookup, patch(
+            "apps.library.importing.build_game_index",
+            wraps=importing.build_game_index,
+        ) as game_index, patch(
+            "apps.library.importing.DatVerifier",
+            wraps=DatVerifier,
+        ) as verifier:
+            result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 3)
+        # Two platforms, three files: indexes are built once per platform and
+        # shared by every imported file in the batch.
+        self.assertEqual(dat_lookup.call_count, 2)
+        self.assertEqual(game_index.call_count, 2)
+        self.assertEqual(verifier.call_count, 2)
+
 
 class ImportWorkflowTests(TestCase):
     def setUp(self):
@@ -1726,6 +1767,25 @@ class ImportWorkflowTests(TestCase):
         )
         self.source = self.incoming / "Workflow Game (USA).nes"
         self.source.write_bytes(payload)
+
+    def test_match_entry_reuses_verified_crc_without_reading_payload(self):
+        from apps.library.importing import _DatLookupEntry, _match_entry
+
+        entry = _DatLookupEntry(
+            name="Workflow Game (USA)",
+            rom_name="Workflow Game (USA).nes",
+            variant_group="",
+        )
+        matched = _match_entry(
+            Path("/does/not/exist/renamed-download.bin"),
+            {},
+            {},
+            {},
+            {"ABCDEF12": entry},
+            known_crc="abcdef12",
+        )
+
+        self.assertIs(matched, entry)
 
     def test_preview_reports_ready_without_writing(self):
         from apps.library.folder_import import import_folder
@@ -1822,6 +1882,106 @@ class ImportWorkflowTests(TestCase):
         self.assertEqual(moved, 1)
         self.assertTrue(
             (self.incoming / "_processed" / self.source.name).is_file()
+        )
+
+    def test_folder_import_job_stores_items_as_rows_with_checkpoint_flag(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        item = ImportItem.objects.get(job=job)
+        self.assertEqual(item.job_id, job.pk)
+        self.assertEqual(item.file_name, self.source.name)
+        self.assertEqual(item.path, str(self.source))
+        self.assertEqual(item.status, ImportItem.Status.IMPORTED)
+        self.assertTrue(item.processed)
+        self.assertNotIn("items", job.data)
+        self.assertNotIn("processed", job.data)
+        self.assertEqual(job.data["imported"], 1)
+
+    def test_folder_import_resume_uses_processed_items_as_checkpoint(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        ImportItem.objects.create(
+            job=job,
+            path=str(self.source),
+            file_name=self.source.name,
+            status=ImportItem.Status.IMPORTED,
+            processed=True,
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["skipped"], 1)
+        self.assertEqual(job.data["imported"], 0)
+        self.assertFalse(self.game.files.exists())
+
+    def test_folder_import_failed_item_stays_unprocessed_for_retry(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        broken = self.incoming / "Broken Game.zip"
+        broken.write_bytes(b"not a zip")
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+
+        _run_folder_import(job.pk)
+
+        item = ImportItem.objects.get(job=job, file_name=broken.name)
+        self.assertEqual(item.status, ImportItem.Status.FAILED)
+        self.assertFalse(item.processed)
+        imported = ImportItem.objects.get(
+            job=job, file_name=self.source.name
+        )
+        self.assertTrue(imported.processed)
+
+    def test_watch_job_moves_imported_sources_from_item_rows(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "path": str(self.incoming),
+                "mode": "copy",
+                "watch_folder": True,
+            },
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertIn(
+            "source file moved to the processed folder", job.message
+        )
+        self.assertFalse(self.source.exists())
+        self.assertTrue(
+            (self.incoming / "_processed" / self.source.name).is_file()
+        )
+        self.assertTrue(
+            ImportItem.objects.filter(
+                job=job, status=ImportItem.Status.IMPORTED
+            ).exists()
         )
 
 

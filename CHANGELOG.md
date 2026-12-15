@@ -26,6 +26,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Folder imports now cache DAT and catalogue indexes (`ImportCache`) once per
   platform per batch instead of rebuilding them for every file, and reuse the
   CRC calculated during verification when matching renamed payloads.
+- Imports now index only the destination files they wrote (`index_library_files`)
+  instead of rescanning the whole platform after every downloaded file or
+  folder-import batch. Unrelated library files are left untouched, and the
+  importer's cached verifier and catalogue index are reused.
 - Folder imports pass the already matched DAT entry/payload to
   `import_source()`, select only the matched member from ZIP/7z archives, and
   create the temporary import workspace only when nested archives, CHD

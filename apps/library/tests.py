@@ -906,7 +906,7 @@ class ImportFormatTests(TestCase):
         )
         with patch(
             "apps.library.importing.ensure_platform_root"
-        ), patch("apps.library.importing.scan_root"), patch(
+        ), patch("apps.library.importing.index_library_files"), patch(
             "apps.library.importing.DatVerifier",
             return_value=fake_verifier,
         ):
@@ -923,7 +923,7 @@ class ImportFormatTests(TestCase):
 
         with patch(
             "apps.library.importing.ensure_platform_root"
-        ), patch("apps.library.importing.scan_root"):
+        ), patch("apps.library.importing.index_library_files"):
             result = import_source(source, self.game)
 
         target = self.library / "snes" / "Super Mario World (USA).zip"
@@ -949,6 +949,72 @@ class ImportFormatTests(TestCase):
             self.assertEqual(
                 archive.read("Super Mario World (USA).sfc"), b"rom-data"
             )
+
+    def test_import_indexes_only_written_files_without_full_platform_scan(self):
+        import zipfile
+        from types import SimpleNamespace
+
+        from apps.core.models import SearchDocument
+        from apps.library.importing import import_source
+        from apps.library.services import ensure_platform_root
+
+        root = ensure_platform_root(self.platform)
+        existing_path = Path(root.path) / "Existing (USA).sfc"
+        existing_path.write_bytes(b"old")
+        existing_file = GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path=existing_path.name,
+            file_name=existing_path.name,
+            extension=".sfc",
+            size_bytes=3,
+            crc32="deadbeef",
+            validation=GameFile.Validation.VALID,
+            validated_at=timezone.now(),
+        )
+        unrelated_path = Path(root.path) / "Unrelated (USA).sfc"
+        unrelated_path.write_bytes(b"new")
+
+        source = self.base / "download.zip"
+        with zipfile.ZipFile(source, "w") as archive:
+            archive.writestr("whatever.sfc", b"rom-data")
+        verifier = SimpleNamespace(
+            verify=lambda *args: SimpleNamespace(
+                validation=GameFile.Validation.UNVERIFIED,
+                note="",
+                crc32="",
+                dat_entry_name="",
+                dat_variant_group="",
+                archive_member="",
+            )
+        )
+
+        with patch(
+            "apps.library.importing.DatVerifier", return_value=verifier
+        ), patch("apps.library.services.scan_root") as full_scan:
+            result = import_source(source, self.game)
+
+        target = self.library / "snes" / "Super Mario World (USA).zip"
+        self.assertEqual(result.written, [target])
+        full_scan.assert_not_called()
+        self.assertTrue(GameFile.objects.filter(pk=existing_file.pk).exists())
+        imported_file = GameFile.objects.get(
+            root=root, relative_path=target.name
+        )
+        self.assertEqual(imported_file.game_id, self.game.pk)
+        self.assertTrue(
+            SearchDocument.objects.filter(
+                kind=SearchDocument.KIND_FILE,
+                object_id=imported_file.pk,
+            ).exists()
+        )
+        self.assertFalse(
+            GameFile.objects.filter(
+                root=root, relative_path=unrelated_path.name
+            ).exists()
+        )
+        self.game.refresh_from_db()
+        self.assertEqual(self.game.status, Game.Status.OWNED)
 
     def test_raw_import_does_not_create_a_temporary_workspace(self):
         source = self.base / "whatever.sfc"
@@ -1212,7 +1278,7 @@ class ImportFormatTests(TestCase):
 
         with patch(
             "apps.library.importing.ensure_platform_root"
-        ), patch("apps.library.importing.scan_root"):
+        ), patch("apps.library.importing.index_library_files"):
             result = import_source(source, game)
 
         self.assertEqual(result.written, [])
@@ -1718,7 +1784,7 @@ class MultiDiscSetTests(TestCase):
         )
         with patch(
             "apps.library.importing.ensure_platform_root"
-        ), patch("apps.library.importing.scan_root"), patch(
+        ), patch("apps.library.importing.index_library_files"), patch(
             "apps.library.importing.DatVerifier", return_value=verifier
         ):
             first = import_source(sources[0], self.game)
@@ -1841,6 +1907,20 @@ class FolderImportTests(TestCase):
         make_temp.assert_not_called()
         self.assertFalse(
             list((self.base).glob("preservarr-import-*"))
+        )
+
+    def test_folder_import_does_not_rescan_the_whole_platform(self):
+        from apps.library.folder_import import import_folder
+
+        (self.incoming / "Extra Unindexed.nes").write_bytes(b"extra")
+
+        with patch("apps.library.services.scan_root") as full_scan:
+            result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2)
+        full_scan.assert_not_called()
+        self.assertFalse(
+            GameFile.objects.filter(file_name="Extra Unindexed.nes").exists()
         )
 
     def test_symlinked_files_in_the_import_folder_are_imported(self):

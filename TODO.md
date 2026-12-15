@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 727 tests passing (`python manage.py test`).
+- Test suite: 729 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -124,11 +124,14 @@ to the changelog.
   the platform destination format are copied without recompression. CRC
   failures clean up the partial destination. Only CHD creation still stages a
   seekable input file because `chdman` requires one.
-- [ ] **Avoid rescanning the whole platform after every download import**:
-  `import_source(scan=True)` and download sync currently run `scan_root()` over
-  the entire platform after each imported file. Queue one scan per platform
-  after a batch, or index just the written file(s), so a batch of downloads does
-  not walk and re-query the whole library repeatedly.
+- [x] **Avoid rescanning the whole platform after every download import**:
+  added `index_library_files()`, which verifies and indexes only the paths an
+  import wrote, reusing the importer's cached verifier/catalogue index and
+  leaving unrelated files untouched. `import_source(scan=True)` and folder
+  import batches use it instead of walking the platform with `scan_root()`, so
+  downloads and batches no longer rescan the entire library for each file. The
+  download sync still rescans a platform once per batch when an import was
+  skipped, to repair a previously interrupted import.
 - [x] **Remove the external 7-Zip CLI helper and use `py7zr` only**: deleted
   `apps/library/sevenzip.py`, removed its use from importing, dropped the
   `7zip` Docker package and updated tests/docs. 7z archives now use py7zr

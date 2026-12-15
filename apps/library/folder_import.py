@@ -11,8 +11,8 @@ from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile
 from apps.library.services import (
     ensure_platform_root,
+    index_library_files,
     normalize_title,
-    scan_root,
 )
 from apps.library.verification import (
     DescriptorFileError,
@@ -148,7 +148,7 @@ def import_folder(
         if crc
     }
     seen_crcs: set[str] = set()
-    touched_platforms: set[int] = set()
+    written_paths: dict[int, list[Path]] = {}
     for path in files:
         if cancel_check is not None and cancel_check():
             break
@@ -273,7 +273,9 @@ def import_folder(
             if imported.written:
                 result["imported"] += 1
                 result["warnings"].extend(imported.warnings)
-                touched_platforms.add(platform_id)
+                written_paths.setdefault(platform_id, []).extend(
+                    imported.written
+                )
                 if crc:
                     existing_crcs.add(crc)
                 emit(
@@ -297,15 +299,18 @@ def import_folder(
                     message="; ".join(imported.errors),
                 )
 
-    for platform_id in touched_platforms:
+    for platform_id, paths in written_paths.items():
         platform = next(
             (item for item in platforms if item.pk == platform_id), None
         )
         if platform is not None:
-            scan_root(
+            index_library_files(
                 ensure_platform_root(platform),
+                paths,
                 compute_hashes=True,
                 fetch_covers=False,
+                verifier=import_cache.for_platform(platform).verifier,
+                game_index=import_cache.game_index(platform),
             )
     close_old_connections()
     return result

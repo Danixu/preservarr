@@ -37,8 +37,8 @@ from apps.library.packing import (
 )
 from apps.library.services import (
     ensure_platform_root,
+    index_library_files,
     platform_library_path,
-    scan_root,
 )
 from apps.library.streaming import (
     CHUNK_SIZE,
@@ -775,7 +775,14 @@ def import_source(
 
     if result.written and scan:
         root = ensure_platform_root(platform)
-        scan_root(root, compute_hashes=True, fetch_covers=False)
+        index_library_files(
+            root,
+            result.written,
+            compute_hashes=True,
+            fetch_covers=False,
+            verifier=lookup.verifier,
+            game_index=lookup.game_index,
+        )
     return result
 
 

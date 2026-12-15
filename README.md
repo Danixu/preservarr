@@ -1076,7 +1076,9 @@ When importing a download, Preservarr:
    destination format (for example a same-named ZIP/7z archive, CSO, ZSO or
    CHD), it is copied without decompressing and recompressing it.
 
-Existing files are not overwritten.
+Existing files are not overwritten. Imports index only the files they wrote
+rather than rescanning the entire platform, so importing many downloads does
+not repeatedly walk the whole library.
 
 7z archives are created, inspected and read with `py7zr`. If an archive uses a
 compression method that `py7zr` cannot decode (such as BCJ2), the import fails

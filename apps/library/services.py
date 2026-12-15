@@ -446,6 +446,218 @@ def scan_root(
     return scan
 
 
+def index_library_files(
+    root: RootFolder,
+    paths,
+    *,
+    compute_hashes: bool = True,
+    fetch_covers: bool = False,
+    verifier=None,
+    game_index=None,
+) -> int:
+    """Index only ``paths`` inside ``root`` without walking the library.
+
+    Imports know exactly which destination files they wrote, so they can avoid
+    rescanning the whole platform after every download. Existing files that are
+    not in ``paths`` are left untouched (including any unmatched rows).
+    """
+    from apps.core.search import (
+        begin_search_document_suspension,
+        end_search_document_suspension,
+        reindex_file_ids,
+    )
+    from apps.games.covers import fetch_cover_for_game
+
+    path_root = Path(root.path)
+    extensions = {
+        extension.lower()
+        if extension.startswith(".")
+        else f".{extension.lower()}"
+        for extension in (root.platform.extension_list if root.platform else [])
+    }
+    candidates: list[tuple[Path, Path]] = []
+    seen_paths: set[str] = set()
+    for value in paths:
+        file_path = Path(value)
+        try:
+            if not file_path.is_file():
+                continue
+            relative = file_path.relative_to(path_root)
+        except (OSError, ValueError):
+            continue
+        if extensions and file_path.suffix.lower() not in extensions:
+            continue
+        key = str(relative)
+        if key in seen_paths:
+            continue
+        seen_paths.add(key)
+        candidates.append((file_path, relative))
+    if not candidates:
+        return 0
+
+    if game_index is None:
+        game_index = build_game_index(root.platform)
+    if verifier is None and compute_hashes:
+        verifier = DatVerifier(root.platform)
+
+    existing_files: dict[str, GameFile] = {}
+    keys = list(seen_paths)
+    for start in range(0, len(keys), 500):
+        chunk = keys[start : start + 500]
+        for game_file in GameFile.objects.filter(
+            root=root, relative_path__in=chunk
+        ).only(
+            "pk",
+            "relative_path",
+            "file_name",
+            "extension",
+            "size_bytes",
+            "crc32",
+            "archive_member",
+            "validation",
+            "validation_note",
+            "validated_at",
+            "game_id",
+        ):
+            existing_files[game_file.relative_path] = game_file
+
+    search_token = begin_search_document_suspension()
+    new_files: list[GameFile] = []
+    updated_files: list[GameFile] = []
+    update_fields = [
+        "file_name",
+        "extension",
+        "size_bytes",
+        "crc32",
+        "archive_member",
+        "validation",
+        "validation_note",
+        "validated_at",
+        "game",
+    ]
+    search_file_ids = set()
+    cover_game_ids: set[int] = set()
+    owned_game_ids: set[int] = set()
+    files_found = 0
+    try:
+        for file_path, relative in candidates:
+            try:
+                size_bytes = file_path.stat().st_size
+            except OSError:
+                continue
+            existing = existing_files.get(str(relative))
+            if (
+                existing is not None
+                and existing.size_bytes == size_bytes
+                and (
+                    existing.validated_at is not None or not compute_hashes
+                )
+            ):
+                files_found += 1
+                if existing.game_id is None:
+                    game = game_index.match_loose_title(file_path.stem)
+                    if game is not None:
+                        GameFile.objects.filter(pk=existing.pk).update(
+                            game_id=game.pk
+                        )
+                        search_file_ids.add(existing.pk)
+                        if game.status != Game.Status.OWNED:
+                            owned_game_ids.add(game.pk)
+                continue
+
+            verification = None
+            if compute_hashes and verifier is not None:
+                verification = verifier.verify(
+                    file_path, file_path.suffix
+                )
+
+            dat_name = verification.dat_entry_name if verification else ""
+            if dat_name:
+                game = game_index.match_dat_entry(
+                    dat_name, verification.dat_variant_group
+                )
+            else:
+                game = game_index.match_loose_title(file_path.stem)
+
+            defaults = {
+                "file_name": file_path.name,
+                "extension": file_path.suffix.lower(),
+                "size_bytes": size_bytes,
+            }
+            if verification is not None:
+                defaults.update(
+                    {
+                        "crc32": verification.crc32,
+                        "archive_member": verification.archive_member,
+                        "validation": verification.validation,
+                        "validation_note": verification.note,
+                        "validated_at": timezone.now(),
+                    }
+                )
+            defaults["game_id"] = game.pk if game else None
+
+            files_found += 1
+            if existing is None:
+                new_files.append(
+                    GameFile(
+                        root=root,
+                        relative_path=str(relative),
+                        **defaults,
+                    )
+                )
+                if game:
+                    cover_game_ids.add(game.pk)
+                    if game.status != Game.Status.OWNED:
+                        owned_game_ids.add(game.pk)
+            else:
+                for name, value in defaults.items():
+                    setattr(existing, name, value)
+                updated_files.append(existing)
+                search_file_ids.add(existing.pk)
+                if game and game.status != Game.Status.OWNED:
+                    owned_game_ids.add(game.pk)
+
+        if new_files:
+            GameFile.objects.bulk_create(new_files, batch_size=500)
+            for game_file in new_files:
+                search_file_ids.add(game_file.pk)
+        if updated_files:
+            GameFile.objects.bulk_update(
+                updated_files, update_fields, batch_size=500
+            )
+    finally:
+        end_search_document_suspension(search_token)
+
+    reindex_file_ids(search_file_ids)
+    for start in range(0, len(owned_game_ids), 500):
+        chunk = list(owned_game_ids)[start : start + 500]
+        Game.objects.filter(pk__in=chunk).exclude(
+            status=Game.Status.OWNED
+        ).update(status=Game.Status.OWNED)
+
+    if fetch_covers and cover_game_ids:
+        cover_games = (
+            Game.objects.filter(pk__in=cover_game_ids)
+            .select_related("platform")
+            .order_by("pk")
+        )
+        for game in cover_games:
+            if not game.cover_url:
+                fetch_cover_for_game(game)
+
+    try:
+        usage = shutil.disk_usage(path_root)
+    except OSError:
+        pass
+    else:
+        RootFolder.objects.filter(pk=root.pk).update(
+            accessible=True,
+            free_space=usage.free,
+            total_space=usage.total,
+        )
+    return files_found
+
+
 def scan_platform(
     platform,
     compute_hashes: bool = True,

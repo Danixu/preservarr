@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
 ### Added
 
 - Bounded, time-limited import history: `ImportItem` now records a
@@ -32,6 +34,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The Docker image now uses Python 3.15, and dependencies were refreshed
+  (`drf-spectacular` 0.30, `gunicorn` 27.0.1, `webauthn` 3.0.1 and `psycopg`
+  3.3.10).
 - Folder imports resolve each file's DAT entry and catalogue game with
   targeted CRC/title queries through the existing indexes instead of loading
   the full platform DAT and catalogue indexes into memory. Verification uses a

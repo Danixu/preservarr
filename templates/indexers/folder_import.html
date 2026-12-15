@@ -95,6 +95,7 @@
         <thead>
           <tr>
             <th>{% trans "File" %}</th>
+            <th>{% trans "Destination" %}</th>
             <th>{% trans "Game" %}</th>
             <th>{% trans "Platform" %}</th>
             <th>{% trans "Status" %}</th>
@@ -104,7 +105,8 @@
         <tbody data-import-rows>
           {% for item in import_items %}
           <tr>
-            <td>{{ item.file }}</td>
+            <td title="{{ item.path }}">{{ item.file }}</td>
+            <td title="{{ item.destination }}">{{ item.destination|default:"—" }}</td>
             <td>{{ item.game|default:"—" }}</td>
             <td>{{ item.platform|default:"—" }}</td>
             <td><span class="badge badge-muted">{{ item.status }}</span></td>

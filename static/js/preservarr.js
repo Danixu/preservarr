@@ -2363,6 +2363,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
     skipped: "badge-warning",
     unmatched: "badge-muted",
     failed: "badge-danger",
+    moved: "badge-muted",
+    renamed: "badge-muted",
   };
   let source = null;
   let currentPage = 1;
@@ -2451,6 +2453,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
       (data.items || []).forEach(function (item) {
         const tr = document.createElement("tr");
         tr.appendChild(cell(item.file));
+        tr.appendChild(cell(item.destination));
         tr.appendChild(cell(item.game));
         tr.appendChild(cell(item.platform));
         const statusCell = document.createElement("td");

@@ -555,13 +555,18 @@ class ImportItem(models.Model):
         SKIPPED = "skipped", _("Skipped")
         UNMATCHED = "unmatched", _("Unmatched")
         FAILED = "failed", _("Failed")
+        MOVED = "moved", _("Moved")
+        RENAMED = "renamed", _("Renamed")
 
     job = models.ForeignKey(
         BackgroundJob,
         on_delete=models.CASCADE,
         related_name="import_items",
+        null=True,
+        blank=True,
     )
     path = models.TextField()
+    destination = models.TextField(blank=True)
     file_name = models.CharField(max_length=512)
     game = models.CharField(max_length=512, blank=True)
     platform = models.CharField(max_length=255, blank=True)
@@ -581,6 +586,7 @@ class ImportItem(models.Model):
             models.Index(fields=["job", "processed"]),
             models.Index(fields=["job", "status"]),
             models.Index(fields=["job", "platform"]),
+            models.Index(fields=["created_at"]),
         ]
 
     def __str__(self) -> str:
@@ -597,6 +603,10 @@ class ScheduledTask(models.Model):
         HEALTH = "health", _("Health checks")
         METRICS = "metrics", _("Metrics snapshot")
         SQLITE_ANALYZE = "sqlite_analyze", _("SQLite ANALYZE")
+        IMPORT_HISTORY_CLEANUP = (
+            "import_history_cleanup",
+            _("Import history cleanup"),
+        )
         INTEGRITY = "integrity", _("Library integrity")
 
     class Status(models.TextChoices):

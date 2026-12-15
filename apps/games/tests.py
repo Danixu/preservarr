@@ -1763,6 +1763,15 @@ class PlatformRenameTests(TestCase):
             game_file.relative_path, "Super Mario World (USA).sfc"
         )
         self.assertEqual(game_file.file_name, "Super Mario World (USA).sfc")
+        from apps.core.models import ImportItem
+
+        renamed = ImportItem.objects.get(status=ImportItem.Status.RENAMED)
+        self.assertTrue(renamed.path.endswith("Mario World.sfc"))
+        self.assertTrue(
+            renamed.destination.endswith("Super Mario World (USA).sfc")
+        )
+        self.assertEqual(renamed.game, self.game.title)
+        self.assertEqual(renamed.platform, self.platform.name)
 
     def test_preview_keeps_the_original_folder(self):
         self.create_file("usa/Mario World.sfc")

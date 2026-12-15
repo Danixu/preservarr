@@ -172,6 +172,11 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             ),
         ),
         (
+            ScheduledTask.Kind.IMPORT_HISTORY_CLEANUP,
+            True,
+            24,
+        ),
+        (
             ScheduledTask.Kind.INTEGRITY,
             bool(getattr(settings, "PRESERVARR_INTEGRITY_SCHEDULE", False)),
             max(
@@ -257,6 +262,16 @@ def _dispatch(task: ScheduledTask) -> str:
         if started:
             return _("Library integrity scan queued.")
         return _("An integrity scan was already queued or running.")
+
+    if task.kind == ScheduledTask.Kind.IMPORT_HISTORY_CLEANUP:
+        from apps.core.import_history import prune_import_history
+
+        removed = prune_import_history()
+        return ngettext(
+            "Removed %(count)s expired import history entry.",
+            "Removed %(count)s expired import history entries.",
+            removed,
+        ) % {"count": removed}
 
     if task.kind == ScheduledTask.Kind.METRICS:
         from apps.core.snapshots import record_snapshot

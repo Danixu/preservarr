@@ -126,13 +126,21 @@ def import_folder(
     if progress is not None:
         progress.set_total(len(files))
 
-    def emit(path, status, game=None, platform=None, message=""):
+    def emit(
+        path,
+        status,
+        game=None,
+        platform=None,
+        message="",
+        destination="",
+    ):
         if on_item is None:
             return
         on_item(
             {
                 "file": path.name,
                 "path": str(path),
+                "destination": destination,
                 "game": game.title if game is not None else "",
                 "platform": platform.name if platform is not None else "",
                 "status": status,
@@ -284,11 +292,23 @@ def import_folder(
                     game=game,
                     platform=platform,
                     message="; ".join(imported.warnings),
+                    destination="; ".join(
+                        str(target) for target in imported.written
+                    ),
                 )
             elif imported.skipped:
                 result["skipped"] += 1
                 result["warnings"].extend(imported.warnings)
-                emit(path, "skipped", game=game, platform=platform)
+                emit(
+                    path,
+                    "skipped",
+                    game=game,
+                    platform=platform,
+                    message="; ".join(imported.warnings),
+                    destination="; ".join(
+                        str(target) for target in imported.skipped
+                    ),
+                )
             else:
                 result["unmatched"] += 1
                 emit(

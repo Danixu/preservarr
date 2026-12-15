@@ -288,6 +288,40 @@ class FolderImportViewTests(TestCase):
         self.assertEqual(data["item_count"], 1)
         self.assertEqual(data["items"][0]["file"], "zelda.zip")
 
+    def test_filters_import_results_by_destination_and_new_actions(self):
+        from apps.core.models import BackgroundJob, ImportItem
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.SUCCESS,
+            message="Finished.",
+            data={},
+        )
+        ImportItem.objects.create(
+            job=job,
+            path="/incoming/mario.zip",
+            destination="/library/snes/mario.zip",
+            file_name="mario.zip",
+            game="Super Mario World",
+            platform="snes",
+            status=ImportItem.Status.MOVED,
+            processed=True,
+        )
+        response = self.client.get(
+            reverse("importer:index"),
+            {"job": job.pk, "q": "library/snes"},
+        )
+        self.assertContains(response, "mario.zip")
+        payload = self.client.get(
+            reverse("importer:status", args=[job.pk]),
+            {"status": "moved"},
+        ).json()
+        self.assertEqual(payload["item_count"], 1)
+        self.assertEqual(
+            payload["items"][0]["destination"], "/library/snes/mario.zip"
+        )
+
     def test_stored_import_items_are_filtered_and_paginated_in_the_database(self):
         from apps.core.models import ImportItem
 

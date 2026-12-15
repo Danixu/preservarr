@@ -2253,11 +2253,88 @@ class ImportWorkflowTests(TestCase):
         self.assertEqual(item.job_id, job.pk)
         self.assertEqual(item.file_name, self.source.name)
         self.assertEqual(item.path, str(self.source))
+        self.assertIn(self.source.name.replace(".nes", ""), item.destination)
         self.assertEqual(item.status, ImportItem.Status.IMPORTED)
         self.assertTrue(item.processed)
         self.assertNotIn("items", job.data)
         self.assertNotIn("processed", job.data)
         self.assertEqual(job.data["imported"], 1)
+
+    def test_folder_import_ignores_unmatched_entries_in_history(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        unknown = self.incoming / "Unknown Game.nes"
+        unknown.write_bytes(b"unknown-rom")
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["imported"], 1)
+        self.assertEqual(job.data["unmatched"], 1)
+        self.assertTrue(
+            ImportItem.objects.filter(
+                job=job, status=ImportItem.Status.IMPORTED
+            ).exists()
+        )
+        self.assertFalse(
+            ImportItem.objects.filter(job=job, path=str(unknown)).exists()
+        )
+        self.assertFalse(
+            ImportItem.objects.filter(
+                job=job, status=ImportItem.Status.UNMATCHED
+            ).exists()
+        )
+
+    def test_folder_import_ignores_duplicate_entries_in_history(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        import_folder_job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        _run_folder_import(import_folder_job.pk)
+
+        duplicate_job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        _run_folder_import(duplicate_job.pk)
+
+        duplicate_job.refresh_from_db()
+        self.assertEqual(duplicate_job.data["duplicates"], 1)
+        self.assertEqual(duplicate_job.data["imported"], 0)
+        self.assertFalse(
+            ImportItem.objects.filter(job=duplicate_job).exists()
+        )
+
+    def test_preview_job_does_not_store_per_file_history(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={
+                "path": str(self.incoming),
+                "mode": "copy",
+                "dry_run": True,
+            },
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["ready"], 1)
+        self.assertFalse(ImportItem.objects.filter(job=job).exists())
 
     def test_folder_import_resume_uses_processed_items_as_checkpoint(self):
         from apps.core.models import BackgroundJob, ImportItem
@@ -2333,6 +2410,14 @@ class ImportWorkflowTests(TestCase):
             ImportItem.objects.filter(
                 job=job, status=ImportItem.Status.IMPORTED
             ).exists()
+        )
+        moved = ImportItem.objects.get(
+            job=job, status=ImportItem.Status.MOVED
+        )
+        self.assertEqual(moved.path, str(self.source))
+        self.assertTrue(moved.destination.endswith(self.source.name))
+        self.assertTrue(
+            Path(moved.destination).is_file()
         )
 
 

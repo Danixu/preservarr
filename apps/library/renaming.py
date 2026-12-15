@@ -13,8 +13,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.core.models import ImportItem
 from apps.dats.game_sync import map_region
 from apps.dats.models import DatGame
 from apps.games.titles import normalize_release_title
@@ -267,6 +269,7 @@ def apply_rename_plan(platform) -> dict:
     skipped = 0
     failed = 0
     errors = []
+    history_rows = []
 
     for item in plan["items"]:
         status = item["status"]
@@ -289,6 +292,18 @@ def apply_rename_plan(platform) -> dict:
         except OSError as exc:
             failed += 1
             errors.append(f"{item['current']}: {exc}")
+            history_rows.append(
+                ImportItem(
+                    path=item["source_path"],
+                    file_name=source.name[:512],
+                    destination=item["target_path"],
+                    game=str(item.get("game") or "")[:512],
+                    platform=platform.name[:255],
+                    status=ImportItem.Status.FAILED,
+                    message=str(exc),
+                    processed=False,
+                )
+            )
             continue
 
         try:
@@ -303,10 +318,36 @@ def apply_rename_plan(platform) -> dict:
                 pass
             failed += 1
             errors.append(f"{item['current']}: {exc}")
+            history_rows.append(
+                ImportItem(
+                    path=item["source_path"],
+                    file_name=source.name[:512],
+                    destination=item["target_path"],
+                    game=str(item.get("game") or "")[:512],
+                    platform=platform.name[:255],
+                    status=ImportItem.Status.FAILED,
+                    message=str(exc),
+                    processed=False,
+                )
+            )
             continue
 
         renamed += 1
+        history_rows.append(
+            ImportItem(
+                path=item["source_path"],
+                file_name=source.name[:512],
+                destination=item["target_path"],
+                game=str(item.get("game") or "")[:512],
+                platform=platform.name[:255],
+                status=ImportItem.Status.RENAMED,
+                message=_("Renamed to the DAT ROM name."),
+                processed=True,
+            )
+        )
 
+    if history_rows:
+        ImportItem.objects.bulk_create(history_rows, batch_size=500)
     if renamed:
         HistoryEvent.objects.create(
             event_type=HistoryEvent.EventType.OTHER,

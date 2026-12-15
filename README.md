@@ -324,6 +324,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_LIBRARY_SCAN` | `true` | Default state of the scheduled library scan |
 | `PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS` | `24` | Default hours between automatic scans |
 | `PRESERVARR_SCAN_HISTORY_DAYS` | `30` | Days of scan history shown in the interface |
+| `PRESERVARR_IMPORT_HISTORY_DAYS` | `90` | Days of per-file import history kept (`0` keeps it forever) |
 | `PRESERVARR_WORKERS` | `5` | Number of background tasks that can run in parallel |
 | `PRESERVARR_HEAVY_WORKERS` | `1` | IO-heavy jobs (scans, imports, downloads, DAT updates, backups) allowed at once |
 | `PRESERVARR_SQL_LOG` | `false` | Log every SQL statement at DEBUG level (development profiling only) |
@@ -1570,6 +1571,7 @@ pip install -r requirements-dev.txt
 # optional local checks
 python -m ruff check apps preservarr manage.py
 python manage.py cleanup_temp --dry-run
+python manage.py cleanup_import_history --dry-run
 
 # dependency audit
 make audit

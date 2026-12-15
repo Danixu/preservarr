@@ -206,12 +206,11 @@ class FolderImportView(PageMixin, View):
 
 IMPORT_ITEMS_PER_PAGE = 100
 IMPORT_STATUS_CHOICES = [
-    ("ready", gettext_lazy("Ready")),
-    ("duplicate", gettext_lazy("Duplicate")),
     ("imported", gettext_lazy("Imported")),
     ("skipped", gettext_lazy("Skipped")),
-    ("unmatched", gettext_lazy("Unmatched")),
     ("failed", gettext_lazy("Failed")),
+    ("moved", gettext_lazy("Moved")),
+    ("renamed", gettext_lazy("Renamed")),
 ]
 IMPORT_STATUS_VALUES = {value for value, _label in IMPORT_STATUS_CHOICES}
 
@@ -265,6 +264,7 @@ def _import_items(
         queryset = queryset.filter(
             Q(file_name__icontains=query)
             | Q(path__icontains=query)
+            | Q(destination__icontains=query)
             | Q(game__icontains=query)
             | Q(platform__icontains=query)
             | Q(message__icontains=query)
@@ -277,12 +277,20 @@ def _import_items(
     page = min(max(1, page), pages)
     start = (page - 1) * IMPORT_ITEMS_PER_PAGE
     rows = queryset.order_by("pk")[start : start + IMPORT_ITEMS_PER_PAGE].values(
-        "file_name", "path", "game", "platform", "status", "message", "processed"
+        "file_name",
+        "path",
+        "destination",
+        "game",
+        "platform",
+        "status",
+        "message",
+        "processed",
     )
     items = [
         {
             "file": row["file_name"],
             "path": row["path"],
+            "destination": row["destination"],
             "game": row["game"],
             "platform": row["platform"],
             "status": row["status"],

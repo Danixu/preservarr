@@ -8,7 +8,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 729 tests passing (`python manage.py test`).
+- Test suite: 737 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.
@@ -73,16 +73,14 @@ to the changelog.
   `items`/`processed` JSON keys are dropped on resume. The UI queries, filters
   and paginates rows in SQL, and migration `0049_delete_legacy_import_jobs`
   removes old import jobs that stored items in JSON.
-- [ ] **Store a bounded, time-limited import history**: keep a per-import
-  audit history for a configurable retention period (for example
-  `PRESERVARR_IMPORT_HISTORY_DAYS`, default 90 days) listing every file that
-  was actually processed and the action taken (`imported`, `skipped`,
-  `failed`, moved/renamed, etc.), including source path, destination, game,
-  platform and message. Do not store per-file entries for ignored files
-  (`unmatched`, `duplicate`, and preview-only `ready` entries); keep only
-  aggregate counters for those so large folder imports do not bloat the
-  database or UI. Purge expired history with the scheduler/cleanup command and
-  keep the UI history table/filter working against the stored records.
+- [x] **Store a bounded, time-limited import history**: `ImportItem` now
+  stores only real actions (`imported`, `skipped`, `failed`, `moved`,
+  `renamed`) with source path, destination, game, platform and message.
+  Ignored results (`unmatched`, `duplicate`, preview-only `ready`) only update
+  aggregate counters. `PRESERVARR_IMPORT_HISTORY_DAYS` (default 90, `0`
+  disables) controls retention, purged by the scheduled
+  `import_history_cleanup` task and `cleanup_import_history` command, while
+  the UI filters and paginates the stored records.
 - [x] **Reuse DAT and catalogue indexes across an import batch instead of
   loading every entry per file**: `import_source()` now accepts an
   `ImportCache` shared by `import_folder()`, which builds `_dat_lookup`,

@@ -9,6 +9,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Bounded, time-limited import history: `ImportItem` now records a
+  `destination` and the real per-file actions (`imported`, `skipped`, `failed`,
+  `moved`, `renamed`) with their source path, destination, game, platform and
+  message. Ignored folder-import results (`unmatched`, `duplicate` and
+  preview-only `ready` entries) are no longer stored per file; only aggregate
+  counters remain. Entries are pruned after
+  `PRESERVARR_IMPORT_HISTORY_DAYS` (default 90, `0` disables pruning) by the
+  scheduled `import_history_cleanup` task and the
+  `cleanup_import_history` management command (`--days`, `--dry-run`).
 - Periodic SQLite `ANALYZE` task (`sqlite_analyze`), enabled by default only on
   SQLite and scheduled weekly (`PRESERVARR_SQLITE_ANALYZE`,
   `PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS=168`). It defers itself every
@@ -45,8 +54,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   its tests and the `7zip` package from the Docker image were removed.
   Unsupported 7z filters fail with a clear message asking to extract the
   archive manually.
-- The importer UI filters, counts and paginates `ImportItem` rows in SQL;
-  legacy import jobs containing JSON item lists are removed by migration.
+- The importer UI filters, counts and paginates `ImportItem` rows in SQL
+  (including destination search and `moved`/`renamed` actions), and legacy
+  import jobs containing JSON item lists are removed by migration.
 - `job.data` for folder imports now keeps only parameters and counters; file
   results are flushed to `ImportItem` rows in batches (100 items or 1 second)
   instead of rewriting the whole JSON blob for each file.

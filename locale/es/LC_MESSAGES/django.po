@@ -5819,3 +5819,24 @@ msgstr "ANALYZE de SQLite completado."
 msgid "Deferred: background tasks are still running."
 msgstr "Aplazado: todavía hay tareas en segundo plano en ejecución."
 
+
+msgid "Moved"
+msgstr "Movido"
+
+msgid "Renamed"
+msgstr "Renombrado"
+
+msgid "Import history cleanup"
+msgstr "Limpieza del historial de importaciones"
+
+msgid "Moved to the processed folder."
+msgstr "Movido a la carpeta de procesados."
+
+msgid "Renamed to the DAT ROM name."
+msgstr "Renombrado al nombre ROM del DAT."
+
+#, python-format
+msgid "Removed %(count)s expired import history entry."
+msgid_plural "Removed %(count)s expired import history entries."
+msgstr[0] "Se eliminó %(count)s entrada caducada del historial de importaciones."
+msgstr[1] "Se eliminaron %(count)s entradas caducadas del historial de importaciones."

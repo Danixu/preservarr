@@ -265,12 +265,14 @@ def import_completed(
             f"Path {source} is not visible to Preservarr. Set the remote/local "
             "path mapping on the download client."
         )
+    from apps.core.import_history import record_import_result
     from apps.library.importing import import_source
 
     result = import_source(source, item.game)
     if not result.written and not result.skipped:
         detail = "; ".join(result.errors) or "no importable ROM files were found"
         raise ValueError(detail)
+    record_import_result(source=source, game=item.game, result=result)
     return result
 
 

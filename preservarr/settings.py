@@ -188,6 +188,9 @@ PRESERVARR_LIBRARY_SCAN_INTERVAL_HOURS = int(
 PRESERVARR_SCAN_HISTORY_DAYS = int(
     os.environ.get("PRESERVARR_SCAN_HISTORY_DAYS", "30")
 )
+PRESERVARR_IMPORT_HISTORY_DAYS = max(
+    0, int(os.environ.get("PRESERVARR_IMPORT_HISTORY_DAYS", "90"))
+)
 # Outbound HTTP requests validate scheme, host and port. Private/LAN targets
 # are allowed by default for self-hosted services; enable strict mode to block
 # loopback, private, link-local and reserved addresses.

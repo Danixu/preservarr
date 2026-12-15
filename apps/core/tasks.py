@@ -34,6 +34,10 @@ from apps.core.app_setting_cache import (
 )
 from apps.core.context import reset_current_user, set_current_user
 from apps.core.db import close_old_connections
+from apps.core.import_history import (
+    is_persisted_import_status,
+    record_import_result,
+)
 from apps.core.models import AppSetting, BackgroundJob, ImportItem, Notification
 
 logger = logging.getLogger(__name__)
@@ -1324,10 +1328,13 @@ def _run_library_scan(job_id: int) -> None:
         close_old_connections()
 
 
-def _move_watch_sources(root: Path, items, processed_name: str) -> int:
+def _move_watch_sources(
+    root: Path, items, processed_name: str, *, job=None
+) -> int:
     """Move successfully imported watch-folder sources out of the inbox."""
     processed_dir = root / (processed_name or "_processed")
     moved = 0
+    history_rows = []
     for item in items or []:
         if item.get("status") != "imported":
             continue
@@ -1350,6 +1357,22 @@ def _move_watch_sources(root: Path, items, processed_name: str) -> int:
             counter += 1
         shutil.move(str(source), str(destination))
         moved += 1
+        if job is not None:
+            history_rows.append(
+                ImportItem(
+                    job=job,
+                    path=str(source),
+                    file_name=source.name[:512],
+                    destination=str(destination),
+                    game=str(item.get("game") or "")[:512],
+                    platform=str(item.get("platform") or "")[:255],
+                    status=ImportItem.Status.MOVED,
+                    message=_("Moved to the processed folder."),
+                    processed=True,
+                )
+            )
+    if history_rows:
+        ImportItem.objects.bulk_create(history_rows, batch_size=500)
     return moved
 
 
@@ -1417,11 +1440,14 @@ def _run_folder_import(job_id: int) -> None:
             paths = list(by_path)
             rows = []
             for source_path, item in by_path.items():
-                status = str(item.get("status") or ImportItem.Status.READY)
+                status = str(item.get("status") or "")
+                if not is_persisted_import_status(status):
+                    continue
                 rows.append(
                     ImportItem(
                         job_id=job.pk,
                         path=source_path,
+                        destination=str(item.get("destination") or ""),
                         file_name=str(item.get("file") or "")[:512],
                         game=str(item.get("game") or "")[:512],
                         platform=str(item.get("platform") or "")[:255],
@@ -1431,6 +1457,8 @@ def _run_folder_import(job_id: int) -> None:
                         processed=status != ImportItem.Status.FAILED,
                     )
                 )
+            if not rows:
+                return
             with transaction.atomic():
                 ImportItem.objects.filter(
                     job_id=job.pk, path__in=paths
@@ -1444,6 +1472,12 @@ def _run_folder_import(job_id: int) -> None:
             last_flush[0] = time.monotonic()
 
         def on_item(item):
+            # Preview runs only need aggregate counters. Ignored folder-import
+            # results are never stored as per-file history entries.
+            if dry_run or not is_persisted_import_status(
+                item.get("status")
+            ):
+                return
             pending_items.append(item)
             if (
                 len(pending_items) >= IMPORT_ITEM_FLUSH_SIZE
@@ -1530,10 +1564,10 @@ def _run_folder_import(job_id: int) -> None:
                 watch_items = list(
                     ImportItem.objects.filter(
                         job_id=job.pk, status=ImportItem.Status.IMPORTED
-                    ).values("status", "path")
+                    ).values("status", "path", "game", "platform")
                 )
                 moved = _move_watch_sources(
-                    path, watch_items, processed_name
+                    path, watch_items, processed_name, job=job
                 )
                 if moved:
                     job.message += " " + ngettext(
@@ -1797,13 +1831,16 @@ def _run_torrent_download(job_id: int) -> None:
         close_old_connections()
 
 
-def _download_direct_item(game, release, progress=None):
+def _download_direct_item(game, release, progress=None, *, job=None):
     """Download one direct release and import it into the game's platform."""
     from apps.indexers.downloads import download_release
     from apps.library.importing import import_source
 
     path = download_release(game, release, progress=progress)
     result = import_source(path, game)
+    record_import_result(
+        source=path, game=game, result=result, job=job
+    )
     if not result.written and not result.skipped:
         detail = "; ".join(result.errors) or "no importable ROM files found"
         raise RuntimeError(detail)
@@ -1908,7 +1945,7 @@ def _run_download_batch(job_id: int) -> None:
                     )
                     if game is None:
                         raise RuntimeError("The game no longer exists.")
-                    _download_direct_item(game, release)
+                    _download_direct_item(game, release, job=job)
                     downloaded += 1
                 else:
                     raise RuntimeError(f"Unknown download mode: {mode}")
@@ -2228,7 +2265,9 @@ def _run_game_download(job_id: int) -> None:
         tracker.start()
         if release.size:
             tracker.set_total(release.size)
-        result = _download_direct_item(game, release, progress=tracker)
+        result = _download_direct_item(
+            game, release, progress=tracker, job=job
+        )
         tracker.stop()
 
         imported_names = ", ".join(

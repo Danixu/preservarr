@@ -1169,7 +1169,7 @@ class SchedulerTests(TestCase):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
-        self.assertEqual(len(tasks), 7)
+        self.assertEqual(len(tasks), 8)
         (
             dat_sync,
             library_scan,
@@ -1177,6 +1177,7 @@ class SchedulerTests(TestCase):
             health,
             metrics,
             sqlite_analyze,
+            import_history_cleanup,
             integrity,
         ) = tasks
         self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
@@ -1187,6 +1188,10 @@ class SchedulerTests(TestCase):
         self.assertEqual(
             sqlite_analyze.kind, ScheduledTask.Kind.SQLITE_ANALYZE
         )
+        self.assertEqual(
+            import_history_cleanup.kind,
+            ScheduledTask.Kind.IMPORT_HISTORY_CLEANUP,
+        )
         self.assertEqual(integrity.kind, ScheduledTask.Kind.INTEGRITY)
         self.assertLess(
             dat_sync.next_run_at, library_scan.next_run_at
@@ -1195,9 +1200,16 @@ class SchedulerTests(TestCase):
         self.assertLess(backup.next_run_at, health.next_run_at)
         self.assertLess(health.next_run_at, metrics.next_run_at)
         self.assertLess(metrics.next_run_at, sqlite_analyze.next_run_at)
-        self.assertLess(sqlite_analyze.next_run_at, integrity.next_run_at)
+        self.assertLess(
+            sqlite_analyze.next_run_at, import_history_cleanup.next_run_at
+        )
+        self.assertLess(
+            import_history_cleanup.next_run_at, integrity.next_run_at
+        )
         self.assertTrue(sqlite_analyze.enabled)
         self.assertEqual(sqlite_analyze.interval_hours, 168)
+        self.assertTrue(import_history_cleanup.enabled)
+        self.assertEqual(import_history_cleanup.interval_hours, 24)
         self.assertTrue(integrity.enabled)
         self.assertGreater(
             integrity.next_run_at, timezone.now() + timedelta(days=20)
@@ -1326,6 +1338,31 @@ class SchedulerTests(TestCase):
         self.assertEqual(task.next_run_at, now + timedelta(minutes=15))
         self.assertIn("Deferred", task.last_message)
 
+    @patch(
+        "apps.core.import_history.prune_import_history", return_value=3
+    )
+    def test_import_history_cleanup_task_prunes_old_entries(
+        self, prune_import_history
+    ):
+        now = timezone.now()
+        task = ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.IMPORT_HISTORY_CLEANUP,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 1)
+        prune_import_history.assert_called_once_with()
+        task.refresh_from_db()
+        self.assertEqual(task.last_status, ScheduledTask.Status.SUCCESS)
+        self.assertEqual(
+            task.last_message,
+            "Removed 3 expired import history entries.",
+        )
+
     @patch("apps.core.tasks.start_health_check")
     def test_health_task_is_queued(self, start_health_check):
         start_health_check.return_value = (Mock(), True)
@@ -1374,6 +1411,89 @@ class SchedulerTests(TestCase):
 
         self.assertEqual(run_due_tasks(now), 0)
         start_dat_sync.assert_not_called()
+
+
+class ImportHistoryTests(TestCase):
+    def _item(self, *, status="imported"):
+        from apps.core.models import BackgroundJob, ImportItem
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.SUCCESS,
+            data={},
+        )
+        return ImportItem.objects.create(
+            job=job,
+            path="/incoming/game.nes",
+            destination="/library/game.nes",
+            file_name="game.nes",
+            game="Game",
+            platform="NES",
+            status=status,
+            processed=True,
+        )
+
+    def test_prune_deletes_only_expired_entries(self):
+        from apps.core.import_history import prune_import_history
+
+        now = timezone.now()
+        old = self._item()
+        recent = self._item()
+        from apps.core.models import ImportItem
+
+        ImportItem.objects.filter(pk=old.pk).update(
+            created_at=now - timedelta(days=91)
+        )
+        ImportItem.objects.filter(pk=recent.pk).update(
+            created_at=now - timedelta(days=30)
+        )
+
+        with override_settings(PRESERVARR_IMPORT_HISTORY_DAYS=90):
+            removed = prune_import_history(now=now)
+
+        self.assertEqual(removed, 1)
+        self.assertFalse(ImportItem.objects.filter(pk=old.pk).exists())
+        self.assertTrue(ImportItem.objects.filter(pk=recent.pk).exists())
+
+    @override_settings(PRESERVARR_IMPORT_HISTORY_DAYS=0)
+    def test_zero_days_disables_pruning(self):
+        from apps.core.import_history import prune_import_history
+        from apps.core.models import ImportItem
+
+        old = self._item()
+        ImportItem.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=365)
+        )
+
+        self.assertEqual(prune_import_history(), 0)
+        self.assertTrue(ImportItem.objects.filter(pk=old.pk).exists())
+
+    def test_cleanup_command_supports_dry_run_and_deletes(self):
+        import io
+
+        from django.core.management import call_command
+
+        from apps.core.models import ImportItem
+
+        old = self._item()
+        ImportItem.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=40)
+        )
+
+        output = io.StringIO()
+        call_command(
+            "cleanup_import_history",
+            days=30,
+            dry_run=True,
+            stdout=output,
+        )
+        self.assertIn("Would remove 1", output.getvalue())
+        self.assertTrue(ImportItem.objects.filter(pk=old.pk).exists())
+
+        output = io.StringIO()
+        call_command("cleanup_import_history", days=30, stdout=output)
+        self.assertIn("Removed 1", output.getvalue())
+        self.assertFalse(ImportItem.objects.filter(pk=old.pk).exists())
 
 
 class ScheduledTaskSettingsTests(AuthenticatedTestCase):

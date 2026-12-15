@@ -90,11 +90,20 @@ def record_import_result(
             )
         )
     if skipped:
+        details = [warnings] if warnings else []
+        for path in skipped:
+            reason = (
+                result.skip_reason(path)
+                if hasattr(result, "skip_reason")
+                else ""
+            )
+            if reason and reason not in details:
+                details.append(reason)
         entries.append(
             entry(
                 ImportItem.Status.SKIPPED,
                 "; ".join(str(path) for path in skipped),
-                warnings,
+                "; ".join(details),
             )
         )
     if errors:

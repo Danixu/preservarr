@@ -2339,6 +2339,31 @@ class ImportWorkflowTests(TestCase):
         self.assertNotIn("processed", job.data)
         self.assertEqual(job.data["imported"], 1)
 
+    def test_folder_import_records_skip_reason_for_existing_target(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        first = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        _run_folder_import(first.pk)
+        GameFile.objects.all().delete()
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["skipped"], 1)
+        item = ImportItem.objects.get(job=job, status=ImportItem.Status.SKIPPED)
+        self.assertIn("already exists", item.message)
+        self.assertTrue(item.destination)
+
     def test_folder_import_ignores_unmatched_entries_in_history(self):
         from apps.core.models import BackgroundJob, ImportItem
         from apps.core.tasks import _run_folder_import

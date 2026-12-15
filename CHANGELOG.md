@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Folder imports now record the reason when a file is skipped because its
+  destination already exists, instead of leaving the history message empty.
+
 ## [0.15.0] - 2026-12-15
 
 ### Added

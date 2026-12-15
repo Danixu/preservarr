@@ -5840,3 +5840,6 @@ msgid "Removed %(count)s expired import history entry."
 msgid_plural "Removed %(count)s expired import history entries."
 msgstr[0] "Se eliminó %(count)s entrada caducada del historial de importaciones."
 msgstr[1] "Se eliminaron %(count)s entradas caducadas del historial de importaciones."
+
+msgid "The destination file already exists."
+msgstr "El archivo de destino ya existe."

@@ -60,9 +60,18 @@ class ImportResult:
     def __init__(self):
         self.written: list[Path] = []
         self.skipped: list[Path] = []
+        self.skipped_reasons: dict[Path, str] = {}
         self.errors: list[str] = []
         self.warnings: list[str] = []
         self.playlists: list[Path] = []
+
+    def add_skipped(self, target: Path, reason: str = "") -> None:
+        self.skipped.append(target)
+        if reason:
+            self.skipped_reasons[target] = reason
+
+    def skip_reason(self, target: Path) -> str:
+        return self.skipped_reasons.get(target, "")
 
     def as_dict(self) -> dict:
         return {
@@ -537,7 +546,9 @@ def _write_payload(
     if mode in {"hardlink", "move"} and not disc_image:
         target = destination_dir / f"{stem}{payload.suffix.lower()}"
         if target.exists():
-            result.skipped.append(target)
+            result.add_skipped(
+                target, _("The destination file already exists.")
+            )
             return
         if not is_path:
             # Archive members have no standalone source file to link or move;
@@ -582,7 +593,9 @@ def _write_payload(
     )
     target = destination_dir / f"{stem}{platform.import_suffix_for(disc_image)}"
     if target.exists():
-        result.skipped.append(target)
+        result.add_skipped(
+            target, _("The destination file already exists.")
+        )
         return
 
     fmt = platform.import_format_for(disc_image)

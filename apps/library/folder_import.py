@@ -299,12 +299,22 @@ def import_folder(
             elif imported.skipped:
                 result["skipped"] += 1
                 result["warnings"].extend(imported.warnings)
+                details = list(imported.warnings)
+                for target in imported.skipped:
+                    reason = (
+                        imported.skip_reason(target)
+                        if hasattr(imported, "skip_reason")
+                        else ""
+                    )
+                    if reason:
+                        details.append(reason)
+                message = "; ".join(dict.fromkeys(details))
                 emit(
                     path,
                     "skipped",
                     game=game,
                     platform=platform,
-                    message="; ".join(imported.warnings),
+                    message=message,
                     destination="; ".join(
                         str(target) for target in imported.skipped
                     ),

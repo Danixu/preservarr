@@ -1164,7 +1164,8 @@ class SchedulerTests(TestCase):
     def setUp(self):
         ScheduledTask.objects.all().delete()
 
-    def test_defaults_are_staggered(self):
+    @patch("apps.core.scheduler._database_is_sqlite", return_value=True)
+    def test_defaults_are_staggered(self, database_is_sqlite):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
@@ -1276,9 +1277,10 @@ class SchedulerTests(TestCase):
         self.assertEqual(processed, 1)
         record_snapshot.assert_called_once_with()
 
+    @patch("apps.core.scheduler._database_is_sqlite", return_value=True)
     @patch("apps.core.scheduler.run_sqlite_analyze")
     def test_sqlite_analyze_task_runs_when_no_jobs_are_active(
-        self, run_sqlite_analyze
+        self, run_sqlite_analyze, database_is_sqlite
     ):
         run_sqlite_analyze.return_value = True
         now = timezone.now()

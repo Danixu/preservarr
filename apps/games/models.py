@@ -143,12 +143,9 @@ class Game(models.Model):
 
     def save(self, *args, **kwargs):
         # Keep a sortable title that ignores leading articles.
-        sort_title = self.title.lower().strip()
-        for article in ("the ", "a ", "an "):
-            if sort_title.startswith(article):
-                sort_title = sort_title[len(article) :]
-                break
-        self.sort_title = sort_title
+        from apps.games.titles import game_sort_title
+
+        self.sort_title = game_sort_title(self.title)
         update_fields = kwargs.get("update_fields")
         if not update_fields or "title" in update_fields:
             from apps.games.titles import (

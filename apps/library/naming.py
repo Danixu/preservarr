@@ -8,8 +8,8 @@ from pathlib import Path
 INVALID_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
 
 
-def safe_name(value: str) -> str:
-    return INVALID_NAME.sub("_", Path(str(value)).name).strip() or "rom"
+def safe_name(value: str, *, fallback: str = "rom") -> str:
+    return INVALID_NAME.sub("_", Path(str(value)).name).strip() or fallback
 
 
 class _SafeValues(dict):

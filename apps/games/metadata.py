@@ -14,7 +14,6 @@ import logging
 import re
 import ssl
 import time
-import unicodedata
 from datetime import datetime
 from datetime import timezone as dt_timezone
 from difflib import SequenceMatcher
@@ -30,6 +29,7 @@ from django.utils.html import strip_tags
 from apps.core.outbound import open_url as urlopen
 from apps.core.outbound import read_limited
 from apps.games.models import Game
+from apps.games.titles import TAG_RE, normalize_loose_title
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,6 @@ MOBYGAMES_REQUEST_INTERVAL = 1.05
 SYSTEMS_CACHE_HOURS = 24 * 7
 REQUEST_TIMEOUT = 20
 MATCH_THRESHOLD = 0.75
-_TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 _igdb_token: dict | None = None
 _igdb_last_request = 0.0
@@ -114,14 +113,6 @@ DATE_REGIONS = {
 
 class MetadataError(Exception):
     """Raised when a metadata provider cannot be reached or returns bad data."""
-
-
-def _normalize(value: str) -> str:
-    value = unicodedata.normalize("NFKD", value or "")
-    value = value.encode("ascii", "ignore").decode("ascii").casefold()
-    value = _TAG_RE.sub(" ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value)
-    return " ".join(value.split())
 
 
 def _clean_text(value) -> str:
@@ -360,21 +351,21 @@ def romm_platform_id(platform) -> str | None:
     platforms = _romm_request("platforms")
     if isinstance(platforms, dict):
         platforms = platforms.get("items") or platforms.get("platforms") or []
-    wanted = {_normalize(platform.slug), _normalize(platform.name)}
+    wanted = {normalize_loose_title(platform.slug), normalize_loose_title(platform.name)}
     for alias in SYSTEM_ALIASES.get(platform.slug, []):
-        wanted.add(_normalize(alias))
+        wanted.add(normalize_loose_title(alias))
 
     for item in platforms:
         if not isinstance(item, dict):
             continue
-        names = {_normalize(name) for name in _romm_platform_names(item)}
+        names = {normalize_loose_title(name) for name in _romm_platform_names(item)}
         if wanted & names:
             return str(item.get("id") or "")
     for item in platforms:
         if not isinstance(item, dict):
             continue
         for name in _romm_platform_names(item):
-            normalized = _normalize(name)
+            normalized = normalize_loose_title(name)
             if normalized and normalized in wanted:
                 return str(item.get("id") or "")
     return None
@@ -430,15 +421,15 @@ def _romm_index(roms: list[dict]) -> dict[str, dict]:
     index = {}
     for rom in roms:
         for name in _romm_names(rom):
-            index.setdefault(_normalize(name), rom)
+            index.setdefault(normalize_loose_title(name), rom)
     return index
 
 
 def _match_romm_rom(
     game: Game, roms: list[dict], index: dict[str, dict]
 ) -> dict | None:
-    title = _TAG_RE.sub(" ", game.title)
-    normalized = _normalize(title)
+    title = TAG_RE.sub(" ", game.title)
+    normalized = normalize_loose_title(title)
     found = index.get(normalized)
     if found is not None:
         return found
@@ -447,7 +438,7 @@ def _match_romm_rom(
     for rom in roms:
         names = _romm_names(rom) or [title]
         score = max(
-            SequenceMatcher(None, normalized, _normalize(name)).ratio()
+            SequenceMatcher(None, normalized, normalize_loose_title(name)).ratio()
             for name in names
         )
         if score > best_score:
@@ -657,20 +648,20 @@ def _igdb_platform_names(platform: dict) -> list[str]:
 
 
 def _platform_wanted_names(platform) -> set[str]:
-    wanted = {_normalize(platform.slug), _normalize(platform.name)}
+    wanted = {normalize_loose_title(platform.slug), normalize_loose_title(platform.name)}
     for dat_file in platform.dat_files.all():
-        wanted.add(_normalize(dat_file.name))
+        wanted.add(normalize_loose_title(dat_file.name))
     for alias in SYSTEM_ALIASES.get(platform.slug, []):
-        wanted.add(_normalize(alias))
+        wanted.add(normalize_loose_title(alias))
     try:
         from apps.platforms.catalog import load_catalog
 
         for entry in load_catalog():
             if entry.get("slug") != platform.slug:
                 continue
-            wanted.add(_normalize(entry.get("name") or ""))
+            wanted.add(normalize_loose_title(entry.get("name") or ""))
             for alias in entry.get("aliases") or []:
-                wanted.add(_normalize(alias))
+                wanted.add(normalize_loose_title(alias))
             break
     except Exception:  # the catalogue is optional for metadata
         logger.debug("Could not read the platform catalogue aliases")
@@ -683,12 +674,12 @@ def igdb_platform_id(platform) -> str | None:
     wanted = _platform_wanted_names(platform)
     platforms = _igdb_platforms()
     for item in platforms:
-        names = {_normalize(name) for name in _igdb_platform_names(item)}
+        names = {normalize_loose_title(name) for name in _igdb_platform_names(item)}
         if wanted & names:
             return str(item.get("id") or "")
     for item in platforms:
         for name in _igdb_platform_names(item):
-            normalized = _normalize(name)
+            normalized = normalize_loose_title(name)
             if normalized and normalized in wanted:
                 return str(item.get("id") or "")
     return None
@@ -711,7 +702,7 @@ def _igdb_game_names(payload: dict) -> list[str]:
 
 
 def _pick_igdb_game(results: list[dict], title: str) -> dict | None:
-    normalized_title = _normalize(title)
+    normalized_title = normalize_loose_title(title)
     best = None
     best_score = 0.0
     for result in results:
@@ -719,7 +710,7 @@ def _pick_igdb_game(results: list[dict], title: str) -> dict | None:
             continue
         names = _igdb_game_names(result) or [title]
         score = max(
-            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            SequenceMatcher(None, normalized_title, normalize_loose_title(name)).ratio()
             for name in names
         )
         if score > best_score:
@@ -731,7 +722,7 @@ def _pick_igdb_game(results: list[dict], title: str) -> dict | None:
 
 
 def _igdb_search_games(title: str, platform_id: str) -> list[dict]:
-    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = TAG_RE.sub(" ", title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip()
     escaped = clean_title.replace("\\", "\\\\").replace('"', '\\"')
     body = (
@@ -959,8 +950,8 @@ def thegamesdb_platform_id(platform) -> str | None:
         if not isinstance(item, dict):
             continue
         names = {
-            _normalize(item.get("name") or ""),
-            _normalize(item.get("alias") or ""),
+            normalize_loose_title(item.get("name") or ""),
+            normalize_loose_title(item.get("alias") or ""),
         }
         names.discard("")
         if wanted & names:
@@ -981,7 +972,7 @@ def _thegamesdb_game_names(payload: dict) -> list[str]:
 
 
 def _pick_thegamesdb_game(results: list[dict], title: str) -> dict | None:
-    normalized_title = _normalize(title)
+    normalized_title = normalize_loose_title(title)
     best = None
     best_score = 0.0
     for result in results:
@@ -989,7 +980,7 @@ def _pick_thegamesdb_game(results: list[dict], title: str) -> dict | None:
             continue
         names = _thegamesdb_game_names(result) or [title]
         score = max(
-            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            SequenceMatcher(None, normalized_title, normalize_loose_title(name)).ratio()
             for name in names
         )
         if score > best_score:
@@ -1001,7 +992,7 @@ def _pick_thegamesdb_game(results: list[dict], title: str) -> dict | None:
 
 
 def _thegamesdb_search_games(title: str, platform_id: str) -> list[dict]:
-    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = TAG_RE.sub(" ", title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip()
     data = _thegamesdb_request(
         "v1.1/Games/ByGameName",
@@ -1188,11 +1179,11 @@ def mobygames_platform_id(platform) -> str | None:
     wanted = _platform_wanted_names(platform)
     platforms = _mobygames_platforms()
     for item in platforms:
-        name = _normalize(item.get("platform_name") or "")
+        name = normalize_loose_title(item.get("platform_name") or "")
         if name and name in wanted:
             return str(item.get("platform_id") or "")
     for item in platforms:
-        name = _normalize(item.get("platform_name") or "")
+        name = normalize_loose_title(item.get("platform_name") or "")
         if not name:
             continue
         if any(
@@ -1217,7 +1208,7 @@ def _mobygames_game_names(payload: dict) -> list[str]:
 
 
 def _pick_mobygames_game(results: list[dict], title: str) -> dict | None:
-    normalized_title = _normalize(title)
+    normalized_title = normalize_loose_title(title)
     best = None
     best_score = 0.0
     for result in results:
@@ -1225,7 +1216,7 @@ def _pick_mobygames_game(results: list[dict], title: str) -> dict | None:
             continue
         names = _mobygames_game_names(result) or [title]
         score = max(
-            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            SequenceMatcher(None, normalized_title, normalize_loose_title(name)).ratio()
             for name in names
         )
         if score > best_score:
@@ -1237,7 +1228,7 @@ def _pick_mobygames_game(results: list[dict], title: str) -> dict | None:
 
 
 def _mobygames_search_games(title: str, platform_id: str) -> list[dict]:
-    clean_title = _TAG_RE.sub(" ", title)
+    clean_title = TAG_RE.sub(" ", title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip()
     data = _mobygames_request(
         "games",
@@ -1376,18 +1367,18 @@ def _systems_list() -> list[dict]:
 def screen_scraper_system_id(platform) -> str | None:
     """Find the ScreenScraper system id for a Platform."""
     candidates = SYSTEM_ALIASES.get(platform.slug, [])
-    wanted = {_normalize(name) for name in candidates}
-    wanted.add(_normalize(platform.name))
+    wanted = {normalize_loose_title(name) for name in candidates}
+    wanted.add(normalize_loose_title(platform.name))
 
     for system in _systems_list():
-        names = {_normalize(name) for name in _system_names(system)}
+        names = {normalize_loose_title(name) for name in _system_names(system)}
         if wanted & names:
             return str(system.get("id") or system.get("systemeid") or "")
 
     # Fall back to substring matching for catalogue names with extra words.
     for system in _systems_list():
         for name in _system_names(system):
-            normalized = _normalize(name)
+            normalized = normalize_loose_title(name)
             if normalized and normalized in wanted:
                 return str(system.get("id") or system.get("systemeid") or "")
     return None
@@ -1430,7 +1421,7 @@ def _game_names(payload: dict) -> list[str]:
 
 
 def _pick_game(results: list[dict], title: str) -> dict | None:
-    normalized_title = _normalize(title)
+    normalized_title = normalize_loose_title(title)
     best = None
     best_score = 0.0
     for result in results:
@@ -1439,7 +1430,7 @@ def _pick_game(results: list[dict], title: str) -> dict | None:
         game = result.get("jeu") if isinstance(result.get("jeu"), dict) else result
         names = _game_names(game) or [title]
         score = max(
-            SequenceMatcher(None, normalized_title, _normalize(name)).ratio()
+            SequenceMatcher(None, normalized_title, normalize_loose_title(name)).ratio()
             for name in names
         )
         if score > best_score:
@@ -1499,7 +1490,7 @@ def extract_metadata(game: Game, payload: dict, language: str) -> dict:
 
 
 def _fetch_payload(game: Game, system_id: str) -> dict | None:
-    title = _TAG_RE.sub(" ", game.title)
+    title = TAG_RE.sub(" ", game.title)
     title = re.sub(r"\s+", " ", title).strip()
     response = _request_json(
         "jeuRecherche.php",

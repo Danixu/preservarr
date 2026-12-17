@@ -1409,7 +1409,9 @@ downloaded.
 - **TOSEC** (<https://www.tosecdev.org/>): used for systems that No-Intro does
   not cover completely, such as Amstrad CPC and ZX Spectrum. Its format tags
   (`+3`, `48K`, `128K`, `Side A`, `Disk 1`, `[a]`, `[h …]`…) are grouped so the
-  catalogue keeps one game per title while any dump format can match it.
+  catalogue keeps one game per title while any dump format can match it. The
+  same shared title/part helpers are used by listings, imports, downloads,
+  duplicate cleanup and playlists.
 - **Retool clone lists**
   (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): parent/clone
   regional variant groups that are downloaded alongside the DAT and stored in

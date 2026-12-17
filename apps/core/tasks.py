@@ -2725,6 +2725,7 @@ def _run_platform_auto_search(job_id: int) -> None:
     try:
         from apps.downloadclients.models import DownloadItem
         from apps.games.models import Game
+        from apps.games.regions import catalogue_games
         from apps.indexers.auto import choose_best_release, queue_release_download
         from apps.indexers.models import Indexer
         from apps.indexers.services import search_indexer
@@ -2741,11 +2742,12 @@ def _run_platform_auto_search(job_id: int) -> None:
             return
 
         games = list(
-            Game.objects.filter(
-                platform=platform,
+            catalogue_games(platform)
+            .filter(
                 status=Game.Status.MISSING,
                 monitored=True,
-            ).order_by("sort_title", "title")
+            )
+            .order_by("sort_title", "title")
         )
         indexers = list(
             Indexer.objects.filter(enabled=True).order_by("priority", "name")

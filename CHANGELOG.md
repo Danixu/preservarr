@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Game identity is now shared across the whole application: title, part
+  (`Disc`/`Side`/`Tape`/`Part`), clone and region normalization live in the
+  common title helpers, and listings, imports, downloads, exports, duplicate
+  cleanup and playlists all use the same filtered game list and part detection.
+  Plain suffixes such as `- Side A` now normalize consistently with `(Side A)`,
+  and accent folding is shared by catalogue, cover and metadata matching.
+
 ## [0.15.5] - 2026-12-17
 
 ### Fixed

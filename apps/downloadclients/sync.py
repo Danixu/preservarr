@@ -22,7 +22,7 @@ from apps.downloadclients.qbittorrent import (
 from apps.downloadclients.qbittorrent import (
     QBittorrentClient as QBittorrentClient,
 )
-from apps.library.services import normalize_title
+from apps.games.titles import normalize_loose_title
 
 COMPLETED_STATES = {
     "uploading",
@@ -377,9 +377,9 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
             item.next_retry_at = None
         torrent = by_hash.get((item.external_id or "").lower())
         if torrent is None and item.title:
-            target = normalize_title(item.title)
+            target = normalize_loose_title(item.title)
             for candidate in torrents:
-                name = normalize_title(
+                name = normalize_loose_title(
                     Path(str(candidate.get("name") or "")).stem
                 )
                 if target and name == target:

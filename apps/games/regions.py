@@ -20,6 +20,105 @@ REGION_LABELS = dict(REGION_CHOICES)
 VALID_REGIONS = set(REGION_LABELS)
 DEFAULT_REGION_PRIORITY = ["usa", "europe", "world", "japan"]
 
+REGION_MAP = {
+    "usa": "usa",
+    "europe": "europe",
+    "japan": "japan",
+    "world": "world",
+    "germany": "germany",
+    "france": "france",
+    "spain": "spain",
+    "italy": "italy",
+    "brazil": "brazil",
+    "korea": "korea",
+    "australia": "australia",
+    "canada": "other",
+}
+
+
+def map_region(value: str) -> str:
+    """Map a DAT region name to one of the catalogue region codes."""
+    lowered = (value or "").casefold()
+    for name, region in REGION_MAP.items():
+        if name in lowered:
+            return region
+    return "world"
+
+
+def region_code(value: str, fallback: str = "other") -> str:
+    """Map a region name, alias or variant_group value to a region code."""
+    raw = (value or "").strip().lower()
+    if not raw:
+        return fallback if fallback in VALID_REGIONS else "other"
+    if raw in VALID_REGIONS:
+        return raw
+    aliases = {
+        "united states": "usa",
+        "united kingdom": "europe",
+        "great britain": "europe",
+        "england": "europe",
+        "pal": "europe",
+        "ntsc": "usa",
+        "canada": "other",
+        "asia": "other",
+        "china": "other",
+        "taiwan": "other",
+        "hong kong": "other",
+        "netherlands": "other",
+        "sweden": "other",
+        "russia": "other",
+        "denmark": "other",
+        "norway": "other",
+        "finland": "other",
+        "portugal": "other",
+        "poland": "other",
+        "mexico": "other",
+        "argentina": "other",
+    }
+    if raw in aliases:
+        return aliases[raw]
+    mapped = map_region(raw)
+    if mapped in VALID_REGIONS:
+        return mapped
+    return fallback if fallback in VALID_REGIONS else "other"
+
+
+def region_from_title(value: str) -> str:
+    """Extract the first known regional tag from a release title."""
+    from apps.games.titles import TAG_RE
+
+    for match in TAG_RE.finditer(value or ""):
+        inner = match.group(0)[1:-1]
+        for part in inner.split(","):
+            token = part.strip().lower()
+            if not token:
+                continue
+            if token in VALID_REGIONS:
+                return token
+            if token in {"usa", "united states"}:
+                return "usa"
+            if token in {"europe", "united kingdom", "great britain", "pal"}:
+                return "europe"
+            if token in {"japan", "jp"}:
+                return "japan"
+            if token in {"world"}:
+                return "world"
+            if token in {"spain"}:
+                return "spain"
+            if token in {"germany"}:
+                return "germany"
+            if token in {"france"}:
+                return "france"
+            if token in {"italy"}:
+                return "italy"
+            if token in {"brazil"}:
+                return "brazil"
+            if token in {"korea"}:
+                return "korea"
+            if token in {"australia"}:
+                return "australia"
+    return ""
+
 
 def default_region_priority() -> list[str]:
     return list(DEFAULT_REGION_PRIORITY)
@@ -170,6 +269,24 @@ def filtered_game_ids(platform) -> list[int] | None:
         across_regions=regional is not None,
     )
     return versions if versions is not None else regional
+
+
+def catalogue_games(platform, *, queryset=None, ids=None):
+    """Return the Game queryset that follows the platform catalogue filters.
+
+    Listings, imports, exports, auto-search and any other consumer that needs
+    the platform's game list should use this helper instead of building its
+    own subset of rows.
+    """
+    from apps.games.models import Game
+
+    if queryset is None:
+        queryset = Game.objects.filter(platform=platform)
+    if ids is None:
+        ids = filtered_game_ids(platform)
+    if ids is not None:
+        queryset = queryset.filter(pk__in=ids)
+    return queryset
 
 
 def apply_game_filters(platform) -> int:

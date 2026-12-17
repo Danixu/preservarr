@@ -48,6 +48,7 @@ from apps.games.cache import (
 from apps.games.covers import fetch_cover_for_game
 from apps.games.forms import GameForm
 from apps.games.models import Game
+from apps.games.regions import catalogue_games
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
@@ -132,10 +133,7 @@ class PlatformGamesView(PageMixin, ListView):
         return super().dispatch(request, *args, **kwargs)
 
     def base_queryset(self):
-        queryset = Game.objects.filter(platform=self.platform)
-        if self._catalogue_ids is not None:
-            queryset = queryset.filter(pk__in=self._catalogue_ids)
-        return queryset
+        return catalogue_games(self.platform, ids=self._catalogue_ids)
 
     def get_paginate_by(self, queryset):
         options = set(self.per_page_options)
@@ -467,7 +465,7 @@ class GameSearchView(SearchListView):
 def _game_detail_context(game: Game) -> dict:
     return {
         "files": game.files.select_related("root"),
-        "related_games": Game.objects.filter(platform=game.platform)
+        "related_games": catalogue_games(game.platform)
         .exclude(pk=game.pk)
         .select_related("platform")[:6],
     }

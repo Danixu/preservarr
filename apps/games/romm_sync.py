@@ -6,7 +6,6 @@ import logging
 from pathlib import Path
 
 from apps.core.models import AppSetting
-from apps.dats.game_sync import map_region
 from apps.games.metadata import (
     MetadataError,
     _fetch_romm_roms,
@@ -15,6 +14,7 @@ from apps.games.metadata import (
     update_game_metadata_romm,
 )
 from apps.games.models import Game, GameRommLink
+from apps.games.regions import map_region
 from apps.games.titles import (
     normalize_loose_title,
     normalize_release_title,

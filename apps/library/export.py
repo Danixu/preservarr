@@ -10,6 +10,7 @@ from pathlib import Path
 from django.conf import settings
 
 from apps.games.models import Game
+from apps.games.regions import catalogue_games
 from apps.library.services import platform_library_path
 from apps.platforms.models import Platform
 
@@ -35,8 +36,8 @@ def export_emulationstation(
     output_dir.mkdir(parents=True, exist_ok=True)
     images_dir = output_dir / "images"
     root = ET.Element("gameList")
-    games = Game.objects.filter(
-        platform=platform, status=Game.Status.OWNED
+    games = catalogue_games(platform).filter(
+        status=Game.Status.OWNED
     ).order_by("sort_title", "title")
     for game in games:
         game_file = _game_file(game)
@@ -74,8 +75,8 @@ def export_emulationstation(
 def export_retroarch(platform, output_dir: Path) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
     items = []
-    games = Game.objects.filter(
-        platform=platform, status=Game.Status.OWNED
+    games = catalogue_games(platform).filter(
+        status=Game.Status.OWNED
     ).order_by("sort_title", "title")
     for game in games:
         game_file = _game_file(game)

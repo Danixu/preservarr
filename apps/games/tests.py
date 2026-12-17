@@ -2348,6 +2348,19 @@ class PlatformCatalogueFilterTests(TestCase):
             file_name="Filtered Game (USA) (Proto 1).sfc",
         )
 
+    def test_catalogue_games_uses_the_same_filtered_list(self):
+        from apps.games.regions import catalogue_games, filtered_game_ids
+
+        allowed = filtered_game_ids(self.platform)
+
+        self.assertIsNotNone(allowed)
+        self.assertEqual(
+            set(
+                catalogue_games(self.platform).values_list("pk", flat=True)
+            ),
+            set(allowed),
+        )
+
     def test_listing_hides_non_priority_and_duplicate_versions(self):
         response = self.client.get(
             reverse("games:platform", args=[self.platform.pk])

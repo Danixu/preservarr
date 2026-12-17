@@ -17,7 +17,11 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from apps.dats.models import DatGame
-from apps.games.titles import normalize_dat_title, normalize_loose_title
+from apps.games.titles import (
+    normalize_dat_title,
+    normalize_exact_title,
+    normalize_loose_title,
+)
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import TargetedGameMatcher, build_game_index
 from apps.library.models import GameFile
@@ -104,7 +108,7 @@ def _dat_lookup(platform):
     for name, rom_name, variant_group, crc in rows.iterator():
         entry = _DatLookupEntry(name, rom_name, variant_group)
         stem = Path(rom_name or name).stem
-        by_full.setdefault(_full_key(stem), entry)
+        by_full.setdefault(normalize_exact_title(stem), entry)
         by_name.setdefault(normalize_dat_title(stem), entry)
         loose_key = normalize_loose_title(stem)
         if loose_key in by_loose and by_loose[loose_key] is not entry:
@@ -195,19 +199,12 @@ class ImportCache:
         return self.for_platform(platform).game_index
 
 
-def _full_key(value: str) -> str:
-    """Case/punctuation-insensitive key that keeps disc and version tags."""
-    return " ".join(
-        re.sub(r"[^a-z0-9]+", " ", str(value).casefold()).split()
-    )
-
-
 def _match_entry(
     payload: Path, by_full, by_name, by_loose, by_crc, known_crc: str = ""
 ):
     # Disc and side tags must survive this first pass, otherwise every disc
     # would resolve to the first DAT entry with the same base title.
-    entry = by_full.get(_full_key(payload.stem))
+    entry = by_full.get(normalize_exact_title(payload.stem))
     if entry is not None:
         return entry
     entry = by_name.get(normalize_dat_title(payload.stem))

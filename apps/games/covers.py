@@ -17,7 +17,6 @@ import json
 import logging
 import re
 import time
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote, urlparse
@@ -31,6 +30,7 @@ from PIL import Image
 from apps.core.outbound import open_url as urlopen
 from apps.core.outbound import read_limited
 from apps.games.models import Game
+from apps.games.titles import normalize_loose_title
 
 GITHUB_ROOT_URL = "https://api.github.com/repos/libretro-thumbnails/{repo}/contents/"
 GITHUB_TREE_URL = (
@@ -104,7 +104,6 @@ INDEX_TTL_SECONDS = 60 * 60
 COVERS_SUBDIR = "covers"
 MIN_COVER_BYTES = 1024
 _index_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
-_TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 
 COVER_QUALITY = 82
 MAX_COVER_WORKERS = 8
@@ -118,17 +117,8 @@ IMAGE_SIGNATURES = (
 )
 
 
-def normalize_cover_title(value: str) -> str:
-    """Normalise a title for matching against No-Intro filenames."""
-    value = (
-        unicodedata.normalize("NFKD", value)
-        .encode("ascii", "ignore")
-        .decode()
-        .casefold()
-    )
-    value = _TAG_RE.sub(" ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value)
-    return " ".join(value.split())
+# Backwards-compatible alias; cover lookup uses the shared title normalizer.
+normalize_cover_title = normalize_loose_title
 
 
 def _region_bonus(filename: str, region: str) -> int:

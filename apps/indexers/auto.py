@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.games.titles import normalize_loose_title
 from apps.indexers.models import Indexer
 from apps.indexers.platforms import platform_match
 from apps.indexers.services import (
@@ -11,7 +12,6 @@ from apps.indexers.services import (
     expected_size,
     size_is_plausible,
 )
-from apps.library.services import normalize_title
 
 
 def _target_name(value: str) -> str:
@@ -30,8 +30,8 @@ def score_release(
 ) -> int:
     score = 0
     title = release.title.casefold()
-    normalized = normalize_title(release.title)
-    game_normalized = normalize_title(game.title)
+    normalized = normalize_loose_title(release.title)
+    game_normalized = normalize_loose_title(game.title)
 
     if normalized == game_normalized:
         score += 50
@@ -42,7 +42,7 @@ def score_release(
     if region and f"({region}" in title:
         score += 15
 
-    path = normalize_title(release.source_path)
+    path = normalize_loose_title(release.source_path)
     match = platform_match(game, release)
     if match > 0:
         score += 40

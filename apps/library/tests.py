@@ -1798,18 +1798,18 @@ class MultiDiscSetTests(TestCase):
         self.assertTrue((self.library / "Great Game.m3u").exists())
 
     def test_disc_marker_recognizes_compound_and_side_tags(self):
-        from apps.library.folder_import import _disc_marker
+        from apps.games.titles import release_part_marker
 
-        self.assertEqual(_disc_marker("Game (Side A)"), "sidea")
-        self.assertEqual(_disc_marker("Game - Side A"), "sidea")
+        self.assertEqual(release_part_marker("Game (Side A)"), "sidea")
+        self.assertEqual(release_part_marker("Game - Side A"), "sidea")
         self.assertEqual(
-            _disc_marker("Game (Tape 1 of 2 Side A)"), "tape1of2sidea"
+            release_part_marker("Game (Tape 1 of 2 Side A)"), "tape1of2sidea"
         )
         self.assertNotEqual(
-            _disc_marker("Game (Tape 1 of 2 Side A)"),
-            _disc_marker("Game (Tape 2 of 2 Side B)"),
+            release_part_marker("Game (Tape 1 of 2 Side A)"),
+            release_part_marker("Game (Tape 2 of 2 Side B)"),
         )
-        self.assertEqual(_disc_marker("Side Arms"), "")
+        self.assertEqual(release_part_marker("Side Arms"), "")
 
 
 class FolderImportTests(TestCase):

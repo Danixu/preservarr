@@ -9,16 +9,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from django.utils.text import slugify
-
+from apps.core.utils import unique_slug_from
 from apps.games.models import Game
 from apps.games.regions import (
     apply_game_filters,
     effective_region_priority,
+    map_region,
     one_game_one_rom_enabled,
 )
 from apps.games.titles import (
     clean_title,
+    game_sort_title,
     normalize_dat_title,
     normalize_loose_title,
     normalize_release_title,
@@ -37,50 +38,6 @@ class _DatEntry:
     name: str
     region: str
     variant_group: str
-
-
-REGION_MAP = {
-    "usa": Game.Region.USA,
-    "europe": Game.Region.EUROPE,
-    "japan": Game.Region.JAPAN,
-    "world": Game.Region.WORLD,
-    "germany": Game.Region.GERMANY,
-    "france": Game.Region.FRANCE,
-    "spain": Game.Region.SPAIN,
-    "italy": Game.Region.ITALY,
-    "brazil": Game.Region.BRAZIL,
-    "korea": Game.Region.KOREA,
-    "australia": Game.Region.AUSTRALIA,
-    "canada": Game.Region.OTHER,
-}
-
-
-def map_region(value: str) -> str:
-    lowered = (value or "").casefold()
-    for name, region in REGION_MAP.items():
-        if name in lowered:
-            return region
-    return Game.Region.WORLD
-
-
-def _sort_title(title: str) -> str:
-    sort_title = title.lower().strip()
-    for article in ("the ", "a ", "an "):
-        if sort_title.startswith(article):
-            return sort_title[len(article) :]
-    return sort_title
-
-
-def _unique_slug(title: str, used: set[str]) -> str:
-    base = slugify(title)[:255] or "game"
-    slug = base
-    counter = 2
-    while slug in used:
-        suffix = f"-{counter}"
-        slug = f"{base[: 255 - len(suffix)]}{suffix}"
-        counter += 1
-    used.add(slug)
-    return slug
 
 
 def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[str]:
@@ -117,11 +74,11 @@ def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[st
                 rank[1],
                 region_rank,
                 rank[2],
-                _sort_title(entry.name),
+                game_sort_title(entry.name),
                 entry.name,
             )
         else:
-            key = (region_rank, _sort_title(entry.name), entry.name)
+            key = (region_rank, game_sort_title(entry.name), entry.name)
         current = best.get(group)
         if current is None or key < current[0]:
             best[group] = (key, entry.name)
@@ -170,7 +127,7 @@ def _selected_version_entry_names(entries, allowed_names) -> set[str]:
         if entry.name not in allowed_names:
             continue
         group = version_group_key(entry.name)
-        key = (version_rank(entry.name), _sort_title(entry.name), entry.name)
+        key = (version_rank(entry.name), game_sort_title(entry.name), entry.name)
         current = best.get(group)
         if current is None or key < current[0]:
             best[group] = (key, entry.name)
@@ -318,7 +275,7 @@ def sync_games_from_dat(
                 title = clean_title(entry.name, keep_region=keep_region)
                 if game.title != title:
                     game.title = title
-                    game.sort_title = _sort_title(title)
+                    game.sort_title = game_sort_title(title)
                     changed = True
                 region = map_region(entry.region)
                 if game.region != region:
@@ -334,14 +291,21 @@ def sync_games_from_dat(
             if use_clean_title
             else entry.name
         )
+        slug = unique_slug_from(
+            title,
+            used_slugs.__contains__,
+            max_length=255,
+            fallback="game",
+        )
+        used_slugs.add(slug)
         to_create.append(
             Game(
                 title=title,
-                sort_title=_sort_title(title),
+                sort_title=game_sort_title(title),
                 match_variant_title=normalize_variant_title(title),
                 match_release_title=normalize_release_title(title),
                 match_loose_title=normalize_loose_title(title),
-                slug=_unique_slug(title, used_slugs),
+                slug=slug,
                 platform=platform,
                 region=map_region(entry.region),
                 monitored=platform.monitored,

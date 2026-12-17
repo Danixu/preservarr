@@ -29,10 +29,9 @@ from django.db.models import Max
 from apps.core.outbound import open_url as urlopen
 from apps.core.outbound import read_limited
 from apps.dats.models import DatGame
-from apps.games.titles import normalize_release_title
+from apps.games.titles import normalize_loose_title, normalize_release_title
 from apps.indexers.models import Indexer
 from apps.indexers.platforms import best_console, platform_match
-from apps.library.services import normalize_title
 
 USER_AGENT = "Preservarr/1.0 (self-hosted ROM manager)"
 
@@ -271,14 +270,14 @@ def _game_titles(game) -> list[str]:
     """Equivalent DAT names first, then the plain game title."""
     titles: list[str] = []
     dat_files = list(game.platform.dat_files.all())
-    target = normalize_title(game.title)
+    target = normalize_loose_title(game.title)
     if dat_files:
         entries = DatGame.objects.filter(
             dat__in=dat_files,
             name__istartswith=_base_title(game.title),
         ).values_list("name", "rom_name")[:200]
         for name, rom_name in entries:
-            if normalize_title(name) != target:
+            if normalize_loose_title(name) != target:
                 continue
             for candidate in (name, Path(rom_name).stem if rom_name else ""):
                 if candidate and candidate not in titles:
@@ -313,10 +312,10 @@ def _match_score(
     suffix = Path(stem).suffix.lower()
     if suffix in rom_extensions:
         stem = Path(stem).stem
-    stem = normalize_title(stem)
+    stem = normalize_loose_title(stem)
     if not stem:
         return 0
-    targets = {normalize_title(title) for title in titles}
+    targets = {normalize_loose_title(title) for title in titles}
     # Archive items are user uploads, so be strict: a fuzzy match can easily
     # pick a romhack or a sequel instead of the requested game.
     return 100 if stem in targets else 0
@@ -448,7 +447,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
     base = (indexer.base_url or "https://minerva-archive.org").rstrip("/")
     titles = _game_titles(game)
     queries: list[str] = []
-    for candidate in (titles[0], game.title, normalize_title(game.title)):
+    for candidate in (titles[0], game.title, normalize_loose_title(game.title)):
         if candidate and candidate not in queries:
             queries.append(candidate)
 
@@ -651,7 +650,7 @@ def search_rss(indexer: Indexer, game) -> list[Release]:
         raise IndexerError("The RSS URL is empty.")
     root = _xml_root(_fetch_text(indexer.base_url))
     titles = _game_titles(game)
-    targets = {normalize_title(title) for title in titles}
+    targets = {normalize_loose_title(title) for title in titles}
     protocol = (
         Indexer.Protocol.TORRENT
         if indexer.protocol == Indexer.Protocol.TORRENT
@@ -662,7 +661,7 @@ def search_rss(indexer: Indexer, game) -> list[Release]:
         release = _release_from_feed_item(item, indexer, protocol)
         if release is None:
             continue
-        normalized = normalize_title(release.title)
+        normalized = normalize_loose_title(release.title)
         if not any(target and target in normalized for target in targets):
             continue
         releases.append(release)

@@ -15,7 +15,6 @@ stays owned.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from django.utils.translation import gettext as _
@@ -24,15 +23,16 @@ from django.utils.translation import ngettext
 from apps.games.models import Game
 from apps.games.regions import (
     REGION_LABELS,
-    VALID_REGIONS,
     effective_region_priority,
     one_game_one_rom_enabled,
+    region_code,
+    region_from_title,
 )
 from apps.games.titles import (
-    TAG_RE,
     normalize_loose_title,
     normalize_release_title,
     release_group_key,
+    release_part_marker,
     variant_group_key,
     version_group_key,
     version_rank,
@@ -41,92 +41,11 @@ from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
 
 
-def _region_code(value: str, fallback: str = Game.Region.OTHER) -> str:
-    """Map a DAT region or tag to one of the catalogue region codes."""
-    from apps.dats.game_sync import map_region
-
-    raw = (value or "").strip().lower()
-    if not raw:
-        return fallback if fallback in VALID_REGIONS else Game.Region.OTHER
-    if raw in VALID_REGIONS:
-        return raw
-    aliases = {
-        "united states": "usa",
-        "united kingdom": "europe",
-        "great britain": "europe",
-        "england": "europe",
-        "pal": "europe",
-        "ntsc": "usa",
-        "canada": "other",
-        "asia": "other",
-        "china": "other",
-        "taiwan": "other",
-        "hong kong": "other",
-        "netherlands": "other",
-        "sweden": "other",
-        "russia": "other",
-        "denmark": "other",
-        "norway": "other",
-        "finland": "other",
-        "portugal": "other",
-        "poland": "other",
-        "mexico": "other",
-        "argentina": "other",
-    }
-    if raw in aliases:
-        return aliases[raw]
-    mapped = map_region(raw)
-    if mapped in VALID_REGIONS:
-        return mapped
-    return fallback if fallback in VALID_REGIONS else Game.Region.OTHER
-
-
-def _region_from_title(value: str) -> str:
-    """Extract the first known regional tag from a release title."""
-    for match in TAG_RE.finditer(value or ""):
-        inner = match.group(0)[1:-1]
-        for part in inner.split(","):
-            token = part.strip().lower()
-            if not token:
-                continue
-            if token in VALID_REGIONS:
-                return token
-            if token in {"usa", "united states"}:
-                return Game.Region.USA
-            if token in {"europe", "united kingdom", "great britain", "pal"}:
-                return Game.Region.EUROPE
-            if token in {"japan", "jp"}:
-                return Game.Region.JAPAN
-            if token in {"world"}:
-                return Game.Region.WORLD
-            if token in {"spain"}:
-                return Game.Region.SPAIN
-            if token in {"germany"}:
-                return Game.Region.GERMANY
-            if token in {"france"}:
-                return Game.Region.FRANCE
-            if token in {"italy"}:
-                return Game.Region.ITALY
-            if token in {"brazil"}:
-                return Game.Region.BRAZIL
-            if token in {"korea"}:
-                return Game.Region.KOREA
-            if token in {"australia"}:
-                return Game.Region.AUSTRALIA
-    return ""
-
-
 def _region_label(code: str) -> str:
     label = REGION_LABELS.get(code)
     if label:
         return _(label)
     return code.replace("_", " ").title() if code else ""
-
-
-def _disc_marker(value: str) -> str:
-    from apps.library.folder_import import _disc_marker as marker
-
-    return marker(value)
 
 
 def _strip_extension(name: str) -> str:
@@ -162,11 +81,9 @@ class _DatIndex:
         if not dat_files:
             return
         from apps.dats.models import DatGame
-        from apps.dats.parsers import (
-            clone_family_groups,
-            normalize_clone_title,
-        )
+        from apps.dats.parsers import clone_family_groups
         from apps.dats.sync import _load_clone_mapping
+        from apps.games.titles import normalize_clone_title
 
         clone_maps = {
             dat_file.pk: _load_clone_mapping(platform, dat_file)
@@ -295,7 +212,7 @@ def _build_candidates(
             variant_group = (
                 entry["variant_group"] or game.variant_group or ""
             )
-            region = _region_from_title(name) or _region_code(
+            region = region_from_title(name) or region_code(
                 entry["region"], game.region or Game.Region.OTHER
             )
             name_mismatch = 0 if (
@@ -305,7 +222,7 @@ def _build_candidates(
         else:
             name = file_title
             variant_group = game.variant_group or ""
-            region = _region_from_title(file_title) or _region_code(
+            region = region_from_title(file_title) or region_code(
                 game.region or Game.Region.OTHER
             )
             name_mismatch = 0
@@ -328,25 +245,19 @@ def _build_candidates(
     return metas
 
 
-_PART_WORDS_RE = re.compile(r"\b(?:side|part|disc|disk|tape)\s+[a-z0-9]+\b")
-
-
 def _candidate_key(meta: dict, *, versions: bool) -> tuple:
     """Identity of one release; discs/sides of the same release stay together."""
     marker = (
-        _disc_marker(meta["file"].file_name)
-        or _disc_marker(meta["file"].archive_member)
-        or _disc_marker(meta["name"])
+        release_part_marker(meta["file"].file_name)
+        or release_part_marker(meta["file"].archive_member)
+        or release_part_marker(meta["name"])
     )
     if not marker:
         return ("file", meta["file"].pk)
     rank = meta["version_rank"]
-    release_title = _PART_WORDS_RE.sub(
-        " ", normalize_release_title(meta["name"])
-    ).strip()
     return (
         "discs",
-        release_title,
+        normalize_release_title(meta["name"]),
         meta["region"],
         rank[0],
         rank[1],

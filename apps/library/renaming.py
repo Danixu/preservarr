@@ -17,13 +17,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.core.models import ImportItem
-from apps.dats.game_sync import map_region
 from apps.dats.models import DatGame
+from apps.games.regions import map_region
 from apps.games.titles import normalize_release_title
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
+from apps.library.naming import INVALID_NAME as INVALID_FILENAME_CHARS
 
-INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 RESERVED_WINDOWS_NAMES = {
     "CON",
     "PRN",

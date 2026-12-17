@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from apps.core.db import close_old_connections
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
-from apps.games.titles import normalize_release_title
+from apps.games.titles import (
+    normalize_loose_title,
+    normalize_release_title,
+    release_part_marker,
+)
 from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile
-from apps.library.services import (
-    ensure_platform_root,
-    index_library_files,
-    normalize_title,
-)
+from apps.library.services import ensure_platform_root, index_library_files
 from apps.library.verification import (
     DescriptorFileError,
     UnsupportedArchiveError,
@@ -40,59 +39,16 @@ EXTRA_EXTENSIONS = {
 }
 
 
-_DISC_TAG_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")
-_DISC_TAG_PREFIX_RE = re.compile(
-    r"^(?:disc|disk|cd|side|part|tape)\b", re.IGNORECASE
-)
-_DISC_TAG_WORDS = {"of", "side", "part", "disc", "disk", "cd", "tape"}
-_PLAIN_DISC_MARKER_RE = re.compile(
-    r"(?i)(?:^|[\s\-_]+)(?:side|part|disc|disk|tape)\s+([a-z0-9]+)\b"
-)
-
-
-def _part_marker(inner: str) -> str:
-    """Return a marker for tags such as ``Side A`` or ``Tape 1 of 2 Side B``."""
-    inner = inner.strip()
-    if not inner or not _DISC_TAG_PREFIX_RE.match(inner):
-        return ""
-    tokens = [
-        token for token in re.split(r"[\s,/]+", inner.casefold()) if token
-    ]
-    for token in tokens[1:]:
-        if token in _DISC_TAG_WORDS or token.isdigit():
-            continue
-        if len(token) == 1 and token.isalpha():
-            continue
-        return ""
-    return re.sub(r"[^a-z0-9]+", "", inner.casefold())
-
-
-def _disc_marker(value: str) -> str:
-    markers = []
-    for match in _DISC_TAG_RE.finditer(value or ""):
-        marker = _part_marker(match.group(1))
-        if marker:
-            markers.append(marker)
-    if markers:
-        return "-".join(markers)
-    match = _PLAIN_DISC_MARKER_RE.search(value or "")
-    if match:
-        token = match.group(1).casefold()
-        if token.isdigit() or (len(token) == 1 and token.isalpha()):
-            return re.sub(r"[^a-z0-9]+", "", match.group(0).casefold())
-    return ""
-
-
 def _is_additional_disc(entry, existing_names: list[str]) -> bool:
     """Whether an entry is another disc of a set already in the library."""
-    marker = _disc_marker(entry.name)
+    marker = release_part_marker(entry.name)
     if not marker:
         return False
     release = normalize_release_title(entry.name)
     markers = set()
     for name in existing_names:
         stem = Path(name).stem
-        existing_marker = _disc_marker(stem)
+        existing_marker = release_part_marker(stem)
         if (
             existing_marker
             and normalize_release_title(stem) == release
@@ -113,9 +69,9 @@ def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
 
 def _match_sort_key(item):
     platform, entry, payload = item
-    target = normalize_title(Path(payload.name).stem)
+    target = normalize_loose_title(Path(payload.name).stem)
     return (
-        normalize_title(Path(entry.rom_name or entry.name).stem) != target,
+        normalize_loose_title(Path(entry.rom_name or entry.name).stem) != target,
         platform.import_priority,
         platform.sort_order,
         platform.name,

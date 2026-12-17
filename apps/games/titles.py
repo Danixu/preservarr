@@ -3,8 +3,107 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+
+
+def _fold_title(value: str) -> str:
+    """Fold accents and case so every title key behaves the same way."""
+    return (
+        unicodedata.normalize("NFKD", str(value or ""))
+        .encode("ascii", "ignore")
+        .decode()
+        .casefold()
+    )
+
+
+def _normalize_words(value: str) -> str:
+    value = re.sub(r"[^a-z0-9]+", " ", _fold_title(value))
+    return " ".join(value.split())
+
+
+_PART_TAG_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")
+_PART_TAG_PREFIX_RE = re.compile(
+    r"^(?:disc|disk|cd|side|part|tape)\b", re.IGNORECASE
+)
+_PART_TAG_WORDS = {"of", "side", "part", "disc", "disk", "cd", "tape"}
+_PART_KEYWORDS = r"(?:disc|disk|cd|side|part|tape)"
+_PART_SPEC = (
+    rf"{_PART_KEYWORDS}\s+(?:[a-z]?\d+|[a-z](?:/[a-z])*)"
+    r"(?:\s+of\s+\d+)?(?:\s+side\s+[a-z0-9]+)?"
+)
+_PLAIN_PART_RE = re.compile(
+    rf"(?i)(?:^|[\s\-–—_]+){_PART_SPEC}(?=$|[\s\-–—_\(\[])"
+)
+
+
+def _part_marker_inner(inner: str) -> str:
+    inner = inner.strip()
+    if not inner or not _PART_TAG_PREFIX_RE.match(inner):
+        return ""
+    tokens = [
+        token for token in re.split(r"[\s,/]+", inner.casefold()) if token
+    ]
+    for token in tokens[1:]:
+        if token in _PART_TAG_WORDS or token.isdigit():
+            continue
+        if len(token) == 1 and token.isalpha():
+            continue
+        return ""
+    return re.sub(r"[^a-z0-9]+", "", inner.casefold())
+
+
+def release_part_marker(value: str) -> str:
+    """Return a stable marker for a disc/side/part suffix or tag.
+
+    Handles both parenthesised tags (``(Side A)``, ``(Tape 1 of 2 Side B)``)
+    and plain TOSEC-style suffixes (``Game - Side A``). Titles such as
+    ``Side Arms`` are not mistaken for part markers.
+    """
+    markers = []
+    for match in _PART_TAG_RE.finditer(value or ""):
+        marker = _part_marker_inner(match.group(1))
+        if marker:
+            markers.append(marker)
+    if markers:
+        return "-".join(markers)
+    match = _PLAIN_PART_RE.search(value or "")
+    if match:
+        return re.sub(r"[^a-z0-9]+", "", match.group(0).casefold())
+    return ""
+
+
+def release_part_sort_key(value: str) -> tuple:
+    """Sort part markers numerically first, then alphabetically."""
+    marker = release_part_marker(value)
+    if not marker:
+        return (2, "")
+    digits = re.search(r"\d+", marker)
+    if digits:
+        return (0, int(digits.group(0)), marker)
+    return (1, marker)
+
+
+def _strip_plain_part_tags(value: str) -> str:
+    cleaned = _PLAIN_PART_RE.sub(" ", value)
+    if cleaned != value and not re.search(r"[A-Za-z0-9]", cleaned):
+        return value
+    return cleaned
+
+
+def normalize_exact_title(value: str) -> str:
+    """Case/punctuation-insensitive key that keeps tags and part markers."""
+    return _normalize_words(value)
+
+
+def game_sort_title(title: str) -> str:
+    """Sortable game title that ignores a leading article."""
+    sort_title = (title or "").lower().strip()
+    for article in ("the ", "a ", "an "):
+        if sort_title.startswith(article):
+            return sort_title[len(article) :]
+    return sort_title
 
 _REGION_FLAGS = {
     "usa",
@@ -181,6 +280,7 @@ _TECHNICAL_TAG_RE = re.compile(
     r"\+[23](?:a)?(?:-\+[23](?:a)?)?|"
     r"(?:16|48|128)k(?:[-/](?:16|48|128)k)?|"
     r"(?:side|disk|disc|tape|part|level|stage|cassette|cartridge|snapshot)\b.*|"
+    r"cd\s+[a-z0-9]+.*|"
     r"tc20(?:48|68)-ts2068|"
     r"timex\s+tx2068|"
     r"(?:pentagon|scorpion|atm|m[36])(?:\s+\d+k)?|"
@@ -249,9 +349,32 @@ def normalize_dat_title(value: str) -> str:
     are kept because they can identify a genuinely different release, such as
     the Namco and Tengen versions of Ms. Pac-Man.
     """
+    value = _strip_plain_part_tags(_fold_title(value))
     value = TAG_RE.sub(_strip_flag_tags, value)
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
+    return _normalize_words(value)
+
+
+def normalize_clone_title(value: str) -> str:
+    """Normalise a title for clone-list lookup without dropping part tags.
+
+    Region, language and revision tags are ignored so ``(USA)`` and
+    ``(Europe)`` releases share a lookup key. Media/part markers such as
+    ``(Disc 1)``, ``(Side A)`` and edition qualifiers stay in the key so a
+    clone list never overwrites one disc/side group with another.
+    """
+    folded = _fold_title(value)
+
+    def replace(match: re.Match) -> str:
+        if match.group(0).startswith("["):
+            return " "
+        inner = match.group(0)[1:-1]
+        parts = inner.split(",")
+        if parts and all(is_variant_flag(part) for part in parts):
+            return " "
+        return f" {inner} "
+
+    folded = TAG_RE.sub(replace, folded)
+    return _normalize_words(folded)
 
 
 def is_variant_flag(value: str) -> bool:
@@ -289,9 +412,9 @@ def _strip_region_language_tags(match: re.Match) -> str:
 
 def normalize_loose_title(value: str) -> str:
     """Loose title key: strip every tag, keeping only the base words."""
+    value = _strip_plain_part_tags(_fold_title(value))
     value = TAG_RE.sub(" ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
+    return _normalize_words(value)
 
 
 def normalize_regional_title(value: str) -> str:
@@ -301,9 +424,9 @@ def normalize_regional_title(value: str) -> str:
     edition qualifiers are kept so the separate version filter can decide
     which build of the selected region to keep.
     """
+    value = _strip_plain_part_tags(_fold_title(value))
     value = TAG_RE.sub(_strip_region_language_tags, value)
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
+    return _normalize_words(value)
 
 
 def normalize_variant_title(value: str) -> str:
@@ -314,9 +437,9 @@ def normalize_variant_title(value: str) -> str:
     release collapse together while ``(Retro-Bit Generations)`` or
     ``(Namco)`` versus ``(Tengen)`` stay separate.
     """
+    value = _strip_plain_part_tags(_fold_title(value))
     value = TAG_RE.sub(_strip_variant_tags, value)
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
+    return _normalize_words(value)
 
 
 _VERSION_FLAGS = {
@@ -381,17 +504,13 @@ def _strip_release_tags(match: re.Match) -> str:
     return _strip_tag(match, is_release_tag)
 
 
-def _normalize_words(value: str) -> str:
-    value = re.sub(r"[^a-z0-9]+", " ", value.casefold())
-    return " ".join(value.split())
-
-
 def normalize_build_title(value: str) -> str:
     """Group key that ignores builds but keeps regional releases apart.
 
     Used when version grouping is active but regional grouping is disabled, so
     a European prototype never merges with the American retail release.
     """
+    value = _strip_plain_part_tags(_fold_title(value))
     return _normalize_words(TAG_RE.sub(_strip_build_tags, value))
 
 
@@ -402,6 +521,7 @@ def normalize_release_title(value: str) -> str:
     edition qualifiers remain, so ``Ms. Pac-Man (Namco)`` and
     ``Ms. Pac-Man (Tengen)`` stay separate.
     """
+    value = _strip_plain_part_tags(_fold_title(value))
     return _normalize_words(TAG_RE.sub(_strip_release_tags, value))
 
 
@@ -429,7 +549,7 @@ def clean_title(value: str, *, keep_region: bool = False) -> str:
         )
         return " " if removable else f" {match.group(0)} "
 
-    cleaned = _DISPLAY_SKIP_RE.sub(replace, value)
+    cleaned = _DISPLAY_SKIP_RE.sub(replace, _strip_plain_part_tags(value))
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" -_")
     return cleaned or value.strip()
 
@@ -580,6 +700,7 @@ def variant_group_key(variant_group: str, title: str) -> str:
 __all__ = [
     "TAG_RE",
     "clean_title",
+    "game_sort_title",
     "is_build_tag",
     "is_flag_tag",
     "is_region_language_tag",
@@ -587,12 +708,16 @@ __all__ = [
     "is_variant_flag",
     "is_version_tag",
     "normalize_build_title",
+    "normalize_clone_title",
     "normalize_dat_title",
+    "normalize_exact_title",
     "normalize_loose_title",
     "normalize_regional_title",
     "normalize_release_title",
     "normalize_variant_title",
     "release_group_key",
+    "release_part_marker",
+    "release_part_sort_key",
     "variant_group_key",
     "version_group_key",
     "version_rank",

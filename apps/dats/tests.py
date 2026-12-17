@@ -974,6 +974,43 @@ class TOSECTitleGroupingTests(TestCase):
             normalize_dat_title("Game"),
         )
 
+    def test_plain_side_suffixes_use_the_shared_helpers(self):
+        from apps.games.titles import (
+            normalize_loose_title,
+            normalize_release_title,
+            release_part_marker,
+            release_part_sort_key,
+        )
+
+        self.assertEqual(
+            normalize_release_title("Insert Coins 2 - Side A (128K) (Spain)"),
+            "insert coins 2",
+        )
+        self.assertEqual(
+            normalize_release_title("Insert Coins 2 - Side A (128K) (Spain)"),
+            normalize_release_title(
+                "Insert Coins 2 (128K) (Spain) (Side A)"
+            ),
+        )
+        self.assertEqual(
+            normalize_loose_title("Pokémon - Side A"),
+            normalize_loose_title("Pokemon"),
+        )
+        self.assertEqual(
+            release_part_marker("Insert Coins 2 - Side B (128K)"), "sideb"
+        )
+        self.assertEqual(
+            release_part_marker(
+                "Bloody Paws (48K-128K) (Spain) (Tape 1 of 2 Side A)"
+            ),
+            "tape1of2sidea",
+        )
+        self.assertLess(
+            release_part_sort_key("Game (Disc 1)"),
+            release_part_sort_key("Game (Disc 2)"),
+        )
+        self.assertEqual(release_part_marker("Side Arms"), "")
+
     def test_tosec_formats_collapse_to_one_game_and_match(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

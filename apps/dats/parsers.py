@@ -5,12 +5,10 @@ from __future__ import annotations
 import io
 import json
 import re
-import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
-from apps.games.titles import TAG_RE as TITLE_TAG_RE
-from apps.games.titles import is_variant_flag
+from apps.games.titles import normalize_clone_title
 
 
 @dataclass(slots=True)
@@ -33,36 +31,6 @@ class ParsedDat:
     name: str = ""
     version: str = ""
     entries: list[ParsedEntry] = field(default_factory=list)
-
-
-def normalize_clone_title(value: str) -> str:
-    """Normalise a title for clone-list lookup without dropping disc tags.
-
-    Region, language and revision tags are ignored so ``(USA)`` and
-    ``(Europe)`` releases share a lookup key. Media markers such as
-    ``(Disc 1)`` and edition qualifiers stay in the key: stripping every
-    parenthesised tag would collapse ``(Disc 1)`` and ``(Disc 2)`` onto the
-    same group and make a clone list overwrite one disc with the other.
-    """
-    folded = (
-        unicodedata.normalize("NFKD", value)
-        .encode("ascii", "ignore")
-        .decode()
-        .casefold()
-    )
-
-    def replace(match: re.Match) -> str:
-        if match.group(0).startswith("["):
-            return " "
-        inner = match.group(0)[1:-1]
-        parts = inner.split(",")
-        if parts and all(is_variant_flag(part) for part in parts):
-            return " "
-        return f" {inner} "
-
-    folded = TITLE_TAG_RE.sub(replace, folded)
-    folded = re.sub(r"[^a-z0-9]+", " ", folded)
-    return " ".join(folded.split())
 
 
 def normalize_name(value: str) -> str:

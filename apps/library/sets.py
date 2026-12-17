@@ -8,7 +8,13 @@ from pathlib import Path
 from django.utils.translation import gettext as _
 
 from apps.dats.models import DatGame
-from apps.games.titles import normalize_dat_title, normalize_release_title
+from apps.games.titles import (
+    normalize_dat_title,
+    normalize_release_title,
+    release_part_marker,
+    release_part_sort_key,
+)
+from apps.library.naming import safe_name
 
 DISC_EXTENSIONS = {
     ".chd",
@@ -21,16 +27,6 @@ DISC_EXTENSIONS = {
     ".zso",
     ".bin",
 }
-_DISC_TAG = re.compile(
-    r"(?i)\b(?:disc|disk|cd|side|part|tape)\s*([a-z0-9]+)"
-)
-_SAFE_NAME = re.compile(r'[\x00-\x1f<>:"|?*]')
-
-
-def _safe_name(value: str) -> str:
-    return _SAFE_NAME.sub("_", Path(value).name).strip() or "game"
-
-
 def _natural_key(value: str) -> tuple:
     parts = re.split(r"(\d+)", value.casefold())
     return tuple(int(part) if part.isdigit() else part for part in parts)
@@ -38,15 +34,7 @@ def _natural_key(value: str) -> tuple:
 
 def disc_sort_key(path: Path) -> tuple:
     """Sort discs by their disc/side/part marker, then by file name."""
-    match = _DISC_TAG.search(path.stem)
-    marker = match.group(1).casefold() if match else ""
-    if marker.isdigit():
-        marker_key = (0, int(marker))
-    elif marker:
-        marker_key = (1, marker)
-    else:
-        marker_key = (2, "")
-    return marker_key, _natural_key(path.name)
+    return release_part_sort_key(path.stem), _natural_key(path.name)
 
 
 def _expected_discs(game) -> int:
@@ -59,7 +47,7 @@ def _expected_discs(game) -> int:
         for name in DatGame.objects.filter(dat__in=dat_files).values_list(
             "name", flat=True
         )
-        if _DISC_TAG.search(name)
+        if release_part_marker(name)
         and normalize_release_title(name) == target
     )
 
@@ -117,7 +105,7 @@ def ensure_playlist(game, written_paths) -> tuple[Path | None, str]:
         return None, ""
 
     parent = discs[0].parent
-    playlist = parent / f"{_safe_name(game.title)}.m3u"
+    playlist = parent / f"{safe_name(game.title, fallback='game')}.m3u"
     content = "".join(f"{path.name}\n" for path in discs)
     try:
         if not playlist.exists() or playlist.read_text(encoding="utf-8") != content:

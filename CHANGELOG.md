@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.8] - 2026-12-17
+
 ### Added
 
 - The duplicate cleanup modal now lets you choose which duplicate entries to

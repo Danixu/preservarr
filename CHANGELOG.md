@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The duplicate cleanup modal now lets you choose which duplicate entries to
+  delete with per-row checkboxes (all selected by default) plus a select-all
+  control. Each row also has an **Ignore** action that persists the skipped
+  duplicate (`IgnoredDuplicate`) so future previews leave it alone; ignored
+  keys remain stable when the region priority is changed.
+
 ### Fixed
 
 - Duplicate cleanup now resolves each indexed file against its own catalogue

@@ -56,9 +56,10 @@ from apps.indexers.services import Release
 from apps.library.duplicates import (
     apply_duplicate_plan,
     build_duplicate_plan,
+    ignore_duplicate,
     iter_duplicate_plan_cleanup,
 )
-from apps.library.models import GameFile
+from apps.library.models import GameFile, IgnoredDuplicate
 from apps.library.parts import (
     missing_part_markers,
     release_supplies_missing_part,
@@ -1317,12 +1318,19 @@ class PlatformDuplicatesApplyView(View):
         from apps.core.templatetags.preservarr import human_bytes
 
         platform = get_object_or_404(Platform, pk=pk, managed=True)
+        selected_keys = (
+            request.POST.getlist("items")
+            if request.POST.get("selection") == "1"
+            else None
+        )
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             language = translation.get_language()
 
             def stream():
                 with translation.override(language):
-                    for event in iter_duplicate_plan_cleanup(platform):
+                    for event in iter_duplicate_plan_cleanup(
+                        platform, selected_keys=selected_keys
+                    ):
                         yield (
                             json.dumps(
                                 event,
@@ -1340,7 +1348,9 @@ class PlatformDuplicatesApplyView(View):
             response["X-Accel-Buffering"] = "no"
             return response
 
-        result = apply_duplicate_plan(platform)
+        result = apply_duplicate_plan(
+            platform, selected_keys=selected_keys
+        )
         if result["deleted_releases"] or result["deleted_files"]:
             messages.success(
                 request,
@@ -1373,6 +1383,43 @@ class PlatformDuplicatesApplyView(View):
                 )
                 % {"count": result["failed"]},
             )
+        return redirect("games:platform", pk=platform.pk)
+
+
+class PlatformDuplicatesIgnoreView(View):
+    """Persistently ignore one duplicate cleanup suggestion."""
+
+    http_method_names = ("post",)
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        key = request.POST.get("key", "").strip()
+        if not key:
+            return JsonResponse(
+                {"ok": False, "error": _("Missing duplicate key.")},
+                status=400,
+            )
+        existing = IgnoredDuplicate.objects.filter(
+            platform=platform, key=key
+        ).exists()
+        ignored = (
+            ignore_duplicate(platform, key)
+            if not existing
+            else IgnoredDuplicate.objects.filter(
+                platform=platform, key=key
+            ).first()
+        )
+        if ignored is None:
+            return JsonResponse(
+                {"ok": False, "error": _("Duplicate no longer available.")},
+                status=404,
+            )
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"ok": True, "key": key})
+        messages.info(
+            request,
+            _("This duplicate will be ignored in future cleanups."),
+        )
         return redirect("games:platform", pk=platform.pk)
 
 

@@ -5894,3 +5894,16 @@ msgstr[1] "Se eliminaron %(releases)s versiones duplicadas y %(files)s archivos 
 
 msgid "Deleting duplicate files…"
 msgstr "Borrando archivos duplicados…"
+
+msgid "Select all duplicates"
+msgstr "Seleccionar todos los duplicados"
+
+msgid "Missing duplicate key."
+msgstr "Falta la clave del duplicado."
+
+msgid "Duplicate no longer available."
+msgstr "El duplicado ya no está disponible."
+
+msgid "This duplicate will be ignored in future cleanups."
+msgstr "Este duplicado se ignorará en futuras limpiezas."
+

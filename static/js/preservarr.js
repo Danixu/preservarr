@@ -1085,9 +1085,14 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       "[data-duplicates-progress-detail]"
     );
     const previewUrl = duplicatesModal.getAttribute("data-preview-url");
+    const ignoreUrl = duplicatesModal.getAttribute("data-ignore-url");
+    const selectAll = duplicatesModal.querySelector(
+      "[data-duplicates-select-all]"
+    );
     const applyLabel = applyButton ? applyButton.textContent : "";
     let lastFocus = null;
     let isApplying = false;
+    let currentItems = [];
 
     function setOpen(open) {
       if (!open && isApplying) return;
@@ -1120,6 +1125,8 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       if (results) results.classList.add("is-hidden");
       if (empty) empty.classList.add("is-hidden");
       if (rows) rows.replaceChildren();
+      if (selectAll) selectAll.checked = true;
+      currentItems = [];
     }
 
     function showError(message) {
@@ -1132,6 +1139,19 @@ window.PreservarrUtils = window.PreservarrUtils || {};
 
     function buildRow(item) {
       const row = document.createElement("tr");
+
+      const selectCell = document.createElement("td");
+      selectCell.className = "select-col";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = true;
+      checkbox.value = item.key;
+      checkbox.setAttribute("data-duplicates-select", "");
+      checkbox.setAttribute(
+        "aria-label",
+        window.PreservarrT("Select duplicate to delete")
+      );
+      selectCell.appendChild(checkbox);
 
       const keepCell = document.createElement("td");
       const keepTitle = document.createElement("div");
@@ -1176,34 +1196,61 @@ window.PreservarrUtils = window.PreservarrUtils || {};
         filesCell.appendChild(pathLine);
       });
 
+      const ignoreCell = document.createElement("td");
+      ignoreCell.className = "actions-col";
+      const ignoreButton = document.createElement("button");
+      ignoreButton.type = "button";
+      ignoreButton.className = "btn btn-ghost btn-sm";
+      ignoreButton.textContent = window.PreservarrT("Ignore");
+      ignoreButton.setAttribute("data-duplicates-ignore", "");
+      ignoreButton.addEventListener("click", function () {
+        ignoreItem(item, row, ignoreButton);
+      });
+      ignoreCell.appendChild(ignoreButton);
+
+      row.appendChild(selectCell);
       row.appendChild(keepCell);
       row.appendChild(deleteCell);
       row.appendChild(filesCell);
+      row.appendChild(ignoreCell);
       return row;
     }
 
-    function renderPreview(data) {
-      if (loading) loading.classList.add("is-hidden");
-      const items = data.items || [];
-      const counts = data.counts || {};
-      const gameCount = Number(counts.games || 0);
-      const fileCount = Number(counts.files || 0);
+    function selectedItems() {
+      if (!rows) return [];
+      const selectedKeys = new Set(
+        Array.from(
+          rows.querySelectorAll("[data-duplicates-select]")
+        )
+          .filter(function (checkbox) {
+            return checkbox.checked;
+          })
+          .map(function (checkbox) {
+            return checkbox.value;
+          })
+      );
+      return currentItems.filter(function (item) {
+        return selectedKeys.has(item.key);
+      });
+    }
 
-      if (applyButton) applyButton.disabled = gameCount === 0;
-
-      if (!items.length) {
-        if (empty) empty.classList.remove("is-hidden");
-        return;
+    function updateSummary() {
+      const items = selectedItems();
+      const gameCount = items.length;
+      const fileCount = items.reduce(function (total, item) {
+        return total + Number(item.file_count || 0);
+      }, 0);
+      const bytes = items.reduce(function (total, item) {
+        return total + Number(item.size_bytes || 0);
+      }, 0);
+      if (applyButton) {
+        applyButton.disabled = gameCount === 0 || isApplying;
       }
-
-      if (rows) {
-        items.forEach(function (item) {
-          rows.appendChild(buildRow(item));
-        });
-      }
-      if (results) results.classList.remove("is-hidden");
-
       if (summary) {
+        if (!currentItems.length) {
+          summary.classList.add("is-hidden");
+          return;
+        }
         const parts = [];
         parts.push(
           gameCount
@@ -1215,7 +1262,7 @@ window.PreservarrUtils = window.PreservarrUtils || {};
                 ),
                 { count: gameCount }
               )
-            : window.PreservarrT("No duplicate releases found")
+            : window.PreservarrT("No duplicates selected")
         );
         if (fileCount) {
           parts.push(
@@ -1229,17 +1276,83 @@ window.PreservarrUtils = window.PreservarrUtils || {};
             )
           );
         }
-        if (counts.bytes) {
+        if (bytes) {
           parts.push(
             window.PreservarrFormat(
               window.PreservarrT("%(size)s will be freed"),
-              { size: window.PreservarrUtils.formatBytes(counts.bytes) }
+              { size: window.PreservarrUtils.formatBytes(bytes) }
             )
           );
         }
         summary.textContent = parts.join(" · ") + ".";
         summary.classList.remove("is-hidden");
       }
+    }
+
+    async function ignoreItem(item, row, button) {
+      if (isApplying || !ignoreUrl) return;
+      button.disabled = true;
+      const csrfInput = form
+        ? form.querySelector('input[name="csrfmiddlewaretoken"]')
+        : null;
+      const body = new FormData();
+      body.append("key", item.key);
+      try {
+        const response = await fetch(ignoreUrl, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRFToken": csrfInput ? csrfInput.value : "",
+          },
+          body: body,
+        });
+        if (!response.ok) throw new Error("Request failed");
+        row.remove();
+        currentItems = currentItems.filter(function (entry) {
+          return entry.key !== item.key;
+        });
+        if (!currentItems.length) {
+          if (results) results.classList.add("is-hidden");
+          if (empty) empty.classList.remove("is-hidden");
+          if (summary) summary.classList.add("is-hidden");
+          if (applyButton) applyButton.disabled = true;
+        } else {
+          updateSummary();
+          if (selectAll) {
+            selectAll.checked =
+              selectedItems().length === currentItems.length;
+          }
+        }
+      } catch (error) {
+        button.disabled = false;
+        showError(
+          window.PreservarrT(
+            "Could not ignore this duplicate. Try again."
+          )
+        );
+      }
+    }
+
+    function renderPreview(data) {
+      if (loading) loading.classList.add("is-hidden");
+      const items = data.items || [];
+      currentItems = items;
+      if (selectAll) selectAll.checked = true;
+
+      if (!items.length) {
+        if (applyButton) applyButton.disabled = true;
+        if (empty) empty.classList.remove("is-hidden");
+        return;
+      }
+
+      if (rows) {
+        items.forEach(function (item) {
+          rows.appendChild(buildRow(item));
+        });
+      }
+      if (results) results.classList.remove("is-hidden");
+      updateSummary();
     }
 
     async function loadPreview() {
@@ -1333,6 +1446,8 @@ window.PreservarrUtils = window.PreservarrUtils || {};
     async function applyDuplicates(event) {
       event.preventDefault();
       if (!form || isApplying) return;
+      const selected = selectedItems();
+      if (!selected.length) return;
       isApplying = true;
       if (errorBox) {
         errorBox.classList.add("is-hidden");
@@ -1354,6 +1469,11 @@ window.PreservarrUtils = window.PreservarrUtils || {};
         const csrfInput = form.querySelector(
           'input[name="csrfmiddlewaretoken"]'
         );
+        const formData = new FormData(form);
+        formData.append("selection", "1");
+        selected.forEach(function (item) {
+          formData.append("items", item.key);
+        });
         const response = await fetch(form.action, {
           method: "POST",
           credentials: "same-origin",
@@ -1361,7 +1481,7 @@ window.PreservarrUtils = window.PreservarrUtils || {};
             "X-Requested-With": "XMLHttpRequest",
             "X-CSRFToken": csrfInput ? csrfInput.value : "",
           },
-          body: new FormData(form),
+          body: formData,
         });
         if (!response.ok) throw new Error("Request failed");
         if (!response.body) throw new Error("Streaming not supported");
@@ -1403,9 +1523,9 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       } catch (error) {
         isApplying = false;
         if (applyButton) {
-          applyButton.disabled = false;
           applyButton.textContent = applyLabel;
         }
+        updateSummary();
         closeButtons.forEach(function (button) {
           button.disabled = false;
         });
@@ -1418,6 +1538,29 @@ window.PreservarrUtils = window.PreservarrUtils || {};
           )
         );
       }
+    }
+
+    if (rows) {
+      rows.addEventListener("change", function (event) {
+        if (!event.target.matches("[data-duplicates-select]")) return;
+        if (selectAll) {
+          selectAll.checked =
+            selectedItems().length === currentItems.length;
+        }
+        updateSummary();
+      });
+    }
+
+    if (selectAll) {
+      selectAll.addEventListener("change", function () {
+        if (!rows) return;
+        rows.querySelectorAll("[data-duplicates-select]").forEach(
+          function (checkbox) {
+            checkbox.checked = selectAll.checked;
+          }
+        );
+        updateSummary();
+      });
     }
 
     if (form) {

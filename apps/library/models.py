@@ -166,3 +166,44 @@ class GameFile(models.Model):
         """
         message = _VALIDATION_NOTE_MESSAGES.get(self.validation_note)
         return str(message) if message is not None else self.validation_note
+
+
+class IgnoredDuplicate(models.Model):
+    """A duplicate cleanup item the user chose to keep permanently."""
+
+    platform = models.ForeignKey(
+        "platforms.Platform",
+        on_delete=models.CASCADE,
+        related_name="ignored_duplicates",
+    )
+    key = models.CharField(max_length=64)
+    duplicate_game = models.ForeignKey(
+        "games.Game",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    keeper_game = models.ForeignKey(
+        "games.Game",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    duplicate_title = models.CharField(max_length=255, blank=True)
+    keeper_title = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["platform", "key"],
+                name="unique_ignored_duplicate_per_platform",
+            )
+        ]
+
+    def __str__(self):
+        return self.duplicate_title or self.keeper_title or self.key
+

@@ -59,6 +59,11 @@ urlpatterns = [
         name="platform_duplicates_preview",
     ),
     path(
+        "platform/<int:pk>/duplicates/ignore/",
+        views.PlatformDuplicatesIgnoreView.as_view(),
+        name="platform_duplicates_ignore",
+    ),
+    path(
         "bulk-monitor/",
         views.GameBulkMonitorView.as_view(),
         name="bulk_monitor",

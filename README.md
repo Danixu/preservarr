@@ -853,10 +853,13 @@ In the platform catalogue, **More actions → Remove duplicates** opens a
 preview of owned files that share a release family under the active filters,
 including several regional variants, revisions, prototypes or duplicate
 payloads linked to the same game. It lists the preferred release kept for
-each game, the lower-priority files to remove and their total size. Nothing
-is touched until **Delete duplicates** is confirmed; while the files are
-removed the modal shows a live progress bar with the current file, then
-reloads the catalogue. The kept release follows the configured 1G1R region
+each game, the lower-priority files to remove and their total size. Each row
+has a checkbox to choose exactly which duplicates are deleted, and an
+**Ignore** action that saves the skipped duplicate so future previews do not
+propose removing it again (for example, regional versions you deliberately
+keep side by side). Nothing is touched until **Delete duplicates** is
+confirmed; while the files are removed the modal shows a live progress bar
+with the current file, then reloads the catalogue. The kept release follows the configured 1G1R region
 priority and version ranking, and all discs of a multi-disc set are kept
 together. Clone groups and `cloneof` relations from the DAT take precedence
 when deciding whether two titles are variants of the same game, so localized

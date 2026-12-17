@@ -3459,6 +3459,115 @@ class DuplicateCleanupTests(TestCase):
         )
         self.assertEqual(plan["items"][0]["keeper"]["title"], "Disc Game (USA) (Disc 1)")
 
+    def test_selected_duplicates_only_are_deleted(self):
+        from apps.library.models import IgnoredDuplicate
+
+        game, _europe_file, europe_path = self._owned_game(
+            "Battletoads",
+            Game.Region.EUROPE,
+            "Battletoads (Europe).zip",
+            b"europe-data",
+        )
+        _brazil_file, brazil_path = self._add_file(
+            game, "Battletoads (Brazil) (Unl).zip", b"brazil-data"
+        )
+        _japan_file, japan_path = self._add_file(
+            game, "Battletoads (Japan).zip", b"japan-data"
+        )
+        preview = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        ).json()
+        self.assertEqual(len(preview["items"]), 2)
+        self.assertTrue(all(item.get("key") for item in preview["items"]))
+        brazil_item = next(
+            item
+            for item in preview["items"]
+            if "(Brazil)" in item["title"]
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk]),
+            {"selection": "1", "items": [brazil_item["key"]]},
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertTrue(europe_path.exists())
+        self.assertFalse(brazil_path.exists())
+        self.assertTrue(japan_path.exists())
+        self.assertFalse(
+            IgnoredDuplicate.objects.filter(platform=self.platform).exists()
+        )
+
+    def test_ignored_duplicate_is_skipped_until_unignored(self):
+        from apps.core.models import AppSetting
+        from apps.library.models import IgnoredDuplicate
+
+        usa, _usa_file, usa_path = self._owned_game(
+            "Classic Game (USA)",
+            Game.Region.USA,
+            "Classic Game (USA).zip",
+            b"usa",
+        )
+        _europe, _europe_file, europe_path = self._owned_game(
+            "Classic Game (Europe)",
+            Game.Region.EUROPE,
+            "Classic Game (Europe).zip",
+            b"europe-data",
+        )
+        plan = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        ).json()
+        key = plan["items"][0]["key"]
+
+        response = self.client.post(
+            reverse(
+                "games:platform_duplicates_ignore", args=[self.platform.pk]
+            ),
+            {"key": key},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True, "key": key})
+        self.assertTrue(
+            IgnoredDuplicate.objects.filter(
+                platform=self.platform, key=key
+            ).exists()
+        )
+        self.assertTrue(usa_path.exists())
+        self.assertTrue(europe_path.exists())
+
+        preview = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        ).json()
+        self.assertEqual(preview["items"], [])
+        self.assertEqual(preview["counts"]["files"], 0)
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_regions = ["europe", "usa"]
+        settings.save(update_fields=["one_game_one_rom_regions"])
+        preview = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        ).json()
+        self.assertEqual(preview["items"], [])
+        self.assertEqual(
+            IgnoredDuplicate.objects.filter(
+                platform=self.platform, key=key
+            ).count(),
+            1,
+        )
+        self.assertEqual(Game.objects.filter(pk=usa.pk).count(), 1)
+
     def test_streaming_apply_reports_progress_events(self):
         import json
 

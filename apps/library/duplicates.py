@@ -15,6 +15,7 @@ stays owned.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from django.utils.translation import gettext as _
@@ -40,7 +41,7 @@ from apps.games.titles import (
     version_rank,
 )
 from apps.history.models import HistoryEvent
-from apps.library.models import GameFile
+from apps.library.models import GameFile, IgnoredDuplicate
 from apps.library.parts import release_source_name
 
 
@@ -263,6 +264,24 @@ def _pick_key(meta: dict, *, versions: bool) -> tuple:
     )
 
 
+def _item_key(item: dict) -> str:
+    """Stable identity for one duplicate cleanup suggestion."""
+    games = sorted(
+        [
+            int(item.get("game_id") or 0),
+            int(item["keeper"].get("game_id") or 0),
+        ]
+    )
+    titles = sorted(
+        [
+            (item.get("title") or "").strip().casefold(),
+            (item["keeper"].get("title") or "").strip().casefold(),
+        ]
+    )
+    raw = "\x1f".join(str(value) for value in (*games, *titles))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
 def build_duplicate_plan(platform) -> dict:
     """Return the duplicate files/games that would be removed for a platform."""
     priority = effective_region_priority(platform)
@@ -354,6 +373,14 @@ def build_duplicate_plan(platform) -> dict:
                 _duplicate_item(keeper_meta, copies, versions=versions)
             )
 
+    ignored_keys = set(
+        IgnoredDuplicate.objects.filter(platform=platform).values_list(
+            "key", flat=True
+        )
+    )
+    for item in items:
+        item["key"] = _item_key(item)
+    items = [item for item in items if item["key"] not in ignored_keys]
     items.sort(
         key=lambda item: (
             item["keeper"]["title"].casefold(),
@@ -370,12 +397,51 @@ def build_duplicate_plan(platform) -> dict:
     return {"platform": platform.name, "counts": counts, "items": items}
 
 
-def iter_duplicate_plan_cleanup(platform):
+def ignore_duplicate(platform, key: str) -> IgnoredDuplicate | None:
+    """Persistently skip one duplicate cleanup suggestion."""
+    plan = build_duplicate_plan(platform)
+    item = next(
+        (entry for entry in plan["items"] if entry["key"] == key), None
+    )
+    if item is None:
+        return None
+    ignored, _created = IgnoredDuplicate.objects.get_or_create(
+        platform=platform,
+        key=key,
+        defaults={
+            "duplicate_game_id": item.get("game_id"),
+            "keeper_game_id": item["keeper"].get("game_id"),
+            "duplicate_title": item.get("title") or "",
+            "keeper_title": item["keeper"].get("title") or "",
+        },
+    )
+    return ignored
+
+
+def _select_plan_items(plan: dict, selected_keys) -> dict:
+    if selected_keys is None:
+        return plan
+    selected = set(selected_keys)
+    items = [item for item in plan["items"] if item["key"] in selected]
+    return {
+        **plan,
+        "items": items,
+        "counts": {
+            "games": len(items),
+            "files": sum(item["file_count"] for item in items),
+            "bytes": sum(item["size_bytes"] for item in items),
+        },
+    }
+
+
+def iter_duplicate_plan_cleanup(platform, selected_keys=None):
     """Yield progress events while deleting duplicate files and games."""
     from apps.games.cache import invalidate_catalogue_cache
     from apps.games.covers import delete_cover_file
 
-    plan = build_duplicate_plan(platform)
+    plan = _select_plan_items(
+        build_duplicate_plan(platform), selected_keys
+    )
     total_files = int(plan["counts"]["files"])
     total_releases = int(plan["counts"]["games"])
     yield {
@@ -500,7 +566,7 @@ def iter_duplicate_plan_cleanup(platform):
     }
 
 
-def apply_duplicate_plan(platform) -> dict:
+def apply_duplicate_plan(platform, selected_keys=None) -> dict:
     """Delete the duplicate files and catalogue entries of a platform."""
     result = {
         "deleted_releases": 0,
@@ -510,7 +576,9 @@ def apply_duplicate_plan(platform) -> dict:
         "failed": 0,
         "errors": [],
     }
-    for event in iter_duplicate_plan_cleanup(platform):
+    for event in iter_duplicate_plan_cleanup(
+        platform, selected_keys=selected_keys
+    ):
         if event.get("event") == "done":
             result = {
                 key: value for key, value in event.items() if key != "event"
@@ -521,5 +589,6 @@ def apply_duplicate_plan(platform) -> dict:
 __all__ = [
     "apply_duplicate_plan",
     "build_duplicate_plan",
+    "ignore_duplicate",
     "iter_duplicate_plan_cleanup",
 ]

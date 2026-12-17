@@ -448,7 +448,7 @@
   </div>
 </div>
 
-<div class="modal" id="duplicate-cleanup-modal" data-duplicates-modal data-preview-url="{% url 'games:platform_duplicates_preview' platform.pk %}" hidden>
+<div class="modal" id="duplicate-cleanup-modal" data-duplicates-modal data-preview-url="{% url 'games:platform_duplicates_preview' platform.pk %}" data-ignore-url="{% url 'games:platform_duplicates_ignore' platform.pk %}" hidden>
   <div class="modal-backdrop" data-duplicates-close></div>
   <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-cleanup-title">
     <header class="modal-header">
@@ -474,9 +474,11 @@
         <table class="data-table rename-table">
           <thead>
             <tr>
+              <th class="select-col"><input type="checkbox" data-duplicates-select-all checked aria-label="{% trans "Select all duplicates" %}"></th>
               <th>{% trans "Keep" %}</th>
               <th>{% trans "Duplicate to delete" %}</th>
               <th>{% trans "Files to delete" %}</th>
+              <th class="actions-col"><span class="sr-only">{% trans "Ignore" %}</span></th>
             </tr>
           </thead>
           <tbody data-duplicates-rows></tbody>

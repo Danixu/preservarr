@@ -214,3 +214,16 @@ msgid "%(count)s file failed"
 msgid_plural "%(count)s files failed"
 msgstr[0] "Falló %(count)s archivo"
 msgstr[1] "Fallaron %(count)s archivos"
+
+msgid "Select duplicate to delete"
+msgstr "Seleccionar duplicado para borrar"
+
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgid "No duplicates selected"
+msgstr "No hay duplicados seleccionados"
+
+msgid "Could not ignore this duplicate. Try again."
+msgstr "No se pudo ignorar este duplicado. Inténtalo de nuevo."
+

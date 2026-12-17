@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-17
+
 ### Added
 
 - **Remove duplicates** action in the platform catalogue's More actions

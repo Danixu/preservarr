@@ -9,6 +9,9 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
+from apps.games.titles import TAG_RE as TITLE_TAG_RE
+from apps.games.titles import is_variant_flag
+
 
 @dataclass(slots=True)
 class ParsedEntry:
@@ -32,19 +35,39 @@ class ParsedDat:
     entries: list[ParsedEntry] = field(default_factory=list)
 
 
-TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+def normalize_clone_title(value: str) -> str:
+    """Normalise a title for clone-list lookup without dropping disc tags.
 
-
-def normalize_name(value: str) -> str:
-    value = (
+    Region, language and revision tags are ignored so ``(USA)`` and
+    ``(Europe)`` releases share a lookup key. Media markers such as
+    ``(Disc 1)`` and edition qualifiers stay in the key: stripping every
+    parenthesised tag would collapse ``(Disc 1)`` and ``(Disc 2)`` onto the
+    same group and make a clone list overwrite one disc with the other.
+    """
+    folded = (
         unicodedata.normalize("NFKD", value)
         .encode("ascii", "ignore")
         .decode()
         .casefold()
     )
-    value = TAG_RE.sub(" ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value)
-    return " ".join(value.split())
+
+    def replace(match: re.Match) -> str:
+        if match.group(0).startswith("["):
+            return " "
+        inner = match.group(0)[1:-1]
+        parts = inner.split(",")
+        if parts and all(is_variant_flag(part) for part in parts):
+            return " "
+        return f" {inner} "
+
+    folded = TITLE_TAG_RE.sub(replace, folded)
+    folded = re.sub(r"[^a-z0-9]+", " ", folded)
+    return " ".join(folded.split())
+
+
+def normalize_name(value: str) -> str:
+    """Backwards-compatible alias for :func:`normalize_clone_title`."""
+    return normalize_clone_title(value)
 
 
 def _decode(content: bytes | str) -> str:
@@ -312,12 +335,99 @@ def parse_clone_list(content: bytes | str) -> dict[str, str]:
         for title in variant.get("titles", []):
             term = (title.get("searchTerm") or title.get("name") or "").strip()
             if term:
-                mapping[normalize_name(term)] = group
+                mapping[normalize_clone_title(term)] = group
     return mapping
+
+
+def _clone_field(entry, name: str) -> str:
+    if isinstance(entry, dict):
+        return str(entry.get(name) or "").strip()
+    return str(getattr(entry, name, "") or "").strip()
+
+
+def clone_family_groups(
+    entries, preferred: dict[str, str] | None = None
+) -> dict[str, str]:
+    """Return ``{entry name: family group}`` from DAT parent/clone links.
+
+    A DAT's explicit ``cloneof`` relationship is authoritative for a clone
+    family, including localized titles whose base names do not match. Parent
+    rows are included in the returned mapping so the whole family receives the
+    same variant group. ``romof`` is deliberately not used here: in arcade
+    DATs it often names a BIOS shared by unrelated games, not a game variant.
+    """
+    items = [
+        entry
+        for entry in entries
+        if _clone_field(entry, "name")
+    ]
+    if not items:
+        return {}
+    by_name: dict[str, object] = {}
+    by_key: dict[str, object] = {}
+    for entry in items:
+        name = _clone_field(entry, "name")
+        by_name.setdefault(name, entry)
+        key = normalize_clone_title(name)
+        if key:
+            by_key.setdefault(key, entry)
+
+    def find(value: str):
+        entry = by_name.get(value)
+        if entry is not None:
+            return entry
+        key = normalize_clone_title(value)
+        return by_key.get(key) if key else None
+
+    groups: dict[str, str] = {}
+    for entry in items:
+        target = _clone_field(entry, "cloneof")
+        if not target:
+            continue
+        chain = [entry]
+        seen = {id(entry)}
+        current_target = target
+        group = current_target
+        while current_target:
+            parent = find(current_target)
+            if parent is None:
+                group = current_target
+                break
+            if id(parent) in seen:
+                group = _clone_field(chain[-1], "name")
+                break
+            chain.append(parent)
+            seen.add(id(parent))
+            parent_target = _clone_field(parent, "cloneof")
+            if not parent_target:
+                group = _clone_field(parent, "name")
+                break
+            current_target = parent_target
+        if not group:
+            continue
+        root_name = _clone_field(chain[-1], "name")
+        family = (preferred or {}).get(root_name) or _clone_field(
+            chain[-1], "variant_group"
+        )
+        if family:
+            group = family
+        for member in chain:
+            groups[_clone_field(member, "name")] = group
+    return groups
 
 
 def apply_variant_groups(entries: list[ParsedEntry], mapping: dict[str, str]) -> None:
     for entry in entries:
-        group = mapping.get(normalize_name(entry.name))
+        group = mapping.get(normalize_clone_title(entry.name))
         if group:
+            entry.variant_group = group
+    # Explicit cloneof attributes in an imported P/C DAT take precedence
+    # over the downloaded Retool clone list.
+    explicit = clone_family_groups(entries)
+    if not explicit:
+        return
+    by_name = {entry.name: entry for entry in entries}
+    for name, group in explicit.items():
+        entry = by_name.get(name)
+        if entry is not None:
             entry.variant_group = group

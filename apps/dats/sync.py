@@ -19,7 +19,8 @@ from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import (
     ParsedDat,
     apply_variant_groups,
-    normalize_name,
+    clone_family_groups,
+    normalize_clone_title,
     parse_clone_list,
     parse_dat_file,
 )
@@ -157,11 +158,19 @@ def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
 
 def _apply_clone_groups(dat_file: DatFile) -> None:
     mapping = _load_clone_mapping(dat_file.platform, dat_file)
-    if not mapping:
+    entries = list(dat_file.entries.all())
+    if not mapping and not any(entry.cloneof for entry in entries):
         return
+    mapped = {}
+    for entry in entries:
+        group = mapping.get(normalize_clone_title(entry.name))
+        mapped[entry.name] = group or entry.variant_group
+    explicit = clone_family_groups(entries, mapped)
     updates = []
-    for entry in dat_file.entries.all():
-        group = mapping.get(normalize_name(entry.name))
+    for entry in entries:
+        group = explicit.get(entry.name) or mapping.get(
+            normalize_clone_title(entry.name)
+        )
         if group and entry.variant_group != group:
             entry.variant_group = group
             updates.append(entry)
@@ -233,9 +242,8 @@ def _sync_one_dat(
     now = timezone.now()
     storage = dat_storage_path(platform, dat_file)
     if response["content"] is None:
-        if include_clones and _sync_clone_list(
-            platform, dat_file, source, force
-        ):
+        if include_clones:
+            _sync_clone_list(platform, dat_file, source, force)
             _apply_clone_groups(dat_file)
         dat_file.checked_at = now
         dat_file.save(update_fields=["checked_at", "updated_at"])
@@ -250,9 +258,8 @@ def _sync_one_dat(
         dat_file.last_modified = (
             response["last_modified"] or dat_file.last_modified
         )
-        if include_clones and _sync_clone_list(
-            platform, dat_file, source, force
-        ):
+        if include_clones:
+            _sync_clone_list(platform, dat_file, source, force)
             _apply_clone_groups(dat_file)
         dat_file.save()
         result.update(status="unchanged", entries=dat_file.entry_count)
@@ -272,9 +279,10 @@ def _sync_one_dat(
 
     if include_clones:
         _sync_clone_list(platform, dat_file, source, force)
-        apply_variant_groups(
-            parsed.entries, _load_clone_mapping(platform, dat_file)
-        )
+    apply_variant_groups(
+        parsed.entries,
+        _load_clone_mapping(platform, dat_file) if include_clones else {},
+    )
 
     temp_path.replace(storage)
 
@@ -381,7 +389,7 @@ def import_dat_file(
     if clone_list_path:
         clone_content = Path(clone_list_path).read_bytes()
         mapping = parse_clone_list(clone_content)
-        apply_variant_groups(parsed.entries, mapping)
+    apply_variant_groups(parsed.entries, mapping)
 
     with transaction.atomic():
         dat_file.name = parsed.name or path.stem

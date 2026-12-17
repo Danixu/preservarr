@@ -857,7 +857,9 @@ is touched until **Delete duplicates** is confirmed; while the files are
 removed the modal shows a live progress bar with the current file, then
 reloads the catalogue. The kept release follows the configured 1G1R region
 priority and version ranking, and all discs of a multi-disc set are kept
-together.
+together. Clone groups and `cloneof` relations from the DAT take precedence
+when deciding whether two titles are variants of the same game, so localized
+names are not merged just because they share a filename prefix.
 
 ### Selective monitoring
 
@@ -1409,7 +1411,11 @@ downloaded.
   (`unexpectedpanda/retool-clonelists-metadata`, BSD-3-Clause): parent/clone
   regional variant groups that are downloaded alongside the DAT and stored in
   `DatGame.variant_group`. This is the basis for applying 1G1R with region
-  priority.
+  priority. Disc and edition tags are kept when matching clone-list titles so
+  `(Disc 1)` and `(Disc 2)` never overwrite each other. Explicit `cloneof`
+  links in an imported P/C XML take precedence over the clone list; `romof` is
+  kept as metadata but is not treated as a variant family because in arcade
+  DATs it often points to a shared BIOS.
 
 No ROM is downloaded or distributed: only metadata and hashes.
 

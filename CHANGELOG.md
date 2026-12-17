@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Duplicate cleanup no longer deletes another disc of a multi-disc set or a
+  different game. Clone-list lookup now preserves disc and edition tags so
+  `(Disc 1)` and `(Disc 2)` do not collide, `cloneof`/`variant_group` metadata
+  groups localized and parent/clone releases, and verified CHD track labels
+  such as `Track 1` no longer replace the real disc filename.
+
 ## [0.15.3] - 2026-12-17
 
 ### Changed

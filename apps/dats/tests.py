@@ -8,7 +8,12 @@ from django.utils import timezone
 
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.models import DatFile, DatGame
-from apps.dats.parsers import parse_clone_list, parse_dat
+from apps.dats.parsers import (
+    apply_variant_groups,
+    normalize_clone_title,
+    parse_clone_list,
+    parse_dat,
+)
 from apps.dats.sources import (
     DatSource,
     extra_sources_for,
@@ -134,6 +139,134 @@ class DatParserTests(TestCase):
     def test_parse_clone_list(self):
         mapping = parse_clone_list(CLONE_LIST)
         self.assertEqual(mapping["super mario world"], "Super Mario World")
+
+    def test_parse_clone_list_preserves_disc_tags(self):
+        import json as _json
+
+        clone_list = _json.dumps(
+            {
+                "variants": [
+                    {
+                        "group": "Arc Game (Disc 1)",
+                        "titles": [
+                            {"searchTerm": "Arc Game (Disc 1)"},
+                        ],
+                    },
+                    {
+                        "group": "Arc Game (Disc 2)",
+                        "titles": [
+                            {"searchTerm": "Arc Game (Disc 2)"},
+                        ],
+                    },
+                ]
+            }
+        )
+        mapping = parse_clone_list(clone_list)
+
+        self.assertEqual(
+            mapping[normalize_clone_title("Arc Game (USA) (Disc 1)")],
+            "Arc Game (Disc 1)",
+        )
+        self.assertEqual(
+            mapping[normalize_clone_title("Arc Game (USA) (Disc 2)")],
+            "Arc Game (Disc 2)",
+        )
+
+        parsed = parse_dat(
+            """clrmamepro (
+    name "Disc Test"
+    version "1"
+)
+
+game (
+    name "Arc Game (USA) (Disc 1)"
+    region "USA"
+    rom ( name "Arc Game (USA) (Disc 1).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Arc Game (USA) (Disc 2)"
+    region "USA"
+    rom ( name "Arc Game (USA) (Disc 2).bin" size 1 crc 22222222 )
+)
+"""
+        )
+        apply_variant_groups(parsed.entries, mapping)
+        self.assertEqual(
+            [entry.variant_group for entry in parsed.entries],
+            ["Arc Game (Disc 1)", "Arc Game (Disc 2)"],
+        )
+
+    def test_dat_cloneof_groups_localized_titles(self):
+        parsed = parse_dat(
+            """clrmamepro (
+    name "Clone Test"
+    version "1"
+)
+
+game (
+    name "Over the Hedge (USA)"
+    region "USA"
+    rom ( name "Over the Hedge (USA).iso" size 1 crc 11111111 )
+)
+
+game (
+    name "Vecinos Invasores (Spain)"
+    cloneof "Over the Hedge (USA)"
+    region "Spain"
+    rom ( name "Vecinos Invasores (Spain).iso" size 1 crc 22222222 )
+)
+
+game (
+    name "Shark Tale (Europe)"
+    region "Europe"
+    rom ( name "Shark Tale (Europe).iso" size 1 crc 33333333 )
+)
+"""
+        )
+
+        apply_variant_groups(parsed.entries, {})
+
+        self.assertEqual(
+            parsed.entries[0].variant_group, "Over the Hedge (USA)"
+        )
+        self.assertEqual(
+            parsed.entries[1].variant_group, "Over the Hedge (USA)"
+        )
+        self.assertEqual(parsed.entries[2].variant_group, "")
+
+    def test_dat_cloneof_takes_precedence_over_clone_list(self):
+        parsed = parse_dat(
+            """clrmamepro (
+    name "Clone Precedence Test"
+    version "1"
+)
+
+game (
+    name "Over the Hedge (USA)"
+    region "USA"
+    rom ( name "Over the Hedge (USA).iso" size 1 crc 11111111 )
+)
+
+game (
+    name "Vecinos Invasores (Spain)"
+    cloneof "Over the Hedge (USA)"
+    region "Spain"
+    rom ( name "Vecinos Invasores (Spain).iso" size 1 crc 22222222 )
+)
+"""
+        )
+        mapping = {
+            normalize_clone_title("Over the Hedge (USA)"): "Over the Hedge",
+            normalize_clone_title("Vecinos Invasores (Spain)"): "Shark Tale",
+        }
+
+        apply_variant_groups(parsed.entries, mapping)
+
+        self.assertEqual(
+            [entry.variant_group for entry in parsed.entries],
+            ["Over the Hedge", "Over the Hedge"],
+        )
 
 
 class DatImportTests(TestCase):

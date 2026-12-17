@@ -132,6 +132,21 @@ def _strip_extension(name: str) -> str:
     return Path(name or "").stem
 
 
+def _release_source_name(game_file: GameFile) -> str:
+    """File name that describes the release, not an internal archive track.
+
+    CHD files verified with ``chdman`` store the internal CD track label
+    (``Track 1``) in ``archive_member``. That label must never replace the
+    real disc file name when grouping multi-disc sets.
+    """
+    extension = (
+        game_file.extension or Path(game_file.file_name).suffix
+    ).lower()
+    if game_file.archive_member and extension in {".zip", ".7z"}:
+        return game_file.archive_member
+    return game_file.file_name
+
+
 def _region_rank(priority: list[str], code: str) -> int:
     return priority.index(code) if code in priority else len(priority)
 
@@ -146,28 +161,53 @@ class _DatIndex:
         if not dat_files:
             return
         from apps.dats.models import DatGame
+        from apps.dats.parsers import (
+            clone_family_groups,
+            normalize_clone_title,
+        )
+        from apps.dats.sync import _load_clone_mapping
 
+        clone_maps = {
+            dat_file.pk: _load_clone_mapping(platform, dat_file)
+            for dat_file in dat_files
+        }
         rows = (
             DatGame.objects.filter(dat__in=dat_files)
             .order_by("-dat__is_primary", "pk")
             .values(
                 "id",
+                "dat_id",
                 "name",
                 "rom_name",
                 "crc",
                 "region",
                 "variant_group",
+                "cloneof",
             )
         )
+        entries: list[dict] = []
         for row in rows.iterator():
+            name = row["name"] or ""
+            mapping = clone_maps.get(row["dat_id"], {})
             entry = {
                 "id": row["id"],
-                "name": row["name"] or "",
+                "name": name,
                 "rom_name": row["rom_name"] or "",
                 "crc": (row["crc"] or "").upper(),
                 "region": row["region"] or "",
-                "variant_group": row["variant_group"] or "",
+                "variant_group": (
+                    mapping.get(normalize_clone_title(name))
+                    or row["variant_group"]
+                    or ""
+                ),
+                "cloneof": row["cloneof"] or "",
             }
+            entries.append(entry)
+        explicit_groups = clone_family_groups(entries)
+        for entry in entries:
+            group = explicit_groups.get(entry["name"])
+            if group:
+                entry["variant_group"] = group
             if entry["crc"]:
                 self.by_crc.setdefault(entry["crc"], []).append(entry)
             for value in (entry["name"], entry["rom_name"]):
@@ -179,19 +219,15 @@ class _DatIndex:
     def match(self, game_file: GameFile, game: Game) -> dict | None:
         crc = (game_file.crc32 or "").strip().upper()
         candidates = self.by_crc.get(crc, []) if crc else []
+        source_name = _release_source_name(game_file)
         if not candidates:
-            member = game_file.archive_member or game_file.file_name
-            key = normalize_loose_title(_strip_extension(member))
+            key = normalize_loose_title(_strip_extension(source_name))
             candidates = self.by_name.get(key, []) if key else []
         if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
-        member = normalize_loose_title(
-            _strip_extension(
-                game_file.archive_member or game_file.file_name
-            )
-        )
+        member = normalize_loose_title(_strip_extension(source_name))
 
         def score(entry):
             matches_name = normalize_loose_title(
@@ -251,7 +287,7 @@ def _build_candidates(
     for game_file in files:
         game = game_file.game
         entry = dat_index.match(game_file, game)
-        member = game_file.archive_member or game_file.file_name
+        member = _release_source_name(game_file)
         file_title = _strip_extension(member)
         if entry is not None:
             name = entry["name"] or entry["rom_name"] or file_title
@@ -293,8 +329,8 @@ def _build_candidates(
 
 def _candidate_key(meta: dict, *, versions: bool) -> tuple:
     """Identity of one release; discs of the same release stay together."""
-    marker = _disc_marker(
-        meta["file"].archive_member or meta["file"].file_name
+    marker = _disc_marker(meta["file"].file_name) or _disc_marker(
+        meta["file"].archive_member
     )
     if not marker:
         return ("file", meta["file"].pk)
@@ -375,10 +411,17 @@ def build_duplicate_plan(platform) -> dict:
             else:
                 by_key[key] = index
         game_id = meta["game"].pk
-        if game_id in by_game:
-            union(index, by_game[game_id])
-        else:
+        game_index = by_game.get(game_id)
+        if game_index is None:
             by_game[game_id] = index
+            continue
+        first_group = metas[game_index]["variant_group"]
+        other_group = meta["variant_group"]
+        # A stale catalogue link must not merge two explicitly different
+        # clone families; only fall back to the Game row when the DAT has no
+        # clone group to distinguish them.
+        if not (first_group and other_group and first_group != other_group):
+            union(index, game_index)
 
     families: dict[int, list[dict]] = {}
     for index, meta in enumerate(metas):

@@ -3453,3 +3453,141 @@ class DuplicateCleanupTests(TestCase):
         self.assertFalse(brazil_path.exists())
         self.assertFalse(japan_path.exists())
         self.assertEqual(GameFile.objects.filter(game=game).count(), 1)
+
+    def test_chd_track_member_does_not_override_release_name(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        vecinos = Game.objects.create(
+            title="DreamWorks Vecinos Invasores (Spain)",
+            platform=self.platform,
+            region=Game.Region.SPAIN,
+            status=Game.Status.OWNED,
+        )
+        shark = Game.objects.create(
+            title="DreamWorks Shark Tale (Europe)",
+            platform=self.platform,
+            region=Game.Region.EUROPE,
+            status=Game.Status.OWNED,
+        )
+        for game, filename in (
+            (vecinos, "DreamWorks Vecinos Invasores (Spain).chd"),
+            (shark, "DreamWorks Shark Tale (Europe).chd"),
+        ):
+            path = self.root_path / filename
+            path.write_bytes(b"disc")
+            GameFile.objects.create(
+                root=self.root,
+                game=game,
+                relative_path=filename,
+                file_name=filename,
+                extension=".chd",
+                size_bytes=len(b"disc"),
+                archive_member="Track 1",
+            )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 0)
+        self.assertEqual(plan["items"], [])
+
+    def test_multidisc_chd_tracks_are_kept_together(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        game, disc1_file, _disc1_path = self._owned_game(
+            "Disc Game (USA) (Disc 1)",
+            Game.Region.USA,
+            "Disc Game (USA) (Disc 1).chd",
+            b"disc-one",
+        )
+        GameFile.objects.filter(pk=disc1_file.pk).update(
+            extension=".chd", archive_member="Track 1"
+        )
+        disc2_file, _disc2_path = self._add_file(
+            game,
+            "Disc Game (USA) (Disc 2).chd",
+            b"disc-two",
+        )
+        GameFile.objects.filter(pk=disc2_file.pk).update(
+            extension=".chd", archive_member="Track 2"
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 0)
+        self.assertEqual(plan["items"], [])
+
+    def test_cloneof_links_localized_releases_without_guessing(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.duplicates import build_duplicate_plan
+
+        dat = DatFile.objects.create(
+            platform=self.platform,
+            is_primary=True,
+            name="Clone Test",
+            entry_count=3,
+        )
+        parent_title = "Over the Hedge (USA)"
+        child_title = "Vecinos Invasores (Spain)"
+        other_title = "Shark Tale (Europe)"
+        DatGame.objects.create(
+            dat=dat,
+            name=parent_title,
+            rom_name=f"{parent_title}.chd",
+            region="USA",
+            crc="AAAAAAAA",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name=child_title,
+            rom_name=f"{child_title}.chd",
+            region="Spain",
+            crc="BBBBBBBB",
+            cloneof=parent_title,
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name=other_title,
+            rom_name=f"{other_title}.chd",
+            region="Europe",
+            crc="CCCCCCCC",
+        )
+        files = []
+        for title, region, crc in (
+            (parent_title, Game.Region.USA, "aaaaaaaa"),
+            (child_title, Game.Region.SPAIN, "bbbbbbbb"),
+            (other_title, Game.Region.EUROPE, "cccccccc"),
+        ):
+            game = Game.objects.create(
+                title=title,
+                platform=self.platform,
+                region=region,
+                status=Game.Status.OWNED,
+            )
+            filename = f"{title}.chd"
+            path = self.root_path / filename
+            path.write_bytes(b"disc")
+            files.append(
+                GameFile.objects.create(
+                    root=self.root,
+                    game=game,
+                    relative_path=filename,
+                    file_name=filename,
+                    extension=".chd",
+                    size_bytes=len(b"disc"),
+                    crc32=crc,
+                    archive_member="Track 1",
+                )
+            )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 1)
+        self.assertEqual(plan["counts"]["files"], 1)
+        item = plan["items"][0]
+        self.assertEqual(item["keeper"]["title"], parent_title)
+        self.assertEqual(item["title"], child_title)
+        self.assertEqual(item["files"][0]["id"], files[1].pk)
+        self.assertNotIn(
+            other_title,
+            {item["title"], item["keeper"]["title"]},
+        )

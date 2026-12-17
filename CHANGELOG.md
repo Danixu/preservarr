@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-17
+
 ### Fixed
 
 - Multi-part releases now allow downloading and automatically searching missing

@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-17
+
 ### Changed
 
 - Duplicate cleanup now streams deletion progress to the modal, showing a

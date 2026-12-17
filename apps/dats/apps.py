@@ -6,3 +6,6 @@ class DatsConfig(AppConfig):
     name = "apps.dats"
     label = "dats"
     verbose_name = "DAT catalogues"
+
+    def ready(self):
+        from apps.dats import signals  # noqa: F401

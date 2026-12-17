@@ -22,6 +22,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   RomM matching. Clone lists, P/C `cloneof` links, title normalization and
   disc/side/part markers now resolve through the same lookup rules, and
   game matching shares one precedence implementation.
+- The shared DAT index is cached per platform and invalidated by DAT/clone-list
+  changes (signals and sync/import), so repeated searches, imports and
+  verification reuse the same in-memory lookup instead of rescanning entries.
+- Added cross-flow contract tests for accents, punctuation, edition tags,
+  localized P/C clones and multi-part markers across DAT resolution, catalogue
+  matching, folder import, duplicate cleanup and downloads.
 
 ## [0.15.6] - 2026-12-17
 

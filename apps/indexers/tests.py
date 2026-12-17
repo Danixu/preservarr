@@ -1460,6 +1460,50 @@ class MultiPartReleaseTests(TestCase):
         self.assertIsNotNone(best)
         self.assertIn("Disc 2", best.title)
 
+    def test_side_b_can_be_downloaded_when_side_a_is_owned(self):
+        from apps.dats.models import DatGame
+        from apps.library.models import GameFile, RootFolder
+
+        platform = Platform.objects.create(
+            name="Side B SNES", extensions=".tap,.zip"
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Side B DAT", is_primary=True
+        )
+        for side, crc in (("Side A", "AAAA1111"), ("Side B", "BBBB2222")):
+            DatGame.objects.create(
+                dat=dat,
+                name=f"Tape Game (Spain) (Tape 1 of 2 {side})",
+                rom_name=f"Tape Game (Spain) (Tape 1 of 2 {side}).tap",
+                crc=crc,
+                region="Spain",
+            )
+        game = Game.objects.create(
+            title="Tape Game (Spain) (Tape 1 of 2 Side A)",
+            platform=platform,
+            region=Game.Region.SPAIN,
+            status=Game.Status.OWNED,
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/side-b-release-tests", platform=platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=game,
+            relative_path="Tape Game (Spain) (Tape 1 of 2 Side A).tap",
+            file_name="Tape Game (Spain) (Tape 1 of 2 Side A).tap",
+            extension=".tap",
+        )
+        releases = [
+            self._release("Tape Game (Spain) (Tape 1 of 2 Side A).zip"),
+            self._release("Tape Game (Spain) (Tape 1 of 2 Side B).zip"),
+        ]
+
+        best = choose_best_release(game, releases)
+
+        self.assertIsNotNone(best)
+        self.assertIn("Side B", best.title)
+
     @patch("apps.indexers.auto.queue_release_download", return_value=(None, "direct"))
     @patch("apps.indexers.services.search_indexer")
     def test_platform_auto_search_searches_owned_incomplete_games(

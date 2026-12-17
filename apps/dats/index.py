@@ -16,6 +16,16 @@ from apps.games.titles import (
     normalize_release_title,
 )
 
+_INDEX_CACHE: dict[int, tuple[tuple, "DatIndex"]] = {}
+
+
+def invalidate_dat_index(platform_id: int | None = None) -> None:
+    """Drop cached DAT indexes for one platform or all platforms."""
+    if platform_id is None:
+        _INDEX_CACHE.clear()
+    else:
+        _INDEX_CACHE.pop(int(platform_id), None)
+
 
 class DatEntry:
     """One DAT entry with the fields needed by the application."""
@@ -113,8 +123,27 @@ class DatIndex:
         dat_files = list(
             platform.dat_files.order_by("-is_primary", "pk")
         )
+        signature = (
+            bool(include_clones),
+            tuple(
+                (
+                    dat_file.pk,
+                    dat_file.checksum,
+                    dat_file.entry_count,
+                    dat_file.clone_list_checksum,
+                    dat_file.clone_list_updated_at,
+                    dat_file.updated_at,
+                )
+                for dat_file in dat_files
+            ),
+        )
+        cached = _INDEX_CACHE.get(platform.pk)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
         if not dat_files:
-            return cls([], [])
+            index = cls([], [])
+            _INDEX_CACHE[platform.pk] = (signature, index)
+            return index
         clone_maps = {
             dat_file.pk: (
                 _load_clone_mapping(platform, dat_file)
@@ -167,7 +196,9 @@ class DatIndex:
             )
             for item in raw
         ]
-        return cls(entries, dat_files)
+        index = cls(entries, dat_files)
+        _INDEX_CACHE[platform.pk] = (signature, index)
+        return index
 
     def first(self, mapping: dict[str, list[DatEntry]], key: str):
         values = mapping.get(key) or []
@@ -360,6 +391,7 @@ def match_payload_maps(
 __all__ = [
     "DatEntry",
     "DatIndex",
+    "invalidate_dat_index",
     "lookup_crc_entry",
     "match_payload_maps",
 ]

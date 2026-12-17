@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.core.outbound import open_url, read_limited
 from apps.dats.game_sync import sync_games_from_dat
+from apps.dats.index import invalidate_dat_index
 from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import (
     ParsedDat,
@@ -110,6 +111,7 @@ def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
     ]
     dat_file.entries.all().delete()
     DatGame.objects.bulk_create(entries, batch_size=1000)
+    invalidate_dat_index(dat_file.platform_id)
 
 
 def _load_clone_mapping(platform, dat_file=None) -> dict[str, str]:
@@ -169,6 +171,7 @@ def _apply_clone_groups(dat_file: DatFile) -> None:
             updates.append(entry)
     if updates:
         DatGame.objects.bulk_update(updates, ["variant_group"], batch_size=1000)
+    invalidate_dat_index(dat_file.platform_id)
 
 
 def _dat_file_for_source(platform, source) -> DatFile:
@@ -407,6 +410,7 @@ def import_dat_file(
         _save_file(
             clone_storage_path(platform, dat_file), clone_content
         )
+        invalidate_dat_index(platform.pk)
 
     return {
         "platform": platform.name,

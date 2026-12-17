@@ -28,14 +28,18 @@ to the changelog.
   `Disc 2`/`Side B` en juegos ya parcialmente presentes y buscan juegos `OWNED`
   incompletos; los duplicados eliminan copias repetidas de una misma parte sin
   tocar las demás.
-- [ ] **Punto 3 — caché de `DatIndex`**: caché por plataforma invalidada por
-  sync/señales para evitar reconstruir el índice en búsquedas repetidas.
-- [ ] **Punto 4 — más tests de contrato cruzados**: casos raros de etiquetas,
-  acentos, clones localizados y paridad entre catálogo/importación/duplicados.
+- [x] **Punto 3 — caché de `DatIndex`**: índice cacheado por plataforma con
+  firma de DAT/clone list e invalidación por señales de `DatFile`/`DatGame` y
+  por sync/importación, evitando reconstruirlo en búsquedas y verificaciones
+  repetidas.
+- [x] **Punto 4 — tests de contrato cruzados**: títulos con acentos y signos,
+  `(Namco)`/`(Tengen)`, `(Retro-Bit Generations)`, clones localizados P/C,
+  `Disc`/`Side`/`Tape`/`Part`, paridad entre índice DAT, catálogo, matcher SQL,
+  importación de carpetas, duplicados y descargas.
 
 ## Technical status
 
-- Test suite: 776 tests passing (`python manage.py test`).
+- Test suite: 781 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

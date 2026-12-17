@@ -3799,3 +3799,248 @@ class MatchingResolverParityTests(TestCase):
             index.match_loose_title("Parity Game (USA)").pk,
             matcher.match_loose_title("Parity Game (USA)").pk,
         )
+
+class GoldenIdentityContractTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def test_golden_titles_and_part_markers(self):
+        from apps.games.titles import (
+            clean_title,
+            normalize_clone_title,
+            normalize_loose_title,
+            normalize_release_title,
+            normalize_variant_title,
+            release_part_marker,
+        )
+
+        self.assertEqual(
+            normalize_loose_title("Pokémon! (Europe) [Rev 1]"),
+            "pokemon",
+        )
+        self.assertEqual(
+            normalize_release_title("Pokémon: Edición Especial! (Spain)"),
+            "pokemon edicion especial",
+        )
+        self.assertEqual(
+            normalize_release_title("Insert Coins 2 - Side A (128K) (Spain)"),
+            "insert coins 2",
+        )
+        self.assertEqual(
+            normalize_release_title(
+                "Insert Coins 2 (128K) (Spain) (Side A)"
+            ),
+            "insert coins 2",
+        )
+        self.assertNotEqual(
+            normalize_clone_title("Game (Side A)"),
+            normalize_clone_title("Game (Side B)"),
+        )
+        self.assertNotEqual(
+            normalize_release_title("Ms. Pac-Man (Namco)"),
+            normalize_release_title("Ms. Pac-Man (Tengen)"),
+        )
+        self.assertNotEqual(
+            normalize_release_title("Game (USA) (Retro-Bit Generations)"),
+            normalize_release_title("Game (USA)"),
+        )
+        self.assertEqual(
+            normalize_variant_title("Pokémon! (USA) (Rev 2)"),
+            normalize_variant_title("Pokemon! (Europe)"),
+        )
+        self.assertEqual(
+            clean_title("Pokémon: Edición Especial! (Spain) (Rev 1)"),
+            "Pokémon: Edición Especial!",
+        )
+        self.assertEqual(release_part_marker("Game - Side A"), "sidea")
+        self.assertEqual(
+            release_part_marker("Game (Tape 1 of 2 Side B)"),
+            "tape1of2sideb",
+        )
+        self.assertEqual(
+            release_part_marker("Insert Coins 2 - Side B (128K)"),
+            "sideb",
+        )
+
+    def test_dat_and_catalogue_resolvers_agree_for_golden_entries(self):
+        from apps.dats.index import DatIndex
+        from apps.dats.models import DatFile, DatGame
+        from apps.games.models import Game
+        from apps.library.importing import _dat_lookup, _match_entry
+        from apps.library.matching import (
+            TargetedGameMatcher,
+            build_game_index,
+        )
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.create(
+            name="Golden Resolver Platform",
+            extensions=".tap,.iso",
+            folder_name="golden-resolver",
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Golden DAT", is_primary=True
+        )
+        entries = [
+            ("Pokémon Party (Spain) (Tape 1 of 2 Side A)", "AAAA0001", ""),
+            ("Pokémon Party (Spain) (Tape 1 of 2 Side B)", "AAAA0002", ""),
+            ("Over the Hedge (USA)", "BBBB0001", ""),
+            (
+                "Vecinos Invasores (Spain)",
+                "BBBB0002",
+                "Over the Hedge (USA)",
+            ),
+            ("Disc Game (USA) (Disc 1)", "CCCC0001", ""),
+            ("Disc Game (USA) (Disc 2)", "CCCC0002", ""),
+        ]
+        for name, crc, cloneof in entries:
+            DatGame.objects.create(
+                dat=dat,
+                name=name,
+                rom_name=f"{name}.tap",
+                crc=crc,
+                cloneof=cloneof,
+            )
+        index = DatIndex.for_platform(platform)
+        by_name = {entry.name: entry for entry in index.entries}
+        parent = by_name["Over the Hedge (USA)"]
+        child = by_name["Vecinos Invasores (Spain)"]
+        self.assertTrue(parent.variant_group)
+        self.assertEqual(child.variant_group, parent.variant_group)
+        games = {
+            entry.name: Game.objects.create(
+                title=entry.name,
+                platform=platform,
+                variant_group=entry.variant_group,
+                status=Game.Status.OWNED,
+            )
+            for entry in index.entries
+        }
+        game_index = build_game_index(platform)
+        targeted = TargetedGameMatcher(platform)
+        by_full, by_name_map, by_loose, by_crc = _dat_lookup(platform)
+
+        for entry in index.entries:
+            payload_stem = Path(entry.rom_name).stem
+            matched = index.match_payload(payload_stem)
+            self.assertEqual(matched.name, entry.name)
+            self.assertEqual(
+                index.match_payload("renamed-download", entry.crc).name,
+                entry.name,
+            )
+            legacy = _match_entry(
+                Path(f"renamed-{entry.name}.tap"),
+                by_full,
+                by_name_map,
+                by_loose,
+                by_crc,
+                known_crc=entry.crc,
+            )
+            self.assertEqual(legacy.name, entry.name)
+            expected = games[entry.name]
+            self.assertEqual(
+                game_index.match_dat_entry(
+                    entry.name, entry.variant_group
+                ).pk,
+                expected.pk,
+            )
+            self.assertEqual(
+                targeted.match_dat_entry(
+                    entry.name, entry.variant_group
+                ).pk,
+                expected.pk,
+            )
+
+    def test_side_b_folder_import_and_missing_parts_share_contract(self):
+        import zlib
+
+        from apps.core.models import AppSetting
+        from apps.dats.models import DatFile, DatGame
+        from apps.games.models import Game
+        from apps.library.folder_import import import_folder
+        from apps.library.models import GameFile, RootFolder
+        from apps.library.parts import (
+            expected_part_markers,
+            missing_part_markers,
+        )
+        from apps.library.services import platform_library_path
+        from apps.platforms.models import Platform
+
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = False
+        app_settings.save(update_fields=["one_game_one_rom_enabled"])
+        platform = Platform.objects.create(
+            name="Golden Tap Platform",
+            extensions=".tap",
+            folder_name="golden-tap",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Golden Tap DAT", is_primary=True
+        )
+        side_a_name = "Pokémon Party (Spain) (Tape 1 of 2 Side A)"
+        side_b_name = "Pokémon Party (Spain) (Tape 1 of 2 Side B)"
+        side_a_payload = b"pokemon-side-a"
+        side_b_payload = b"pokemon-side-b"
+        DatGame.objects.create(
+            dat=dat,
+            name=side_a_name,
+            rom_name=f"{side_a_name}.tap",
+            crc=f"{zlib.crc32(side_a_payload) & 0xFFFFFFFF:08X}",
+            region="Spain",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name=side_b_name,
+            rom_name=f"{side_b_name}.tap",
+            crc=f"{zlib.crc32(side_b_payload) & 0xFFFFFFFF:08X}",
+            region="Spain",
+        )
+        game = Game.objects.create(
+            title=side_a_name,
+            platform=platform,
+            region=Game.Region.SPAIN,
+            status=Game.Status.OWNED,
+        )
+        root_path = platform_library_path(platform)
+        root_path.mkdir(parents=True, exist_ok=True)
+        root = RootFolder.objects.create(path=str(root_path), platform=platform)
+        existing = root_path / f"{side_a_name}.zip"
+        existing.write_bytes(b"placeholder")
+        GameFile.objects.create(
+            root=root,
+            game=game,
+            relative_path=existing.name,
+            file_name=f"{side_a_name}.tap",
+            extension=".zip",
+            archive_member=f"{side_a_name}.tap",
+            crc32=f"{zlib.crc32(side_a_payload) & 0xFFFFFFFF:08X}",
+        )
+        self.assertEqual(
+            expected_part_markers(game),
+            {"tape1of2sidea", "tape1of2sideb"},
+        )
+        self.assertEqual(
+            missing_part_markers(game), {"tape1of2sideb"}
+        )
+        incoming = self.base / "incoming"
+        incoming.mkdir()
+        (incoming / f"{side_b_name}.tap").write_bytes(side_b_payload)
+
+        result = import_folder(incoming)
+
+        self.assertEqual(result["imported"], 1, result)
+        self.assertEqual(result["duplicates"], 0, result)
+        self.assertEqual(game.files.count(), 2)
+        self.assertEqual(missing_part_markers(game), set())

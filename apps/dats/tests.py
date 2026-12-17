@@ -345,6 +345,54 @@ class DatIndexTests(TestCase):
             },
         )
 
+    def test_shared_index_is_cached_and_invalidated_by_dat_changes(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.dats.index import DatIndex
+        from apps.dats.models import DatFile, DatGame
+
+        platform = Platform.objects.create(
+            name="Cached Index Platform", slug="cached-index-platform"
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Cached Index", is_primary=True
+        )
+        first_entry = DatGame.objects.create(
+            dat=dat,
+            name="Cached Game (USA)",
+            rom_name="Cached Game (USA).nes",
+            crc="CAFEBABE",
+        )
+
+        first = DatIndex.for_platform(platform)
+        with CaptureQueriesContext(connection) as queries:
+            second = DatIndex.for_platform(platform)
+        self.assertIs(first, second)
+        self.assertFalse(
+            any("dats_datgame" in query["sql"].lower() for query in queries)
+        )
+
+        added = DatGame.objects.create(
+            dat=dat,
+            name="Cached Game (Europe)",
+            rom_name="Cached Game (Europe).nes",
+            crc="DEADBEEF",
+        )
+        third = DatIndex.for_platform(platform)
+        self.assertIsNot(first, third)
+        self.assertEqual(
+            third.match_payload("Cached Game (USA)").pk, first_entry.pk
+        )
+        self.assertEqual(
+            third.match_payload("Cached Game (Europe)").pk, added.pk
+        )
+
+        dat.clone_list_checksum = "changed"
+        dat.save(update_fields=["clone_list_checksum"])
+        fourth = DatIndex.for_platform(platform)
+        self.assertIsNot(third, fourth)
+
 
 class DatImportTests(TestCase):
     def setUp(self):

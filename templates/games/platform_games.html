@@ -461,6 +461,14 @@
     <div class="modal-body">
       <div class="rename-loading" data-duplicates-loading>{% trans "Looking for duplicate releases…" %}</div>
       <div class="rename-error is-hidden" data-duplicates-error></div>
+      <div class="duplicate-progress is-hidden" data-duplicates-progress>
+        <div class="job-progress-head">
+          <span>{% trans "Deleting duplicate files…" %}</span>
+          <small data-duplicates-progress-percent>0%</small>
+        </div>
+        <div class="progress"><span data-duplicates-progress-bar style="width: 0%"></span></div>
+        <div class="job-progress-detail" data-duplicates-progress-detail></div>
+      </div>
       <div class="rename-summary is-hidden" data-duplicates-summary></div>
       <div class="table-wrap is-hidden" data-duplicates-results>
         <table class="data-table rename-table">

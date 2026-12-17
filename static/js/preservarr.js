@@ -1071,10 +1071,26 @@ window.PreservarrUtils = window.PreservarrUtils || {};
     const applyButton = duplicatesModal.querySelector(
       "[data-duplicates-apply]"
     );
+    const form = duplicatesModal.querySelector("[data-duplicates-form]");
+    const progressBox = duplicatesModal.querySelector(
+      "[data-duplicates-progress]"
+    );
+    const progressBar = duplicatesModal.querySelector(
+      "[data-duplicates-progress-bar]"
+    );
+    const progressPercent = duplicatesModal.querySelector(
+      "[data-duplicates-progress-percent]"
+    );
+    const progressDetail = duplicatesModal.querySelector(
+      "[data-duplicates-progress-detail]"
+    );
     const previewUrl = duplicatesModal.getAttribute("data-preview-url");
+    const applyLabel = applyButton ? applyButton.textContent : "";
     let lastFocus = null;
+    let isApplying = false;
 
     function setOpen(open) {
+      if (!open && isApplying) return;
       duplicatesModal.hidden = !open;
       if (open) {
         lastFocus = document.activeElement;
@@ -1092,11 +1108,18 @@ window.PreservarrUtils = window.PreservarrUtils || {};
         errorBox.classList.add("is-hidden");
         errorBox.textContent = "";
       }
+      if (progressBox) progressBox.classList.add("is-hidden");
+      if (progressBar) progressBar.style.width = "0%";
+      if (progressPercent) progressPercent.textContent = "0%";
+      if (progressDetail) progressDetail.textContent = "";
+      if (applyButton) {
+        applyButton.disabled = true;
+        applyButton.textContent = applyLabel;
+      }
       if (summary) summary.classList.add("is-hidden");
       if (results) results.classList.add("is-hidden");
       if (empty) empty.classList.add("is-hidden");
       if (rows) rows.replaceChildren();
-      if (applyButton) applyButton.disabled = true;
     }
 
     function showError(message) {
@@ -1234,6 +1257,171 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       } catch (error) {
         showError("Could not build the duplicate preview. Try again.");
       }
+    }
+
+    function setProgress(done, total, detail) {
+      const percent = total
+        ? Math.max(0, Math.min(100, Math.round((done * 100) / total)))
+        : 0;
+      if (progressBar) progressBar.style.width = percent + "%";
+      if (progressPercent) progressPercent.textContent = percent + "%";
+      if (progressDetail && detail !== undefined) {
+        progressDetail.textContent = detail;
+      }
+    }
+
+    function handleProgressEvent(data) {
+      if (data.event === "start") {
+        setProgress(0, Number(data.total_files || 0), "");
+        return;
+      }
+      if (data.event === "progress") {
+        setProgress(
+          Number(data.done || 0),
+          Number(data.total || 0),
+          window.PreservarrFormat(
+            "%(done)s / %(total)s · %(file)s",
+            {
+              done: Number(data.done || 0),
+              total: Number(data.total || 0),
+              file: data.file || "",
+            }
+          )
+        );
+      }
+    }
+
+    function finishCleanup(result) {
+      const deleted = Number(result.deleted_files || 0);
+      const failed = Number(result.failed || 0);
+      const parts = [
+        window.PreservarrFormat(
+          window.PreservarrN(
+            "%(count)s file deleted",
+            "%(count)s files deleted",
+            deleted
+          ),
+          { count: deleted }
+        ),
+      ];
+      if (result.bytes_freed) {
+        parts.push(
+          window.PreservarrFormat(
+            window.PreservarrT("%(size)s freed"),
+            { size: window.PreservarrUtils.formatBytes(result.bytes_freed) }
+          )
+        );
+      }
+      if (failed) {
+        parts.push(
+          window.PreservarrFormat(
+            window.PreservarrN(
+              "%(count)s file failed",
+              "%(count)s files failed",
+              failed
+            ),
+            { count: failed }
+          )
+        );
+      }
+      setProgress(1, 1, parts.join(" · "));
+      window.setTimeout(function () {
+        window.location.reload();
+      }, failed ? 1500 : 700);
+    }
+
+    async function applyDuplicates(event) {
+      event.preventDefault();
+      if (!form || isApplying) return;
+      isApplying = true;
+      if (errorBox) {
+        errorBox.classList.add("is-hidden");
+        errorBox.textContent = "";
+      }
+      if (applyButton) {
+        applyButton.disabled = true;
+        applyButton.textContent = window.PreservarrT("Deleting…");
+      }
+      closeButtons.forEach(function (button) {
+        button.disabled = true;
+      });
+      const modalClose = duplicatesModal.querySelector(".modal-close");
+      if (modalClose) modalClose.disabled = true;
+      if (progressBox) progressBox.classList.remove("is-hidden");
+      setProgress(0, 0, window.PreservarrT("Preparing duplicate cleanup…"));
+
+      try {
+        const csrfInput = form.querySelector(
+          'input[name="csrfmiddlewaretoken"]'
+        );
+        const response = await fetch(form.action, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRFToken": csrfInput ? csrfInput.value : "",
+          },
+          body: new FormData(form),
+        });
+        if (!response.ok) throw new Error("Request failed");
+        if (!response.body) throw new Error("Streaming not supported");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let finalEvent = null;
+
+        function consumeLines(flush) {
+          let newline = buffer.indexOf("\n");
+          while (newline >= 0) {
+            const line = buffer.slice(0, newline).trim();
+            buffer = buffer.slice(newline + 1);
+            newline = buffer.indexOf("\n");
+            if (!line) continue;
+            const data = JSON.parse(line);
+            if (data.event === "done") finalEvent = data;
+            else handleProgressEvent(data);
+          }
+          if (flush && buffer.trim()) {
+            const data = JSON.parse(buffer.trim());
+            buffer = "";
+            if (data.event === "done") finalEvent = data;
+            else handleProgressEvent(data);
+          }
+        }
+
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+          consumeLines(false);
+        }
+        buffer += decoder.decode();
+        consumeLines(true);
+        if (!finalEvent) throw new Error("Incomplete progress response");
+        finishCleanup(finalEvent);
+      } catch (error) {
+        isApplying = false;
+        if (applyButton) {
+          applyButton.disabled = false;
+          applyButton.textContent = applyLabel;
+        }
+        closeButtons.forEach(function (button) {
+          button.disabled = false;
+        });
+        const modalClose = duplicatesModal.querySelector(".modal-close");
+        if (modalClose) modalClose.disabled = false;
+        if (progressBox) progressBox.classList.add("is-hidden");
+        showError(
+          window.PreservarrT(
+            "Could not delete the duplicate files. Try again."
+          )
+        );
+      }
+    }
+
+    if (form) {
+      form.addEventListener("submit", applyDuplicates);
     }
 
     if (openButton) {

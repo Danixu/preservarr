@@ -3411,3 +3411,45 @@ class DuplicateCleanupTests(TestCase):
             deleted, {"Disc Game (USA) (Proto 1) (Disc 1).bin"}
         )
         self.assertEqual(plan["items"][0]["keeper"]["title"], "Disc Game (USA) (Disc 1)")
+
+    def test_streaming_apply_reports_progress_events(self):
+        import json
+
+        game, _europe_file, europe_path = self._owned_game(
+            "Battletoads",
+            Game.Region.EUROPE,
+            "Battletoads (Europe).zip",
+            b"europe-data",
+        )
+        _brazil_file, brazil_path = self._add_file(
+            game, "Battletoads (Brazil) (Unl).zip", b"brazil-data"
+        )
+        _japan_file, japan_path = self._add_file(
+            game, "Battletoads (Japan).zip", b"japan-data"
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk]),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["Content-Type"], "application/x-ndjson"
+        )
+        payload = b"".join(response.streaming_content).decode()
+        events = [json.loads(line) for line in payload.splitlines() if line]
+        self.assertEqual(events[0]["event"], "start")
+        self.assertEqual(events[0]["total_files"], 2)
+        progress = [event for event in events if event["event"] == "progress"]
+        self.assertEqual([event["done"] for event in progress], [1, 2])
+        self.assertTrue(all(event["total"] == 2 for event in progress))
+        final = events[-1]
+        self.assertEqual(final["event"], "done")
+        self.assertEqual(final["deleted_files"], 2)
+        self.assertEqual(final["deleted_releases"], 2)
+        self.assertEqual(final["failed"], 0)
+        self.assertTrue(europe_path.exists())
+        self.assertFalse(brazil_path.exists())
+        self.assertFalse(japan_path.exists())
+        self.assertEqual(GameFile.objects.filter(game=game).count(), 1)

@@ -4155,6 +4155,10 @@ body.modal-open {
   font-size: 12.5px;
 }
 
+.duplicate-progress {
+  margin: 12px 0 14px;
+}
+
 .rename-summary {
   margin-bottom: 14px;
   color: var(--muted);

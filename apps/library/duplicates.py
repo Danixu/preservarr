@@ -447,12 +447,22 @@ def build_duplicate_plan(platform) -> dict:
     return {"platform": platform.name, "counts": counts, "items": items}
 
 
-def apply_duplicate_plan(platform) -> dict:
-    """Delete the duplicate files and catalogue entries of a platform."""
+def iter_duplicate_plan_cleanup(platform):
+    """Yield progress events while deleting duplicate files and games."""
     from apps.games.cache import invalidate_catalogue_cache
     from apps.games.covers import delete_cover_file
 
     plan = build_duplicate_plan(platform)
+    total_files = int(plan["counts"]["files"])
+    total_releases = int(plan["counts"]["games"])
+    yield {
+        "event": "start",
+        "total_files": total_files,
+        "total_releases": total_releases,
+        "total_bytes": int(plan["counts"]["bytes"]),
+    }
+
+    processed = 0
     deleted_games = 0
     deleted_releases = 0
     deleted_files = 0
@@ -463,6 +473,7 @@ def apply_duplicate_plan(platform) -> dict:
     for item in plan["items"]:
         release_deleted = False
         for file_info in item["files"]:
+            processed += 1
             game_file = (
                 GameFile.objects.filter(
                     pk=file_info["id"], game__platform=platform
@@ -471,19 +482,45 @@ def apply_duplicate_plan(platform) -> dict:
                 .first()
             )
             if game_file is None:
+                yield {
+                    "event": "progress",
+                    "done": processed,
+                    "total": total_files,
+                    "deleted": deleted_files,
+                    "failed": failed,
+                    "file": file_info.get("name", ""),
+                }
                 continue
             touched_games.add(game_file.game_id)
+            file_name = game_file.file_name
             try:
                 _remove_file(game_file)
             except (OSError, ValueError) as exc:
                 failed += 1
-                errors.append(f"{game_file.file_name}: {exc}")
+                errors.append(f"{file_name}: {exc}")
+                yield {
+                    "event": "progress",
+                    "done": processed,
+                    "total": total_files,
+                    "deleted": deleted_files,
+                    "failed": failed,
+                    "file": file_name,
+                    "error": str(exc),
+                }
                 continue
             size = int(game_file.size_bytes or 0)
             game_file.delete()
             deleted_files += 1
             bytes_freed += size
             release_deleted = True
+            yield {
+                "event": "progress",
+                "done": processed,
+                "total": total_files,
+                "deleted": deleted_files,
+                "failed": failed,
+                "file": file_name,
+            }
         if release_deleted:
             deleted_releases += 1
 
@@ -529,7 +566,8 @@ def apply_duplicate_plan(platform) -> dict:
                 "failed": failed,
             },
         )
-    return {
+    yield {
+        "event": "done",
         "deleted_releases": deleted_releases,
         "deleted_games": deleted_games,
         "deleted_files": deleted_files,
@@ -539,4 +577,26 @@ def apply_duplicate_plan(platform) -> dict:
     }
 
 
-__all__ = ["apply_duplicate_plan", "build_duplicate_plan"]
+def apply_duplicate_plan(platform) -> dict:
+    """Delete the duplicate files and catalogue entries of a platform."""
+    result = {
+        "deleted_releases": 0,
+        "deleted_games": 0,
+        "deleted_files": 0,
+        "bytes_freed": 0,
+        "failed": 0,
+        "errors": [],
+    }
+    for event in iter_duplicate_plan_cleanup(platform):
+        if event.get("event") == "done":
+            result = {
+                key: value for key, value in event.items() if key != "event"
+            }
+    return result
+
+
+__all__ = [
+    "apply_duplicate_plan",
+    "build_duplicate_plan",
+    "iter_duplicate_plan_cleanup",
+]

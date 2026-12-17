@@ -189,3 +189,28 @@ msgid "%(count)s file"
 msgid_plural "%(count)s files"
 msgstr[0] "%(count)s archivo"
 msgstr[1] "%(count)s archivos"
+
+msgid "Deleting…"
+msgstr "Borrando…"
+
+msgid "Preparing duplicate cleanup…"
+msgstr "Preparando la limpieza de duplicados…"
+
+msgid "%(done)s / %(total)s · %(file)s"
+msgstr "%(done)s / %(total)s · %(file)s"
+
+msgid "Could not delete the duplicate files. Try again."
+msgstr "No se pudieron borrar los archivos duplicados. Inténtalo de nuevo."
+
+msgid "%(count)s file deleted"
+msgid_plural "%(count)s files deleted"
+msgstr[0] "Se borró %(count)s archivo"
+msgstr[1] "Se borraron %(count)s archivos"
+
+msgid "%(size)s freed"
+msgstr "Se liberaron %(size)s"
+
+msgid "%(count)s file failed"
+msgid_plural "%(count)s files failed"
+msgstr[0] "Falló %(count)s archivo"
+msgstr[1] "Fallaron %(count)s archivos"

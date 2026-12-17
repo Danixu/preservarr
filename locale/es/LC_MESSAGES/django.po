@@ -5891,3 +5891,6 @@ msgid "Removed %(releases)s duplicate release and %(files)s file on %(platform)s
 msgid_plural "Removed %(releases)s duplicate releases and %(files)s files on %(platform)s."
 msgstr[0] "Se eliminó %(releases)s versión duplicada y %(files)s archivo en %(platform)s."
 msgstr[1] "Se eliminaron %(releases)s versiones duplicadas y %(files)s archivos en %(platform)s."
+
+msgid "Deleting duplicate files…"
+msgstr "Borrando archivos duplicados…"

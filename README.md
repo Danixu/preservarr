@@ -853,9 +853,11 @@ preview of owned files that share a release family under the active filters,
 including several regional variants, revisions, prototypes or duplicate
 payloads linked to the same game. It lists the preferred release kept for
 each game, the lower-priority files to remove and their total size. Nothing
-is touched until **Delete duplicates** is confirmed; the kept release follows
-the configured 1G1R region priority and version ranking, and all discs of a
-multi-disc set are kept together.
+is touched until **Delete duplicates** is confirmed; while the files are
+removed the modal shows a live progress bar with the current file, then
+reloads the catalogue. The kept release follows the configured 1G1R region
+priority and version ranking, and all discs of a multi-disc set are kept
+together.
 
 ### Selective monitoring
 

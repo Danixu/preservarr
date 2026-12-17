@@ -1,3 +1,4 @@
+import json
 import re
 import string
 from pathlib import Path
@@ -7,9 +8,10 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, Count, F, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import Substr
-from django.http import JsonResponse
+from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
@@ -52,6 +54,7 @@ from apps.indexers.services import Release
 from apps.library.duplicates import (
     apply_duplicate_plan,
     build_duplicate_plan,
+    iter_duplicate_plan_cleanup,
 )
 from apps.library.models import GameFile
 from apps.library.renaming import apply_rename_plan, build_rename_plan
@@ -1251,6 +1254,29 @@ class PlatformDuplicatesApplyView(View):
         from apps.core.templatetags.preservarr import human_bytes
 
         platform = get_object_or_404(Platform, pk=pk, managed=True)
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            language = translation.get_language()
+
+            def stream():
+                with translation.override(language):
+                    for event in iter_duplicate_plan_cleanup(platform):
+                        yield (
+                            json.dumps(
+                                event,
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                                default=str,
+                            )
+                            + "\n"
+                        )
+
+            response = StreamingHttpResponse(
+                stream(), content_type="application/x-ndjson"
+            )
+            response["Cache-Control"] = "no-cache"
+            response["X-Accel-Buffering"] = "no"
+            return response
+
         result = apply_duplicate_plan(platform)
         if result["deleted_releases"] or result["deleted_files"]:
             messages.success(

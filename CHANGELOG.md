@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Duplicate cleanup now streams deletion progress to the modal, showing a
+  progress bar, the current file and the running file count instead of
+  keeping the page busy until every duplicate is removed.
+
 ## [0.15.2] - 2026-12-17
 
 ### Fixed

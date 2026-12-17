@@ -51,6 +51,10 @@
         <span>{% trans "Preview renaming" %}</span>
         <small>{% trans "Review the proposed file names before changing them." %}</small>
       </button>
+      <button class="action-menu-item" type="button" data-duplicates-open>
+        <span>{% trans "Remove duplicates" %}</span>
+        <small>{% trans "Review lower-priority duplicate releases before deleting their files." %}</small>
+      </button>
       {% if not cover_job %}
       <form method="post" action="{% url 'games:platform_covers' platform.pk %}">
         {% csrf_token %}
@@ -440,6 +444,47 @@
         <button class="btn btn-primary" type="submit" data-rename-apply disabled>{% trans "Do it" %}</button>
       </form>
       <button class="btn btn-ghost" type="button" data-rename-close>{% trans "Cancel" %}</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal" id="duplicate-cleanup-modal" data-duplicates-modal data-preview-url="{% url 'games:platform_duplicates_preview' platform.pk %}" hidden>
+  <div class="modal-backdrop" data-duplicates-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-cleanup-title">
+    <header class="modal-header">
+      <div>
+        <h2 id="duplicate-cleanup-title">{% trans "Remove duplicates" %}</h2>
+        <p class="modal-subtitle">{% blocktrans %}{{ platform.name }} · lower-priority regional variants, prototypes and revisions are deleted while the preferred release of each game is kept.{% endblocktrans %}</p>
+      </div>
+      <button class="modal-close" type="button" data-duplicates-close aria-label="{% trans "Close" %}">&times;</button>
+    </header>
+    <div class="modal-body">
+      <div class="rename-loading" data-duplicates-loading>{% trans "Looking for duplicate releases…" %}</div>
+      <div class="rename-error is-hidden" data-duplicates-error></div>
+      <div class="rename-summary is-hidden" data-duplicates-summary></div>
+      <div class="table-wrap is-hidden" data-duplicates-results>
+        <table class="data-table rename-table">
+          <thead>
+            <tr>
+              <th>{% trans "Keep" %}</th>
+              <th>{% trans "Duplicate to delete" %}</th>
+              <th>{% trans "Files to delete" %}</th>
+            </tr>
+          </thead>
+          <tbody data-duplicates-rows></tbody>
+        </table>
+      </div>
+      <div class="empty-state rename-empty is-hidden" data-duplicates-empty>
+        <h3>{% trans "No duplicates found" %}</h3>
+        <p>{% blocktrans %}Every game on {{ platform.name }} already has a single preferred release.{% endblocktrans %}</p>
+      </div>
+    </div>
+    <footer class="modal-footer">
+      <form method="post" action="{% url 'games:platform_duplicates' platform.pk %}" data-duplicates-form>
+        {% csrf_token %}
+        <button class="btn btn-danger" type="submit" data-duplicates-apply disabled>{% trans "Delete duplicates" %}</button>
+      </form>
+      <button class="btn btn-ghost" type="button" data-duplicates-close>{% trans "Cancel" %}</button>
     </footer>
   </div>
 </div>

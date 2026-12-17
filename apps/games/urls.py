@@ -49,6 +49,16 @@ urlpatterns = [
         name="platform_rename_preview",
     ),
     path(
+        "platform/<int:pk>/duplicates/",
+        views.PlatformDuplicatesApplyView.as_view(),
+        name="platform_duplicates",
+    ),
+    path(
+        "platform/<int:pk>/duplicates/preview/",
+        views.PlatformDuplicatesPreviewView.as_view(),
+        name="platform_duplicates_preview",
+    ),
+    path(
         "bulk-monitor/",
         views.GameBulkMonitorView.as_view(),
         name="bulk_monitor",

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from apps.core.db import close_old_connections
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
+from apps.games.titles import normalize_release_title
 from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile
 from apps.library.services import (
@@ -36,6 +38,34 @@ EXTRA_EXTENSIONS = {
     ".ccd",
     ".toc",
 }
+
+
+_DISC_TAG_RE = re.compile(
+    r"(?i)[\(\[]\s*(?:disc|disk|cd|side|part|tape)\s*([a-z0-9]+)\s*[\)\]]"
+)
+
+
+def _disc_marker(value: str) -> str:
+    match = _DISC_TAG_RE.search(value)
+    return match.group(1).casefold() if match else ""
+
+
+def _is_additional_disc(entry, existing_names: list[str]) -> bool:
+    """Whether an entry is another disc of a set already in the library."""
+    marker = _disc_marker(entry.name)
+    if not marker:
+        return False
+    release = normalize_release_title(entry.name)
+    markers = set()
+    for name in existing_names:
+        stem = Path(name).stem
+        existing_marker = _disc_marker(stem)
+        if (
+            existing_marker
+            and normalize_release_title(stem) == release
+        ):
+            markers.add(existing_marker)
+    return bool(markers) and marker not in markers
 
 
 def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
@@ -157,6 +187,14 @@ def import_folder(
     }
     seen_crcs: set[str] = set()
     written_paths: dict[int, list[Path]] = {}
+    game_file_names: dict[int, list[str]] = {}
+
+    def existing_names_for(game) -> list[str]:
+        names = game_file_names.get(game.pk)
+        if names is None:
+            names = list(game.files.values_list("file_name", flat=True))
+            game_file_names[game.pk] = names
+        return names
     for path in files:
         if cancel_check is not None and cancel_check():
             break
@@ -239,10 +277,29 @@ def import_folder(
                     message="This CRC is already present in the library.",
                 )
                 continue
+            existing_names = existing_names_for(game)
+            if existing_names and not _is_additional_disc(
+                entry, existing_names
+            ):
+                result["duplicates"] += 1
+                emit(
+                    path,
+                    "duplicate",
+                    game=game,
+                    platform=platform,
+                    message=(
+                        "This game already has a different release in the "
+                        "library."
+                    ),
+                )
+                continue
             if crc:
                 seen_crcs.add(crc)
             if dry_run:
                 result["ready"] += 1
+                existing_names.append(
+                    Path(entry.rom_name or entry.name).name
+                )
                 emit(
                     path,
                     "ready",
@@ -283,6 +340,9 @@ def import_folder(
                 result["warnings"].extend(imported.warnings)
                 written_paths.setdefault(platform_id, []).extend(
                     imported.written
+                )
+                existing_names.extend(
+                    target.name for target in imported.written
                 )
                 if crc:
                     existing_crcs.add(crc)

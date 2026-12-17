@@ -49,6 +49,10 @@ from apps.games.models import Game
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
+from apps.library.duplicates import (
+    apply_duplicate_plan,
+    build_duplicate_plan,
+)
 from apps.library.models import GameFile
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
@@ -1214,6 +1218,68 @@ class PlatformRenameApplyView(View):
                 ngettext(
                     "%(count)s file could not be renamed.",
                     "%(count)s files could not be renamed.",
+                    result["failed"],
+                )
+                % {"count": result["failed"]},
+            )
+        return redirect("games:platform", pk=platform.pk)
+
+
+class PlatformDuplicatesPreviewView(View):
+    """Return owned duplicate releases so the UI can show them first."""
+
+    http_method_names = ("get",)
+
+    def get(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        plan = build_duplicate_plan(platform)
+        return JsonResponse(
+            {
+                "platform": platform.name,
+                "counts": plan["counts"],
+                "items": plan["items"],
+            }
+        )
+
+
+class PlatformDuplicatesApplyView(View):
+    """Delete the lower-priority duplicate releases of a platform."""
+
+    http_method_names = ("post",)
+
+    def post(self, request, pk):
+        from apps.core.templatetags.preservarr import human_bytes
+
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        result = apply_duplicate_plan(platform)
+        if result["deleted_games"] or result["deleted_files"]:
+            messages.success(
+                request,
+                ngettext(
+                    "Removed %(games)s duplicate game and deleted "
+                    "%(files)s file (%(size)s) from %(platform)s.",
+                    "Removed %(games)s duplicate games and deleted "
+                    "%(files)s files (%(size)s) from %(platform)s.",
+                    result["deleted_games"] or result["deleted_files"],
+                )
+                % {
+                    "games": result["deleted_games"],
+                    "files": result["deleted_files"],
+                    "size": human_bytes(result["bytes_freed"]),
+                    "platform": platform.name,
+                },
+            )
+        else:
+            messages.info(
+                request,
+                _("No duplicate releases needed removing."),
+            )
+        if result["failed"]:
+            messages.warning(
+                request,
+                ngettext(
+                    "%(count)s duplicate file could not be deleted.",
+                    "%(count)s duplicate files could not be deleted.",
                     result["failed"],
                 )
                 % {"count": result["failed"]},

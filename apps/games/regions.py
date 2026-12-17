@@ -106,7 +106,9 @@ def _delete_excluded(platform, keep) -> int:
     return removed
 
 
-def version_group_ids(platform, allowed_ids=None) -> list[int] | None:
+def version_group_ids(
+    platform, allowed_ids=None, *, across_regions: bool = False
+) -> list[int] | None:
     """Return the Game IDs kept by the per-platform version grouping."""
     if not getattr(platform, "group_game_versions", False):
         return None
@@ -114,17 +116,31 @@ def version_group_ids(platform, allowed_ids=None) -> list[int] | None:
     from django.db.models import Count
 
     from apps.games.models import Game
-    from apps.games.titles import version_group_key, version_rank
+    from apps.games.titles import (
+        release_group_key,
+        version_group_key,
+        version_rank,
+    )
 
     queryset = Game.objects.filter(platform=platform)
     if allowed_ids is not None:
         queryset = queryset.filter(pk__in=allowed_ids)
     rows = queryset.annotate(file_count=Count("files")).values(
-        "id", "title", "sort_title", "file_count"
+        "id",
+        "variant_group",
+        "title",
+        "sort_title",
+        "file_count",
     )
     best_by_group: dict[str, tuple] = {}
     for row in rows:
-        group = version_group_key(row["title"])
+        if across_regions:
+            # 1G1R already chose one regional release per revision, but two
+            # revisions can still come from different regions. Version
+            # grouping must collapse them by base title as well.
+            group = release_group_key(row["variant_group"], row["title"])
+        else:
+            group = version_group_key(row["title"])
         # A version that already has files on disk must be the representative:
         # deleting it would orphan the ROM even when a "better" build exists.
         key = (
@@ -148,7 +164,11 @@ def filtered_game_ids(platform) -> list[int] | None:
         if one_game_one_rom_enabled()
         else None
     )
-    versions = version_group_ids(platform, allowed_ids=regional)
+    versions = version_group_ids(
+        platform,
+        allowed_ids=regional,
+        across_regions=regional is not None,
+    )
     return versions if versions is not None else regional
 
 
@@ -168,11 +188,23 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     if not priority:
         return None
 
+    from django.db.models import Count
+
     from apps.games.models import Game
     from apps.games.titles import variant_group_key
 
-    rows = Game.objects.filter(platform=platform).values(
-        "id", "variant_group", "region", "sort_title", "title", "status"
+    rows = (
+        Game.objects.filter(platform=platform)
+        .annotate(file_count=Count("files"))
+        .values(
+            "id",
+            "variant_group",
+            "region",
+            "sort_title",
+            "title",
+            "status",
+            "file_count",
+        )
     )
     best_by_group: dict[str, tuple] = {}
     for row in rows:
@@ -184,7 +216,12 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
             continue
         rank = priority.index(region)
         group = variant_group_key(row["variant_group"], row["title"])
+        # A regional variant that already has files on disk must remain the
+        # representative of its group: choosing a missing release from a
+        # higher-priority region would leave the owned game hidden and let
+        # imports add a second copy of the same game.
         key = (
+            0 if row["file_count"] else 1,
             rank,
             STATUS_ORDER.get(row["status"], 9),
             row["sort_title"] or row["title"],

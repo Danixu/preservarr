@@ -7,12 +7,30 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Remove duplicates** action in the platform catalogue's More actions
+  menu. It opens a preview listing each lower-priority duplicate release
+  (regional variants, prototypes and revisions), the preferred keeper for
+  each game and the exact files that will be deleted with their total size.
+  Only after confirmation are the duplicate files removed from disk and the
+  duplicate catalogue entries deleted; priority follows the active 1G1R
+  region order and version grouping rules.
+
 ### Fixed
 
 - Folder imports now record the reason when a file is skipped because its
   destination already exists, instead of leaving the history message empty.
 - Health check job-failure details now serialize `created_at` as an ISO 8601
   string so the health payload is JSON-compatible.
+- 1G1R selection now prefers the regional variant that already has files on
+  disk over a missing release from a higher-priority region. Version grouping
+  also collapses revisions from different regions when 1G1R is active, and the
+  folder importer skips another revision/version of a game that is already
+  owned (still allowing missing discs of a multi-disc set). Previously an
+  owned Europe or prototype release could be hidden while the importer
+  accepted a different region, prototype or revision of the same game,
+  creating a duplicate.
 
 ## [0.15.0] - 2026-12-15
 

@@ -809,11 +809,18 @@ In each platform's **Edit** screen you can clear
 The catalogue listing applies the platform filters in this order:
 
 1. **1G1R** (when enabled): for each game, the release from the highest
-   region in the priority list is kept. Region and language tags are ignored
-   when grouping, but revision and edition tags are kept for the next step.
+   region in the priority list is kept. A regional variant that already has
+   files on disk is always preferred as the representative, so importing or
+   scanning another region never creates a duplicate copy of an owned game.
+   Region and language tags are ignored when grouping, but revision and
+   edition tags are kept for the next step.
 2. **Group game versions** (when enabled, the default): all releases of the
    same game become one catalogue entry with a clean title (`Bubble Bobble`,
-   not `Bubble Bobble (+3)`), and the best build is kept. The order is:
+   not `Bubble Bobble (+3)`), and the best build is kept. A build that already
+   has files on disk is always preferred as the representative, even when it
+   comes from another region or is an earlier prototype/revision. With 1G1R
+   active, revisions from different regions are grouped together. The order
+   is:
    - a final release over a revision, a revision over a prototype and a
      prototype over an alternate/hacked build;
    - the highest revision (`Rev 3` over `Rev 1`) and the highest prototype
@@ -840,6 +847,14 @@ Changing the region priority or either checkbox recalculates the catalogue
 immediately. Games with files on disk are never deleted from the database; if
 a filter excludes one, it is hidden from the listing but its files stay safe.
 Missing games that no longer pass the filters are removed.
+
+In the platform catalogue, **More actions → Remove duplicates** opens a
+preview of owned games that share a release family under the active filters.
+It lists the preferred release kept for each game, the lower-priority
+regional variants, prototypes or revisions to remove, and every file and
+total size that will be deleted. Nothing is touched until **Delete
+duplicates** is confirmed; the kept release follows the configured 1G1R
+region priority and version ranking.
 
 ### Selective monitoring
 
@@ -926,7 +941,9 @@ that are missing.
   playlist when two or more discs are present and warns when the imported
   discs do not cover every DAT disc entry. **Preview** reports which files are
   ready, duplicated or unmatched before anything is copied. Files whose CRC is
-  already in the library are skipped. The destination name follows the
+  already in the library are skipped, as are different regions, prototypes or
+  revisions of a game that is already owned (missing discs of a multi-disc set
+  are still imported). The destination name follows the
   configured renaming rule (DAT name, game title, original name or a custom
   pattern), and `import_priority` decides which platform wins when a CRC
   matches several. The same importer can watch a folder in Settings and run

@@ -1910,6 +1910,189 @@ class FolderImportTests(TestCase):
             list((self.base).glob("preservarr-import-*"))
         )
 
+    def test_folder_import_skips_region_when_variant_is_already_owned(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import import_folder
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = True
+        settings.one_game_one_rom_regions = ["usa", "europe"]
+        settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        platform = Platform.objects.create(
+            name="Variant NES",
+            extensions=".nes",
+            folder_name="variant-nes",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(platform=platform, name="Variant NES")
+        usa_title = "Same Game (USA)"
+        usa_payload = b"usa-variant-rom"
+        DatGame.objects.create(
+            dat=dat,
+            name=usa_title,
+            rom_name=f"{usa_title}.nes",
+            crc=f"{zlib.crc32(usa_payload) & 0xFFFFFFFF:08X}",
+        )
+        europe_title = "Same Game (Europe)"
+        DatGame.objects.create(
+            dat=dat,
+            name=europe_title,
+            rom_name=f"{europe_title}.nes",
+            crc="00000001",
+        )
+        europe = Game.objects.create(
+            title=europe_title,
+            platform=platform,
+            region=Game.Region.EUROPE,
+            variant_group="Same Game",
+            status=Game.Status.OWNED,
+        )
+        usa = Game.objects.create(
+            title=usa_title,
+            platform=platform,
+            region=Game.Region.USA,
+            variant_group="Same Game",
+        )
+        root = RootFolder.objects.create(
+            path=str(self.base / "variant-library"), platform=platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=europe,
+            relative_path="Same Game (Europe).nes",
+            file_name="Same Game (Europe).nes",
+        )
+        variant_incoming = self.base / "variant-incoming"
+        variant_incoming.mkdir()
+        (variant_incoming / f"{usa_title}.nes").write_bytes(usa_payload)
+
+        result = import_folder(variant_incoming)
+
+        self.assertEqual(result["imported"], 0)
+        self.assertEqual(result["unmatched"], 1)
+        self.assertFalse(usa.files.exists())
+        self.assertEqual(europe.files.count(), 1)
+
+    def test_folder_import_skips_other_revision_of_owned_game(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import import_folder
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = True
+        settings.one_game_one_rom_regions = ["usa", "europe"]
+        settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        platform = Platform.objects.create(
+            name="Revision NES",
+            extensions=".nes",
+            folder_name="revision-nes",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(platform=platform, name="Revision NES")
+        proto3_title = "Version Game (Europe) (Proto 3)"
+        proto3_payload = b"europe-proto-3"
+        DatGame.objects.create(
+            dat=dat,
+            name=proto3_title,
+            rom_name=f"{proto3_title}.nes",
+            crc=f"{zlib.crc32(proto3_payload) & 0xFFFFFFFF:08X}",
+        )
+        game = Game.objects.create(
+            title="Version Game",
+            platform=platform,
+            region=Game.Region.EUROPE,
+            status=Game.Status.OWNED,
+        )
+        root = RootFolder.objects.create(
+            path=str(self.base / "revision-library"), platform=platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=game,
+            relative_path="Version Game (Europe) (Proto 1).zip",
+            file_name="Version Game (Europe) (Proto 1).zip",
+        )
+        revision_incoming = self.base / "revision-incoming"
+        revision_incoming.mkdir()
+        (revision_incoming / f"{proto3_title}.nes").write_bytes(
+            proto3_payload
+        )
+
+        result = import_folder(revision_incoming)
+
+        self.assertEqual(result["imported"], 0)
+        self.assertEqual(result["duplicates"], 1)
+        self.assertEqual(game.files.count(), 1)
+
+    def test_folder_import_allows_missing_disc_of_owned_set(self):
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import import_folder
+
+        platform = Platform.objects.create(
+            name="Disc NES",
+            extensions=".nes",
+            folder_name="disc-nes",
+            import_format="zip",
+            compression_level=1,
+        )
+        dat = DatFile.objects.create(platform=platform, name="Disc NES")
+        disc1_title = "Disc Game (USA) (Disc 1)"
+        disc2_title = "Disc Game (USA) (Disc 2)"
+        disc2_payload = b"disc-two-rom"
+        DatGame.objects.create(
+            dat=dat,
+            name=disc1_title,
+            rom_name=f"{disc1_title}.nes",
+            crc="00000001",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name=disc2_title,
+            rom_name=f"{disc2_title}.nes",
+            crc=f"{zlib.crc32(disc2_payload) & 0xFFFFFFFF:08X}",
+        )
+        game = Game.objects.create(
+            title="Disc Game",
+            platform=platform,
+            region=Game.Region.USA,
+            status=Game.Status.OWNED,
+        )
+        root = RootFolder.objects.create(
+            path=str(self.base / "disc-library"), platform=platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=game,
+            relative_path="Disc Game (USA) (Disc 1).zip",
+            file_name="Disc Game (USA) (Disc 1).zip",
+        )
+        disc_incoming = self.base / "disc-incoming"
+        disc_incoming.mkdir()
+        (disc_incoming / f"{disc2_title}.nes").write_bytes(disc2_payload)
+
+        result = import_folder(disc_incoming)
+
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["duplicates"], 0)
+        self.assertEqual(game.files.count(), 2)
+
     def test_folder_import_does_not_rescan_the_whole_platform(self):
         from apps.library.folder_import import import_folder
 
@@ -2901,3 +3084,175 @@ class UnmatchedFileViewTests(TestCase):
         self.assertTrue(self.unmatched_path.exists())
         self.assertFalse(GameFile.objects.filter(pk=self.unmatched.pk).exists())
         self.assertTrue(GameFile.objects.filter(root=self.root).exists())
+
+
+class DuplicateCleanupTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.root_path = self.base / "library" / "cleanup-platform"
+        self.root_path.mkdir(parents=True)
+        override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.create(
+            name="Cleanup Platform",
+            extensions=".zip,.sfc",
+            folder_name="cleanup-platform",
+            import_format="zip",
+            group_variants=True,
+            group_game_versions=True,
+            use_global_one_game_one_rom=True,
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_path), platform=self.platform
+        )
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = True
+        settings.one_game_one_rom_regions = ["usa", "europe"]
+        settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        self.user = get_user_model().objects.create_user(
+            username="cleanup-user", password="secret"
+        )
+        self.client.force_login(self.user)
+
+    def _owned_game(self, title, region, filename, data=b"rom-data"):
+        game = Game.objects.create(
+            title=title,
+            platform=self.platform,
+            region=region,
+            status=Game.Status.OWNED,
+        )
+        path = self.root_path / filename
+        path.write_bytes(data)
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=game,
+            relative_path=filename,
+            file_name=filename,
+            size_bytes=len(data),
+        )
+        return game, game_file, path
+
+    def test_preview_lists_lower_priority_region_for_deletion(self):
+        usa, _usa_file, _ = self._owned_game(
+            "Classic Game (USA)", Game.Region.USA, "Classic Game (USA).zip", b"usa"
+        )
+        europe, europe_file, _ = self._owned_game(
+            "Classic Game (Europe)",
+            Game.Region.EUROPE,
+            "Classic Game (Europe).zip",
+            b"europe-data",
+        )
+
+        response = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["counts"]["games"], 1)
+        self.assertEqual(data["counts"]["files"], 1)
+        self.assertEqual(data["counts"]["bytes"], len(b"europe-data"))
+        self.assertEqual(len(data["items"]), 1)
+        item = data["items"][0]
+        self.assertEqual(item["id"], europe.pk)
+        self.assertEqual(item["keeper"]["id"], usa.pk)
+        self.assertEqual(item["files"][0]["id"], europe_file.pk)
+        self.assertIn("Classic Game (Europe).zip", item["files"][0]["path"])
+
+    def test_apply_removes_duplicate_files_and_game(self):
+        usa, _usa_file, usa_path = self._owned_game(
+            "Classic Game (USA)", Game.Region.USA, "Classic Game (USA).zip"
+        )
+        europe, _europe_file, europe_path = self._owned_game(
+            "Classic Game (Europe)",
+            Game.Region.EUROPE,
+            "Classic Game (Europe).zip",
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk])
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertTrue(usa_path.exists())
+        self.assertFalse(europe_path.exists())
+        self.assertTrue(Game.objects.filter(pk=usa.pk).exists())
+        self.assertFalse(Game.objects.filter(pk=europe.pk).exists())
+        self.assertEqual(GameFile.objects.filter(game=usa).count(), 1)
+        self.assertFalse(GameFile.objects.filter(game_id=europe.pk).exists())
+
+    def test_version_priority_keeps_higher_prototype(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        proto1, _file1, _ = self._owned_game(
+            "Proto Game (Europe) (Proto 1)",
+            Game.Region.EUROPE,
+            "Proto Game (Europe) (Proto 1).zip",
+        )
+        proto3, _file3, _ = self._owned_game(
+            "Proto Game (Europe) (Proto 3)",
+            Game.Region.EUROPE,
+            "Proto Game (Europe) (Proto 3).zip",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 1)
+        self.assertEqual(plan["items"][0]["id"], proto1.pk)
+        self.assertEqual(plan["items"][0]["keeper"]["id"], proto3.pk)
+
+    def test_retail_release_wins_over_prototype(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        retail, _retail_file, _ = self._owned_game(
+            "Edition Game (USA)", Game.Region.USA, "Edition Game (USA).zip"
+        )
+        proto, _proto_file, _ = self._owned_game(
+            "Edition Game (USA) (Proto 1)",
+            Game.Region.USA,
+            "Edition Game (USA) (Proto 1).zip",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["items"][0]["id"], proto.pk)
+        self.assertEqual(plan["items"][0]["keeper"]["id"], retail.pk)
+
+    def test_no_duplicates_when_grouping_disabled(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        self.platform.group_variants = False
+        self.platform.group_game_versions = False
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
+        self._owned_game(
+            "Disabled Game (USA)", Game.Region.USA, "Disabled Game (USA).zip"
+        )
+        self._owned_game(
+            "Disabled Game (Europe)",
+            Game.Region.EUROPE,
+            "Disabled Game (Europe).zip",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 0)
+        self.assertEqual(plan["items"], [])

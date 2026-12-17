@@ -1995,6 +1995,102 @@ class GameCoverViewTests(TestCase):
             ["Override Game (USA)"],
         )
 
+    def test_owned_region_wins_over_higher_priority_missing_region(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import filtered_game_ids
+        from apps.library.models import GameFile, RootFolder
+
+        self.platform.group_variants = True
+        self.platform.group_game_versions = False
+        self.platform.use_global_one_game_one_rom = True
+        self.platform.save(
+            update_fields=[
+                "group_variants",
+                "group_game_versions",
+                "use_global_one_game_one_rom",
+            ]
+        )
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = True
+        app_settings.one_game_one_rom_regions = ["usa", "europe"]
+        app_settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        europe = Game.objects.create(
+            title="Owned Variant (Europe)",
+            platform=self.platform,
+            region=Game.Region.EUROPE,
+            variant_group="Owned Variant",
+        )
+        usa = Game.objects.create(
+            title="Owned Variant (USA)",
+            platform=self.platform,
+            region=Game.Region.USA,
+            variant_group="Owned Variant",
+        )
+        root = RootFolder.objects.create(path="/tmp/owned-region")
+        GameFile.objects.create(
+            root=root,
+            game=europe,
+            relative_path="Owned Variant (Europe).sfc",
+            file_name="Owned Variant (Europe).sfc",
+        )
+
+        allowed = set(filtered_game_ids(self.platform))
+
+        self.assertIn(europe.pk, allowed)
+        self.assertNotIn(usa.pk, allowed)
+
+    def test_version_grouping_merges_owned_revision_from_other_region(self):
+        from apps.core.models import AppSetting
+        from apps.games.regions import filtered_game_ids
+        from apps.library.models import GameFile, RootFolder
+
+        self.platform.group_variants = True
+        self.platform.group_game_versions = True
+        self.platform.use_global_one_game_one_rom = True
+        self.platform.save(
+            update_fields=[
+                "group_variants",
+                "group_game_versions",
+                "use_global_one_game_one_rom",
+            ]
+        )
+        app_settings = AppSetting.get_solo()
+        app_settings.one_game_one_rom_enabled = True
+        app_settings.one_game_one_rom_regions = ["usa", "europe"]
+        app_settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        europe = Game.objects.create(
+            title="Version Variant (Europe) (Proto 1)",
+            platform=self.platform,
+            region=Game.Region.EUROPE,
+        )
+        usa = Game.objects.create(
+            title="Version Variant (USA) (Proto 3)",
+            platform=self.platform,
+            region=Game.Region.USA,
+        )
+        root = RootFolder.objects.create(path="/tmp/owned-version")
+        GameFile.objects.create(
+            root=root,
+            game=europe,
+            relative_path="Version Variant (Europe) (Proto 1).sfc",
+            file_name="Version Variant (Europe) (Proto 1).sfc",
+        )
+
+        allowed = set(filtered_game_ids(self.platform))
+
+        self.assertIn(europe.pk, allowed)
+        self.assertNotIn(usa.pk, allowed)
+
     def test_games_with_files_are_never_pruned(self):
         from apps.core.models import AppSetting
         from apps.games.regions import apply_one_game_one_rom

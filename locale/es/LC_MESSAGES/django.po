@@ -5843,3 +5843,51 @@ msgstr[1] "Se eliminaron %(count)s entradas caducadas del historial de importaci
 
 msgid "The destination file already exists."
 msgstr "El archivo de destino ya existe."
+
+msgid "Remove duplicates"
+msgstr "Quitar duplicados"
+
+msgid "Review lower-priority duplicate releases before deleting their files."
+msgstr "Revisa las versiones duplicadas de menor prioridad antes de borrar sus archivos."
+
+msgid "Delete duplicates"
+msgstr "Borrar duplicados"
+
+msgid "Keep"
+msgstr "Conservar"
+
+msgid "Duplicate to delete"
+msgstr "Duplicado que se borrará"
+
+msgid "Files to delete"
+msgstr "Archivos que se borrarán"
+
+msgid "Looking for duplicate releases…"
+msgstr "Buscando versiones duplicadas…"
+
+msgid "No duplicates found"
+msgstr "No se encontraron duplicados"
+
+msgid "Every game on %(platform.name)s already has a single preferred release."
+msgstr "Todos los juegos de %(platform.name)s ya tienen una única versión preferida."
+
+msgid "%(platform.name)s · lower-priority regional variants, prototypes and revisions are deleted while the preferred release of each game is kept."
+msgstr "%(platform.name)s · se borrarán las variantes regionales, prototipos y revisiones de menor prioridad, conservando la versión preferida de cada juego."
+
+msgid "No duplicate releases needed removing."
+msgstr "No hay versiones duplicadas que quitar."
+
+msgid "%(count)s duplicate file could not be deleted."
+msgid_plural "%(count)s duplicate files could not be deleted."
+msgstr[0] "No se pudo borrar %(count)s archivo duplicado."
+msgstr[1] "No se pudieron borrar %(count)s archivos duplicados."
+
+msgid "Removed %(games)s duplicate game and deleted %(files)s file (%(size)s) from %(platform)s."
+msgid_plural "Removed %(games)s duplicate games and deleted %(files)s files (%(size)s) from %(platform)s."
+msgstr[0] "Se eliminó %(games)s juego duplicado y se borró %(files)s archivo (%(size)s) de %(platform)s."
+msgstr[1] "Se eliminaron %(games)s juegos duplicados y se borraron %(files)s archivos (%(size)s) de %(platform)s."
+
+msgid "Removed %(games)s duplicate game and %(files)s file on %(platform)s."
+msgid_plural "Removed %(games)s duplicate games and %(files)s files on %(platform)s."
+msgstr[0] "Se eliminó %(games)s juego duplicado y %(files)s archivo en %(platform)s."
+msgstr[1] "Se eliminaron %(games)s juegos duplicados y %(files)s archivos en %(platform)s."

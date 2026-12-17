@@ -1053,6 +1053,207 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       }
     });
   }
+
+  const duplicatesModal = document.querySelector("[data-duplicates-modal]");
+  if (duplicatesModal) {
+    const openButton = document.querySelector("[data-duplicates-open]");
+    const closeButtons = duplicatesModal.querySelectorAll(
+      "[data-duplicates-close]"
+    );
+    const loading = duplicatesModal.querySelector(
+      "[data-duplicates-loading]"
+    );
+    const errorBox = duplicatesModal.querySelector("[data-duplicates-error]");
+    const summary = duplicatesModal.querySelector("[data-duplicates-summary]");
+    const results = duplicatesModal.querySelector("[data-duplicates-results]");
+    const empty = duplicatesModal.querySelector("[data-duplicates-empty]");
+    const rows = duplicatesModal.querySelector("[data-duplicates-rows]");
+    const applyButton = duplicatesModal.querySelector(
+      "[data-duplicates-apply]"
+    );
+    const previewUrl = duplicatesModal.getAttribute("data-preview-url");
+    let lastFocus = null;
+
+    function setOpen(open) {
+      duplicatesModal.hidden = !open;
+      if (open) {
+        lastFocus = document.activeElement;
+        const close = duplicatesModal.querySelector(".modal-close");
+        if (close) close.focus();
+        loadPreview();
+      } else if (lastFocus && typeof lastFocus.focus === "function") {
+        lastFocus.focus();
+      }
+    }
+
+    function resetState() {
+      if (loading) loading.classList.remove("is-hidden");
+      if (errorBox) {
+        errorBox.classList.add("is-hidden");
+        errorBox.textContent = "";
+      }
+      if (summary) summary.classList.add("is-hidden");
+      if (results) results.classList.add("is-hidden");
+      if (empty) empty.classList.add("is-hidden");
+      if (rows) rows.replaceChildren();
+      if (applyButton) applyButton.disabled = true;
+    }
+
+    function showError(message) {
+      if (loading) loading.classList.add("is-hidden");
+      if (errorBox) {
+        errorBox.textContent = message;
+        errorBox.classList.remove("is-hidden");
+      }
+    }
+
+    function buildRow(item) {
+      const row = document.createElement("tr");
+
+      const keepCell = document.createElement("td");
+      const keepTitle = document.createElement("div");
+      keepTitle.className = "rename-path is-target";
+      keepTitle.textContent = item.keeper.title;
+      const keepRegion = document.createElement("div");
+      keepRegion.className = "rename-reason";
+      keepRegion.textContent = item.keeper.region || "";
+      keepCell.appendChild(keepTitle);
+      keepCell.appendChild(keepRegion);
+
+      const deleteCell = document.createElement("td");
+      const deleteTitle = document.createElement("div");
+      deleteTitle.className = "rename-path";
+      deleteTitle.textContent = item.title;
+      const deleteMeta = document.createElement("div");
+      deleteMeta.className = "rename-reason";
+      const metaParts = [];
+      if (item.region) metaParts.push(item.region);
+      metaParts.push(
+        window.PreservarrFormat(
+          window.PreservarrN(
+            "%(count)s file",
+            "%(count)s files",
+            item.file_count || 0
+          ),
+          { count: item.file_count || 0 }
+        )
+      );
+      if (item.size_bytes) {
+        metaParts.push(window.PreservarrUtils.formatBytes(item.size_bytes));
+      }
+      deleteMeta.textContent = metaParts.join(" · ");
+      deleteCell.appendChild(deleteTitle);
+      deleteCell.appendChild(deleteMeta);
+
+      const filesCell = document.createElement("td");
+      (item.files || []).forEach(function (file) {
+        const pathLine = document.createElement("div");
+        pathLine.className = "rename-path";
+        pathLine.textContent = file.path || file.relative_path || file.name;
+        filesCell.appendChild(pathLine);
+      });
+
+      row.appendChild(keepCell);
+      row.appendChild(deleteCell);
+      row.appendChild(filesCell);
+      return row;
+    }
+
+    function renderPreview(data) {
+      if (loading) loading.classList.add("is-hidden");
+      const items = data.items || [];
+      const counts = data.counts || {};
+      const gameCount = Number(counts.games || 0);
+      const fileCount = Number(counts.files || 0);
+
+      if (applyButton) applyButton.disabled = gameCount === 0;
+
+      if (!items.length) {
+        if (empty) empty.classList.remove("is-hidden");
+        return;
+      }
+
+      if (rows) {
+        items.forEach(function (item) {
+          rows.appendChild(buildRow(item));
+        });
+      }
+      if (results) results.classList.remove("is-hidden");
+
+      if (summary) {
+        const parts = [];
+        parts.push(
+          gameCount
+            ? window.PreservarrFormat(
+                window.PreservarrN(
+                  "%(count)s duplicate game will be deleted",
+                  "%(count)s duplicate games will be deleted",
+                  gameCount
+                ),
+                { count: gameCount }
+              )
+            : window.PreservarrT("No duplicate games found")
+        );
+        if (fileCount) {
+          parts.push(
+            window.PreservarrFormat(
+              window.PreservarrN(
+                "%(count)s file will be deleted",
+                "%(count)s files will be deleted",
+                fileCount
+              ),
+              { count: fileCount }
+            )
+          );
+        }
+        if (counts.bytes) {
+          parts.push(
+            window.PreservarrFormat(
+              window.PreservarrT("%(size)s will be freed"),
+              { size: window.PreservarrUtils.formatBytes(counts.bytes) }
+            )
+          );
+        }
+        summary.textContent = parts.join(" · ") + ".";
+        summary.classList.remove("is-hidden");
+      }
+    }
+
+    async function loadPreview() {
+      resetState();
+      if (!previewUrl) {
+        showError("The duplicate preview is not available.");
+        return;
+      }
+      try {
+        const response = await fetch(previewUrl, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok) throw new Error("Request failed");
+        renderPreview(await response.json());
+      } catch (error) {
+        showError("Could not build the duplicate preview. Try again.");
+      }
+    }
+
+    if (openButton) {
+      openButton.addEventListener("click", function () {
+        setOpen(true);
+      });
+    }
+
+    closeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        setOpen(false);
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !duplicatesModal.hidden) {
+        setOpen(false);
+      }
+    });
+  }
 })();
 
 window.PreservarrReleaseSearchView = function (root, config) {

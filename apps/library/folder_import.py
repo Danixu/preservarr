@@ -40,14 +40,47 @@ EXTRA_EXTENSIONS = {
 }
 
 
-_DISC_TAG_RE = re.compile(
-    r"(?i)[\(\[]\s*(?:disc|disk|cd|side|part|tape)\s*([a-z0-9]+)\s*[\)\]]"
+_DISC_TAG_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")
+_DISC_TAG_PREFIX_RE = re.compile(
+    r"^(?:disc|disk|cd|side|part|tape)\b", re.IGNORECASE
+)
+_DISC_TAG_WORDS = {"of", "side", "part", "disc", "disk", "cd", "tape"}
+_PLAIN_DISC_MARKER_RE = re.compile(
+    r"(?i)(?:^|[\s\-_]+)(?:side|part|disc|disk|tape)\s+([a-z0-9]+)\b"
 )
 
 
+def _part_marker(inner: str) -> str:
+    """Return a marker for tags such as ``Side A`` or ``Tape 1 of 2 Side B``."""
+    inner = inner.strip()
+    if not inner or not _DISC_TAG_PREFIX_RE.match(inner):
+        return ""
+    tokens = [
+        token for token in re.split(r"[\s,/]+", inner.casefold()) if token
+    ]
+    for token in tokens[1:]:
+        if token in _DISC_TAG_WORDS or token.isdigit():
+            continue
+        if len(token) == 1 and token.isalpha():
+            continue
+        return ""
+    return re.sub(r"[^a-z0-9]+", "", inner.casefold())
+
+
 def _disc_marker(value: str) -> str:
-    match = _DISC_TAG_RE.search(value)
-    return match.group(1).casefold() if match else ""
+    markers = []
+    for match in _DISC_TAG_RE.finditer(value or ""):
+        marker = _part_marker(match.group(1))
+        if marker:
+            markers.append(marker)
+    if markers:
+        return "-".join(markers)
+    match = _PLAIN_DISC_MARKER_RE.search(value or "")
+    if match:
+        token = match.group(1).casefold()
+        if token.isdigit() or (len(token) == 1 and token.isalpha()):
+            return re.sub(r"[^a-z0-9]+", "", match.group(0).casefold())
+    return ""
 
 
 def _is_additional_disc(entry, existing_names: list[str]) -> bool:

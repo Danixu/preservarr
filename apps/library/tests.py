@@ -1797,6 +1797,20 @@ class MultiDiscSetTests(TestCase):
         self.assertTrue((self.library / "Great Game (USA) (Disc 2).chd").exists())
         self.assertTrue((self.library / "Great Game.m3u").exists())
 
+    def test_disc_marker_recognizes_compound_and_side_tags(self):
+        from apps.library.folder_import import _disc_marker
+
+        self.assertEqual(_disc_marker("Game (Side A)"), "sidea")
+        self.assertEqual(_disc_marker("Game - Side A"), "sidea")
+        self.assertEqual(
+            _disc_marker("Game (Tape 1 of 2 Side A)"), "tape1of2sidea"
+        )
+        self.assertNotEqual(
+            _disc_marker("Game (Tape 1 of 2 Side A)"),
+            _disc_marker("Game (Tape 2 of 2 Side B)"),
+        )
+        self.assertEqual(_disc_marker("Side Arms"), "")
+
 
 class FolderImportTests(TestCase):
     def setUp(self):
@@ -3510,6 +3524,78 @@ class DuplicateCleanupTests(TestCase):
         GameFile.objects.filter(pk=disc2_file.pk).update(
             extension=".chd", archive_member="Track 2"
         )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 0)
+        self.assertEqual(plan["items"], [])
+
+    def test_multiside_set_is_kept_whole(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        game, _side_a, _path_a = self._owned_game(
+            "Side Game (USA) (Tape 1 of 2 Side A)",
+            Game.Region.USA,
+            "Side Game (USA) (Tape 1 of 2 Side A).tap",
+            b"side-a",
+        )
+        _side_b, _path_b = self._add_file(
+            game,
+            "Side Game (USA) (Tape 2 of 2 Side B).tap",
+            b"side-b",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["games"], 0)
+        self.assertEqual(plan["items"], [])
+
+    def test_cloneof_side_options_from_pc_dat_are_kept_together(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.duplicates import build_duplicate_plan
+
+        dat = DatFile.objects.create(
+            platform=self.platform,
+            is_primary=True,
+            name="P/C Side Test",
+            entry_count=2,
+        )
+        side_a = "Insert Coins 2 - Side A (Spain)"
+        side_b = "Insert Coins 2 - Side B (Spain)"
+        DatGame.objects.create(
+            dat=dat,
+            name=side_a,
+            rom_name=f"{side_a}.tap",
+            region="Spain",
+            crc="11111111",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name=side_b,
+            rom_name=f"{side_b}.tap",
+            region="Spain",
+            crc="22222222",
+            cloneof=side_a,
+        )
+        for title, crc in ((side_a, "11111111"), (side_b, "22222222")):
+            game = Game.objects.create(
+                title=title,
+                platform=self.platform,
+                region=Game.Region.SPAIN,
+                status=Game.Status.OWNED,
+            )
+            filename = f"{title}.tap"
+            path = self.root_path / filename
+            path.write_bytes(b"side")
+            GameFile.objects.create(
+                root=self.root,
+                game=game,
+                relative_path=filename,
+                file_name=filename,
+                extension=".tap",
+                size_bytes=len(b"side"),
+                crc32=crc,
+            )
 
         plan = build_duplicate_plan(self.platform)
 

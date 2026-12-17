@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Duplicate cleanup now recognizes `Side A` / `Side B` and compound part tags
+  such as `(Tape 1 of 2 Side A)` or `(Disk 1 of 2 Side B)` in both file names
+  and DAT entries, keeping all sides of a release together instead of deleting
+  one as a duplicate, including when P/C `cloneof` links them.
+
 ## [0.15.4] - 2026-12-17
 
 ### Fixed

@@ -859,7 +859,10 @@ reloads the catalogue. The kept release follows the configured 1G1R region
 priority and version ranking, and all discs of a multi-disc set are kept
 together. Clone groups and `cloneof` relations from the DAT take precedence
 when deciding whether two titles are variants of the same game, so localized
-names are not merged just because they share a filename prefix.
+names are not merged just because they share a filename prefix. Disc, tape and
+side markers (`Disc 1`, `Tape 1 of 2 Side A`, `Side A`, `- Side A`, `Part 2`)
+are recognized in file names and DAT entries as parts of one release and kept
+together.
 
 ### Selective monitoring
 

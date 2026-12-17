@@ -15,6 +15,7 @@ stays owned.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from django.utils.translation import gettext as _
@@ -327,17 +328,25 @@ def _build_candidates(
     return metas
 
 
+_PART_WORDS_RE = re.compile(r"\b(?:side|part|disc|disk|tape)\s+[a-z0-9]+\b")
+
+
 def _candidate_key(meta: dict, *, versions: bool) -> tuple:
-    """Identity of one release; discs of the same release stay together."""
-    marker = _disc_marker(meta["file"].file_name) or _disc_marker(
-        meta["file"].archive_member
+    """Identity of one release; discs/sides of the same release stay together."""
+    marker = (
+        _disc_marker(meta["file"].file_name)
+        or _disc_marker(meta["file"].archive_member)
+        or _disc_marker(meta["name"])
     )
     if not marker:
         return ("file", meta["file"].pk)
     rank = meta["version_rank"]
+    release_title = _PART_WORDS_RE.sub(
+        " ", normalize_release_title(meta["name"])
+    ).strip()
     return (
         "discs",
-        normalize_release_title(meta["name"]),
+        release_title,
         meta["region"],
         rank[0],
         rank[1],

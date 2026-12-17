@@ -15,10 +15,7 @@ from apps.games.metadata import (
 )
 from apps.games.models import Game, GameRommLink
 from apps.games.regions import map_region
-from apps.games.titles import (
-    normalize_loose_title,
-    normalize_release_title,
-)
+from apps.library.matching import build_game_index
 from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
 
@@ -222,31 +219,12 @@ def _find_or_create_game(
         str(rom.get("fs_name") or "").strip(),
     ]
     titles = [title for title in dict.fromkeys(titles) if title]
-    exact = {game.title: game for game in games}
-    for title in titles:
-        game = exact.get(title)
-        if game is not None:
-            break
-    if game is None:
-        release_keys = {
-            normalize_release_title(title) for title in titles
-        }
-        candidates = [
-            item
-            for item in games
-            if normalize_release_title(item.title) in release_keys
-        ]
-        if len({item.pk for item in candidates}) == 1:
-            game = candidates[0]
-    if game is None:
-        loose_keys = {normalize_loose_title(title) for title in titles}
-        candidates = [
-            item
-            for item in games
-            if normalize_loose_title(item.title) in loose_keys
-        ]
-        if len({item.pk for item in candidates}) == 1:
-            game = candidates[0]
+    index = build_game_index(platform)
+    matched = index.match_titles(titles)
+    if matched is not None:
+        game = next(
+            (item for item in games if item.pk == matched.pk), None
+        )
 
     if game is not None:
         if romm_id is not None and not dry_run and not game.romm_id:

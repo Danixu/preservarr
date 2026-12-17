@@ -269,6 +269,83 @@ game (
         )
 
 
+class DatIndexTests(TestCase):
+    def test_shared_index_resolves_clones_parts_and_crcs(self):
+        from apps.dats.index import DatIndex
+        from apps.dats.models import DatFile, DatGame
+
+        platform = Platform.objects.create(
+            name="Shared Index Platform", slug="shared-index-platform"
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Shared Index", is_primary=True
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Over the Hedge (USA)",
+            rom_name="Over the Hedge (USA).iso",
+            crc="AAAAAAAA",
+            region="USA",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Vecinos Invasores (Spain)",
+            rom_name="Vecinos Invasores (Spain).iso",
+            crc="BBBBBBBB",
+            region="Spain",
+            cloneof="Over the Hedge (USA)",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Side Game (USA) (Side A)",
+            rom_name="Side Game (USA) (Side A).bin",
+            crc="CCCCCCCC",
+            region="USA",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Side Game (USA) (Side B)",
+            rom_name="Side Game (USA) (Side B).bin",
+            crc="DDDDDDDD",
+            region="USA",
+        )
+
+        index = DatIndex.for_platform(platform)
+        parent = index.match_payload("Over the Hedge (USA)")
+        child = index.match_payload(
+            "Vecinos Invasores (Spain)", "BBBBBBBB"
+        )
+        self.assertIsNotNone(parent)
+        self.assertIsNotNone(child)
+        self.assertTrue(parent.variant_group)
+        self.assertEqual(child.variant_group, parent.variant_group)
+
+        side_a = index.match_payload("Side Game (USA) (Side A)")
+        side_b = index.match_payload("Side Game (USA) (Side B)")
+        self.assertEqual(side_a.name, "Side Game (USA) (Side A)")
+        self.assertEqual(side_b.name, "Side Game (USA) (Side B)")
+        self.assertEqual(
+            index.match_payload("renamed-download", "CCCCCCCC").name,
+            "Side Game (USA) (Side A)",
+        )
+        self.assertEqual(
+            index.verification_crc_map()["DDDDDDDD"][0],
+            "Side Game (USA) (Side B)",
+        )
+        self.assertEqual(
+            {
+                entry.name
+                for entry in index.entries_for_title(
+                    "Side Game (USA) (Side A)"
+                )
+            },
+            {
+                "Side Game (USA) (Side A)",
+                "Side Game (USA) (Side B)",
+            },
+        )
+
+
 class DatImportTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

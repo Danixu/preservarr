@@ -16,12 +16,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-from apps.dats.models import DatGame
-from apps.games.titles import (
-    normalize_dat_title,
-    normalize_exact_title,
-    normalize_loose_title,
-)
+from apps.dats.index import DatEntry, DatIndex, match_payload_maps
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import TargetedGameMatcher, build_game_index
 from apps.library.models import GameFile
@@ -87,45 +82,33 @@ class ImportResult:
         }
 
 
-@dataclass(frozen=True, slots=True)
-class _DatLookupEntry:
-    name: str
-    rom_name: str
-    variant_group: str
+_DatLookupEntry = DatEntry
 
 
 def _dat_lookup(platform):
-    dat_files = list(platform.dat_files.all())
+    """Backwards-compatible map view of the shared DAT index."""
+    index = DatIndex.for_platform(platform)
     by_full = {}
     by_name = {}
     by_loose = {}
     by_crc = {}
-    if not dat_files:
-        return by_full, by_name, by_loose, by_crc
-    rows = DatGame.objects.filter(dat__in=dat_files).values_list(
-        "name", "rom_name", "variant_group", "crc"
-    )
-    for name, rom_name, variant_group, crc in rows.iterator():
-        entry = _DatLookupEntry(name, rom_name, variant_group)
-        stem = Path(rom_name or name).stem
-        by_full.setdefault(normalize_exact_title(stem), entry)
-        by_name.setdefault(normalize_dat_title(stem), entry)
-        loose_key = normalize_loose_title(stem)
-        if loose_key in by_loose and by_loose[loose_key] is not entry:
-            by_loose[loose_key] = None
-        else:
-            by_loose.setdefault(loose_key, entry)
-        if crc:
-            by_crc.setdefault(crc.upper(), entry)
+    for key, values in index.by_exact_stem.items():
+        if values:
+            by_full.setdefault(key, values[0])
+    for key, values in index.by_dat_title.items():
+        if values:
+            by_name.setdefault(key, values[0])
+    for key, values in index.by_loose.items():
+        by_loose[key] = values[0] if len(values) == 1 else None
+    for key, values in index.by_crc.items():
+        if values:
+            by_crc.setdefault(key, values[0])
     return by_full, by_name, by_loose, by_crc
 
 
 @dataclass(frozen=True, slots=True)
 class _PlatformLookup:
-    by_full: dict
-    by_name: dict
-    by_loose: dict
-    by_crc: dict
+    dat_index: DatIndex
     game_index: object
     verifier: object
 
@@ -179,18 +162,14 @@ class ImportCache:
     def for_platform(self, platform) -> _PlatformLookup:
         cached = self._platforms.get(platform.pk)
         if cached is None:
-            by_full, by_name, by_loose, by_crc = _dat_lookup(platform)
-            verifier_by_crc = {
-                crc: (entry.name, entry.variant_group)
-                for crc, entry in by_crc.items()
-            }
+            dat_index = DatIndex.for_platform(platform)
             cached = _PlatformLookup(
-                by_full=by_full,
-                by_name=by_name,
-                by_loose=by_loose,
-                by_crc=by_crc,
+                dat_index=dat_index,
                 game_index=build_game_index(platform),
-                verifier=DatVerifier(platform, by_crc=verifier_by_crc),
+                verifier=DatVerifier(
+                    platform,
+                    by_crc=dat_index.verification_crc_map(),
+                ),
             )
             self._platforms[platform.pk] = cached
         return cached
@@ -200,32 +179,44 @@ class ImportCache:
 
 
 def _match_entry(
-    payload: Path, by_full, by_name, by_loose, by_crc, known_crc: str = ""
+    payload: Path,
+    by_full,
+    by_name=None,
+    by_loose=None,
+    by_crc=None,
+    known_crc: str = "",
 ):
-    # Disc and side tags must survive this first pass, otherwise every disc
-    # would resolve to the first DAT entry with the same base title.
-    entry = by_full.get(normalize_exact_title(payload.stem))
+    """Backwards-compatible payload matcher over explicit lookup maps."""
+    entry = match_payload_maps(
+        payload.stem,
+        by_full,
+        by_name,
+        by_loose,
+        by_crc,
+        known_crc,
+    )
     if entry is not None:
         return entry
-    entry = by_name.get(normalize_dat_title(payload.stem))
-    if entry is not None:
-        return entry
-    # A loose name match is only trusted when it is unambiguous. Titles such
-    # as "(Namco)" and "(Tengen)" differ only in their tags, so collapsing
-    # them would attribute one ROM to the wrong game.
-    entry = by_loose.get(normalize_loose_title(payload.stem))
-    if entry is not None:
-        return entry
-    # Fall back to a CRC match for releases whose filename changed. Reuse the
-    # CRC already calculated during verification when it is available instead
-    # of reading the payload a second time.
     if known_crc:
-        return by_crc.get(known_crc.strip().upper())
+        return None
     checksum = 0
     with open_payload_stream(payload) as handle:
         for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
             checksum = zlib.crc32(chunk, checksum)
     return by_crc.get(f"{checksum & 0xFFFFFFFF:08X}")
+
+
+def _match_index_payload(payload, dat_index: DatIndex, known_crc: str = ""):
+    entry = dat_index.match_payload(payload.stem, known_crc)
+    if entry is not None or known_crc:
+        return entry
+    checksum = 0
+    with open_payload_stream(payload) as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
+            checksum = zlib.crc32(chunk, checksum)
+    return dat_index.first(
+        dat_index.by_crc, f"{checksum & 0xFFFFFFFF:08X}"
+    )
 
 
 def _import_limits() -> tuple[int, int]:
@@ -715,13 +706,9 @@ def import_source(
         # verify against the targeted indexes and avoid loading the platform.
         verifier = cache.verifier(platform)
         game_index = cache.matcher(platform)
-        by_full = by_name = by_loose = by_crc = None
+        lookup = None
     else:
         lookup = cache.for_platform(platform)
-        by_full = lookup.by_full
-        by_name = lookup.by_name
-        by_loose = lookup.by_loose
-        by_crc = lookup.by_crc
         game_index = lookup.game_index
         verifier = lookup.verifier
 
@@ -763,12 +750,9 @@ def import_source(
                     if resolved_entry is not None:
                         entry = resolved_entry
                     else:
-                        entry = _match_entry(
+                        entry = _match_index_payload(
                             payload,
-                            by_full,
-                            by_name,
-                            by_loose,
-                            by_crc,
+                            lookup.dat_index,
                             known_crc=verification.crc32,
                         )
                     if restrict_to_game and not _payload_belongs_to_game(

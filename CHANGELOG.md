@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Centralised DAT access in a shared index (`apps/dats/index.py`) used by
+  duplicate cleanup, renaming, playlists, import verification, indexers and
+  RomM matching. Clone lists, P/C `cloneof` links, title normalization and
+  disc/side/part markers now resolve through the same lookup rules, and
+  game matching shares one precedence implementation.
+
 ## [0.15.6] - 2026-12-17
 
 ### Changed

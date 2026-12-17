@@ -384,18 +384,45 @@ def clone_family_groups(
     return groups
 
 
-def apply_variant_groups(entries: list[ParsedEntry], mapping: dict[str, str]) -> None:
+def resolve_variant_groups(
+    entries,
+    mapping: dict[str, str] | None = None,
+    *,
+    mapping_for=None,
+) -> dict[str, str]:
+    """Return ``{entry name: variant group}`` for DAT entries.
+
+    The downloaded Retool clone list is applied first; explicit ``cloneof``
+    parent/child links then take precedence over it. ``mapping_for`` can
+    provide a different clone mapping per entry (for supplemental DATs).
+    """
+    entries = list(entries)
+    mapped: dict[str, str] = {}
     for entry in entries:
-        group = mapping.get(normalize_clone_title(entry.name))
+        name = _clone_field(entry, "name")
+        clone_mapping = (
+            mapping_for(entry) if mapping_for is not None else (mapping or {})
+        )
+        group = clone_mapping.get(normalize_clone_title(name))
+        mapped[name] = group or _clone_field(entry, "variant_group")
+    explicit = clone_family_groups(entries, mapped)
+    groups: dict[str, str] = {}
+    for entry in entries:
+        name = _clone_field(entry, "name")
+        clone_mapping = (
+            mapping_for(entry) if mapping_for is not None else (mapping or {})
+        )
+        groups[name] = (
+            explicit.get(name)
+            or clone_mapping.get(normalize_clone_title(name))
+            or _clone_field(entry, "variant_group")
+        )
+    return groups
+
+
+def apply_variant_groups(entries: list[ParsedEntry], mapping: dict[str, str]) -> None:
+    groups = resolve_variant_groups(entries, mapping)
+    for entry in entries:
+        group = groups.get(entry.name)
         if group:
-            entry.variant_group = group
-    # Explicit cloneof attributes in an imported P/C DAT take precedence
-    # over the downloaded Retool clone list.
-    explicit = clone_family_groups(entries)
-    if not explicit:
-        return
-    by_name = {entry.name: entry for entry in entries}
-    for name, group in explicit.items():
-        entry = by_name.get(name)
-        if entry is not None:
             entry.variant_group = group

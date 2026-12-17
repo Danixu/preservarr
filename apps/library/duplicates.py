@@ -20,6 +20,7 @@ from pathlib import Path
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
+from apps.dats.index import DatIndex
 from apps.games.models import Game
 from apps.games.regions import (
     REGION_LABELS,
@@ -71,94 +72,6 @@ def _region_rank(priority: list[str], code: str) -> int:
     return priority.index(code) if code in priority else len(priority)
 
 
-class _DatIndex:
-    """Resolve indexed files to their DAT release metadata."""
-
-    def __init__(self, platform):
-        self.by_crc: dict[str, list[dict]] = {}
-        self.by_name: dict[str, list[dict]] = {}
-        dat_files = list(platform.dat_files.all())
-        if not dat_files:
-            return
-        from apps.dats.models import DatGame
-        from apps.dats.parsers import clone_family_groups
-        from apps.dats.sync import _load_clone_mapping
-        from apps.games.titles import normalize_clone_title
-
-        clone_maps = {
-            dat_file.pk: _load_clone_mapping(platform, dat_file)
-            for dat_file in dat_files
-        }
-        rows = (
-            DatGame.objects.filter(dat__in=dat_files)
-            .order_by("-dat__is_primary", "pk")
-            .values(
-                "id",
-                "dat_id",
-                "name",
-                "rom_name",
-                "crc",
-                "region",
-                "variant_group",
-                "cloneof",
-            )
-        )
-        entries: list[dict] = []
-        for row in rows.iterator():
-            name = row["name"] or ""
-            mapping = clone_maps.get(row["dat_id"], {})
-            entry = {
-                "id": row["id"],
-                "name": name,
-                "rom_name": row["rom_name"] or "",
-                "crc": (row["crc"] or "").upper(),
-                "region": row["region"] or "",
-                "variant_group": (
-                    mapping.get(normalize_clone_title(name))
-                    or row["variant_group"]
-                    or ""
-                ),
-                "cloneof": row["cloneof"] or "",
-            }
-            entries.append(entry)
-        explicit_groups = clone_family_groups(entries)
-        for entry in entries:
-            group = explicit_groups.get(entry["name"])
-            if group:
-                entry["variant_group"] = group
-            if entry["crc"]:
-                self.by_crc.setdefault(entry["crc"], []).append(entry)
-            for value in (entry["name"], entry["rom_name"]):
-                stem = _strip_extension(value)
-                key = normalize_loose_title(stem)
-                if key:
-                    self.by_name.setdefault(key, []).append(entry)
-
-    def match(self, game_file: GameFile, game: Game) -> dict | None:
-        crc = (game_file.crc32 or "").strip().upper()
-        candidates = self.by_crc.get(crc, []) if crc else []
-        source_name = _release_source_name(game_file)
-        if not candidates:
-            key = normalize_loose_title(_strip_extension(source_name))
-            candidates = self.by_name.get(key, []) if key else []
-        if not candidates:
-            return None
-        if len(candidates) == 1:
-            return candidates[0]
-        member = normalize_loose_title(_strip_extension(source_name))
-
-        def score(entry):
-            matches_name = normalize_loose_title(
-                _strip_extension(entry["rom_name"] or entry["name"])
-            ) == member or normalize_loose_title(entry["name"]) == member
-            return (
-                0 if entry["variant_group"] == (game.variant_group or "") else 1,
-                0 if matches_name else 1,
-            )
-
-        return min(candidates, key=score)
-
-
 def _family_key(meta: dict, *, regions: bool, versions: bool) -> str | None:
     if regions and versions:
         return release_group_key(meta["variant_group"], meta["name"])
@@ -200,20 +113,24 @@ def _build_candidates(
     )
     if not files:
         return []
-    dat_index = _DatIndex(platform)
+    dat_index = DatIndex.for_platform(platform)
     metas: list[dict] = []
     for game_file in files:
         game = game_file.game
-        entry = dat_index.match(game_file, game)
         member = _release_source_name(game_file)
+        entry = dat_index.match_file(
+            crc=(game_file.crc32 or "").strip().upper(),
+            source_name=member,
+            variant_group=game.variant_group or "",
+        )
         file_title = _strip_extension(member)
         if entry is not None:
-            name = entry["name"] or entry["rom_name"] or file_title
+            name = entry.name or entry.rom_name or file_title
             variant_group = (
-                entry["variant_group"] or game.variant_group or ""
+                entry.variant_group or game.variant_group or ""
             )
             region = region_from_title(name) or region_code(
-                entry["region"], game.region or Game.Region.OTHER
+                entry.region, game.region or Game.Region.OTHER
             )
             name_mismatch = 0 if (
                 normalize_loose_title(file_title)

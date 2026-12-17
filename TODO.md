@@ -6,9 +6,33 @@ to the changelog.
 > Context: personal/self-hosted use. Prioritize pragmatic improvements; avoid
 > enterprise-only requirements (e.g. mandatory 2FA/SSO).
 
+## Unificación de identidad y acceso a DAT (2026-12-17)
+
+- [x] **Índice/resolver común de DAT**: `apps/dats/index.py` (`DatIndex`,
+  `DatEntry`, `lookup_crc_entry`, `match_payload_maps`) carga los DAT de una
+  plataforma, aplica clone list + `cloneof` y expone búsquedas por CRC, nombre
+  exacto, título DAT, título laxo, título de release, grupo de variantes y
+  parte (`Disc`/`Side`/`Tape`/`Part`).
+- [x] **Consumidores usando el índice común**: duplicados, renombrado,
+  playlists, importación, verificación, indexadores, RomM sync y exportaciones
+  ya no mantienen índices/reglas de matching propias.
+- [x] **Precedencia de matching compartida**: `GameIndex` y
+  `TargetedGameMatcher` usan la misma función de resolución; RomM usa
+  `GameIndex.match_titles()`.
+- [x] **Tests de contrato**: índice compartido, paridad `GameIndex` vs
+  `TargetedGameMatcher`, marcadores únicos esperados en playlists y suite
+  completa.
+- [ ] **Punto 2 — multi-parte en descargas y playlists**: permitir descargar
+  `Disc 2`/`Side B` cuando el juego ya tiene otra parte y buscar juegos
+  `OWNED` incompletos; revisar copias duplicadas de una misma parte.
+- [ ] **Punto 3 — caché de `DatIndex`**: caché por plataforma invalidada por
+  sync/señales para evitar reconstruir el índice en búsquedas repetidas.
+- [ ] **Punto 4 — más tests de contrato cruzados**: casos raros de etiquetas,
+  acentos, clones localizados y paridad entre catálogo/importación/duplicados.
+
 ## Technical status
 
-- Test suite: 739 tests passing (`python manage.py test`).
+- Test suite: 768 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

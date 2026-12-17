@@ -1,0 +1,365 @@
+"""Shared DAT entry index and matching rules.
+
+Every module that needs DAT metadata should resolve it through this index so
+clone groups, P/C links, disc/side markers and title normalisation behave the
+same in imports, scans, duplicates, renaming, playlists and downloads.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from apps.games.titles import (
+    normalize_dat_title,
+    normalize_exact_title,
+    normalize_loose_title,
+    normalize_release_title,
+)
+
+
+class DatEntry:
+    """One DAT entry with the fields needed by the application."""
+
+    __slots__ = (
+        "name",
+        "rom_name",
+        "variant_group",
+        "crc",
+        "region",
+        "size",
+        "pk",
+        "dat_id",
+        "cloneof",
+    )
+
+    def __init__(
+        self,
+        name: str,
+        rom_name: str = "",
+        variant_group: str = "",
+        *,
+        crc: str = "",
+        region: str = "",
+        size: int | None = None,
+        pk: int | None = None,
+        dat_id: int | None = None,
+        cloneof: str = "",
+    ):
+        self.name = name or ""
+        self.rom_name = rom_name or ""
+        self.variant_group = variant_group or ""
+        self.crc = (crc or "").strip().upper()
+        self.region = region or ""
+        self.size = size
+        self.pk = pk
+        self.dat_id = dat_id
+        self.cloneof = cloneof or ""
+
+    @property
+    def stem(self) -> str:
+        return Path(self.rom_name or self.name).stem
+
+    def __repr__(self) -> str:
+        return f"DatEntry(name={self.name!r}, crc={self.crc!r})"
+
+
+def _add(mapping: dict[str, list[DatEntry]], key: str, entry: DatEntry) -> None:
+    if not key:
+        return
+    bucket = mapping.setdefault(key, [])
+    if entry not in bucket:
+        bucket.append(entry)
+
+
+class DatIndex:
+    """In-memory lookups over all DAT entries of a platform."""
+
+    def __init__(self, entries=(), dat_files=()):
+        self.entries = list(entries)
+        self.dat_files = list(dat_files)
+        self.by_crc: dict[str, list[DatEntry]] = {}
+        self.by_name: dict[str, list[DatEntry]] = {}
+        self.by_exact_stem: dict[str, list[DatEntry]] = {}
+        self.by_dat_title: dict[str, list[DatEntry]] = {}
+        self.by_loose: dict[str, list[DatEntry]] = {}
+        self.by_release_title: dict[str, list[DatEntry]] = {}
+        self.by_variant_group: dict[str, list[DatEntry]] = {}
+        for entry in self.entries:
+            self._index(entry)
+
+    def _index(self, entry: DatEntry) -> None:
+        _add(self.by_crc, entry.crc, entry)
+        _add(self.by_name, entry.name, entry)
+        for value in (entry.name, entry.rom_name):
+            if not value:
+                continue
+            stem = Path(value).stem
+            _add(self.by_exact_stem, normalize_exact_title(stem), entry)
+            _add(self.by_dat_title, normalize_dat_title(stem), entry)
+            _add(self.by_loose, normalize_loose_title(stem), entry)
+        _add(
+            self.by_release_title,
+            normalize_release_title(entry.name),
+            entry,
+        )
+        _add(self.by_variant_group, entry.variant_group, entry)
+
+    @classmethod
+    def for_platform(cls, platform, *, include_clones: bool = True):
+        from apps.dats.models import DatGame
+        from apps.dats.parsers import resolve_variant_groups
+        from apps.dats.sync import _load_clone_mapping
+
+        dat_files = list(
+            platform.dat_files.order_by("-is_primary", "pk")
+        )
+        if not dat_files:
+            return cls([], [])
+        clone_maps = {
+            dat_file.pk: (
+                _load_clone_mapping(platform, dat_file)
+                if include_clones
+                else {}
+            )
+            for dat_file in dat_files
+        }
+        rows = (
+            DatGame.objects.filter(dat__in=dat_files)
+            .order_by("-dat__is_primary", "pk")
+            .values(
+                "pk",
+                "dat_id",
+                "name",
+                "rom_name",
+                "crc",
+                "region",
+                "variant_group",
+                "cloneof",
+                "size",
+            )
+        )
+        raw = []
+        for row in rows.iterator():
+            item = dict(row)
+            item["name"] = row["name"] or ""
+            item["rom_name"] = row["rom_name"] or ""
+            item["crc"] = (row["crc"] or "").strip().upper()
+            item["region"] = row["region"] or ""
+            item["variant_group"] = row["variant_group"] or ""
+            item["cloneof"] = row["cloneof"] or ""
+            raw.append(item)
+        groups = resolve_variant_groups(
+            raw,
+            mapping_for=lambda item: clone_maps.get(item["dat_id"], {}),
+        )
+        entries = [
+            DatEntry(
+                name=item["name"],
+                rom_name=item["rom_name"],
+                variant_group=groups.get(item["name"], "")
+                or item["variant_group"],
+                crc=item["crc"],
+                region=item["region"],
+                size=item["size"],
+                pk=item["pk"],
+                dat_id=item["dat_id"],
+                cloneof=item["cloneof"],
+            )
+            for item in raw
+        ]
+        return cls(entries, dat_files)
+
+    def first(self, mapping: dict[str, list[DatEntry]], key: str):
+        values = mapping.get(key) or []
+        return values[0] if values else None
+
+    def match_payload(self, stem: str, known_crc: str = ""):
+        """Resolve an imported payload by name first, then unambiguous loose
+        title, then CRC."""
+        entry = self.first(
+            self.by_exact_stem, normalize_exact_title(stem)
+        )
+        if entry is not None:
+            return entry
+        entry = self.first(self.by_dat_title, normalize_dat_title(stem))
+        if entry is not None:
+            return entry
+        loose = self.by_loose.get(normalize_loose_title(stem)) or []
+        if len(loose) == 1:
+            return loose[0]
+        if known_crc:
+            return self.first(self.by_crc, known_crc.strip().upper())
+        return None
+
+    def match_file(
+        self, *, crc: str = "", source_name: str = "", variant_group: str = ""
+    ):
+        """Resolve an indexed library file to its DAT entry."""
+        candidates = (
+            self.by_crc.get((crc or "").strip().upper(), []) if crc else []
+        )
+        stem = Path(source_name or "").stem
+        member = normalize_loose_title(stem)
+        if not candidates:
+            candidates = self.by_loose.get(member, []) if member else []
+        if not candidates:
+            return None
+        if len(candidates) == 1:
+            return candidates[0]
+
+        def score(entry: DatEntry):
+            matches_name = (
+                normalize_loose_title(entry.stem) == member
+                or normalize_loose_title(entry.name) == member
+            )
+            return (
+                0 if entry.variant_group == (variant_group or "") else 1,
+                0 if matches_name else 1,
+            )
+
+        return min(candidates, key=score)
+
+    def match_for_rename(
+        self,
+        *,
+        crc: str = "",
+        variant_group: str = "",
+        release_title: str = "",
+        region: str = "",
+        archive_member: str = "",
+        game_title: str = "",
+    ):
+        """Resolve the DAT entry that should name an indexed game file."""
+        from apps.games.regions import map_region
+
+        candidates = self.by_crc.get((crc or "").strip().upper(), [])
+        if not candidates and variant_group:
+            candidates = self.by_variant_group.get(variant_group, [])
+        if not candidates:
+            candidates = self.by_release_title.get(release_title, [])
+        candidates = list(candidates)
+        if not candidates:
+            return None
+        if variant_group:
+            matching = [
+                entry
+                for entry in candidates
+                if entry.variant_group == variant_group
+            ]
+            if matching:
+                candidates = matching
+        matching = [
+            entry for entry in candidates if map_region(entry.region) == region
+        ]
+        if matching:
+            candidates = matching
+        if archive_member:
+            member = Path(archive_member).name.casefold()
+            matching = [
+                entry
+                for entry in candidates
+                if Path(entry.rom_name or entry.name).name.casefold() == member
+            ]
+            if matching:
+                candidates = matching
+        matching = [
+            entry
+            for entry in candidates
+            if normalize_release_title(entry.name) == release_title
+        ]
+        if matching:
+            candidates = matching
+        return candidates[0]
+
+    def verification_crc_map(self) -> dict[str, tuple[str, str]]:
+        result: dict[str, tuple[str, str]] = {}
+        for entry in self.entries:
+            if entry.crc:
+                result.setdefault(
+                    entry.crc, (entry.name, entry.variant_group)
+                )
+        return result
+
+    def entries_for_title(self, title: str) -> list[DatEntry]:
+        target = normalize_release_title(title)
+        if not target:
+            return []
+        return list(self.by_release_title.get(target, []))
+
+
+def lookup_crc_entry(dat_files, crc: str, dat_order=None):
+    """Targeted CRC lookup used by lazy verification.
+
+    The full index is intentionally not built for folder imports, which only
+    need the entry for one CRC at a time.
+    """
+    from apps.dats.models import DatGame
+
+    key = (crc or "").strip().upper()
+    if not key:
+        return None
+    dat_files = list(dat_files)
+    if dat_order is None:
+        dat_order = {
+            dat_file.pk: index for index, dat_file in enumerate(dat_files)
+        }
+    rows = DatGame.objects.filter(
+        dat__in=dat_files, crc=key
+    ).values_list(
+        "pk", "dat_id", "name", "rom_name", "variant_group", "region",
+        "size", "cloneof",
+    )
+    best = None
+    best_key = None
+    for pk, dat_id, name, rom_name, variant_group, region, size, cloneof in rows:
+        ordering = (
+            dat_order.get(dat_id, len(dat_order)),
+            name or "",
+            rom_name or "",
+            pk,
+        )
+        if best_key is None or ordering < best_key:
+            best_key = ordering
+            best = DatEntry(
+                name or "",
+                rom_name or "",
+                variant_group or "",
+                crc=key,
+                region=region or "",
+                size=size,
+                pk=pk,
+                dat_id=dat_id,
+                cloneof=cloneof or "",
+            )
+    return best
+
+
+def match_payload_maps(
+    stem: str,
+    by_full,
+    by_name,
+    by_loose,
+    by_crc,
+    known_crc: str = "",
+):
+    """Backwards-compatible map based payload matching."""
+    entry = by_full.get(normalize_exact_title(stem))
+    if entry is not None:
+        return entry
+    entry = by_name.get(normalize_dat_title(stem))
+    if entry is not None:
+        return entry
+    entry = by_loose.get(normalize_loose_title(stem))
+    if entry is not None:
+        return entry
+    if known_crc:
+        return by_crc.get(known_crc.strip().upper())
+    return None
+
+
+__all__ = [
+    "DatEntry",
+    "DatIndex",
+    "lookup_crc_entry",
+    "match_payload_maps",
+]

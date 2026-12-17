@@ -1797,6 +1797,18 @@ class MultiDiscSetTests(TestCase):
         self.assertTrue((self.library / "Great Game (USA) (Disc 2).chd").exists())
         self.assertTrue((self.library / "Great Game.m3u").exists())
 
+    def test_expected_discs_counts_unique_part_markers(self):
+        from apps.dats.models import DatGame
+        from apps.library.sets import _expected_discs
+
+        DatGame.objects.create(
+            dat=self.dat,
+            name="Great Game (Europe) (Disc 1)",
+            rom_name="Great Game (Europe) (Disc 1).chd",
+        )
+
+        self.assertEqual(_expected_discs(self.game), 2)
+
     def test_disc_marker_recognizes_compound_and_side_tags(self):
         from apps.games.titles import release_part_marker
 
@@ -3676,4 +3688,42 @@ class DuplicateCleanupTests(TestCase):
         self.assertNotIn(
             other_title,
             {item["title"], item["keeper"]["title"]},
+        )
+
+class MatchingResolverParityTests(TestCase):
+    def test_game_index_and_targeted_matcher_share_precedence(self):
+        from apps.games.models import Game
+        from apps.library.matching import (
+            TargetedGameMatcher,
+            build_game_index,
+        )
+        from apps.platforms.models import Platform
+
+        platform = Platform.objects.create(name="Parity Platform")
+        Game.objects.create(
+            title="Parity Game (USA)",
+            platform=platform,
+            region=Game.Region.USA,
+            variant_group="Parity Game",
+        )
+        index = build_game_index(platform)
+        matcher = TargetedGameMatcher(platform)
+
+        cases = [
+            ("Parity Game (USA)", "Parity Game"),
+            ("Parity Game (Europe)", "Parity Game"),
+            ("Parity Game (USA) (Rev 1)", "Parity Game"),
+            ("Unrelated Game", ""),
+        ]
+        for name, variant_group in cases:
+            from_index = index.match_dat_entry(name, variant_group)
+            from_sql = matcher.match_dat_entry(name, variant_group)
+            self.assertEqual(
+                from_index.pk if from_index is not None else None,
+                from_sql.pk if from_sql is not None else None,
+                name,
+            )
+        self.assertEqual(
+            index.match_loose_title("Parity Game (USA)").pk,
+            matcher.match_loose_title("Parity Game (USA)").pk,
         )

@@ -19,10 +19,9 @@ from apps.dats.models import DatFile, DatGame
 from apps.dats.parsers import (
     ParsedDat,
     apply_variant_groups,
-    clone_family_groups,
-    normalize_clone_title,
     parse_clone_list,
     parse_dat_file,
+    resolve_variant_groups,
 )
 from apps.dats.sources import extra_sources_for, source_for
 from apps.platforms.models import Platform
@@ -161,16 +160,10 @@ def _apply_clone_groups(dat_file: DatFile) -> None:
     entries = list(dat_file.entries.all())
     if not mapping and not any(entry.cloneof for entry in entries):
         return
-    mapped = {}
-    for entry in entries:
-        group = mapping.get(normalize_clone_title(entry.name))
-        mapped[entry.name] = group or entry.variant_group
-    explicit = clone_family_groups(entries, mapped)
+    groups = resolve_variant_groups(entries, mapping)
     updates = []
     for entry in entries:
-        group = explicit.get(entry.name) or mapping.get(
-            normalize_clone_title(entry.name)
-        )
+        group = groups.get(entry.name)
         if group and entry.variant_group != group:
             entry.variant_group = group
             updates.append(entry)

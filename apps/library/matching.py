@@ -23,6 +23,42 @@ class GameRef:
     status: str = ""
 
 
+def _resolve_dat_entry(
+    lookup_exact,
+    lookup_variant,
+    lookup_variant_titles,
+    lookup_release_titles,
+    name: str,
+    variant_group: str,
+):
+    """Shared DAT-entry -> catalogue-game precedence."""
+    game = lookup_exact(name)
+    if game is None and variant_group:
+        candidate = lookup_variant(variant_group)
+        if candidate is not None and normalize_loose_title(
+            candidate.title
+        ) == normalize_loose_title(name):
+            game = candidate
+    if game is None:
+        candidates = lookup_variant_titles(normalize_variant_title(name))
+        if len(candidates) == 1:
+            game = candidates[0]
+    if game is None:
+        candidates = lookup_release_titles(normalize_release_title(name))
+        if len(candidates) == 1:
+            game = candidates[0]
+    return game
+
+
+def _resolve_loose_title(lookup_exact, lookup_many, stem: str):
+    game = lookup_exact(stem)
+    if game is None:
+        candidates = lookup_many(normalize_loose_title(stem))
+        if len(candidates) == 1:
+            game = candidates[0]
+    return game
+
+
 @dataclass
 class GameIndex:
     """Pre-computed indexes for one platform catalogue."""
@@ -36,44 +72,43 @@ class GameIndex:
     def match_dat_entry(
         self, name: str, variant_group: str = ""
     ) -> GameRef | None:
-        """Resolve a DAT entry to its catalogue game.
-
-        Exact title first, then the explicit Retool variant group, then a
-        normalised title only when there is a single candidate. Editions such
-        as ``(Retro-Bit Generations)`` keep their own normalised key and never
-        fall back to the retail game.
-
-        A final fallback ignores region, revision and dump-format tags so a
-        ``(+3)``, ``(128K)`` or ``[h Hack]`` dump still resolves to the clean
-        catalogue title chosen for the game.
-        """
-        game = self.exact.get(name)
-        if game is None and variant_group:
-            candidate = self.variants.get(variant_group)
-            if candidate is not None and normalize_loose_title(
-                candidate.title
-            ) == normalize_loose_title(name):
-                game = candidate
-        if game is None:
-            candidates = self.normalized.get(
-                normalize_variant_title(name), []
-            )
-            if len(candidates) == 1:
-                game = candidates[0]
-        if game is None:
-            candidates = self.releases.get(normalize_release_title(name), [])
-            if len(candidates) == 1:
-                game = candidates[0]
-        return game
+        """Resolve a DAT entry to its catalogue game."""
+        return _resolve_dat_entry(
+            self.exact.get,
+            self.variants.get,
+            lambda key: self.normalized.get(key, []),
+            lambda key: self.releases.get(key, []),
+            name,
+            variant_group,
+        )
 
     def match_loose_title(self, stem: str) -> GameRef | None:
         """Resolve a file without a DAT entry using its filename."""
-        game = self.exact.get(stem)
-        if game is None:
-            candidates = self.loose.get(normalize_loose_title(stem), [])
+        return _resolve_loose_title(
+            self.exact.get,
+            lambda key: self.loose.get(key, []),
+            stem,
+        )
+
+    def match_titles(self, titles) -> GameRef | None:
+        """Resolve the first matching title using the shared precedence."""
+        titles = [title for title in titles if title]
+        for title in titles:
+            game = self.exact.get(title)
+            if game is not None:
+                return game
+        for mapping, normalize in (
+            (self.releases, normalize_release_title),
+            (self.loose, normalize_loose_title),
+        ):
+            candidates = {
+                candidate.pk: candidate
+                for title in titles
+                for candidate in mapping.get(normalize(title), [])
+            }
             if len(candidates) == 1:
-                game = candidates[0]
-        return game
+                return next(iter(candidates.values()))
+        return None
 
 
 def build_game_index(platform) -> GameIndex:
@@ -126,43 +161,30 @@ class TargetedGameMatcher:
         self, name: str, variant_group: str = ""
     ) -> Game | None:
         queryset = self._queryset()
-        game = queryset.filter(title=name).first()
-        if game is None and variant_group:
-            candidate = queryset.filter(variant_group=variant_group).first()
-            if candidate is not None and normalize_loose_title(
-                candidate.title
-            ) == normalize_loose_title(name):
-                game = candidate
-        if game is None:
-            candidates = list(
-                queryset.filter(
-                    match_variant_title=normalize_variant_title(name)
-                )[:2]
-            )
-            if len(candidates) == 1:
-                game = candidates[0]
-        if game is None:
-            candidates = list(
-                queryset.filter(
-                    match_release_title=normalize_release_title(name)
-                )[:2]
-            )
-            if len(candidates) == 1:
-                game = candidates[0]
-        return game
+        return _resolve_dat_entry(
+            lambda value: queryset.filter(title=value).first(),
+            lambda value: queryset.filter(
+                variant_group=value
+            ).first(),
+            lambda key: list(
+                queryset.filter(match_variant_title=key)[:2]
+            ),
+            lambda key: list(
+                queryset.filter(match_release_title=key)[:2]
+            ),
+            name,
+            variant_group,
+        )
 
     def match_loose_title(self, stem: str) -> Game | None:
         queryset = self._queryset()
-        game = queryset.filter(title=stem).first()
-        if game is None:
-            candidates = list(
-                queryset.filter(
-                    match_loose_title=normalize_loose_title(stem)
-                )[:2]
-            )
-            if len(candidates) == 1:
-                game = candidates[0]
-        return game
+        return _resolve_loose_title(
+            lambda value: queryset.filter(title=value).first(),
+            lambda key: list(
+                queryset.filter(match_loose_title=key)[:2]
+            ),
+            stem,
+        )
 
 
 def game_is_allowed(platform, game: GameRef, allowed_ids=None) -> bool:

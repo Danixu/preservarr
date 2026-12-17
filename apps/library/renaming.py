@@ -10,15 +10,13 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.core.models import ImportItem
-from apps.dats.models import DatGame
-from apps.games.regions import map_region
+from apps.dats.index import DatIndex
 from apps.games.titles import normalize_release_title
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
@@ -39,121 +37,6 @@ STATUS_LABELS = {
     "conflict": "Conflict",
     "missing": "File not found",
 }
-
-
-@dataclass(frozen=True, slots=True)
-class _DatEntry:
-    """The DAT fields needed to name a file after its original ROM entry."""
-
-    name: str
-    rom_name: str
-    crc: str
-    variant_group: str
-    region: str
-
-    @property
-    def file_stem(self) -> str:
-        return Path(self.rom_name or self.name).stem
-
-
-class _DatNameIndex:
-    """Resolve the DAT entry that corresponds to each indexed ROM file."""
-
-    def __init__(self, platform):
-        self._by_crc: dict[str, list[_DatEntry]] = {}
-        self._by_group: dict[str, list[_DatEntry]] = {}
-        self._by_title: dict[str, list[_DatEntry]] = {}
-
-        dat_files = list(platform.dat_files.all())
-        if not dat_files:
-            return
-
-        rows = (
-            DatGame.objects.filter(dat__in=dat_files)
-            .order_by("-dat__is_primary", "pk")
-            .values_list(
-                "name", "rom_name", "crc", "variant_group", "region"
-            )
-        )
-        for name, rom_name, crc, variant_group, region in rows.iterator():
-            entry = _DatEntry(
-                name=name,
-                rom_name=rom_name or "",
-                crc=(crc or "").upper(),
-                variant_group=variant_group or "",
-                region=region or "",
-            )
-            if entry.crc:
-                self._by_crc.setdefault(entry.crc, []).append(entry)
-            if entry.variant_group:
-                self._by_group.setdefault(
-                    entry.variant_group, []
-                ).append(entry)
-            self._by_title.setdefault(
-                normalize_release_title(entry.name), []
-            ).append(entry)
-
-    def stem_for(self, game_file: GameFile) -> str:
-        game = game_file.game
-        if game is None:
-            return ""
-
-        candidates: list[_DatEntry] = []
-        crc = (game_file.crc32 or "").strip().upper()
-        if crc:
-            candidates = self._by_crc.get(crc, [])
-
-        if not candidates and game.variant_group:
-            candidates = self._by_group.get(game.variant_group, [])
-
-        if not candidates:
-            candidates = self._by_title.get(
-                normalize_release_title(game.title), []
-            )
-
-        if not candidates:
-            return ""
-
-        # A clone group can contain several regional releases, and a game can
-        # have several DAT entries (for example digital or update catalogues).
-        # Narrow the candidates without losing the original DAT spelling.
-        if game.variant_group:
-            matching = [
-                entry
-                for entry in candidates
-                if entry.variant_group == game.variant_group
-            ]
-            if matching:
-                candidates = matching
-
-        matching = [
-            entry
-            for entry in candidates
-            if map_region(entry.region) == game.region
-        ]
-        if matching:
-            candidates = matching
-
-        if game_file.archive_member:
-            member = Path(game_file.archive_member).name.casefold()
-            matching = [
-                entry
-                for entry in candidates
-                if Path(entry.rom_name or entry.name).name.casefold() == member
-            ]
-            if matching:
-                candidates = matching
-
-        title = normalize_release_title(game.title)
-        matching = [
-            entry
-            for entry in candidates
-            if normalize_release_title(entry.name) == title
-        ]
-        if matching:
-            candidates = matching
-
-        return candidates[0].file_stem
 
 
 def sanitize_filename_stem(value: str) -> str:
@@ -204,9 +87,18 @@ def build_rename_plan(platform) -> dict:
 
     targets: dict[int, str] = {}
     target_counts: dict[str, int] = {}
-    dat_index = _DatNameIndex(platform)
+    dat_index = DatIndex.for_platform(platform)
     for game_file in files:
-        dat_stem = dat_index.stem_for(game_file)
+        game = game_file.game
+        entry = dat_index.match_for_rename(
+            crc=(game_file.crc32 or "").strip().upper(),
+            variant_group=game.variant_group or "",
+            release_title=normalize_release_title(game.title),
+            region=game.region or "",
+            archive_member=game_file.archive_member or "",
+            game_title=game.title,
+        )
+        dat_stem = entry.stem if entry is not None else ""
         target = _target_relative_path(
             game_file, target_file_name(game_file, dat_stem)
         )

@@ -7,10 +7,9 @@ from pathlib import Path
 
 from django.utils.translation import gettext as _
 
-from apps.dats.models import DatGame
+from apps.dats.index import DatIndex
 from apps.games.titles import (
     normalize_dat_title,
-    normalize_release_title,
     release_part_marker,
     release_part_sort_key,
 )
@@ -38,18 +37,13 @@ def disc_sort_key(path: Path) -> tuple:
 
 
 def _expected_discs(game) -> int:
-    dat_files = list(game.platform.dat_files.all())
-    if not dat_files:
-        return 0
-    target = normalize_release_title(game.title)
-    return sum(
-        1
-        for name in DatGame.objects.filter(dat__in=dat_files).values_list(
-            "name", flat=True
-        )
-        if release_part_marker(name)
-        and normalize_release_title(name) == target
-    )
+    index = DatIndex.for_platform(game.platform)
+    markers = {
+        release_part_marker(entry.name)
+        for entry in index.entries_for_title(game.title)
+    }
+    markers.discard("")
+    return len(markers)
 
 
 def _candidate_discs(game, written_paths) -> list[Path]:

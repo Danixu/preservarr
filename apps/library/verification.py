@@ -384,15 +384,9 @@ class DatVerifier:
             self.by_crc: dict[str, tuple[str, str]] = {}
             self._has_hashes: bool | None = None
             return
-        self.by_crc = {}
-        for dat_file in dat_files:
-            rows = dat_file.entries.values_list(
-                "crc", "name", "variant_group"
-            ).iterator()
-            for crc, name, variant_group in rows:
-                crc = (crc or "").strip().upper()
-                if crc:
-                    self.by_crc.setdefault(crc, (name, variant_group))
+        from apps.dats.index import DatIndex
+
+        self.by_crc = DatIndex.for_platform(platform).verification_crc_map()
         self._has_hashes = bool(self.by_crc)
 
     @property
@@ -426,24 +420,14 @@ class DatVerifier:
         return entry
 
     def _query_crc(self, crc: str) -> tuple[str, str] | None:
-        from apps.dats.models import DatGame
+        from apps.dats.index import lookup_crc_entry
 
-        rows = DatGame.objects.filter(
-            dat__in=self.dat_files, crc=crc
-        ).values_list("pk", "dat_id", "name", "rom_name", "variant_group")
-        best = None
-        best_key = None
-        for pk, dat_id, name, rom_name, variant_group in rows:
-            key = (
-                self._dat_order.get(dat_id, len(self._dat_order)),
-                name or "",
-                rom_name or "",
-                pk,
-            )
-            if best_key is None or key < best_key:
-                best_key = key
-                best = (name, variant_group or "")
-        return best
+        entry = lookup_crc_entry(
+            self.dat_files, crc, dat_order=self._dat_order
+        )
+        if entry is None:
+            return None
+        return entry.name, entry.variant_group
 
     def inspect(
         self, path: Path, extension: str

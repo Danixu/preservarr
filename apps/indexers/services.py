@@ -24,12 +24,11 @@ from urllib.request import Request
 
 from bs4 import BeautifulSoup
 from django.conf import settings
-from django.db.models import Max
 
 from apps.core.outbound import open_url as urlopen
 from apps.core.outbound import read_limited
-from apps.dats.models import DatGame
-from apps.games.titles import normalize_loose_title, normalize_release_title
+from apps.dats.index import DatIndex
+from apps.games.titles import normalize_loose_title
 from apps.indexers.models import Indexer
 from apps.indexers.platforms import best_console, platform_match
 
@@ -190,52 +189,36 @@ def _allowed_extensions(game) -> set[str]:
     return extensions or {".zip", ".7z"}
 
 
-def _base_title(title: str) -> str:
-    """The title before edition qualifiers, used as a cheap DAT prefix."""
-    return str(title or "").split(" (", 1)[0].strip() or str(title or "")
-
-
-def expected_size(game) -> int | None:
+def expected_size(game, *, index=None) -> int | None:
     """Typical size of one dump of ``game`` according to its DAT.
 
     A game can have several regional entries (or discs) with the same title.
     The median avoids inflating the expected size by summing every region,
     which would make a correct file look suspiciously small.
     """
-    dat_files = list(game.platform.dat_files.all())
-    if not dat_files:
-        return None
-
-    target = normalize_release_title(game.title)
-    if not target:
-        return None
-    entries = DatGame.objects.filter(
-        dat__in=dat_files, name__istartswith=_base_title(game.title)
-    ).values_list("name", "size")[:1000]
+    if index is None:
+        index = DatIndex.for_platform(game.platform)
     sizes = [
-        size
-        for name, size in entries
-        if size and normalize_release_title(name) == target
+        entry.size
+        for entry in index.entries_for_title(game.title)
+        if entry.size
     ]
     if not sizes:
         return None
     return int(median(sizes))
 
 
-def _max_release_size(game, expected: int | None = None) -> int | None:
+def _max_release_size(
+    game, expected: int | None = None, *, index=None
+) -> int | None:
     """Upper bound inferred from the game's DAT entries."""
-    dat_files = list(game.platform.dat_files.all())
-    if not dat_files:
+    if index is None:
+        index = DatIndex.for_platform(game.platform)
+    if not index.entries:
         return None
-
-    raw_size = expected if expected is not None else expected_size(game)
+    raw_size = expected if expected is not None else expected_size(game, index=index)
     if not raw_size:
-        raw_size = (
-            DatGame.objects.filter(dat__in=dat_files).aggregate(Max("size"))[
-                "size__max"
-            ]
-            or 0
-        )
+        raw_size = max((entry.size or 0 for entry in index.entries), default=0)
     if not raw_size:
         return None
     # Archives are normally smaller, so anything well above the dump size is
@@ -245,7 +228,7 @@ def _max_release_size(game, expected: int | None = None) -> int | None:
 
 
 def size_is_plausible(
-    game, release, expected: int | None = None
+    game, release, expected: int | None = None, *, index=None
 ) -> bool:
     """Whether a known release size fits the DAT for this game.
 
@@ -253,7 +236,7 @@ def size_is_plausible(
     indexers that do not report a size keep working.
     """
     if expected is None:
-        expected = expected_size(game)
+        expected = expected_size(game, index=index)
     if not release.size or not expected:
         return True
     ratio = release.size / expected
@@ -266,20 +249,20 @@ def _size_is_plausible(release: Release, limit: int | None) -> bool:
     return release.size <= limit
 
 
-def _game_titles(game) -> list[str]:
+def _game_titles(game, *, index=None) -> list[str]:
     """Equivalent DAT names first, then the plain game title."""
     titles: list[str] = []
-    dat_files = list(game.platform.dat_files.all())
+    if index is None:
+        index = DatIndex.for_platform(game.platform)
     target = normalize_loose_title(game.title)
-    if dat_files:
-        entries = DatGame.objects.filter(
-            dat__in=dat_files,
-            name__istartswith=_base_title(game.title),
-        ).values_list("name", "rom_name")[:200]
-        for name, rom_name in entries:
-            if normalize_loose_title(name) != target:
+    if index.entries:
+        for entry in index.by_loose.get(target, []):
+            if normalize_loose_title(entry.name) != target:
                 continue
-            for candidate in (name, Path(rom_name).stem if rom_name else ""):
+            for candidate in (
+                entry.name,
+                Path(entry.rom_name).stem if entry.rom_name else "",
+            ):
                 if candidate and candidate not in titles:
                     titles.append(candidate)
     if game.title not in titles:
@@ -445,14 +428,15 @@ def _minerva_details(base: str, rom_id: int) -> dict:
 
 def search_minerva(indexer: Indexer, game) -> list[Release]:
     base = (indexer.base_url or "https://minerva-archive.org").rstrip("/")
-    titles = _game_titles(game)
+    dat_index = DatIndex.for_platform(game.platform)
+    titles = _game_titles(game, index=dat_index)
     queries: list[str] = []
     for candidate in (titles[0], game.title, normalize_loose_title(game.title)):
         if candidate and candidate not in queries:
             queries.append(candidate)
 
     console = best_console(game.platform, _minerva_consoles(base))
-    max_size = _max_release_size(game)
+    max_size = _max_release_size(game, index=dat_index)
 
     data = None
     last_error: IndexerError | None = None
@@ -556,7 +540,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
     for priority, release in sorted(enriched, key=lambda value: value[0]):
         if platform_match(game, release) < 0:
             continue
-        if not size_is_plausible(game, release):
+        if not size_is_plausible(game, release, index=dat_index):
             continue
         releases.append(release)
         if len(releases) >= 20:
@@ -809,14 +793,15 @@ def search_indexer(indexer: Indexer, game) -> list[Release]:
     else:
         raise IndexerError("Unsupported indexer implementation.")
 
-    expected = expected_size(game)
-    limit = _max_release_size(game, expected)
+    dat_index = DatIndex.for_platform(game.platform)
+    expected = expected_size(game, index=dat_index)
+    limit = _max_release_size(game, expected, index=dat_index)
     return [
         release
         for release in releases
         if platform_match(game, release) >= 0
         and _size_is_plausible(release, limit)
-        and size_is_plausible(game, release, expected)
+        and size_is_plausible(game, release, expected, index=dat_index)
         and not is_headerless_release(release)
     ]
 

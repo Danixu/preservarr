@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-17
+
 ### Fixed
 
 - **Remove duplicates** now also cleans duplicate files linked to the same

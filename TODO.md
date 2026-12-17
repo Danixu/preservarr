@@ -22,9 +22,12 @@ to the changelog.
 - [x] **Tests de contrato**: índice compartido, paridad `GameIndex` vs
   `TargetedGameMatcher`, marcadores únicos esperados en playlists y suite
   completa.
-- [ ] **Punto 2 — multi-parte en descargas y playlists**: permitir descargar
-  `Disc 2`/`Side B` cuando el juego ya tiene otra parte y buscar juegos
-  `OWNED` incompletos; revisar copias duplicadas de una misma parte.
+- [x] **Punto 2 — multi-parte en descargas y playlists**: `apps/library/parts.py`
+  detecta partes esperadas/propias/faltantes usando el índice y los marcadores
+  comunes. Descargas, búsqueda automática, acciones de UI y listados permiten
+  `Disc 2`/`Side B` en juegos ya parcialmente presentes y buscan juegos `OWNED`
+  incompletos; los duplicados eliminan copias repetidas de una misma parte sin
+  tocar las demás.
 - [ ] **Punto 3 — caché de `DatIndex`**: caché por plataforma invalidada por
   sync/señales para evitar reconstruir el índice en búsquedas repetidas.
 - [ ] **Punto 4 — más tests de contrato cruzados**: casos raros de etiquetas,
@@ -32,7 +35,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 768 tests passing (`python manage.py test`).
+- Test suite: 776 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

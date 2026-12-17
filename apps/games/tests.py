@@ -2374,3 +2374,105 @@ class PlatformCatalogueFilterTests(TestCase):
         self.assertNotContains(response, ">Filtered Game (USA)<")
         self.assertEqual(response.context["counts"]["total"], 1)
         self.assertEqual(response.context["counts"]["owned"], 1)
+
+
+class MultiPartDownloadActionTests(TestCase):
+    def setUp(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.models import GameFile, RootFolder
+
+        self.user = get_user_model().objects.create_user(
+            username="multipart-user", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.create(
+            name="Multi-part Actions", extensions=".bin,.zip"
+        )
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Multi Actions", is_primary=True
+        )
+        for disc in ("Disc 1", "Disc 2"):
+            DatGame.objects.create(
+                dat=dat,
+                name=f"Action Game (USA) ({disc})",
+                rom_name=f"Action Game (USA) ({disc}).bin",
+                crc="AAAAAAAA" if disc == "Disc 1" else "BBBBBBBB",
+                region="USA",
+            )
+        self.game = Game.objects.create(
+            title="Action Game",
+            platform=self.platform,
+            region=Game.Region.USA,
+            status=Game.Status.OWNED,
+        )
+        root = RootFolder.objects.create(
+            path="/tmp/multi-part-action-tests", platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path="Action Game (USA) (Disc 1).bin",
+            file_name="Action Game (USA) (Disc 1).bin",
+            extension=".bin",
+        )
+        self.indexer = Indexer.objects.create(
+            name="Direct multi indexer",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://example.com",
+        )
+
+    @patch("apps.games.views.queue_release_download", return_value=(None, "direct"))
+    def test_release_download_allows_missing_disc_only(self, queue):
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": self.indexer.pk,
+                "url": "https://example.com/files/action-disc-2.zip",
+                "title": "Action Game (USA) (Disc 2).zip",
+            },
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        queue.assert_called_once()
+
+        queue.reset_mock()
+        response = self.client.post(
+            reverse("games:release_download", args=[self.game.pk]),
+            {
+                "indexer_id": self.indexer.pk,
+                "url": "https://example.com/files/action-disc-1.zip",
+                "title": "Action Game (USA) (Disc 1).zip",
+            },
+        )
+        self.assertRedirects(response, self.game.get_absolute_url())
+        queue.assert_not_called()
+
+    @patch("apps.games.views.start_indexer_search")
+    def test_auto_search_allows_owned_incomplete_game(self, start):
+        start.return_value = (None, True)
+
+        response = self.client.post(
+            reverse("games:auto_search", args=[self.game.pk])
+        )
+
+        self.assertRedirects(response, self.game.get_absolute_url())
+        start.assert_called_once_with(self.game, self.user, auto=True)
+
+    def test_detail_and_platform_listing_enable_actions_for_incomplete_part(self):
+        detail = self.client.get(self.game.get_absolute_url())
+        self.assertContains(
+            detail,
+            reverse("games:release_search_start", args=[self.game.pk]),
+        )
+        listing = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(
+            listing,
+            reverse("games:auto_search", args=[self.game.pk]),
+        )
+        self.assertContains(
+            listing,
+            reverse("games:release_search_start", args=[self.game.pk]),
+        )

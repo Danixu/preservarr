@@ -248,7 +248,7 @@
         <td data-game-files="{{ game.pk }}">{{ game.file_count }}</td>
         <td class="actions" data-game-actions="{{ game.pk }}">
           <span class="table-actions">
-            {% if game.file_count or game.status == "downloading" %}
+            {% if game.search_disabled %}
             <span class="icon-btn is-disabled" title="{% trans "Automatic search (already in library or downloading)" %}">{% include "includes/icon.html" with name="downloads" %}</span>
             <span class="icon-btn is-disabled" title="{% trans "Interactive search (already in library or downloading)" %}">{% include "includes/icon.html" with name="search" %}</span>
             {% else %}

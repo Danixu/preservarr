@@ -1380,3 +1380,110 @@ class IndexerViewsTests(TestCase):
         self.assertRedirects(response, reverse("indexers:list"))
         indexer.refresh_from_db()
         self.assertEqual(indexer.base_url, "https://new.example/")
+
+
+class MultiPartReleaseTests(TestCase):
+    def setUp(self):
+        from apps.library.models import GameFile, RootFolder
+
+        self.platform = Platform.objects.create(
+            name="Multi-part SNES", extensions=".sfc,.zip"
+        )
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Multi-part DAT", is_primary=True
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Multi Game (USA) (Disc 1)",
+            rom_name="Multi Game (USA) (Disc 1).bin",
+            crc="11111111",
+            region="USA",
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Multi Game (USA) (Disc 2)",
+            rom_name="Multi Game (USA) (Disc 2).bin",
+            crc="22222222",
+            region="USA",
+        )
+        self.game = Game.objects.create(
+            title="Multi Game",
+            platform=self.platform,
+            region=Game.Region.USA,
+            status=Game.Status.OWNED,
+        )
+        self.root = RootFolder.objects.create(
+            path="/tmp/multi-part-release-tests",
+            platform=self.platform,
+        )
+        GameFile.objects.create(
+            root=self.root,
+            game=self.game,
+            relative_path="Multi Game (USA) (Disc 1).bin",
+            file_name="Multi Game (USA) (Disc 1).bin",
+            extension=".bin",
+        )
+
+    def _release(self, title):
+        return Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title=title,
+            url="https://example.com/releases/" + title.replace(" ", "%20"),
+            filename=title,
+        )
+
+    def test_verify_release_allows_missing_disc_and_blocks_owned_disc(self):
+        from apps.indexers.auto import verify_release
+
+        self.assertEqual(
+            verify_release(
+                self.game, self._release("Multi Game (USA) (Disc 2).zip")
+            ).status,
+            "direct",
+        )
+        self.assertEqual(
+            verify_release(
+                self.game, self._release("Multi Game (USA) (Disc 1).zip")
+            ).status,
+            "already",
+        )
+
+    def test_choose_best_release_selects_the_missing_part(self):
+        releases = [
+            self._release("Multi Game (USA) (Disc 1).zip"),
+            self._release("Multi Game (USA) (Disc 2).zip"),
+        ]
+
+        best = choose_best_release(self.game, releases)
+
+        self.assertIsNotNone(best)
+        self.assertIn("Disc 2", best.title)
+
+    @patch("apps.indexers.auto.queue_release_download", return_value=(None, "direct"))
+    @patch("apps.indexers.services.search_indexer")
+    def test_platform_auto_search_searches_owned_incomplete_games(
+        self, search, queue
+    ):
+        Indexer.objects.create(
+            name="Multi-part indexer",
+            protocol=Indexer.Protocol.TORRENT,
+            implementation=Indexer.Implementation.MINERVA,
+            base_url="https://minerva-archive.org/",
+        )
+        search.return_value = [
+            self._release("Multi Game (USA) (Disc 2).zip")
+        ]
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.AUTO_SEARCH,
+            platform=self.platform,
+            user=None,
+            status=BackgroundJob.Status.QUEUED,
+        )
+
+        _run_platform_auto_search(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        queue.assert_called_once()
+        self.assertEqual(queue.call_args.args[0].pk, self.game.pk)

@@ -1797,6 +1797,27 @@ class MultiDiscSetTests(TestCase):
         self.assertTrue((self.library / "Great Game (USA) (Disc 2).chd").exists())
         self.assertTrue((self.library / "Great Game.m3u").exists())
 
+    def test_missing_part_markers_detect_unowned_discs(self):
+        from apps.library.parts import missing_part_markers
+
+        self.assertEqual(
+            missing_part_markers(self.game), {"disc1", "disc2"}
+        )
+        disc_one = self.library / "Great Game (USA) (Disc 1).chd"
+        disc_one.write_bytes(b"disc-one")
+        root = RootFolder.objects.create(
+            path=str(self.library), platform=self.platform
+        )
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path=disc_one.name,
+            file_name=disc_one.name,
+            extension=".chd",
+            archive_member="Track 1",
+        )
+        self.assertEqual(missing_part_markers(self.game), {"disc2"})
+
     def test_expected_discs_counts_unique_part_markers(self):
         from apps.dats.models import DatGame
         from apps.library.sets import _expected_discs
@@ -3541,6 +3562,57 @@ class DuplicateCleanupTests(TestCase):
 
         self.assertEqual(plan["counts"]["games"], 0)
         self.assertEqual(plan["items"], [])
+
+    def test_duplicate_copy_of_same_part_is_removed(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        game, _disc1, _path1 = self._owned_game(
+            "Disc Game (USA) (Disc 1)",
+            Game.Region.USA,
+            "Disc Game (USA) (Disc 1).bin",
+            b"disc-one",
+        )
+        _disc2, _path2 = self._add_file(
+            game, "Disc Game (USA) (Disc 2).bin", b"disc-two"
+        )
+        copy_dir = self.root_path / "copy"
+        copy_dir.mkdir()
+        copy_path = copy_dir / "Disc Game (USA) (Disc 1).bin"
+        copy_path.write_bytes(b"disc-one")
+        GameFile.objects.create(
+            root=self.root,
+            game=game,
+            relative_path="copy/Disc Game (USA) (Disc 1).bin",
+            file_name="Disc Game (USA) (Disc 1).bin",
+            size_bytes=len(b"disc-one"),
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["files"], 1)
+        self.assertEqual(
+            plan["items"][0]["files"][0]["relative_path"],
+            "copy/Disc Game (USA) (Disc 1).bin",
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk])
+        )
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertFalse(copy_path.exists())
+        self.assertEqual(
+            sorted(
+                GameFile.objects.filter(game=game).values_list(
+                    "relative_path", flat=True
+                )
+            ),
+            [
+                "Disc Game (USA) (Disc 1).bin",
+                "Disc Game (USA) (Disc 2).bin",
+            ],
+        )
 
     def test_multiside_set_is_kept_whole(self):
         from apps.library.duplicates import build_duplicate_plan

@@ -40,6 +40,7 @@ from apps.games.titles import (
 )
 from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
+from apps.library.parts import release_source_name
 
 
 def _region_label(code: str) -> str:
@@ -51,21 +52,6 @@ def _region_label(code: str) -> str:
 
 def _strip_extension(name: str) -> str:
     return Path(name or "").stem
-
-
-def _release_source_name(game_file: GameFile) -> str:
-    """File name that describes the release, not an internal archive track.
-
-    CHD files verified with ``chdman`` store the internal CD track label
-    (``Track 1``) in ``archive_member``. That label must never replace the
-    real disc file name when grouping multi-disc sets.
-    """
-    extension = (
-        game_file.extension or Path(game_file.file_name).suffix
-    ).lower()
-    if game_file.archive_member and extension in {".zip", ".7z"}:
-        return game_file.archive_member
-    return game_file.file_name
 
 
 def _region_rank(priority: list[str], code: str) -> int:
@@ -117,7 +103,7 @@ def _build_candidates(
     metas: list[dict] = []
     for game_file in files:
         game = game_file.game
-        member = _release_source_name(game_file)
+        member = release_source_name(game_file)
         entry = dat_index.match_file(
             crc=(game_file.crc32 or "").strip().upper(),
             source_name=member,
@@ -162,13 +148,17 @@ def _build_candidates(
     return metas
 
 
-def _candidate_key(meta: dict, *, versions: bool) -> tuple:
-    """Identity of one release; discs/sides of the same release stay together."""
-    marker = (
+def _meta_part_marker(meta: dict) -> str:
+    return (
         release_part_marker(meta["file"].file_name)
         or release_part_marker(meta["file"].archive_member)
         or release_part_marker(meta["name"])
     )
+
+
+def _candidate_key(meta: dict, *, versions: bool) -> tuple:
+    """Identity of one release; discs/sides of the same release stay together."""
+    marker = _meta_part_marker(meta)
     if not marker:
         return ("file", meta["file"].pk)
     rank = meta["version_rank"]
@@ -180,6 +170,50 @@ def _candidate_key(meta: dict, *, versions: bool) -> tuple:
         rank[1],
         rank[2],
     )
+
+
+def _duplicate_part_copies(member: list[dict], *, versions: bool) -> list[dict]:
+    """Extra files that repeat the same disc/side marker inside one release."""
+    groups: dict[str, list[dict]] = {}
+    for meta in member:
+        marker = _meta_part_marker(meta)
+        key = marker or f"file:{meta['file'].pk}"
+        groups.setdefault(key, []).append(meta)
+    extras: list[dict] = []
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        keeper = min(group, key=lambda meta: _pick_key(meta, versions=versions))
+        extras.extend(meta for meta in group if meta is not keeper)
+    return extras
+
+
+def _duplicate_item(keeper_meta: dict, member: list[dict], *, versions: bool) -> dict:
+    files = sorted(
+        (meta["file"] for meta in member),
+        key=lambda game_file: (game_file.relative_path, game_file.pk),
+    )
+    total = sum(int(game_file.size_bytes or 0) for game_file in files)
+    representative = min(
+        member, key=lambda meta: _pick_key(meta, versions=versions)
+    )
+    duplicate_game = representative["game"]
+    keeper_game = keeper_meta["game"]
+    return {
+        "id": duplicate_game.pk,
+        "game_id": duplicate_game.pk,
+        "title": representative["name"],
+        "region": _region_label(representative["region"]),
+        "keeper": {
+            "id": keeper_game.pk,
+            "game_id": keeper_game.pk,
+            "title": keeper_meta["name"],
+            "region": _region_label(keeper_meta["region"]),
+        },
+        "files": [_file_payload(game_file) for game_file in files],
+        "file_count": len(files),
+        "size_bytes": total,
+    }
 
 
 def _pick_key(meta: dict, *, versions: bool) -> tuple:
@@ -269,46 +303,25 @@ def build_duplicate_plan(platform) -> dict:
         candidates: dict[tuple, list[dict]] = {}
         for meta in family:
             candidates.setdefault(meta["candidate_key"], []).append(meta)
-        if len(candidates) < 2:
-            continue
         ordered = sorted(
             candidates.values(),
             key=lambda member: min(
                 _pick_key(meta, versions=versions) for meta in member
             ),
         )
+        keeper_member = ordered[0]
         keeper_meta = min(
-            ordered[0],
+            keeper_member,
             key=lambda meta: _pick_key(meta, versions=versions),
         )
-        keeper_game = keeper_meta["game"]
         for member in ordered[1:]:
-            files = sorted(
-                (meta["file"] for meta in member),
-                key=lambda game_file: (game_file.relative_path, game_file.pk),
-            )
-            total = sum(int(game_file.size_bytes or 0) for game_file in files)
-            representative = min(
-                member,
-                key=lambda meta: _pick_key(meta, versions=versions),
-            )
-            duplicate_game = representative["game"]
             items.append(
-                {
-                    "id": duplicate_game.pk,
-                    "game_id": duplicate_game.pk,
-                    "title": representative["name"],
-                    "region": _region_label(representative["region"]),
-                    "keeper": {
-                        "id": keeper_game.pk,
-                        "game_id": keeper_game.pk,
-                        "title": keeper_meta["name"],
-                        "region": _region_label(keeper_meta["region"]),
-                    },
-                    "files": [_file_payload(game_file) for game_file in files],
-                    "file_count": len(files),
-                    "size_bytes": total,
-                }
+                _duplicate_item(keeper_meta, member, versions=versions)
+            )
+        copies = _duplicate_part_copies(keeper_member, versions=versions)
+        if copies:
+            items.append(
+                _duplicate_item(keeper_meta, copies, versions=versions)
             )
 
     items.sort(

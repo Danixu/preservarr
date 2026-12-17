@@ -12,10 +12,10 @@
 {% block page_actions %}
   {% if can_edit %}
   <div class="action-menu" data-action-menu aria-label="{% trans "Search actions" %}">
-    <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if files %} disabled title="{% trans "This game already has files in the library" %}"{% endif %}>
+    <button class="btn btn-primary action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false"{% if search_disabled %} disabled title="{% trans "This game already has files in the library" %}"{% endif %}>
       {% include "includes/icon.html" with name="search" %}{% trans "Search" %} <span class="action-menu-caret" aria-hidden="true">▾</span>
     </button>
-    {% if not files %}
+    {% if not search_disabled %}
     <div class="action-menu-panel" data-action-menu-panel hidden>
       <form method="post" action="{% url 'games:auto_search' object.pk %}" data-auto-search-form>
         {% csrf_token %}

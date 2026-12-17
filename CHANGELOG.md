@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Multi-part releases now allow downloading and automatically searching missing
+  discs/sides (`Disc 2`, `Side B`, `Tape 2`, etc.) when the game already has
+  another part, including owned incomplete games in the platform auto-search
+  and search actions in the game detail/listing. Duplicate cleanup removes
+  repeated copies of the same part while keeping the other parts of the set.
+
 ### Changed
 
 - Centralised DAT access in a shared index (`apps/dats/index.py`) used by

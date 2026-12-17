@@ -37,6 +37,7 @@ from apps.core.tasks import (
     start_metadata_update,
     start_platform_auto_search,
 )
+from apps.dats.index import DatIndex
 from apps.downloadclients.models import DownloadItem
 from apps.games.cache import (
     cached_filtered_game_ids,
@@ -58,6 +59,10 @@ from apps.library.duplicates import (
     iter_duplicate_plan_cleanup,
 )
 from apps.library.models import GameFile
+from apps.library.parts import (
+    missing_part_markers,
+    release_supplies_missing_part,
+)
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
 from apps.platforms.sorting import (
@@ -183,6 +188,43 @@ class PlatformGamesView(PageMixin, ListView):
         if direction not in {"asc", "desc"}:
             direction = default_dir
         return sort, direction
+
+    def _mark_search_state(self, games):
+        for game in games:
+            game.has_missing_parts = False
+        owned = [
+            game
+            for game in games
+            if getattr(game, "file_count", 0) and game.status != Game.Status.DOWNLOADING
+        ]
+        if owned:
+            files_by_game: dict[int, list[GameFile]] = {}
+            rows = GameFile.objects.filter(
+                game_id__in=[game.pk for game in owned]
+            ).only(
+                "game_id", "file_name", "extension", "archive_member", "crc32"
+            )
+            for game_file in rows:
+                files_by_game.setdefault(game_file.game_id, []).append(
+                    game_file
+                )
+            index = DatIndex.for_platform(self.platform)
+            for game in owned:
+                game.has_missing_parts = bool(
+                    missing_part_markers(
+                        game,
+                        files=files_by_game.get(game.pk, []),
+                        index=index,
+                    )
+                )
+        for game in games:
+            game.search_disabled = bool(
+                game.status == Game.Status.DOWNLOADING
+                or (
+                    getattr(game, "file_count", 0)
+                    and not game.has_missing_parts
+                )
+            )
 
     def render_to_response(self, context, **response_kwargs):
         response = super().render_to_response(context, **response_kwargs)
@@ -374,7 +416,10 @@ class PlatformGamesView(PageMixin, ListView):
         page_obj = context.get("page_obj")
         page_letters: set[str] = set()
         if page_obj is not None:
-            for game in page_obj.object_list:
+            page_games = list(page_obj.object_list)
+            self._mark_search_state(page_games)
+            page_obj.object_list = page_games
+            for game in page_games:
                 initial = (game.sort_title or "")[:1].lower()
                 page_letters.add(
                     initial if "a" <= initial <= "z" else "#"
@@ -463,8 +508,14 @@ class GameSearchView(SearchListView):
 
 
 def _game_detail_context(game: Game) -> dict:
+    files = list(game.files.select_related("root"))
+    has_missing_parts = bool(
+        files and missing_part_markers(game, files=files)
+    )
     return {
-        "files": game.files.select_related("root"),
+        "files": files,
+        "has_missing_parts": has_missing_parts,
+        "search_disabled": bool(files) and not has_missing_parts,
         "related_games": catalogue_games(game.platform)
         .exclude(pk=game.pk)
         .select_related("platform")[:6],
@@ -847,7 +898,11 @@ class GameReleaseDownloadView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        if game.files.exists():
+        has_files = game.files.exists()
+        missing_parts = (
+            missing_part_markers(game) if has_files else set()
+        )
+        if has_files and not missing_parts:
             return _release_response(
                 request,
                 game,
@@ -899,6 +954,16 @@ class GameReleaseDownloadView(View):
             size=int(size) if size.isdigit() else None,
             protocol=indexer.protocol,
         )
+
+        if has_files and missing_parts and not release_supplies_missing_part(
+            release, missing_parts
+        ):
+            return _release_response(
+                request,
+                game,
+                _("%(game)s already has files in the library.")
+                % {"game": game.title},
+            )
 
         try:
             _job, status = queue_release_download(
@@ -960,7 +1025,7 @@ class GameAutoSearchView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        if game.files.exists():
+        if game.files.exists() and not missing_part_markers(game):
             messages.info(
                 request,
                 _("%(game)s already has files in the library.")

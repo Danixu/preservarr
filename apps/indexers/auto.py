@@ -12,6 +12,11 @@ from apps.indexers.services import (
     expected_size,
     size_is_plausible,
 )
+from apps.library.parts import (
+    missing_part_markers,
+    release_part_value,
+    release_supplies_missing_part,
+)
 
 
 def _target_name(value: str) -> str:
@@ -86,6 +91,11 @@ def score_release(
 def choose_best_release(game, releases: list[Release]) -> Release | None:
     if not releases:
         return None
+    missing_parts = (
+        missing_part_markers(game) if game.files.exists() else set()
+    )
+    if game.files.exists() and not missing_parts:
+        return None
     # A confidently detected different platform, or an impossible size, is
     # never a valid automatic match. If every result is wrong, return nothing
     # instead of downloading the wrong console's game.
@@ -96,6 +106,16 @@ def choose_best_release(game, releases: list[Release]) -> Release | None:
         if platform_match(game, release) >= 0
         and size_is_plausible(game, release, expected)
     ]
+    if missing_parts and candidates:
+        allowed = [
+            release
+            for release in candidates
+            if release_supplies_missing_part(release, missing_parts)
+        ]
+        marked = [
+            release for release in allowed if release_part_value(release)
+        ]
+        candidates = marked or allowed
     if not candidates:
         return None
     return min(
@@ -120,7 +140,13 @@ def verify_release(game, release: Release) -> ReleaseDecision:
     from apps.core.models import BackgroundJob
     from apps.downloadclients.models import DownloadClient, DownloadItem
 
-    if game.files.exists():
+    missing_parts = (
+        missing_part_markers(game) if game.files.exists() else set()
+    )
+    if game.files.exists() and (
+        not missing_parts
+        or not release_supplies_missing_part(release, missing_parts)
+    ):
         return ReleaseDecision("already")
 
     torrent_hash = _torrent_hash(release.url)

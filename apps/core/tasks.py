@@ -2723,12 +2723,14 @@ def start_indexer_search(
 def _run_platform_auto_search(job_id: int) -> None:
     close_old_connections()
     try:
+        from apps.dats.index import DatIndex
         from apps.downloadclients.models import DownloadItem
         from apps.games.models import Game
         from apps.games.regions import catalogue_games
         from apps.indexers.auto import choose_best_release, queue_release_download
         from apps.indexers.models import Indexer
         from apps.indexers.services import search_indexer
+        from apps.library.parts import missing_part_markers
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -2741,14 +2743,30 @@ def _run_platform_auto_search(job_id: int) -> None:
             job.save(update_fields=["status", "message", "finished_at"])
             return
 
-        games = list(
+        candidates = list(
             catalogue_games(platform)
             .filter(
-                status=Game.Status.MISSING,
+                status__in=[Game.Status.MISSING, Game.Status.OWNED],
                 monitored=True,
             )
+            .prefetch_related("files")
             .order_by("sort_title", "title")
         )
+        games = []
+        dat_index = None
+        for game in candidates:
+            if game.status == Game.Status.MISSING:
+                games.append(game)
+                continue
+            files = list(game.files.all())
+            if not files:
+                continue
+            if dat_index is None:
+                dat_index = DatIndex.for_platform(platform)
+            if missing_part_markers(
+                game, files=files, index=dat_index
+            ):
+                games.append(game)
         indexers = list(
             Indexer.objects.filter(enabled=True).order_by("priority", "name")
         )
@@ -2787,25 +2805,18 @@ def _run_platform_auto_search(job_id: int) -> None:
             .exclude(status=DownloadItem.Status.FAILED)
             .values_list("game_id", flat=True)
         )
-        owned_ids = set(
-            Game.objects.filter(platform=platform, files__isnull=False)
-            .values_list("pk", flat=True)
-        )
         counts["queued"] += sum(
             1
             for game in games
-            if game.pk not in done
-            and (game.pk in busy_ids or game.pk in owned_ids)
+            if game.pk not in done and game.pk in busy_ids
         )
-        done |= busy_ids | owned_ids
+        done |= busy_ids
         data["done_ids"] = sorted(done)
         job.data = data
         search_games = [
             game
             for game in games
-            if game.pk not in done
-            and game.pk not in busy_ids
-            and game.pk not in owned_ids
+            if game.pk not in done and game.pk not in busy_ids
         ]
 
         def search_game(candidate):

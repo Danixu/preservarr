@@ -19,7 +19,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the version history.
 - **Game catalogue from DAT files**: each platform shows all of its games, marking those not present on disk as *Missing*, with a table view by default and a Posters/Table toggle that remembers your choice across platforms.
 - **1G1R as a hard filter**: only one variant per game is stored according to the region priority (global or per platform); changing it recalculates the catalogue automatically.
 - **Selective monitoring**: when adding a platform, you choose whether to monitor all of its games and whether to use them as search targets. In the table view you can enable or disable each game with an icon next to its name. Monitored games that are missing are shown as **Monitored**.
-- **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Releases that confidently name another console, or whose size does not fit the DAT, are discarded before choosing. Interactive search remains available for manual selection.
+- **Automatic search**: per game or per platform, it searches the indexers and picks the best release by title, region, console/path and size. Releases that confidently name another console, or whose size does not fit the DAT, are discarded before choosing. Owned games missing a disc/side of a multi-part set remain searchable and only missing parts are queued. Interactive search remains available for manual selection.
 - **Automatic local cover art**: covers are downloaded to `data/media/covers/` and converted to WebP when a game is added, when the library is scanned or through **Update covers**. Broken images are validated and covers can be forced from the game page.
 - **Metadata from ScreenScraper, IGDB, TheGamesDB, MobyGames or RomM**: description, developer, publisher, genre and year. Changing the language or provider refreshes the catalogue automatically.
 - **RomM synchronisation** (one-way): import the games of managed platforms from RomM, reuse their metadata, and link ROM files that already exist under the matching Preservarr library path. It marks linked games as owned, keeps RomM ids and never copies files.
@@ -950,8 +950,8 @@ that are missing.
   discs do not cover every DAT disc entry. **Preview** reports which files are
   ready, duplicated or unmatched before anything is copied. Files whose CRC is
   already in the library are skipped, as are different regions, prototypes or
-  revisions of a game that is already owned (missing discs of a multi-disc set
-  are still imported). The destination name follows the
+  revisions of a game that is already owned (missing discs/sides of a
+  multi-part set are still imported and downloadable). The destination name follows the
   configured renaming rule (DAT name, game title, original name or a custom
   pattern), and `import_priority` decides which platform wins when a CRC
   matches several. The same importer can watch a folder in Settings and run

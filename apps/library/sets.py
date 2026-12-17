@@ -7,13 +7,12 @@ from pathlib import Path
 
 from django.utils.translation import gettext as _
 
-from apps.dats.index import DatIndex
 from apps.games.titles import (
     normalize_dat_title,
-    release_part_marker,
     release_part_sort_key,
 )
 from apps.library.naming import safe_name
+from apps.library.parts import expected_part_markers
 
 DISC_EXTENSIONS = {
     ".chd",
@@ -37,13 +36,7 @@ def disc_sort_key(path: Path) -> tuple:
 
 
 def _expected_discs(game) -> int:
-    index = DatIndex.for_platform(game.platform)
-    markers = {
-        release_part_marker(entry.name)
-        for entry in index.entries_for_title(game.title)
-    }
-    markers.discard("")
-    return len(markers)
+    return len(expected_part_markers(game))
 
 
 def _candidate_discs(game, written_paths) -> list[Path]:

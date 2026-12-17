@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-17
+
 ### Fixed
 
 - Duplicate cleanup now recognizes `Side A` / `Side B` and compound part tags

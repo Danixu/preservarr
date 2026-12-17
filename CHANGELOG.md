@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-17
+
 ### Fixed
 
 - Duplicate cleanup no longer deletes another disc of a multi-disc set or a

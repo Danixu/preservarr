@@ -1186,13 +1186,13 @@ window.PreservarrUtils = window.PreservarrUtils || {};
           gameCount
             ? window.PreservarrFormat(
                 window.PreservarrN(
-                  "%(count)s duplicate game will be deleted",
-                  "%(count)s duplicate games will be deleted",
+                  "%(count)s duplicate release will be deleted",
+                  "%(count)s duplicate releases will be deleted",
                   gameCount
                 ),
                 { count: gameCount }
               )
-            : window.PreservarrT("No duplicate games found")
+            : window.PreservarrT("No duplicate releases found")
         );
         if (fileCount) {
           parts.push(

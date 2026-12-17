@@ -1252,18 +1252,18 @@ class PlatformDuplicatesApplyView(View):
 
         platform = get_object_or_404(Platform, pk=pk, managed=True)
         result = apply_duplicate_plan(platform)
-        if result["deleted_games"] or result["deleted_files"]:
+        if result["deleted_releases"] or result["deleted_files"]:
             messages.success(
                 request,
                 ngettext(
-                    "Removed %(games)s duplicate game and deleted "
+                    "Removed %(releases)s duplicate release and deleted "
                     "%(files)s file (%(size)s) from %(platform)s.",
-                    "Removed %(games)s duplicate games and deleted "
+                    "Removed %(releases)s duplicate releases and deleted "
                     "%(files)s files (%(size)s) from %(platform)s.",
-                    result["deleted_games"] or result["deleted_files"],
+                    result["deleted_releases"] or result["deleted_files"],
                 )
                 % {
-                    "games": result["deleted_games"],
+                    "releases": result["deleted_releases"],
                     "files": result["deleted_files"],
                     "size": human_bytes(result["bytes_freed"]),
                     "platform": platform.name,

@@ -849,12 +849,13 @@ a filter excludes one, it is hidden from the listing but its files stay safe.
 Missing games that no longer pass the filters are removed.
 
 In the platform catalogue, **More actions → Remove duplicates** opens a
-preview of owned games that share a release family under the active filters.
-It lists the preferred release kept for each game, the lower-priority
-regional variants, prototypes or revisions to remove, and every file and
-total size that will be deleted. Nothing is touched until **Delete
-duplicates** is confirmed; the kept release follows the configured 1G1R
-region priority and version ranking.
+preview of owned files that share a release family under the active filters,
+including several regional variants, revisions, prototypes or duplicate
+payloads linked to the same game. It lists the preferred release kept for
+each game, the lower-priority files to remove and their total size. Nothing
+is touched until **Delete duplicates** is confirmed; the kept release follows
+the configured 1G1R region priority and version ranking, and all discs of a
+multi-disc set are kept together.
 
 ### Selective monitoring
 

@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Remove duplicates** now also cleans duplicate files linked to the same
+  catalogue game, not only separate duplicate Game rows. Regional variants,
+  revisions, prototypes and exact duplicate payloads attached to one game are
+  ranked with the active 1G1R region order and version rules, keeping the
+  preferred file(s) and every disc of a multi-disc set. The preview lists the
+  exact files to delete from disk.
+
 ## [0.15.1] - 2026-12-17
 
 ### Added

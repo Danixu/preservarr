@@ -3256,3 +3256,158 @@ class DuplicateCleanupTests(TestCase):
 
         self.assertEqual(plan["counts"]["games"], 0)
         self.assertEqual(plan["items"], [])
+
+    def _add_file(self, game, filename, data=b"rom-data", crc32=""):
+        path = self.root_path / filename
+        path.write_bytes(data)
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=game,
+            relative_path=filename,
+            file_name=filename,
+            size_bytes=len(data),
+            crc32=crc32,
+        )
+        return game_file, path
+
+    def test_same_game_regional_files_keep_priority_region(self):
+        game, _europe_file, europe_path = self._owned_game(
+            "Battletoads",
+            Game.Region.EUROPE,
+            "Battletoads (Europe).zip",
+            b"europe-data",
+        )
+        _brazil_file, brazil_path = self._add_file(
+            game,
+            "Battletoads (Brazil) (En,Pt-BR) (Conector) (Unl).zip",
+            b"brazil-data",
+        )
+        _japan_file, japan_path = self._add_file(
+            game,
+            "Battletoads (Japan) (Columbus Circle).zip",
+            b"japan-data",
+        )
+
+        preview = self.client.get(
+            reverse(
+                "games:platform_duplicates_preview", args=[self.platform.pk]
+            )
+        )
+
+        self.assertEqual(preview.status_code, 200)
+        data = preview.json()
+        self.assertEqual(data["counts"]["games"], 2)
+        self.assertEqual(data["counts"]["files"], 2)
+        self.assertEqual(
+            data["counts"]["bytes"],
+            len(b"brazil-data") + len(b"japan-data"),
+        )
+        self.assertTrue(europe_path.exists())
+        self.assertTrue(brazil_path.exists())
+        self.assertTrue(japan_path.exists())
+        deleted_titles = sorted(item["title"] for item in data["items"])
+        self.assertEqual(
+            deleted_titles,
+            [
+                "Battletoads (Brazil) (En,Pt-BR) (Conector) (Unl)",
+                "Battletoads (Japan) (Columbus Circle)",
+            ],
+        )
+        self.assertTrue(
+            all(
+                item["keeper"]["title"] == "Battletoads (Europe)"
+                for item in data["items"]
+            )
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk])
+        )
+
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertTrue(europe_path.exists())
+        self.assertFalse(brazil_path.exists())
+        self.assertFalse(japan_path.exists())
+        self.assertTrue(Game.objects.filter(pk=game.pk).exists())
+        self.assertEqual(GameFile.objects.filter(game=game).count(), 1)
+        self.assertEqual(
+            GameFile.objects.get(game=game).file_name,
+            "Battletoads (Europe).zip",
+        )
+
+    def test_same_game_revisions_keep_highest_revision(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        game, _rev1, rev1_path = self._owned_game(
+            "Bases Loaded (USA) (Rev 1)",
+            Game.Region.USA,
+            "Bases Loaded (USA) (Rev 1).zip",
+            b"rev1",
+        )
+        _rev2, rev2_path = self._add_file(
+            game, "Bases Loaded (USA) (Rev 2).zip", b"rev2"
+        )
+        _rev3, rev3_path = self._add_file(
+            game, "Bases Loaded (USA) (Rev 3).zip", b"rev3"
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(
+            plan["items"][0]["keeper"]["title"],
+            "Bases Loaded (USA) (Rev 3)",
+        )
+        deleted = {
+            file["relative_path"]
+            for item in plan["items"]
+            for file in item["files"]
+        }
+        self.assertEqual(
+            deleted,
+            {
+                "Bases Loaded (USA) (Rev 1).zip",
+                "Bases Loaded (USA) (Rev 2).zip",
+            },
+        )
+
+        response = self.client.post(
+            reverse("games:platform_duplicates", args=[self.platform.pk])
+        )
+        self.assertRedirects(
+            response, reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertTrue(rev3_path.exists())
+        self.assertFalse(rev1_path.exists())
+        self.assertFalse(rev2_path.exists())
+        self.assertEqual(GameFile.objects.filter(game=game).count(), 1)
+
+    def test_multidisc_set_is_kept_whole(self):
+        from apps.library.duplicates import build_duplicate_plan
+
+        game, _disc1, disc1_path = self._owned_game(
+            "Disc Game (USA) (Disc 1)",
+            Game.Region.USA,
+            "Disc Game (USA) (Disc 1).bin",
+            b"disc-one",
+        )
+        _disc2, disc2_path = self._add_file(
+            game, "Disc Game (USA) (Disc 2).bin", b"disc-two"
+        )
+        _proto, proto_path = self._add_file(
+            game, "Disc Game (USA) (Proto 1) (Disc 1).bin", b"proto"
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["files"], 1)
+        deleted = {
+            file["relative_path"]
+            for item in plan["items"]
+            for file in item["files"]
+        }
+        self.assertEqual(
+            deleted, {"Disc Game (USA) (Proto 1) (Disc 1).bin"}
+        )
+        self.assertEqual(plan["items"][0]["keeper"]["title"], "Disc Game (USA) (Disc 1)")

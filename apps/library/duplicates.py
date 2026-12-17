@@ -2,24 +2,35 @@
 
 The catalogue filters keep only the preferred regional variant and game
 version visible, but games that already have files on disk are never deleted
-automatically. This module finds owned games that share a release family and
-proposes deleting the lower-priority duplicates, keeping the same release the
-active 1G1R and version filters prefer.
+automatically. Over time a single catalogue game can also accumulate several
+files (regional variants, revisions, exact duplicates) because every DAT
+match resolves to the same family entry.
+
+This module builds a file-level plan grouped by release family, chooses the
+release preferred by the active 1G1R region priority and version grouping
+rules, and proposes deleting the lower-priority files. A game whose files are
+all removed is deleted from the catalogue; a game that keeps a preferred file
+stays owned.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from django.db.models import Count
+from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.games.models import Game
 from apps.games.regions import (
+    REGION_LABELS,
+    VALID_REGIONS,
     effective_region_priority,
     one_game_one_rom_enabled,
 )
 from apps.games.titles import (
+    TAG_RE,
+    normalize_loose_title,
+    normalize_release_title,
     release_group_key,
     variant_group_key,
     version_group_key,
@@ -29,13 +40,178 @@ from apps.history.models import HistoryEvent
 from apps.library.models import GameFile
 
 
-def _group_key(platform, game, *, regions: bool, versions: bool) -> str | None:
+def _region_code(value: str, fallback: str = Game.Region.OTHER) -> str:
+    """Map a DAT region or tag to one of the catalogue region codes."""
+    from apps.dats.game_sync import map_region
+
+    raw = (value or "").strip().lower()
+    if not raw:
+        return fallback if fallback in VALID_REGIONS else Game.Region.OTHER
+    if raw in VALID_REGIONS:
+        return raw
+    aliases = {
+        "united states": "usa",
+        "united kingdom": "europe",
+        "great britain": "europe",
+        "england": "europe",
+        "pal": "europe",
+        "ntsc": "usa",
+        "canada": "other",
+        "asia": "other",
+        "china": "other",
+        "taiwan": "other",
+        "hong kong": "other",
+        "netherlands": "other",
+        "sweden": "other",
+        "russia": "other",
+        "denmark": "other",
+        "norway": "other",
+        "finland": "other",
+        "portugal": "other",
+        "poland": "other",
+        "mexico": "other",
+        "argentina": "other",
+    }
+    if raw in aliases:
+        return aliases[raw]
+    mapped = map_region(raw)
+    if mapped in VALID_REGIONS:
+        return mapped
+    return fallback if fallback in VALID_REGIONS else Game.Region.OTHER
+
+
+def _region_from_title(value: str) -> str:
+    """Extract the first known regional tag from a release title."""
+    for match in TAG_RE.finditer(value or ""):
+        inner = match.group(0)[1:-1]
+        for part in inner.split(","):
+            token = part.strip().lower()
+            if not token:
+                continue
+            if token in VALID_REGIONS:
+                return token
+            if token in {"usa", "united states"}:
+                return Game.Region.USA
+            if token in {"europe", "united kingdom", "great britain", "pal"}:
+                return Game.Region.EUROPE
+            if token in {"japan", "jp"}:
+                return Game.Region.JAPAN
+            if token in {"world"}:
+                return Game.Region.WORLD
+            if token in {"spain"}:
+                return Game.Region.SPAIN
+            if token in {"germany"}:
+                return Game.Region.GERMANY
+            if token in {"france"}:
+                return Game.Region.FRANCE
+            if token in {"italy"}:
+                return Game.Region.ITALY
+            if token in {"brazil"}:
+                return Game.Region.BRAZIL
+            if token in {"korea"}:
+                return Game.Region.KOREA
+            if token in {"australia"}:
+                return Game.Region.AUSTRALIA
+    return ""
+
+
+def _region_label(code: str) -> str:
+    label = REGION_LABELS.get(code)
+    if label:
+        return _(label)
+    return code.replace("_", " ").title() if code else ""
+
+
+def _disc_marker(value: str) -> str:
+    from apps.library.folder_import import _disc_marker as marker
+
+    return marker(value)
+
+
+def _strip_extension(name: str) -> str:
+    return Path(name or "").stem
+
+
+def _region_rank(priority: list[str], code: str) -> int:
+    return priority.index(code) if code in priority else len(priority)
+
+
+class _DatIndex:
+    """Resolve indexed files to their DAT release metadata."""
+
+    def __init__(self, platform):
+        self.by_crc: dict[str, list[dict]] = {}
+        self.by_name: dict[str, list[dict]] = {}
+        dat_files = list(platform.dat_files.all())
+        if not dat_files:
+            return
+        from apps.dats.models import DatGame
+
+        rows = (
+            DatGame.objects.filter(dat__in=dat_files)
+            .order_by("-dat__is_primary", "pk")
+            .values(
+                "id",
+                "name",
+                "rom_name",
+                "crc",
+                "region",
+                "variant_group",
+            )
+        )
+        for row in rows.iterator():
+            entry = {
+                "id": row["id"],
+                "name": row["name"] or "",
+                "rom_name": row["rom_name"] or "",
+                "crc": (row["crc"] or "").upper(),
+                "region": row["region"] or "",
+                "variant_group": row["variant_group"] or "",
+            }
+            if entry["crc"]:
+                self.by_crc.setdefault(entry["crc"], []).append(entry)
+            for value in (entry["name"], entry["rom_name"]):
+                stem = _strip_extension(value)
+                key = normalize_loose_title(stem)
+                if key:
+                    self.by_name.setdefault(key, []).append(entry)
+
+    def match(self, game_file: GameFile, game: Game) -> dict | None:
+        crc = (game_file.crc32 or "").strip().upper()
+        candidates = self.by_crc.get(crc, []) if crc else []
+        if not candidates:
+            member = game_file.archive_member or game_file.file_name
+            key = normalize_loose_title(_strip_extension(member))
+            candidates = self.by_name.get(key, []) if key else []
+        if not candidates:
+            return None
+        if len(candidates) == 1:
+            return candidates[0]
+        member = normalize_loose_title(
+            _strip_extension(
+                game_file.archive_member or game_file.file_name
+            )
+        )
+
+        def score(entry):
+            matches_name = normalize_loose_title(
+                _strip_extension(entry["rom_name"] or entry["name"])
+            ) == member or normalize_loose_title(entry["name"]) == member
+            return (
+                0 if entry["variant_group"] == (game.variant_group or "") else 1,
+                0 if matches_name else 1,
+            )
+
+        return min(candidates, key=score)
+
+
+def _family_key(meta: dict, *, regions: bool, versions: bool) -> str | None:
     if regions and versions:
-        return release_group_key(game.variant_group, game.title)
+        return release_group_key(meta["variant_group"], meta["name"])
     if regions:
-        return variant_group_key(game.variant_group, game.title)
+        return variant_group_key(meta["variant_group"], meta["name"])
     if versions:
-        return version_group_key(game.title)
+        return version_group_key(meta["name"])
     return None
 
 
@@ -43,13 +219,115 @@ def _remove_file(game_file: GameFile) -> None:
     """Delete one indexed file, refusing paths outside its root folder."""
     root = Path(game_file.root.path).resolve()
     target = game_file.full_path.resolve()
-    if target != root and root not in target.parents:
+    if not target.is_relative_to(root):
         raise ValueError("The file is outside its root folder.")
     target.unlink(missing_ok=True)
 
 
+def _file_payload(game_file: GameFile) -> dict:
+    size = int(game_file.size_bytes or 0)
+    return {
+        "id": game_file.pk,
+        "name": game_file.file_name,
+        "relative_path": game_file.relative_path,
+        "path": str(Path(game_file.root.path) / game_file.relative_path),
+        "size_bytes": size,
+    }
+
+
+def _build_candidates(
+    platform, *, regions: bool, versions: bool, priority: list[str]
+) -> list[dict]:
+    files = list(
+        GameFile.objects.filter(game__platform=platform)
+        .exclude(game__isnull=True)
+        .select_related("game", "root")
+        .order_by("game_id", "relative_path", "pk")
+    )
+    if not files:
+        return []
+    dat_index = _DatIndex(platform)
+    metas: list[dict] = []
+    for game_file in files:
+        game = game_file.game
+        entry = dat_index.match(game_file, game)
+        member = game_file.archive_member or game_file.file_name
+        file_title = _strip_extension(member)
+        if entry is not None:
+            name = entry["name"] or entry["rom_name"] or file_title
+            variant_group = (
+                entry["variant_group"] or game.variant_group or ""
+            )
+            region = _region_from_title(name) or _region_code(
+                entry["region"], game.region or Game.Region.OTHER
+            )
+            name_mismatch = 0 if (
+                normalize_loose_title(file_title)
+                == normalize_loose_title(name)
+            ) else 1
+        else:
+            name = file_title
+            variant_group = game.variant_group or ""
+            region = _region_from_title(file_title) or _region_code(
+                game.region or Game.Region.OTHER
+            )
+            name_mismatch = 0
+        rank = version_rank(name)
+        meta = {
+            "file": game_file,
+            "game": game,
+            "name": name,
+            "variant_group": variant_group,
+            "region": region,
+            "region_rank": _region_rank(priority, region),
+            "version_rank": rank,
+            "name_mismatch": name_mismatch,
+        }
+        meta["family_key"] = _family_key(
+            meta, regions=regions, versions=versions
+        )
+        meta["candidate_key"] = _candidate_key(meta, versions=versions)
+        metas.append(meta)
+    return metas
+
+
+def _candidate_key(meta: dict, *, versions: bool) -> tuple:
+    """Identity of one release; discs of the same release stay together."""
+    marker = _disc_marker(
+        meta["file"].archive_member or meta["file"].file_name
+    )
+    if not marker:
+        return ("file", meta["file"].pk)
+    rank = meta["version_rank"]
+    return (
+        "discs",
+        normalize_release_title(meta["name"]),
+        meta["region"],
+        rank[0],
+        rank[1],
+        rank[2],
+    )
+
+
+def _pick_key(meta: dict, *, versions: bool) -> tuple:
+    """Sort key for candidate releases (lower is better)."""
+    rank = meta["version_rank"]
+    if versions:
+        quality = (rank[0], rank[1], rank[2])
+        rank_part = (*quality, meta["region_rank"])
+    else:
+        rank_part = (meta["region_rank"], rank[0], rank[1], rank[2])
+    return (
+        *rank_part,
+        meta["name_mismatch"],
+        meta["name"].casefold(),
+        meta["file"].file_name.casefold(),
+        meta["file"].pk,
+    )
+
+
 def build_duplicate_plan(platform) -> dict:
-    """Return the owned duplicate games and files that would be removed."""
+    """Return the duplicate files/games that would be removed for a platform."""
     priority = effective_region_priority(platform)
     regions = (
         bool(getattr(platform, "group_variants", True))
@@ -65,86 +343,89 @@ def build_duplicate_plan(platform) -> dict:
     if not regions and not versions:
         return empty
 
-    games = list(
-        Game.objects.filter(platform=platform)
-        .annotate(file_count=Count("files"))
-        .filter(file_count__gt=0)
-        .order_by("sort_title", "title", "pk")
+    metas = _build_candidates(
+        platform, regions=regions, versions=versions, priority=priority
     )
-    if not games:
+    if not metas:
         return empty
 
-    def region_rank(game) -> int:
-        region = (game.region or "").lower()
-        if region in priority:
-            return priority.index(region)
-        return len(priority)
+    # Group files that share a release family. Files linked to the same
+    # catalogue game always belong to the same family: the catalogue already
+    # collapsed their regional/version variants into one Game row.
+    parent = list(range(len(metas)))
 
-    def keeper_key(game):
-        parts = []
-        if versions:
-            # Version grouping prefers a final release, then the highest
-            # revision/prototype and the cleanest dump; region priority breaks
-            # ties between equivalent builds.
-            parts.extend(version_rank(game.title)[:3])
-        if regions:
-            parts.append(region_rank(game))
-        parts.extend((game.sort_title or game.title.casefold(), game.pk))
-        return tuple(parts)
+    def find(index):
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
 
-    grouped: dict[str, list[Game]] = {}
-    for game in games:
-        key = _group_key(
-            platform, game, regions=regions, versions=versions
-        )
-        if key is not None:
-            grouped.setdefault(key, []).append(game)
+    def union(first, second):
+        root_a, root_b = find(first), find(second)
+        if root_a != root_b:
+            parent[root_b] = root_a
 
-    files_by_game: dict[int, list[GameFile]] = {}
-    game_ids = [game.pk for group in grouped.values() if len(group) > 1 for game in group]
-    if not game_ids:
-        return empty
-    for game_file in (
-        GameFile.objects.filter(game_id__in=game_ids)
-        .select_related("root")
-        .order_by("relative_path", "pk")
-    ):
-        files_by_game.setdefault(game_file.game_id, []).append(game_file)
+    by_key: dict[str, int] = {}
+    by_game: dict[int, int] = {}
+    for index, meta in enumerate(metas):
+        key = meta["family_key"]
+        if key:
+            if key in by_key:
+                union(index, by_key[key])
+            else:
+                by_key[key] = index
+        game_id = meta["game"].pk
+        if game_id in by_game:
+            union(index, by_game[game_id])
+        else:
+            by_game[game_id] = index
+
+    families: dict[int, list[dict]] = {}
+    for index, meta in enumerate(metas):
+        families.setdefault(find(index), []).append(meta)
 
     items = []
-    for group in grouped.values():
-        if len(group) < 2:
+    for family in families.values():
+        candidates: dict[tuple, list[dict]] = {}
+        for meta in family:
+            candidates.setdefault(meta["candidate_key"], []).append(meta)
+        if len(candidates) < 2:
             continue
-        ordered = sorted(group, key=keeper_key)
-        keeper = ordered[0]
-        for duplicate in ordered[1:]:
-            files = []
-            total = 0
-            for game_file in files_by_game.get(duplicate.pk, []):
-                size = int(game_file.size_bytes or 0)
-                total += size
-                files.append(
-                    {
-                        "id": game_file.pk,
-                        "name": game_file.file_name,
-                        "relative_path": game_file.relative_path,
-                        "path": str(
-                            Path(game_file.root.path) / game_file.relative_path
-                        ),
-                        "size_bytes": size,
-                    }
-                )
+        ordered = sorted(
+            candidates.values(),
+            key=lambda member: min(
+                _pick_key(meta, versions=versions) for meta in member
+            ),
+        )
+        keeper_meta = min(
+            ordered[0],
+            key=lambda meta: _pick_key(meta, versions=versions),
+        )
+        keeper_game = keeper_meta["game"]
+        for member in ordered[1:]:
+            files = sorted(
+                (meta["file"] for meta in member),
+                key=lambda game_file: (game_file.relative_path, game_file.pk),
+            )
+            total = sum(int(game_file.size_bytes or 0) for game_file in files)
+            representative = min(
+                member,
+                key=lambda meta: _pick_key(meta, versions=versions),
+            )
+            duplicate_game = representative["game"]
             items.append(
                 {
-                    "id": duplicate.pk,
-                    "title": duplicate.title,
-                    "region": duplicate.get_region_display(),
+                    "id": duplicate_game.pk,
+                    "game_id": duplicate_game.pk,
+                    "title": representative["name"],
+                    "region": _region_label(representative["region"]),
                     "keeper": {
-                        "id": keeper.pk,
-                        "title": keeper.title,
-                        "region": keeper.get_region_display(),
+                        "id": keeper_game.pk,
+                        "game_id": keeper_game.pk,
+                        "title": keeper_meta["name"],
+                        "region": _region_label(keeper_meta["region"]),
                     },
-                    "files": files,
+                    "files": [_file_payload(game_file) for game_file in files],
                     "file_count": len(files),
                     "size_bytes": total,
                 }
@@ -155,6 +436,7 @@ def build_duplicate_plan(platform) -> dict:
             item["keeper"]["title"].casefold(),
             item["title"].casefold(),
             item["id"],
+            item["files"][0]["relative_path"].casefold(),
         )
     )
     counts = {
@@ -166,34 +448,34 @@ def build_duplicate_plan(platform) -> dict:
 
 
 def apply_duplicate_plan(platform) -> dict:
-    """Delete the files and catalogue entries of duplicate owned games."""
+    """Delete the duplicate files and catalogue entries of a platform."""
     from apps.games.cache import invalidate_catalogue_cache
+    from apps.games.covers import delete_cover_file
 
     plan = build_duplicate_plan(platform)
     deleted_games = 0
+    deleted_releases = 0
     deleted_files = 0
     bytes_freed = 0
     failed = 0
     errors = []
+    touched_games: set[int] = set()
     for item in plan["items"]:
-        game = Game.objects.filter(
-            pk=item["id"], platform=platform
-        ).first()
-        if game is None:
-            continue
-        files = list(
-            GameFile.objects.filter(game=game)
-            .select_related("root")
-            .order_by("relative_path", "pk")
-        )
-        if not files:
-            continue
-        game_failed = False
-        for game_file in files:
+        release_deleted = False
+        for file_info in item["files"]:
+            game_file = (
+                GameFile.objects.filter(
+                    pk=file_info["id"], game__platform=platform
+                )
+                .select_related("root", "game")
+                .first()
+            )
+            if game_file is None:
+                continue
+            touched_games.add(game_file.game_id)
             try:
                 _remove_file(game_file)
             except (OSError, ValueError) as exc:
-                game_failed = True
                 failed += 1
                 errors.append(f"{game_file.file_name}: {exc}")
                 continue
@@ -201,29 +483,46 @@ def apply_duplicate_plan(platform) -> dict:
             game_file.delete()
             deleted_files += 1
             bytes_freed += size
-        if not game_failed:
+            release_deleted = True
+        if release_deleted:
+            deleted_releases += 1
+
+    if touched_games:
+        remaining = set(
+            GameFile.objects.filter(game_id__in=touched_games)
+            .values_list("game_id", flat=True)
+            .distinct()
+        )
+        empty_games = list(
+            Game.objects.filter(pk__in=touched_games - remaining)
+            .select_related("platform")
+        )
+        for game in empty_games:
+            if game.cover_path:
+                delete_cover_file(game.cover_path)
             game.delete()
             deleted_games += 1
 
-    if deleted_games or deleted_files:
+    if deleted_releases or deleted_files:
         invalidate_catalogue_cache()
         HistoryEvent.objects.create(
             event_type=HistoryEvent.EventType.DELETED,
             source="duplicate_cleanup",
             message=ngettext(
-                "Removed %(games)s duplicate game and %(files)s file on "
-                "%(platform)s.",
-                "Removed %(games)s duplicate games and %(files)s files on "
-                "%(platform)s.",
-                deleted_games or deleted_files,
+                "Removed %(releases)s duplicate release and %(files)s file "
+                "on %(platform)s.",
+                "Removed %(releases)s duplicate releases and %(files)s files "
+                "on %(platform)s.",
+                deleted_releases or deleted_files,
             )
             % {
-                "games": deleted_games,
+                "releases": deleted_releases,
                 "files": deleted_files,
                 "platform": platform.name,
             },
             data={
                 "platform_id": platform.pk,
+                "releases": deleted_releases,
                 "games": deleted_games,
                 "files": deleted_files,
                 "bytes": bytes_freed,
@@ -231,6 +530,7 @@ def apply_duplicate_plan(platform) -> dict:
             },
         )
     return {
+        "deleted_releases": deleted_releases,
         "deleted_games": deleted_games,
         "deleted_files": deleted_files,
         "bytes_freed": bytes_freed,

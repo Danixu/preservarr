@@ -229,7 +229,13 @@ def version_group_ids(
         "variant_group",
         "title",
         "sort_title",
+        "region",
         "file_count",
+    )
+    priority = (
+        normalize_region_priority(effective_region_priority(platform))
+        if across_regions
+        else []
     )
     best_by_group: dict[str, tuple] = {}
     for row in rows:
@@ -240,10 +246,15 @@ def version_group_ids(
             group = release_group_key(row["variant_group"], row["title"])
         else:
             group = version_group_key(row["title"])
+        region = (row["region"] or "").lower()
+        region_rank = (
+            priority.index(region) if region in priority else len(priority)
+        )
         # A version that already has files on disk must be the representative:
         # deleting it would orphan the ROM even when a "better" build exists.
         key = (
             0 if row["file_count"] else 1,
+            region_rank,
             version_rank(row["title"]),
             row["sort_title"] or row["title"],
             row["id"],

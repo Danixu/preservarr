@@ -1210,6 +1210,34 @@ class TOSECTitleGroupingTests(TestCase):
             version_rank("Game (128K)[b]"),
         )
 
+    def test_selection_prefers_region_priority_before_revision(self):
+        from apps.dats.game_sync import _selected_dat_entry_names
+
+        dat = parse_dat(
+            """clrmamepro (
+    name "Region Priority Test"
+)
+
+game (
+    name "Region Game (USA)"
+    region "USA"
+    rom ( name "usa.sfc" size 1 crc 11111111 )
+)
+
+game (
+    name "Region Game (Spain) (Rev 1)"
+    region "Spain"
+    rom ( name "spain.sfc" size 1 crc 22222222 )
+)
+"""
+        )
+
+        selected = _selected_dat_entry_names(
+            dat.entries, ["spain", "usa"], True
+        )
+
+        self.assertEqual(selected, {"Region Game (Spain) (Rev 1)"})
+
     def test_selection_keeps_best_revision_and_drops_other_regions(self):
         from apps.dats.game_sync import _selected_dat_entry_names
 

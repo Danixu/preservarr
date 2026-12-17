@@ -3686,6 +3686,128 @@ class DuplicateCleanupTests(TestCase):
         self.assertEqual(plan["counts"]["games"], 0)
         self.assertEqual(plan["items"], [])
 
+    def test_arcade_multifile_games_keep_all_roms_and_drop_copies(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.duplicates import build_duplicate_plan
+
+        dat = DatFile.objects.create(
+            platform=self.platform,
+            is_primary=True,
+            name="Arcade Multi-file",
+            entry_count=4,
+        )
+        for game_name, rom_name, crc in (
+            ("Pac-Man", "pm1.bin", "AAAAAAAA"),
+            ("Pac-Man", "pm2.bin", "BBBBBBBB"),
+            ("Ms. Pac-Man", "pm1.bin", "AAAAAAAA"),
+            ("Ms. Pac-Man", "msp.bin", "CCCCCCCC"),
+        ):
+            DatGame.objects.create(
+                dat=dat,
+                name=game_name,
+                rom_name=rom_name,
+                crc=crc,
+            )
+        pacman = Game.objects.create(
+            title="Pac-Man",
+            platform=self.platform,
+            region=Game.Region.WORLD,
+            status=Game.Status.OWNED,
+        )
+        ms_pacman = Game.objects.create(
+            title="Ms. Pac-Man",
+            platform=self.platform,
+            region=Game.Region.WORLD,
+            status=Game.Status.OWNED,
+        )
+        files = [
+            (pacman, "pm1.bin", "AAAAAAAA", b"pm1"),
+            (pacman, "pm2.bin", "BBBBBBBB", b"pm2"),
+            (ms_pacman, "pm1.bin", "AAAAAAAA", b"pm1-other"),
+            (ms_pacman, "msp.bin", "CCCCCCCC", b"msp"),
+        ]
+        for game, filename, crc, data in files:
+            path = self.root_path / f"{game.title} - {filename}"
+            path.write_bytes(data)
+            GameFile.objects.create(
+                root=self.root,
+                game=game,
+                relative_path=path.name,
+                file_name=filename,
+                extension=".bin",
+                size_bytes=len(data),
+                crc32=crc,
+            )
+        copy_dir = self.root_path / "copy"
+        copy_dir.mkdir()
+        copy_path = copy_dir / "pm1.bin"
+        copy_path.write_bytes(b"pm1")
+        GameFile.objects.create(
+            root=self.root,
+            game=pacman,
+            relative_path="copy/pm1.bin",
+            file_name="pm1.bin",
+            extension=".bin",
+            size_bytes=len(b"pm1"),
+            crc32="AAAAAAAA",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["files"], 1)
+        self.assertEqual(
+            plan["items"][0]["files"][0]["relative_path"],
+            "copy/pm1.bin",
+        )
+        self.assertNotIn(
+            "Pac-Man",
+            {
+                item["title"]
+                for item in plan["items"]
+                if item["files"][0]["relative_path"] != "copy/pm1.bin"
+            },
+        )
+        self.assertEqual(
+            {
+                (game.title, file_name)
+                for game, file_name, _crc, _data in files
+            },
+            {
+                ("Pac-Man", "pm1.bin"),
+                ("Pac-Man", "pm2.bin"),
+                ("Ms. Pac-Man", "pm1.bin"),
+                ("Ms. Pac-Man", "msp.bin"),
+            },
+        )
+
+    def test_region_priority_beats_revision_in_duplicate_preview(self):
+        from apps.core.models import AppSetting
+        from apps.library.duplicates import build_duplicate_plan
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_regions = ["spain", "europe", "usa"]
+        settings.save(update_fields=["one_game_one_rom_regions"])
+        spain, _spain_file, spain_path = self._owned_game(
+            "Regional Game (Spain) (Rev 1)",
+            Game.Region.SPAIN,
+            "Regional Game (Spain) (Rev 1).zip",
+            b"spain",
+        )
+        _usa, _usa_file, usa_path = self._owned_game(
+            "Regional Game (USA)",
+            Game.Region.USA,
+            "Regional Game (USA).zip",
+            b"usa",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["items"][0]["keeper"]["title"], spain.title)
+        self.assertEqual(
+            plan["items"][0]["files"][0]["relative_path"], usa_path.name
+        )
+        self.assertTrue(spain_path.exists())
+
     def test_cloneof_links_localized_releases_without_guessing(self):
         from apps.dats.models import DatFile, DatGame
         from apps.library.duplicates import build_duplicate_plan

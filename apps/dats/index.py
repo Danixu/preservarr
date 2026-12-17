@@ -222,30 +222,89 @@ class DatIndex:
             return self.first(self.by_crc, known_crc.strip().upper())
         return None
 
-    def match_file(
-        self, *, crc: str = "", source_name: str = "", variant_group: str = ""
-    ):
-        """Resolve an indexed library file to its DAT entry."""
-        candidates = (
-            self.by_crc.get((crc or "").strip().upper(), []) if crc else []
+    def entries_for_game(self, game_title: str, variant_group: str = ""):
+        """DAT entries that belong to one catalogue game."""
+        if not game_title and not variant_group:
+            return []
+        exact = self.by_name.get(game_title, []) if game_title else []
+        if exact:
+            return list(exact)
+        group = (
+            self.by_variant_group.get(variant_group, [])
+            if variant_group
+            else []
         )
+        if group:
+            return list(group)
+        if game_title:
+            return list(
+                self.by_release_title.get(
+                    normalize_release_title(game_title), []
+                )
+            )
+        return []
+
+    def match_file(
+        self,
+        *,
+        crc: str = "",
+        source_name: str = "",
+        variant_group: str = "",
+        game_title: str = "",
+        extension: str = "",
+    ):
+        """Resolve an indexed library file to its DAT entry.
+
+        When the linked catalogue game is known, only its own DAT entries are
+        considered. This matters for multi-file arcade sets where different
+        games can share a ROM filename or CRC. The file extension/format is
+        used as a tie-breaker so equally named entries do not cross formats.
+        """
+        crc_key = (crc or "").strip().upper()
         stem = Path(source_name or "").stem
         member = normalize_loose_title(stem)
-        if not candidates:
-            candidates = self.by_loose.get(member, []) if member else []
+        scope = self.entries_for_game(game_title, variant_group)
+        if scope:
+            candidates = (
+                [entry for entry in scope if entry.crc == crc_key]
+                if crc_key
+                else []
+            )
+            if not candidates and member:
+                candidates = [
+                    entry
+                    for entry in scope
+                    if normalize_loose_title(entry.stem) == member
+                    or normalize_loose_title(entry.name) == member
+                ]
+            if not candidates:
+                candidates = scope
+        else:
+            candidates = self.by_crc.get(crc_key, []) if crc_key else []
+            if not candidates:
+                candidates = self.by_loose.get(member, []) if member else []
         if not candidates:
             return None
         if len(candidates) == 1:
             return candidates[0]
+        extension = (extension or Path(source_name or "").suffix).lower()
+        if extension and not extension.startswith("."):
+            extension = f".{extension}"
 
         def score(entry: DatEntry):
             matches_name = (
                 normalize_loose_title(entry.stem) == member
                 or normalize_loose_title(entry.name) == member
             )
+            matches_format = bool(
+                extension
+                and Path(entry.rom_name or entry.name).suffix.lower()
+                == extension
+            )
             return (
                 0 if entry.variant_group == (variant_group or "") else 1,
                 0 if matches_name else 1,
+                0 if matches_format else 1,
             )
 
         return min(candidates, key=score)

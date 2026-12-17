@@ -70,9 +70,9 @@ def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[st
         if group_versions:
             rank = version_rank(entry.name)
             key = (
+                region_rank,
                 rank[0],
                 rank[1],
-                region_rank,
                 rank[2],
                 game_sort_title(entry.name),
                 entry.name,

@@ -7,6 +7,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Duplicate cleanup now resolves each indexed file against its own catalogue
+  game first, takes the file format/extension into account, and groups every
+  ROM file of a multi-file game (for example arcade sets) as one release.
+  Different games sharing a ROM filename or CRC, or different formats, are no
+  longer reported as duplicates.
+- Region priority now always wins before revision/version quality in 1G1R
+  selection and duplicate cleanup, so a preferred region such as Spain is kept
+  over a lower-priority USA release even when the USA entry is a final build
+  and the preferred region has a revision.
+
 ## [0.15.7] - 2026-12-17
 
 ### Fixed

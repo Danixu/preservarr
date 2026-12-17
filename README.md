@@ -821,6 +821,7 @@ The catalogue listing applies the platform filters in this order:
    comes from another region or is an earlier prototype/revision. With 1G1R
    active, revisions from different regions are grouped together. The order
    is:
+   - the region priority first, matching the active 1G1R order;
    - a final release over a revision, a revision over a prototype and a
      prototype over an alternate/hacked build;
    - the highest revision (`Rev 3` over `Rev 1`) and the highest prototype
@@ -828,7 +829,7 @@ The catalogue listing applies the platform filters in this order:
    - the highest version (`v1.10` over `v1.9`);
    - a clean or verified dump (`[!]`) over one with `[a]`, `[t]`, `[h …]`,
      `[tr …]`, `[b]`, `[o]`, `[u]` or `[p]`;
-   - the region priority, then the title, as tie-breakers.
+   - the title as the final tie-breaker.
 
 With version grouping active, the priority list still acts as a hard filter:
 games released only outside those regions are excluded. Version grouping only
@@ -862,7 +863,9 @@ when deciding whether two titles are variants of the same game, so localized
 names are not merged just because they share a filename prefix. Disc, tape and
 side markers (`Disc 1`, `Tape 1 of 2 Side A`, `Side A`, `- Side A`, `Part 2`)
 are recognized in file names and DAT entries as parts of one release and kept
-together.
+together. Multi-file games such as arcade sets keep all of their ROM files as
+one release, and duplicate matching uses the linked catalogue game and file
+format so shared ROM names or CRCs from other games are not treated as copies.
 
 ### Selective monitoring
 

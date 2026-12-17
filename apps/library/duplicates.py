@@ -30,6 +30,7 @@ from apps.games.regions import (
     region_from_title,
 )
 from apps.games.titles import (
+    normalize_exact_title,
     normalize_loose_title,
     normalize_release_title,
     release_group_key,
@@ -104,10 +105,15 @@ def _build_candidates(
     for game_file in files:
         game = game_file.game
         member = release_source_name(game_file)
+        file_format = (
+            game_file.extension or Path(game_file.file_name).suffix
+        ).lower()
         entry = dat_index.match_file(
             crc=(game_file.crc32 or "").strip().upper(),
             source_name=member,
             variant_group=game.variant_group or "",
+            game_title=game.title,
+            extension=file_format,
         )
         file_title = _strip_extension(member)
         if entry is not None:
@@ -122,6 +128,13 @@ def _build_candidates(
                 normalize_loose_title(file_title)
                 == normalize_loose_title(name)
             ) else 1
+            entry_key = (
+                entry.pk,
+                entry.dat_id,
+                entry.name,
+                entry.rom_name,
+                entry.crc,
+            )
         else:
             name = file_title
             variant_group = game.variant_group or ""
@@ -129,6 +142,7 @@ def _build_candidates(
                 game.region or Game.Region.OTHER
             )
             name_mismatch = 0
+            entry_key = None
         rank = version_rank(name)
         meta = {
             "file": game_file,
@@ -139,6 +153,8 @@ def _build_candidates(
             "region_rank": _region_rank(priority, region),
             "version_rank": rank,
             "name_mismatch": name_mismatch,
+            "format": file_format,
+            "entry_key": entry_key,
         }
         meta["family_key"] = _family_key(
             meta, regions=regions, versions=versions
@@ -157,13 +173,10 @@ def _meta_part_marker(meta: dict) -> str:
 
 
 def _candidate_key(meta: dict, *, versions: bool) -> tuple:
-    """Identity of one release; discs/sides of the same release stay together."""
-    marker = _meta_part_marker(meta)
-    if not marker:
-        return ("file", meta["file"].pk)
+    """Identity of one release; all files of the same release stay together."""
     rank = meta["version_rank"]
     return (
-        "discs",
+        "release",
         normalize_release_title(meta["name"]),
         meta["region"],
         rank[0],
@@ -172,12 +185,27 @@ def _candidate_key(meta: dict, *, versions: bool) -> tuple:
     )
 
 
+def _meta_file_role(meta: dict) -> tuple:
+    """Identity of one file inside its release (part, DAT ROM or filename)."""
+    marker = _meta_part_marker(meta)
+    file_format = meta.get("format") or ""
+    if marker:
+        return ("part", marker, file_format)
+    entry_key = meta.get("entry_key")
+    if entry_key is not None:
+        return ("entry", entry_key, file_format)
+    return (
+        "file",
+        normalize_exact_title(meta["file"].file_name),
+        file_format,
+    )
+
+
 def _duplicate_part_copies(member: list[dict], *, versions: bool) -> list[dict]:
-    """Extra files that repeat the same disc/side marker inside one release."""
-    groups: dict[str, list[dict]] = {}
+    """Extra files that repeat the same part/file inside one release."""
+    groups: dict[tuple, list[dict]] = {}
     for meta in member:
-        marker = _meta_part_marker(meta)
-        key = marker or f"file:{meta['file'].pk}"
+        key = _meta_file_role(meta)
         groups.setdefault(key, []).append(meta)
     extras: list[dict] = []
     for group in groups.values():
@@ -217,15 +245,17 @@ def _duplicate_item(keeper_meta: dict, member: list[dict], *, versions: bool) ->
 
 
 def _pick_key(meta: dict, *, versions: bool) -> tuple:
-    """Sort key for candidate releases (lower is better)."""
+    """Sort key for candidate releases (lower is better).
+
+    Region priority always comes first, matching 1G1R. Version quality is the
+    next tie-breaker inside the preferred region.
+    """
     rank = meta["version_rank"]
-    if versions:
-        quality = (rank[0], rank[1], rank[2])
-        rank_part = (*quality, meta["region_rank"])
-    else:
-        rank_part = (meta["region_rank"], rank[0], rank[1], rank[2])
     return (
-        *rank_part,
+        meta["region_rank"],
+        rank[0],
+        rank[1],
+        rank[2],
         meta["name_mismatch"],
         meta["name"].casefold(),
         meta["file"].file_name.casefold(),

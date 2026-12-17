@@ -143,9 +143,17 @@ def check_job_failures(now=None) -> dict:
             _("Background jobs are not failing repeatedly."),
             {"failed": count, "threshold": threshold},
         )
-    details = list(
-        failed.values("id", "kind", "message", "created_at")[:10]
-    )
+    details = [
+        {
+            "id": row["id"],
+            "kind": row["kind"],
+            "message": row["message"],
+            "created_at": row["created_at"].isoformat()
+            if row["created_at"]
+            else None,
+        }
+        for row in failed.values("id", "kind", "message", "created_at")[:10]
+    ]
     return _result(
         "jobs",
         HealthStatus.Status.WARNING,

@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - Folder imports now record the reason when a file is skipped because its
   destination already exists, instead of leaving the history message empty.
+- Health check job-failure details now serialize `created_at` as an ISO 8601
+  string so the health payload is JSON-compatible.
 
 ## [0.15.0] - 2026-12-15
 

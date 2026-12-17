@@ -75,6 +75,7 @@ class HealthCheckTests(TestCase):
 
         self.assertEqual(result["status"], HealthStatus.Status.WARNING)
         self.assertIn("3 background jobs", result["message"])
+        self.assertIsInstance(result["details"]["jobs"][0]["created_at"], str)
 
     def test_stale_dat_files_trigger_an_alert(self):
         platform = Platform.objects.create(

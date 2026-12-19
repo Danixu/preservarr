@@ -21,6 +21,7 @@ from apps.core.mixins import (
     SearchListView,
 )
 from apps.core.models import AppSetting
+from apps.dats.arcade_migration import legacy_libretro_dat
 from apps.dats.coverage import (
     coverage_summary,
     get_unmapped_dat_files,
@@ -215,6 +216,7 @@ class PlatformDetailView(PageMixin, DetailView):
         uses_mame = is_mame_platform(platform)
         mame_versions = cached_mame_versions() if uses_mame else ()
         latest_mame = mame_versions[0] if mame_versions else None
+        legacy_dat = legacy_libretro_dat(platform) if uses_mame else None
         context.update(
             {
                 "page_title": platform.name,
@@ -251,6 +253,20 @@ class PlatformDetailView(PageMixin, DetailView):
                 "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
                 "mame_source_choices": MAME_DAT_SOURCE_CHOICES,
                 "mame_url_form": MameUrlImportForm(),
+                "legacy_arcade_dat": legacy_dat,
+                "is_legacy_arcade": legacy_dat is not None,
+                "legacy_arcade_game_count": (
+                    Game.objects.filter(platform=platform).count()
+                    if legacy_dat is not None
+                    else 0
+                ),
+                "legacy_arcade_file_count": (
+                    GameFile.objects.filter(
+                        game__platform=platform
+                    ).count()
+                    if legacy_dat is not None
+                    else 0
+                ),
                 "root": root,
                 "root_folders": platform.root_folders.all(),
                 "destination_path": platform_library_path(platform),
@@ -624,6 +640,7 @@ class PlatformMamePreviewView(View):
                 "removed_preview": preview["removed_machines"][:50],
                 "latest_mame_version": latest,
                 "mame_versions": cached_mame_versions(),
+                "migration": preview.get("migration"),
             },
         )
 

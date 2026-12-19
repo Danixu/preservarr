@@ -15,6 +15,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.outbound import open_url, read_limited, validate_outbound_url
+from apps.dats.arcade_migration import (
+    legacy_libretro_dat,
+    plan_arcade_migration,
+    prepare_legacy_arcade_games,
+)
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.index import invalidate_dat_index
 from apps.dats.mame_sets import normalize_set_layout
@@ -589,6 +594,12 @@ def preview_mame_update(platform, version: str, layout: str) -> dict:
     from apps.games.models import Game
     from apps.library.models import GameFile
 
+    migration = (
+        plan_arcade_migration(platform, parsed=parsed)
+        if legacy_libretro_dat(platform) is not None
+        else None
+    )
+
     return {
         "platform": platform,
         "version": version,
@@ -617,6 +628,7 @@ def preview_mame_update(platform, version: str, layout: str) -> dict:
         "version_changed": version
         != normalize_mame_version(platform.mame_version),
         "layout_changed": layout != platform.set_layout,
+        "migration": migration,
     }
 
 
@@ -817,6 +829,9 @@ def import_dat_file(
     now = timezone.now()
     source_value = source.value if hasattr(source, "value") else str(source)
     with transaction.atomic():
+        # Associate the previous legacy Libretro catalogue before the old
+        # entries are replaced by the new MAME ListXML metadata.
+        prepare_legacy_arcade_games(platform, parsed)
         dat_file.name = parsed.name or path.stem
         dat_file.version = parsed.version
         dat_file.source = source

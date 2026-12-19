@@ -471,7 +471,7 @@ class GameSearchView(SearchListView):
     nav = "games"
     page_title = gettext_lazy("Search games")
     page_subtitle = gettext_lazy("Results across every platform")
-    search_fields = ["title", "developer", "publisher", "platform__name"]
+    search_fields = ["title", "short_name", "developer", "publisher", "platform__name"]
     select_related = ["platform"]
     empty_message = gettext_lazy("Search for a game by title, platform, developer or publisher.")
     columns = [
@@ -509,6 +509,8 @@ class GameSearchView(SearchListView):
 
 
 def _game_detail_context(game: Game) -> dict:
+    from apps.dats.mame_catalogue import arcade_dependency_context
+
     files = list(game.files.select_related("root"))
     has_missing_parts = bool(
         files and missing_part_markers(game, files=files)
@@ -520,6 +522,7 @@ def _game_detail_context(game: Game) -> dict:
         "related_games": catalogue_games(game.platform)
         .exclude(pk=game.pk)
         .select_related("platform")[:6],
+        "arcade": arcade_dependency_context(game),
     }
 
 

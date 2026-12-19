@@ -54,7 +54,7 @@ class PlatformViewSet(viewsets.ReadOnlyModelViewSet):
 class GameViewSet(SearchViewSet):
     queryset = Game.objects.select_related("platform").all()
     serializer_class = GameSerializer
-    search_fields = ["title", "developer", "publisher", "platform__name"]
+    search_fields = ["title", "short_name", "developer", "publisher", "platform__name"]
     filterset_fields = ["platform", "status", "monitored", "region"]
 
     def get_queryset(self):

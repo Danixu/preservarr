@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.dats.index import DatIndex
+from apps.dats.mame_source import is_mame_platform
 from apps.games.models import Game
 from apps.games.regions import (
     REGION_LABELS,
@@ -282,6 +283,117 @@ def _item_key(item: dict) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
+def _arcade_file_fingerprint(game_file: GameFile):
+    """Exact content identity of one Arcade archive/file copy."""
+    size = int(game_file.size_bytes or 0)
+    crc = (game_file.crc32 or "").strip().upper()
+    if crc:
+        return ("crc32", crc, size)
+    md5 = (game_file.md5 or "").strip().upper()
+    if md5:
+        return ("md5", md5, size)
+    sha1 = (game_file.sha1 or "").strip().upper()
+    if sha1:
+        return ("sha1", sha1, size)
+    try:
+        path = game_file.full_path
+        if not path.is_file():
+            return None
+        digest = hashlib.sha1()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return ("sha1", digest.hexdigest().upper(), size)
+
+
+def _arcade_duplicate_items(platform) -> list[dict]:
+    """Arcade duplicates are only exact copies of the same set/file.
+
+    Clones and different sets are never merged or suggested for deletion,
+    even when their descriptions or filenames look similar.
+    """
+    files = list(
+        GameFile.objects.filter(game__platform=platform)
+        .exclude(game__isnull=True)
+        .select_related("game", "root")
+        .order_by("game_id", "relative_path", "pk")
+    )
+    groups: dict[tuple, list[GameFile]] = {}
+    for game_file in files:
+        fingerprint = _arcade_file_fingerprint(game_file)
+        if fingerprint is None:
+            continue
+        key = (game_file.game_id, fingerprint)
+        groups.setdefault(key, []).append(game_file)
+
+    items = []
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        keeper = min(
+            group,
+            key=lambda game_file: (
+                not bool(game_file.is_primary),
+                len(game_file.relative_path),
+                game_file.relative_path.casefold(),
+                game_file.pk,
+            ),
+        )
+        extras = [game_file for game_file in group if game_file is not keeper]
+        if not extras:
+            continue
+        game = keeper.game
+        title = game.title
+        region_label = game.get_region_display()
+        items.append(
+            {
+                "id": game.pk,
+                "game_id": game.pk,
+                "title": title,
+                "region": region_label,
+                "keeper": {
+                    "id": keeper.pk,
+                    "game_id": game.pk,
+                    "title": title,
+                    "region": region_label,
+                },
+                "files": [_file_payload(game_file) for game_file in extras],
+                "file_count": len(extras),
+                "size_bytes": sum(
+                    int(game_file.size_bytes or 0) for game_file in extras
+                ),
+            }
+        )
+    return items
+
+
+def _finish_duplicate_plan(platform, items: list[dict]) -> dict:
+    ignored_keys = set(
+        IgnoredDuplicate.objects.filter(platform=platform).values_list(
+            "key", flat=True
+        )
+    )
+    for item in items:
+        item["key"] = _item_key(item)
+    items = [item for item in items if item["key"] not in ignored_keys]
+    items.sort(
+        key=lambda item: (
+            item["keeper"]["title"].casefold(),
+            item["title"].casefold(),
+            item["id"],
+            item["files"][0]["relative_path"].casefold(),
+        )
+    )
+    counts = {
+        "games": len(items),
+        "files": sum(item["file_count"] for item in items),
+        "bytes": sum(item["size_bytes"] for item in items),
+    }
+    return {"platform": platform.name, "counts": counts, "items": items}
+
+
 def build_duplicate_plan(platform) -> dict:
     """Return the duplicate files/games that would be removed for a platform."""
     priority = effective_region_priority(platform)
@@ -296,6 +408,10 @@ def build_duplicate_plan(platform) -> dict:
         "counts": {"games": 0, "files": 0, "bytes": 0},
         "items": [],
     }
+    if is_mame_platform(platform):
+        return _finish_duplicate_plan(
+            platform, _arcade_duplicate_items(platform)
+        )
     if not regions and not versions:
         return empty
 
@@ -373,28 +489,7 @@ def build_duplicate_plan(platform) -> dict:
                 _duplicate_item(keeper_meta, copies, versions=versions)
             )
 
-    ignored_keys = set(
-        IgnoredDuplicate.objects.filter(platform=platform).values_list(
-            "key", flat=True
-        )
-    )
-    for item in items:
-        item["key"] = _item_key(item)
-    items = [item for item in items if item["key"] not in ignored_keys]
-    items.sort(
-        key=lambda item: (
-            item["keeper"]["title"].casefold(),
-            item["title"].casefold(),
-            item["id"],
-            item["files"][0]["relative_path"].casefold(),
-        )
-    )
-    counts = {
-        "games": len(items),
-        "files": sum(item["file_count"] for item in items),
-        "bytes": sum(item["size_bytes"] for item in items),
-    }
-    return {"platform": platform.name, "counts": counts, "items": items}
+    return _finish_duplicate_plan(platform, items)
 
 
 def ignore_duplicate(platform, key: str) -> IgnoredDuplicate | None:

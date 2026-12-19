@@ -54,6 +54,71 @@
         <p class="mono">{{ removed_preview|join:", " }}{% if preview.removed_count > removed_preview|length %} …{% endif %}</p>
       </details>
       {% endif %}
+      {% if migration %}
+      <section class="panel" id="migration-preview">
+        <div class="panel-head">
+          <h2>{% trans "Legacy Libretro migration preview" %}</h2>
+          <span class="badge badge-warning">{% trans "Non-destructive" %}</span>
+        </div>
+        <div class="panel-body stack">
+          <p class="muted">
+            {% blocktrans with source=migration.source_name|default:"Libretro" %}The old {{ source }} catalogue will be associated to the MAME machines below. Unambiguous Game rows keep their metadata, linked files and status; unmatched files are not modified or deleted and remain in the library as unmatched.{% endblocktrans %}
+          </p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{% trans "Migration metric" %}</th><th>{% trans "Count" %}</th></tr></thead>
+              <tbody>
+                <tr><td>{% trans "Legacy games preserved" %}</td><td class="mono">{{ migration.counts.matched_games }}</td></tr>
+                <tr><td>{% trans "Unmatched legacy games" %}</td><td class="mono">{{ migration.counts.unmatched_games }}</td></tr>
+                <tr><td>{% trans "Ambiguous games" %}</td><td class="mono">{{ migration.counts.ambiguous_games }}</td></tr>
+                <tr><td>{% trans "Machine conflicts" %}</td><td class="mono">{{ migration.counts.conflicts }}</td></tr>
+                <tr><td>{% trans "Files associated" %}</td><td class="mono">{{ migration.counts.matched_files }}</td></tr>
+                <tr><td>{% trans "Unmatched files preserved" %}</td><td class="mono">{{ migration.counts.unmatched_files }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          {% if migration.matched %}
+          <details open>
+            <summary>{% blocktrans count counter=migration.counts.matched_games %}{{ counter }} legacy game associated{% plural %}{{ counter }} legacy games associated{% endblocktrans %}</summary>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>{% trans "Short name" %}</th><th>{% trans "Previous title" %}</th><th>{% trans "MAME title" %}</th><th>{% trans "Match" %}</th><th>{% trans "Files" %}</th></tr></thead>
+                <tbody>
+                  {% for item in migration.matched|slice:":50" %}
+                  <tr>
+                    <td class="mono">{{ item.short_name }}</td>
+                    <td>{{ item.current_title }}</td>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.reason }}</td>
+                    <td class="mono">{% for file in item.files %}{{ file.name }}{% if file.name != file.relative_path %} <span class="muted">({{ file.relative_path }})</span>{% endif %}{% if file.crc32 %} · {{ file.crc32 }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% if migration.counts.matched_games > 50 %}<p class="muted">{% blocktrans %}Showing the first 50 matches.{% endblocktrans %}</p>{% endif %}
+          </details>
+          {% endif %}
+          {% if migration.unmatched_games or migration.ambiguous_games or migration.unmatched_files %}
+          <details>
+            <summary>{% trans "Unmatched and ambiguous items (kept without deleting files)" %}</summary>
+            {% if migration.unmatched_games %}
+            <p><strong>{% trans "Unmatched legacy games" %}:</strong> <span class="mono">{{ migration.unmatched_games|length }}</span></p>
+            <ul>{% for game in migration.unmatched_games|slice:":30" %}<li>{{ game.title }}{% if game.file_count %} · {{ game.file_count }} {% trans "file(s)" %}{% endif %}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if migration.ambiguous_games %}
+            <p><strong>{% trans "Ambiguous games" %}:</strong> <span class="mono">{{ migration.ambiguous_games|length }}</span></p>
+            <ul>{% for game in migration.ambiguous_games|slice:":30" %}<li>{{ game.title }} → {{ game.candidates|join:", " }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if migration.unmatched_files %}
+            <p><strong>{% trans "Unmatched files preserved" %}:</strong> <span class="mono">{{ migration.unmatched_files|length }}</span></p>
+            <ul>{% for item in migration.unmatched_files|slice:":30" %}<li class="mono">{{ item.relative_path }}{% if item.crc32 %} · {{ item.crc32 }}{% endif %}</li>{% endfor %}</ul>
+            {% endif %}
+          </details>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
       <form method="post" action="{% url 'platforms:mame_preview' platform.pk %}" class="form-actions">
         {% csrf_token %}
         <input type="hidden" name="version" value="{{ preview.version }}">

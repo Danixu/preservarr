@@ -87,10 +87,22 @@ plataformas.
   más subida manual e importación por URL. Tests de parseo de versiones,
   descarga/extracción/caché, sync versionado, preview/aplicación, URL,
   comando local y vistas.
-- [ ] **Fase 4 — Catálogo Arcade**: identidad por `short_name`, títulos
+- [x] **Fase 4 — Catálogo Arcade**: identidad por `short_name`, títulos
   `description`, sin 1G1R/version grouping en Arcade, BIOS/dispositivos como
   dependencias, migración con preview desde Libretro y exclusión segura de
-  duplicados de clones.
+  duplicados de clones. `Game.short_name` (migración `games.0012`, único por
+  plataforma cuando no está vacío) identifica cada máquina MAME y el ZIP
+  esperado es `<short_name>.zip`; el sync Arcade crea/actualiza un `Game` por
+  máquina `runnable` no BIOS/dispositivo usando `description` como título, sin
+  aplicar 1G1R ni agrupación de versiones/clones. El detalle de juego expone
+  dependencias BIOS/dispositivo/parent y estados `nodump`/`baddump`/opcional.
+  La migración detecta el DAT Libretro legacy, previsualiza asociaciones
+  inequívocas por nombre de ZIP/CRC/título/descripción conservando `Game`,
+  metadatos, estado y ficheros, y deja duplicados/ambiguos/no asociados como
+  ficheros sin identificar sin borrar nada. Los duplicados Arcade sólo detectan
+  copias exactas del mismo set/fichero, nunca clones. Tests de catálogo,
+  matching por `short_name`, migración preview/aplicación, dependencias y
+  duplicados Arcade.
 - [ ] **Fase 5 — Verificación completa del ZIP**: identificar por nombre de
   ZIP/short name, inspeccionar todos los miembros, comparar nombres, tamaños y
   CRC/SHA1, guardar miembros/estado (`GameFileMember` o equivalente), detectar
@@ -108,9 +120,8 @@ plataformas.
 
 ### Próximo paso
 
-- [ ] **Fase 4**: catálogo Arcade con identidad por `short_name`,
-  BIOS/dispositivos como dependencias, sin 1G1R/version grouping ni
-  agrupación de clones, y migración con preview desde Libretro.
+- [ ] **Fase 5**: verificación completa del ZIP Arcade (miembros,
+  faltantes/extras/hashes/versión, estado de integridad y detalle de juego).
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -145,7 +156,7 @@ plataformas.
 
 ## Technical status
 
-- Test suite: 797 tests passing (`python manage.py test`).
+- Test suite: 829 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

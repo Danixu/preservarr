@@ -128,6 +128,12 @@
           <button class="btn btn-ghost btn-sm" type="submit">{% include "includes/icon.html" with name="retry" %}{% trans "Check available versions" %}</button>
         </form>
       </div>
+      {% if is_legacy_arcade %}
+      <p class="muted" style="padding:0 16px 8px;">
+        <span class="badge badge-warning">{% trans "Legacy Libretro catalogue" %}</span>
+        {% blocktrans with games=legacy_arcade_game_count files=legacy_arcade_file_count %}The current Arcade catalogue comes from the old Libretro MAME DAT ({{ games }} games, {{ files }} linked files). Preview and confirm a MAME version update to migrate it safely; unambiguous games are preserved and unmatched files stay on disk as unmatched.{% endblocktrans %}
+      </p>
+      {% endif %}
       <div class="info-list">
         <div class="info-row"><span class="info-label">{% trans "Pinned version" %}</span><span class="info-value mono">{{ object.mame_version|default:"—" }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Set layout" %}</span><span class="info-value">{{ object.get_set_layout_display }}</span></div>

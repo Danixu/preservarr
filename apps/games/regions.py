@@ -138,6 +138,12 @@ def normalize_region_priority(values) -> list[str]:
     return cleaned
 
 
+def _is_mame_platform(platform) -> bool:
+    from apps.dats.mame_source import is_mame_platform
+
+    return is_mame_platform(platform)
+
+
 def effective_region_priority(platform) -> list[str]:
     """Region order a platform should use: global or its own override."""
     from apps.core.models import AppSetting
@@ -170,6 +176,10 @@ def apply_one_game_one_rom(platform) -> int:
     Games with files on disk are never removed: losing the catalogue entry
     would orphan an owned ROM. Returns the number of deleted games.
     """
+    if _is_mame_platform(platform):
+        # Arcade is one catalogue entry per MAME machine; regional and
+        # revision grouping never apply.
+        return 0
     if not one_game_one_rom_enabled():
         return 0
     if not getattr(platform, "group_variants", True):
@@ -209,6 +219,8 @@ def version_group_ids(
     platform, allowed_ids=None, *, across_regions: bool = False
 ) -> list[int] | None:
     """Return the Game IDs kept by the per-platform version grouping."""
+    if _is_mame_platform(platform):
+        return None
     if not getattr(platform, "group_game_versions", False):
         return None
 
@@ -267,6 +279,10 @@ def version_group_ids(
 
 def filtered_game_ids(platform) -> list[int] | None:
     """Apply the enabled 1G1R and version filters together."""
+    if _is_mame_platform(platform):
+        # Every MAME machine is its own catalogue entry; never collapse
+        # clones/regional variants or revisions.
+        return None
     regional = (
         one_game_one_rom_ids(
             platform, effective_region_priority(platform)
@@ -310,6 +326,8 @@ def apply_game_filters(platform) -> int:
 
 def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     """Return the Game IDs kept by 1G1R, or ``None`` when it is disabled."""
+    if _is_mame_platform(platform):
+        return None
     if not getattr(platform, "group_variants", True):
         return None
     priority = normalize_region_priority(priority)

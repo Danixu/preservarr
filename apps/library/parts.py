@@ -29,7 +29,16 @@ def expected_part_markers(game, *, index=None) -> set[str]:
     if index is None:
         index = DatIndex.for_platform(game.platform)
     markers = set()
-    for entry in index.entries_for_title(game.title):
+    short_name = getattr(game, "short_name", "") or ""
+    entries = (
+        index.entries_for_game(
+            game.title, getattr(game, "variant_group", "") or "",
+            short_name=short_name,
+        )
+        if short_name
+        else index.entries_for_title(game.title)
+    )
+    for entry in entries:
         marker = release_part_marker(entry.name)
         if marker:
             markers.add(marker)
@@ -49,6 +58,7 @@ def owned_part_markers(game, *, files=None, index=None) -> set[str]:
                 crc=getattr(game_file, "crc32", "") or "",
                 source_name=source,
                 variant_group=getattr(game, "variant_group", "") or "",
+                short_name=getattr(game, "short_name", "") or "",
             )
             if entry is not None:
                 marker = release_part_marker(entry.name)

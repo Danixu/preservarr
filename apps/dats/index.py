@@ -222,8 +222,18 @@ class DatIndex:
             return self.first(self.by_crc, known_crc.strip().upper())
         return None
 
-    def entries_for_game(self, game_title: str, variant_group: str = ""):
+    def entries_for_game(
+        self,
+        game_title: str,
+        variant_group: str = "",
+        *,
+        short_name: str = "",
+    ):
         """DAT entries that belong to one catalogue game."""
+        if short_name:
+            exact_short = self.by_name.get(short_name, [])
+            if exact_short:
+                return list(exact_short)
         if not game_title and not variant_group:
             return []
         exact = self.by_name.get(game_title, []) if game_title else []
@@ -252,6 +262,7 @@ class DatIndex:
         variant_group: str = "",
         game_title: str = "",
         extension: str = "",
+        short_name: str = "",
     ):
         """Resolve an indexed library file to its DAT entry.
 
@@ -263,7 +274,9 @@ class DatIndex:
         crc_key = (crc or "").strip().upper()
         stem = Path(source_name or "").stem
         member = normalize_loose_title(stem)
-        scope = self.entries_for_game(game_title, variant_group)
+        scope = self.entries_for_game(
+            game_title, variant_group, short_name=short_name
+        )
         if scope:
             candidates = (
                 [entry for entry in scope if entry.crc == crc_key]

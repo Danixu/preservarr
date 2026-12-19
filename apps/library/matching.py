@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.dats.mame_source import is_mame_platform
 from apps.games.models import Game
 from apps.games.regions import filtered_game_ids
 from apps.games.titles import (
@@ -21,6 +22,7 @@ class GameRef:
     title: str
     variant_group: str = ""
     status: str = ""
+    short_name: str = ""
 
 
 def _resolve_dat_entry(
@@ -68,11 +70,16 @@ class GameIndex:
     releases: dict[str, list[GameRef]]
     variants: dict[str, GameRef]
     loose: dict[str, list[GameRef]]
+    short_names: dict[str, GameRef] | None = None
 
     def match_dat_entry(
         self, name: str, variant_group: str = ""
     ) -> GameRef | None:
         """Resolve a DAT entry to its catalogue game."""
+        if name and self.short_names:
+            game = self.short_names.get(name)
+            if game is not None:
+                return game
         return _resolve_dat_entry(
             self.exact.get,
             self.variants.get,
@@ -84,6 +91,10 @@ class GameIndex:
 
     def match_loose_title(self, stem: str) -> GameRef | None:
         """Resolve a file without a DAT entry using its filename."""
+        if stem and self.short_names:
+            game = self.short_names.get(stem)
+            if game is not None:
+                return game
         return _resolve_loose_title(
             self.exact.get,
             lambda key: self.loose.get(key, []),
@@ -118,15 +129,24 @@ def build_game_index(platform) -> GameIndex:
     releases: dict[str, list[GameRef]] = {}
     variants: dict[str, GameRef] = {}
     loose: dict[str, list[GameRef]] = {}
+    short_names: dict[str, GameRef] = {}
     if platform is not None:
         rows = (
             Game.objects.filter(platform=platform)
             .order_by("pk")
-            .values_list("id", "title", "variant_group", "status")
+            .values_list(
+                "id", "title", "variant_group", "status", "short_name"
+            )
             .iterator()
         )
-        for game_id, title, variant_group, status in rows:
-            game = GameRef(game_id, title, variant_group or "", status)
+        for game_id, title, variant_group, status, short_name in rows:
+            game = GameRef(
+                game_id,
+                title,
+                variant_group or "",
+                status,
+                short_name or "",
+            )
             exact.setdefault(title, game)
             normalized.setdefault(
                 normalize_variant_title(title), []
@@ -137,7 +157,11 @@ def build_game_index(platform) -> GameIndex:
             loose.setdefault(normalize_loose_title(title), []).append(game)
             if variant_group:
                 variants.setdefault(variant_group, game)
-    return GameIndex(exact, normalized, releases, variants, loose)
+            if short_name:
+                short_names.setdefault(short_name, game)
+    return GameIndex(
+        exact, normalized, releases, variants, loose, short_names
+    )
 
 
 class TargetedGameMatcher:
@@ -161,6 +185,10 @@ class TargetedGameMatcher:
         self, name: str, variant_group: str = ""
     ) -> Game | None:
         queryset = self._queryset()
+        if name and is_mame_platform(self.platform):
+            short_match = queryset.filter(short_name=name).first()
+            if short_match is not None:
+                return short_match
         return _resolve_dat_entry(
             lambda value: queryset.filter(title=value).first(),
             lambda value: queryset.filter(
@@ -178,6 +206,10 @@ class TargetedGameMatcher:
 
     def match_loose_title(self, stem: str) -> Game | None:
         queryset = self._queryset()
+        if stem and is_mame_platform(self.platform):
+            short_match = queryset.filter(short_name=stem).first()
+            if short_match is not None:
+                return short_match
         return _resolve_loose_title(
             lambda value: queryset.filter(title=value).first(),
             lambda key: list(

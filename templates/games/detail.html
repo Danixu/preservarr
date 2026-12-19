@@ -92,6 +92,12 @@
       <div class="panel-body">
         <div class="meta-grid">
           <div class="meta-item"><div class="label">{% trans "Platform" %}</div><div class="value">{{ object.platform.name }}</div></div>
+          {% if arcade.short_name %}
+          <div class="meta-item"><div class="label">{% trans "Short name" %}</div><div class="value mono">{{ arcade.short_name }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Expected archive" %}</div><div class="value mono">{{ arcade.zip_name }}</div></div>
+          {% elif object.short_name %}
+          <div class="meta-item"><div class="label">{% trans "Short name" %}</div><div class="value mono">{{ object.short_name }}</div></div>
+          {% endif %}
           <div class="meta-item"><div class="label">{% trans "Region" %}</div><div class="value">{{ object.get_region_display }}</div></div>
           <div class="meta-item"><div class="label">{% trans "Release year" %}</div><div class="value">{{ object.release_year|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">{% trans "Developer" %}</div><div class="value">{{ object.developer|default:"—" }}</div></div>
@@ -104,6 +110,65 @@
         </div>
       </div>
     </section>
+
+    {% if arcade %}
+    <section class="panel" id="arcade-dependencies">
+      <div class="section-title">
+        <h2>{% trans "MAME set" %}</h2>
+        <span class="badge badge-muted">{{ arcade.layout }}</span>
+      </div>
+      <div class="panel-body stack">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="label">{% trans "Short name" %}</div><div class="value mono">{{ arcade.short_name|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Expected ZIP" %}</div><div class="value mono">{{ arcade.zip_name|default:"—" }}</div></div>
+        </div>
+        <div>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Dependencies" %}</div>
+          {% if arcade.dependencies %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>{% trans "Machine" %}</th><th>{% trans "Kind" %}</th><th>{% trans "Title" %}</th></tr></thead>
+              <tbody>
+                {% for dep in arcade.dependencies %}
+                <tr>
+                  <td class="mono">{% if dep.game_id %}<a href="{% url 'games:detail' dep.game_id %}">{{ dep.short_name }}</a>{% else %}{{ dep.short_name }}{% endif %}</td>
+                  <td>
+                    {% if dep.kind == "bios" %}<span class="badge badge-info">{% trans "BIOS" %}</span>
+                    {% elif dep.kind == "device" %}<span class="badge badge-muted">{% trans "Device" %}</span>
+                    {% elif dep.kind == "parent" %}<span class="badge badge-muted">{% trans "Parent" %}</span>
+                    {% else %}<span class="badge badge-muted">{% trans "Dependency" %}</span>{% endif %}
+                    {% if dep.external %}<span class="badge badge-warning">{% trans "External archive" %}</span>{% endif %}
+                  </td>
+                  <td>{{ dep.title }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="muted">{% trans "This machine has no external dependencies." %}</p>
+          {% endif %}
+        </div>
+        <div>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Known file states" %}</div>
+          {% if arcade.known_states %}
+          <ul class="muted">
+            {% for member in arcade.known_states %}
+            <li><code>{{ member.name }}</code> —
+              {% if member.state == "nodump" %}{% trans "Known missing dump (nodump)" %}
+              {% elif member.state == "baddump" %}{% trans "Known bad dump (baddump)" %}
+              {% else %}{% trans "Optional file" %}{% endif %}
+              {% if member.is_disk %} · {% trans "disk image (CHD)" %}{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="muted">{% trans "No known missing, bad or optional files." %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
 
     <section class="panel">
       <div class="section-title">

@@ -9,6 +9,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Arcade now builds a MAME catalogue with one game per runnable machine,
+  identified by `short_name` (`games.0012`, unique per platform) and displaying
+  the MAME `description` as its title; the expected archive is
+  `<short_name>.zip`. BIOS and device machines are excluded from the catalogue
+  and shown as dependencies alongside parent links, `nodump`/`baddump` and
+  optional file states in the game detail page. Clones remain separate games:
+  Arcade ignores 1G1R, regional grouping and revision grouping, and matching,
+  renaming and helper lookups resolve by `short_name`. Legacy Libretro Arcade
+  catalogues are migrated with a non-destructive preview of unambiguous
+  game/file associations; preserved games keep their metadata, status and
+  linked files while unmatched files remain indexed as unmatched without
+  deleting anything. Arcade duplicate clean-up only reports exact copies of the
+  same set/file and never merges clones or similar variants.
 - MAME ListXML/DAT machine metadata is now parsed and persisted separately
   from individual files: machine description, year, manufacturer, clone/parent
   links, BIOS/device flags, runnable state, device references and source file,

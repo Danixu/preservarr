@@ -30,6 +30,15 @@ class Game(models.Model):
         OTHER = "other", _("Other")
 
     title = models.CharField(max_length=255)
+    short_name = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+        help_text=(
+            "MAME machine/set short name for Arcade games. The expected "
+            "archive is <short_name>.zip."
+        ),
+    )
     sort_title = models.CharField(max_length=255, blank=True, editable=False)
     match_variant_title = models.CharField(
         max_length=512, blank=True, editable=False
@@ -136,6 +145,17 @@ class Game(models.Model):
                 fields=["platform", "match_loose_title"],
                 name="games_game_plat_loose_idx",
             ),
+            models.Index(
+                fields=["platform", "short_name"],
+                name="games_game_plat_short_idx",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["platform", "short_name"],
+                condition=~models.Q(short_name=""),
+                name="unique_game_short_name_per_platform",
+            )
         ]
 
     def __str__(self) -> str:
@@ -169,6 +189,7 @@ class Game(models.Model):
         update_fields = kwargs.get("update_fields")
         catalogue_fields = {
             "title",
+            "short_name",
             "sort_title",
             "slug",
             "platform",

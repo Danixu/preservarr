@@ -58,7 +58,17 @@ def target_file_name(
     extension = game_file.extension or Path(game_file.file_name).suffix
     if extension and not extension.startswith("."):
         extension = f".{extension}"
-    stem = dat_stem or game_file.game.title
+    game = game_file.game
+    from apps.dats.mame_source import is_mame_platform
+
+    if (
+        game is not None
+        and is_mame_platform(game.platform)
+        and (game.short_name or "").strip()
+    ):
+        stem = game.short_name.strip()
+    else:
+        stem = dat_stem or game.title
     return f"{sanitize_filename_stem(stem)}{extension}"
 
 

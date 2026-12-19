@@ -5,6 +5,9 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.forms import StyledModelForm
 from apps.core.models import AppSetting
+from apps.core.outbound import UnsafeURLError, validate_outbound_url
+from apps.dats.mame_sets import normalize_set_layout
+from apps.dats.mame_source import is_mame_platform
 from apps.games.regions import normalize_region_priority
 from apps.platforms.formats import (
     CHD_CODEC_VALUES,
@@ -73,6 +76,23 @@ class DatImportForm(forms.Form):
         return upload
 
 
+class MameUrlImportForm(forms.Form):
+    """Import a MAME ListXML/DAT (or another DAT) from a custom URL."""
+
+    dat_url = forms.URLField(
+        label=_("DAT URL"),
+        max_length=1024,
+        widget=forms.URLInput(attrs={"placeholder": "https://example.com/MAME.dat"}),
+    )
+
+    def clean_dat_url(self):
+        value = (self.cleaned_data.get("dat_url") or "").strip()
+        try:
+            return validate_outbound_url(value)
+        except UnsafeURLError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+
 class PlatformForm(StyledModelForm):
     """User-editable settings for a predefined platform.
 
@@ -102,6 +122,9 @@ class PlatformForm(StyledModelForm):
             "group_variants",
             "group_game_versions",
             "use_global_one_game_one_rom",
+            "set_layout",
+            "mame_dat_source",
+            "mame_dat_url",
         ]
         labels = {
             "folder_name": _("Subfolder"),
@@ -117,6 +140,9 @@ class PlatformForm(StyledModelForm):
             "group_variants": _("Group regional variants (1G1R)"),
             "group_game_versions": _("Group game versions"),
             "use_global_one_game_one_rom": _("Use global 1G1R regions"),
+            "set_layout": _("Set layout (Arcade)"),
+            "mame_dat_source": _("MAME DAT source"),
+            "mame_dat_url": _("Custom MAME DAT URL"),
         }
         help_texts = {
             "folder_name": _(
@@ -171,6 +197,26 @@ class PlatformForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         if "import_priority" in self.fields:
             self.fields["import_priority"].required = False
+        if not is_mame_platform(self.instance):
+            for name in ("set_layout", "mame_dat_source", "mame_dat_url"):
+                self.fields.pop(name, None)
+        else:
+            # Keep older add/edit forms working when they omit these optional
+            # MAME fields; clean methods fall back to the instance/default.
+            self.fields["set_layout"].required = False
+            self.fields["mame_dat_source"].required = False
+            self.fields["mame_dat_url"].required = False
+            self.fields["set_layout"].help_text = _(
+                "Non-merged is self-contained (includes parent, BIOS and "
+                "device ROMs); split expects those dependencies as separate ZIPs."
+            )
+            self.fields["mame_dat_source"].help_text = _(
+                "Versioned progetto-SNAPS packages, a custom ListXML/DAT URL, "
+                "or manual upload from the platform page."
+            )
+            self.fields["mame_dat_url"].help_text = _(
+                "Required when the MAME DAT source is a custom URL."
+            )
         extensions = (
             self.data.get("extensions", "")
             if self.is_bound
@@ -208,6 +254,20 @@ class PlatformForm(StyledModelForm):
                     AppSetting.get_solo().one_game_one_rom_regions
                 )
             self.fields["regions_order"].initial = ",".join(regions)
+
+    def clean_set_layout(self):
+        value = self.cleaned_data.get("set_layout") or self.instance.set_layout
+        try:
+            return normalize_set_layout(value)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+    def clean_mame_dat_source(self):
+        return (
+            self.cleaned_data.get("mame_dat_source")
+            or self.instance.mame_dat_source
+            or "progetto-snaps"
+        )
 
     def clean_import_format(self):
         value = self.cleaned_data.get("import_format")
@@ -253,6 +313,14 @@ class PlatformForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if "mame_dat_source" in self.fields:
+            source = cleaned.get("mame_dat_source") or self.instance.mame_dat_source
+            url = (cleaned.get("mame_dat_url") or "").strip()
+            if source == "url" and not url:
+                self.add_error(
+                    "mame_dat_url",
+                    _("Enter a MAME DAT URL when using the custom URL source."),
+                )
         if "disc_import_format" in self.fields:
             if "chd_codecs_order" not in self.data and self.instance.pk:
                 cleaned["chd_codecs"] = list(

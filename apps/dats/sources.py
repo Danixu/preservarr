@@ -129,10 +129,8 @@ DAT_SOURCES: dict[str, DatSource] = {
     "wonderswan-color": _no_intro("Bandai - WonderSwan Color"),
     "neo-geo-pocket": _no_intro("SNK - Neo Geo Pocket"),
     "neo-geo-pocket-color": _no_intro("SNK - Neo Geo Pocket Color"),
-    # The libretro mirror publishes a consolidated MAME catalog. It uses the
-    # clrmamepro format the parser already understands and provides the ROM
-    # hashes needed to verify arcade sets.
-    "arcade": DatSource("metadat/mame/MAME.dat", "mame"),
+    # Arcade uses the versioned MAME ListXML/DAT source in
+    # apps.dats.mame_source instead of the old consolidated Libretro file.
     # --- Additional platforms available in the Libretro database ---------
     # No-Intro catalogues.
     "adventure-vision": _no_intro("Entex - Adventure Vision"),

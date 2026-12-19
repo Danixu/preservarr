@@ -70,10 +70,23 @@ plataformas.
   ZIP y quedan pendientes para la fase de CHDs. Tests con ListXML reales de
   varias versiones, casos BIOS/dispositivos, opcionales, `nodump`, duplicados,
   conflictos y modelos persistidos. Sin cambiar aún catálogo ni escaneo.
-- [ ] **Fase 3 — Fuente versionada y selector**: sincronización/caché de DATs
-  MAME por versión, extracción del paquete progetto-SNAPS, checksum, subida
-  manual/URL, campos de plataforma (`mame_version`, `set_layout`, fuente),
-  comando de importación de XML local y UI de selección/actualización.
+- [x] **Fase 3 — Fuente versionada y selector**: `apps/dats/mame_source.py`
+  parsea la página de progetto-SNAPS (versiones, fechas y paquetes `.7z` por
+  versión), descarga con límite de tamaño, extrae únicamente
+  `DATs/MAME <version>.dat` con `py7zr`, guarda checksum SHA-256 y mantiene
+  una caché por versión sin borrar versiones anteriores. Campos nuevos de
+  `Platform` (`mame_version`, `set_layout`, `mame_dat_source`, `mame_dat_url`)
+  con migración `platforms.0019`; `non-merged` por defecto, `split` opcional.
+  `sync_platform_dat` usa la versión fijada para Arcade, admite fuente
+  progetto-SNAPS, URL propia con descarga condicional y subida manual
+  (el parser reconoce también DAT MAME Logiqx `<datafile>` con `<machine>`).
+  Comando `import_mame_xml` / extensiones de `import_dat` para XML local
+  generado con `mame -listxml` sin ejecutar MAME. UI de plataforma con
+  selector de versión/layout, aviso de versión nueva, preview de impacto y
+  confirmación explícita sin modificar ni borrar archivos de biblioteca,
+  más subida manual e importación por URL. Tests de parseo de versiones,
+  descarga/extracción/caché, sync versionado, preview/aplicación, URL,
+  comando local y vistas.
 - [ ] **Fase 4 — Catálogo Arcade**: identidad por `short_name`, títulos
   `description`, sin 1G1R/version grouping en Arcade, BIOS/dispositivos como
   dependencias, migración con preview desde Libretro y exclusión segura de
@@ -95,9 +108,9 @@ plataformas.
 
 ### Próximo paso
 
-- [ ] **Fase 3**: fuente versionada de DATs MAME por versión (progetto-SNAPS)
-  con caché, checksum, subida manual/URL, campos de plataforma
-  (`mame_version`, `set_layout`, fuente) y selector/actualización con preview.
+- [ ] **Fase 4**: catálogo Arcade con identidad por `short_name`,
+  BIOS/dispositivos como dependencias, sin 1G1R/version grouping ni
+  agrupación de clones, y migración con preview desde Libretro.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 

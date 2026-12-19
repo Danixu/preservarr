@@ -716,6 +716,247 @@ game (
         self.assertContains(response, "no automatic DAT source")
 
 
+class PlatformMameUiTests(TestCase):
+    MAME_XML = """<?xml version="1.0"?>
+<datafile>
+  <header><name>MAME</name><description>MAME 0.290</description><version>0.290</version></header>
+  <machine name="pacman" sourcefile="pacman/pacman.cpp" runnable="yes">
+    <description>Pac-Man (Midway)</description>
+    <year>1980</year>
+    <manufacturer>Namco</manufacturer>
+    <rom name="pacman.6e" size="4096" crc="c1e6ab10" region="maincpu"/>
+  </machine>
+</datafile>
+"""
+    PAGE_HTML = """
+    <table>
+      <tr><td><strong>0.28<span>9</span></strong></td><td>31/07 /20 26</td>
+        <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_289.7z">Download</a></td></tr>
+      <tr><td><strong>0.288</strong></td><td>29/05/2026</td>
+        <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_288.7z">Download</a></td></tr>
+    </table>
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="mame-tester", password="secret"
+        )
+        self.client.force_login(self.user)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.288"
+        self.platform.set_layout = "non-merged"
+        self.platform.mame_dat_source = "progetto-snaps"
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_version",
+                "set_layout",
+                "mame_dat_source",
+            ]
+        )
+        self.tmp = tempfile.TemporaryDirectory()
+        self.override = override_settings(DATA_DIR=self.tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.tmp.cleanup)
+
+    def _preview_data(self):
+        return {
+            "platform": self.platform,
+            "version": "0.290",
+            "layout": "split",
+            "current_version": "0.288",
+            "current_layout": "non-merged",
+            "current_entries": 10,
+            "target_entries": 12,
+            "current_machines": 1,
+            "target_machines": 2,
+            "added_machines": ["galaga"],
+            "removed_machines": [],
+            "added_count": 1,
+            "removed_count": 0,
+            "unchanged_count": 1,
+            "library_files": 7,
+            "catalogue_games": 1,
+            "source_url": "https://www.progettosnaps.net/MAME_Dats_290.7z",
+            "date": "31/08/2026",
+            "dat_checksum": "abc123",
+            "cache_path": "/tmp/MAME 0.290.dat",
+            "version_changed": True,
+            "layout_changed": True,
+        }
+
+    @patch("apps.dats.mame_source._fetch_versions_html")
+    def test_detail_shows_mame_selector_and_new_version_notice(self, fetch):
+        from apps.dats.mame_source import refresh_mame_versions
+
+        fetch.return_value = self.PAGE_HTML
+        refresh_mame_versions()
+        response = self.client.get(
+            reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "MAME catalogue")
+        self.assertContains(response, "Check available versions")
+        self.assertContains(response, "New version available")
+        self.assertContains(response, "MAME 0.289")
+        self.assertContains(response, "Preview update")
+        self.assertContains(response, 'name="version"')
+        self.assertContains(response, 'name="set_layout"')
+        self.assertContains(response, "pinned to 0.288")
+
+    def test_edit_saves_mame_layout_source_and_custom_url(self):
+        response = self.client.post(
+            reverse("platforms:edit", args=[self.platform.pk]),
+            {
+                "folder_name": "arcade",
+                "extensions": ".zip,.7z,.chd",
+                "import_format": "zip",
+                "compression_level": "6",
+                "set_layout": "split",
+                "mame_dat_source": "url",
+                "mame_dat_url": "https://example.com/MAME.xml",
+                "monitored": "on",
+                "regions_order": "usa",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.set_layout, "split")
+        self.assertEqual(self.platform.mame_dat_source, "url")
+        self.assertEqual(self.platform.mame_dat_url, "https://example.com/MAME.xml")
+        self.assertEqual(self.platform.mame_version, "0.288")
+
+    def test_edit_custom_url_source_requires_a_url(self):
+        response = self.client.post(
+            reverse("platforms:edit", args=[self.platform.pk]),
+            {
+                "folder_name": "arcade",
+                "extensions": ".zip,.7z,.chd",
+                "import_format": "zip",
+                "compression_level": "6",
+                "set_layout": "non-merged",
+                "mame_dat_source": "url",
+                "mame_dat_url": "",
+                "monitored": "on",
+                "regions_order": "usa",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_dat_source, "progetto-snaps")
+
+    def test_refresh_mame_versions_button(self):
+        from apps.dats.mame_source import MameVersionInfo
+
+        with patch(
+            "apps.platforms.views.refresh_mame_versions",
+            return_value=(MameVersionInfo("0.289", "31/07/2026"),),
+        ):
+            response = self.client.post(
+                reverse("platforms:mame_versions", args=[self.platform.pk]),
+                follow=True,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(
+            response,
+            reverse("platforms:detail", args=[self.platform.pk])
+            + "#mame-catalogue",
+        )
+        self.assertContains(response, "MAME versions refreshed")
+        self.assertContains(response, "latest 0.289")
+
+    @patch("apps.platforms.views.apply_mame_version")
+    @patch("apps.platforms.views.preview_mame_update")
+    def test_preview_and_confirm_flow(self, preview, apply):
+        preview.return_value = self._preview_data()
+        url = reverse("platforms:mame_preview", args=[self.platform.pk])
+        response = self.client.get(
+            url, {"version": "0.290", "set_layout": "split"}
+        )
+        self.assertEqual(response.status_code, 200)
+        preview.assert_called_once()
+        self.assertContains(response, "Preview MAME update")
+        self.assertContains(response, "galaga")
+        self.assertContains(response, "Library files preserved")
+        self.assertContains(response, "Confirm and apply")
+        self.assertContains(response, "Library ROM files are not modified")
+
+        apply.return_value = {"entries": 12, "version": "0.290", "layout": "split"}
+        response = self.client.post(
+            url,
+            {"version": "0.290", "set_layout": "split", "confirm": "1"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(apply.call_count, 1)
+        args = apply.call_args.args
+        self.assertEqual(args[0].pk, self.platform.pk)
+        self.assertEqual(args[1:], ("0.290", "split"))
+        self.assertContains(response, "Arcade is now pinned to MAME 0.290")
+        self.assertContains(
+            response, "Existing library files were not modified or deleted"
+        )
+
+    def test_preview_rejects_invalid_layout(self):
+        response = self.client.get(
+            reverse("platforms:mame_preview", args=[self.platform.pk]),
+            {"version": "0.289", "set_layout": "merged"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "merged")
+
+    @patch("apps.platforms.views.import_dat_from_url")
+    def test_import_from_custom_url(self, import_url):
+        import_url.return_value = {"entries": 5, "name": "MAME"}
+        response = self.client.post(
+            reverse("platforms:import_dat_url", args=[self.platform.pk]),
+            {"dat_url": "https://example.com/MAME.xml"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            import_url.call_args.args[0].pk, self.platform.pk
+        )
+        self.assertEqual(
+            import_url.call_args.args[1], "https://example.com/MAME.xml"
+        )
+        self.assertContains(response, "Imported 5 entries from MAME")
+
+    @patch("apps.platforms.views.import_dat_from_url")
+    def test_import_from_url_rejects_invalid_url(self, import_url):
+        response = self.client.post(
+            reverse("platforms:import_dat_url", args=[self.platform.pk]),
+            {"dat_url": "ftp://example.com/MAME.xml"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        import_url.assert_not_called()
+        self.assertContains(response, "Only http:// and https:// URLs are allowed.")
+
+    def test_manual_mame_xml_upload_pins_version_and_manual_source(self):
+        response = self.client.post(
+            reverse("platforms:import_dat", args=[self.platform.pk]),
+            {
+                "dat_file": SimpleUploadedFile(
+                    "mame.xml", self.MAME_XML.encode()
+                )
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_version, "0.290")
+        self.assertEqual(self.platform.mame_dat_source, "manual")
+        dat_file = DatFile.objects.get(
+            platform=self.platform, is_primary=True
+        )
+        self.assertEqual(dat_file.source, DatFile.Source.MANUAL)
+        self.assertEqual(dat_file.machines.count(), 1)
+
+
 class PlatformFormatTests(TestCase):
     def make_platform(self, name, extensions):
         return Platform.objects.create(name=name, extensions=extensions)

@@ -14,6 +14,17 @@ from apps.platforms.formats import (
     supported_extensions,
 )
 
+MAME_SET_LAYOUT_CHOICES = (
+    ("non-merged", "Non-merged (self-contained)"),
+    ("split", "Split"),
+)
+
+MAME_DAT_SOURCE_CHOICES = (
+    ("progetto-snaps", "progetto-SNAPS"),
+    ("url", "Custom URL"),
+    ("manual", "Manual upload"),
+)
+
 
 class PlatformQuerySet(models.QuerySet):
     """Common platform filters shared by views and background tasks."""
@@ -151,6 +162,28 @@ class Platform(models.Model):
         ),
     )
     description = models.TextField(blank=True)
+    mame_version = models.CharField(
+        max_length=32,
+        blank=True,
+        help_text="MAME version pinned for this platform. It is only changed explicitly.",
+    )
+    set_layout = models.CharField(
+        max_length=20,
+        choices=MAME_SET_LAYOUT_CHOICES,
+        default="non-merged",
+        help_text="Expected MAME ZIP layout: non-merged is self-contained, split uses dependencies.",
+    )
+    mame_dat_source = models.CharField(
+        max_length=20,
+        choices=MAME_DAT_SOURCE_CHOICES,
+        default="progetto-snaps",
+        help_text="Where the MAME DAT is obtained from.",
+    )
+    mame_dat_url = models.URLField(
+        max_length=1024,
+        blank=True,
+        help_text="Custom ListXML/DAT URL when using the custom URL source.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

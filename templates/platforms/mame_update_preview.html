@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'platforms:detail' platform.pk %}#mame-catalogue">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platform" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Preview MAME update" %}</h2>
+      <span class="badge badge-info">{{ preview.version }} · {{ preview.layout }}</span>
+    </div>
+    <div class="panel-body stack">
+      <p class="muted">
+        {% blocktrans with platform=platform.name %}Review the impact of changing the MAME catalogue for {{ platform }} before applying it. Library ROM files are not modified or deleted by this action.{% endblocktrans %}
+      </p>
+      {% if latest_mame_version and latest_mame_version.version != preview.version %}
+      <p class="muted">
+        {% blocktrans with latest=latest_mame_version.version %}Latest available progetto-SNAPS version: {{ latest }}. You are choosing {{ preview.version }}.{% endblocktrans %}
+      </p>
+      {% endif %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>{% trans "Metric" %}</th><th>{% trans "Current" %}</th><th>{% trans "Target" %}</th></tr></thead>
+          <tbody>
+            <tr><td>{% trans "MAME version" %}</td><td class="mono">{{ preview.current_version|default:"—" }}</td><td class="mono">{{ preview.version }}</td></tr>
+            <tr><td>{% trans "Set layout" %}</td><td>{{ preview.current_layout }}</td><td>{{ preview.layout }}</td></tr>
+            <tr><td>{% trans "DAT entries" %}</td><td class="mono">{{ preview.current_entries }}</td><td class="mono">{{ preview.target_entries }}</td></tr>
+            <tr><td>{% trans "Machines" %}</td><td class="mono">{{ preview.current_machines }}</td><td class="mono">{{ preview.target_machines }}</td></tr>
+            <tr><td>{% trans "Machines added" %}</td><td colspan="2" class="mono">{{ preview.added_count }}</td></tr>
+            <tr><td>{% trans "Machines removed from catalogue" %}</td><td colspan="2" class="mono">{{ preview.removed_count }}</td></tr>
+            <tr><td>{% trans "Library files preserved" %}</td><td colspan="2" class="mono">{{ preview.library_files }}</td></tr>
+            <tr><td>{% trans "Catalogue games before update" %}</td><td colspan="2" class="mono">{{ preview.catalogue_games }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="meta-grid">
+        <div class="meta-item"><div class="label">{% trans "Source URL" %}</div><div class="value mono path-truncate" title="{{ preview.source_url }}">{{ preview.source_url }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Version date" %}</div><div class="value">{{ preview.date|default:"—" }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "DAT checksum" %}</div><div class="value mono">{{ preview.dat_checksum|default:"—" }}</div></div>
+        <div class="meta-item"><div class="label">{% trans "Cached file" %}</div><div class="value mono path-truncate" title="{{ preview.cache_path }}">{{ preview.cache_path }}</div></div>
+      </div>
+      {% if preview.added_count %}
+      <details open>
+        <summary>{% blocktrans count counter=preview.added_count %}{{ counter }} machine added{% plural %}{{ counter }} machines added{% endblocktrans %}</summary>
+        <p class="mono">{{ added_preview|join:", " }}{% if preview.added_count > added_preview|length %} …{% endif %}</p>
+      </details>
+      {% endif %}
+      {% if preview.removed_count %}
+      <details>
+        <summary>{% blocktrans count counter=preview.removed_count %}{{ counter }} machine removed from the catalogue{% plural %}{{ counter }} machines removed from the catalogue{% endblocktrans %}</summary>
+        <p class="mono">{{ removed_preview|join:", " }}{% if preview.removed_count > removed_preview|length %} …{% endif %}</p>
+      </details>
+      {% endif %}
+      <form method="post" action="{% url 'platforms:mame_preview' platform.pk %}" class="form-actions">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ preview.version }}">
+        <input type="hidden" name="set_layout" value="{{ preview.layout }}">
+        <input type="hidden" name="confirm" value="1">
+        <button class="btn btn-primary" type="submit">{% include "includes/icon.html" with name="check" %}{% trans "Confirm and apply" %}</button>
+        <a class="btn btn-ghost" href="{% url 'platforms:detail' platform.pk %}#mame-catalogue">{% trans "Cancel" %}</a>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

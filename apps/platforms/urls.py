@@ -34,6 +34,21 @@ urlpatterns = [
         name="import_dat",
     ),
     path(
+        "<int:pk>/import-dat-url/",
+        views.PlatformImportDatUrlView.as_view(),
+        name="import_dat_url",
+    ),
+    path(
+        "<int:pk>/mame/versions/",
+        views.PlatformMameVersionsView.as_view(),
+        name="mame_versions",
+    ),
+    path(
+        "<int:pk>/mame/preview/",
+        views.PlatformMamePreviewView.as_view(),
+        name="mame_preview",
+    ),
+    path(
         "<int:pk>/add/",
         views.PlatformAddView.as_view(),
         name="add_confirm",

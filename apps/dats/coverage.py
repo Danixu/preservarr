@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from apps.core.outbound import open_url, read_limited
+from apps.dats.mame_source import is_mame_platform
 from apps.dats.models import DatFile
 from apps.dats.sources import (
     DAT_SOURCES,
@@ -56,8 +57,10 @@ def platform_coverage(platforms) -> list[dict]:
             item for item in platform_dats if item is not dat_file
         ]
         source = source_for(platform.slug)
-        automatic = source is not None or bool(
-            extra_sources_for(platform.slug)
+        automatic = (
+            is_mame_platform(platform)
+            or source is not None
+            or bool(extra_sources_for(platform.slug))
         )
         if dat_file is not None and dat_file.source == DatFile.Source.MANUAL:
             status = "manual"

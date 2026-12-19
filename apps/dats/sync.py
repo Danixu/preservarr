@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -13,9 +14,21 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.core.outbound import open_url, read_limited
+from apps.core.outbound import open_url, read_limited, validate_outbound_url
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.index import invalidate_dat_index
+from apps.dats.mame_sets import normalize_set_layout
+from apps.dats.mame_source import (
+    MAX_MAME_DAT_BYTES,
+    cached_mame_dat_path,
+    fetch_progetto_snaps_dat,
+    is_mame_platform,
+    normalize_mame_version,
+    progetto_snaps_package_url,
+    read_mame_cache_meta,
+    store_mame_dat_in_cache,
+    stream_url_to_file,
+)
 from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
     ParsedDat,
@@ -339,12 +352,385 @@ def _sync_one_dat(
     return result
 
 
+def _mame_result(platform) -> dict:
+    return {
+        "platform": platform.name,
+        "slug": platform.slug,
+        "status": "unsupported",
+        "entries": 0,
+        "games_created": 0,
+        "games_removed": 0,
+        "error": None,
+        "extras": [],
+    }
+
+
+def _primary_dat(platform) -> DatFile | None:
+    return DatFile.objects.filter(
+        platform=platform, is_primary=True
+    ).first()
+
+
+def _mark_dat_checked(dat_file: DatFile, now) -> None:
+    dat_file.checked_at = now
+    dat_file.updated_at = now
+    dat_file.save(update_fields=["checked_at", "updated_at"])
+
+
+def sync_mame_platform_dat(platform, force: bool = False) -> dict:
+    """Synchronise the versioned MAME DAT for the Arcade platform."""
+    result = _mame_result(platform)
+    now = timezone.now()
+    source_mode = platform.mame_dat_source or "progetto-snaps"
+    dat_file = _primary_dat(platform)
+
+    if source_mode == "manual":
+        if dat_file is not None and dat_file.source == DatFile.Source.MANUAL:
+            _mark_dat_checked(dat_file, now)
+            result.update(
+                status="manual",
+                entries=dat_file.entry_count,
+                error=None,
+            )
+        else:
+            result.update(
+                status="error",
+                error=(
+                    "No manually imported MAME DAT is available. Upload a "
+                    "ListXML/DAT from the platform page or choose another source."
+                ),
+            )
+        return result
+
+    if source_mode == "url":
+        url = (platform.mame_dat_url or "").strip()
+        if not url:
+            result.update(
+                status="error",
+                error="Set a custom MAME DAT URL before syncing this platform.",
+            )
+            return result
+        try:
+            validate_outbound_url(url)
+        except Exception as exc:
+            result.update(status="error", error=str(exc))
+            return result
+        with tempfile.TemporaryDirectory(
+            prefix="preservarr-mame-url-", dir=settings.DATA_DIR
+        ) as directory:
+            temp_path = Path(directory) / "MAME.dat"
+            try:
+                download = stream_url_to_file(
+                    url,
+                    temp_path,
+                    max_bytes=MAX_MAME_DAT_BYTES,
+                    etag="" if force or dat_file is None else dat_file.etag,
+                    last_modified=(
+                        "" if force or dat_file is None else dat_file.last_modified
+                    ),
+                )
+            except Exception as exc:
+                result.update(status="error", error=str(exc))
+                return result
+            if download.get("not_modified") and dat_file is not None:
+                _mark_dat_checked(dat_file, now)
+                result.update(status="unchanged", entries=dat_file.entry_count)
+                return result
+            if (
+                dat_file is not None
+                and dat_file.source == DatFile.Source.MAME
+                and download.get("sha256") == dat_file.checksum
+                and not force
+            ):
+                dat_file.etag = download.get("etag") or dat_file.etag
+                dat_file.last_modified = (
+                    download.get("last_modified") or dat_file.last_modified
+                )
+                _mark_dat_checked(dat_file, now)
+                result.update(status="unchanged", entries=dat_file.entry_count)
+                return result
+            try:
+                imported = import_dat_file(
+                    platform,
+                    temp_path,
+                    source=DatFile.Source.MAME,
+                    source_url=url,
+                )
+            except Exception as exc:
+                result.update(status="error", error=f"Invalid MAME DAT: {exc}")
+                return result
+            version = normalize_mame_version(
+                platform.mame_version or imported.get("version")
+            )
+            if version:
+                store_mame_dat_in_cache(
+                    version, temp_path, source_url=url, extra={"source": "url"}
+                )
+            platform.mame_dat_source = "url"
+            platform.mame_dat_url = url
+            platform.save(update_fields=["mame_dat_source", "mame_dat_url"])
+            dat_file = _primary_dat(platform)
+            if dat_file is not None:
+                dat_file.etag = download.get("etag") or ""
+                dat_file.last_modified = download.get("last_modified") or ""
+                dat_file.save(
+                    update_fields=["etag", "last_modified", "updated_at"]
+                )
+            result.update(
+                status="updated",
+                entries=imported["entries"],
+                games_created=imported.get("games_created", 0),
+                games_removed=imported.get("games_removed", 0),
+                error=None,
+            )
+            return result
+
+    version = normalize_mame_version(platform.mame_version)
+    if not version:
+        result.update(
+            status="error",
+            error=(
+                "Select and pin a MAME version before syncing the Arcade DAT."
+            ),
+        )
+        return result
+
+    expected_url = progetto_snaps_package_url(version)
+    cached_path = cached_mame_dat_path(version)
+    cached_meta = read_mame_cache_meta(version)
+    if (
+        not force
+        and dat_file is not None
+        and dat_file.source == DatFile.Source.MAME
+        and normalize_mame_version(dat_file.version) == version
+        and cached_path is not None
+        and cached_meta.get("dat_sha256") == dat_file.checksum
+    ):
+        _mark_dat_checked(dat_file, now)
+        result.update(status="unchanged", entries=dat_file.entry_count)
+        return result
+
+    try:
+        path, meta = fetch_progetto_snaps_dat(version, force=force)
+    except Exception as exc:
+        result.update(status="error", error=str(exc))
+        return result
+    source_url = meta.get("package_url") or expected_url
+    checksum = meta.get("dat_sha256", "")
+    if (
+        not force
+        and dat_file is not None
+        and dat_file.source == DatFile.Source.MAME
+        and checksum
+        and dat_file.checksum == checksum
+        and normalize_mame_version(dat_file.version) == version
+    ):
+        dat_file.source_url = source_url
+        _mark_dat_checked(dat_file, now)
+        result.update(status="unchanged", entries=dat_file.entry_count)
+        return result
+    try:
+        imported = import_dat_file(
+            platform,
+            path,
+            source=DatFile.Source.MAME,
+            version=version,
+            source_url=source_url,
+        )
+    except Exception as exc:
+        result.update(status="error", error=f"Invalid MAME DAT: {exc}")
+        return result
+    update_fields = []
+    if platform.mame_version != version:
+        platform.mame_version = version
+        update_fields.append("mame_version")
+    if platform.mame_dat_source != "progetto-snaps":
+        platform.mame_dat_source = "progetto-snaps"
+        update_fields.append("mame_dat_source")
+    if update_fields:
+        platform.save(update_fields=update_fields)
+    result.update(
+        status="updated",
+        entries=imported["entries"],
+        games_created=imported.get("games_created", 0),
+        games_removed=imported.get("games_removed", 0),
+        error=None,
+    )
+    return result
+
+
+def preview_mame_update(platform, version: str, layout: str) -> dict:
+    """Prepare and describe the catalogue impact of a MAME version/layout change."""
+    version = normalize_mame_version(version)
+    if not version:
+        raise ValueError("Select a MAME version first.")
+    layout = normalize_set_layout(layout)
+    path, meta = fetch_progetto_snaps_dat(version)
+    parsed = parse_dat_file(path)
+    current = _primary_dat(platform)
+
+    current_machines: set[str] = set()
+    if current is not None:
+        current_machines = set(
+            current.machines.values_list("name", flat=True)
+        )
+        if not current_machines:
+            current_machines = set(
+                current.entries.values_list("name", flat=True).distinct()
+            )
+    target_machines = {
+        machine.name for machine in parsed.machines
+    }
+    if not target_machines:
+        target_machines = {entry.name for entry in parsed.entries}
+    added = sorted(target_machines - current_machines)
+    removed = sorted(current_machines - target_machines)
+
+    from apps.games.models import Game
+    from apps.library.models import GameFile
+
+    return {
+        "platform": platform,
+        "version": version,
+        "layout": layout,
+        "current_version": platform.mame_version
+        or (current.version if current is not None else ""),
+        "current_layout": platform.set_layout,
+        "current_entries": current.entry_count if current is not None else 0,
+        "target_entries": len(parsed.entries),
+        "current_machines": len(current_machines),
+        "target_machines": len(target_machines),
+        "added_machines": added,
+        "removed_machines": removed,
+        "added_count": len(added),
+        "removed_count": len(removed),
+        "unchanged_count": len(target_machines & current_machines),
+        "library_files": GameFile.objects.filter(
+            game__platform=platform
+        ).count(),
+        "catalogue_games": Game.objects.filter(platform=platform).count(),
+        "source_url": meta.get("package_url")
+        or progetto_snaps_package_url(version),
+        "date": meta.get("date", ""),
+        "dat_checksum": meta.get("dat_sha256", ""),
+        "cache_path": str(path),
+        "version_changed": version
+        != normalize_mame_version(platform.mame_version),
+        "layout_changed": layout != platform.set_layout,
+    }
+
+
+def apply_mame_version(platform, version: str, layout: str) -> dict:
+    """Apply a previously previewed MAME version/layout without deleting files."""
+    version = normalize_mame_version(version)
+    if not version:
+        raise ValueError("Select a MAME version first.")
+    layout = normalize_set_layout(layout)
+    path, meta = fetch_progetto_snaps_dat(version)
+    source_url = meta.get("package_url") or progetto_snaps_package_url(version)
+    checksum = meta.get("dat_sha256", "")
+    current = _primary_dat(platform)
+    if (
+        current is not None
+        and current.source == DatFile.Source.MAME
+        and checksum
+        and current.checksum == checksum
+        and normalize_mame_version(current.version) == version
+    ):
+        imported = {
+            "entries": current.entry_count,
+            "games_created": 0,
+            "games_removed": 0,
+            "status": "unchanged",
+        }
+    else:
+        imported = import_dat_file(
+            platform,
+            path,
+            source=DatFile.Source.MAME,
+            version=version,
+            source_url=source_url,
+        )
+    platform.mame_version = version
+    platform.set_layout = layout
+    platform.mame_dat_source = "progetto-snaps"
+    platform.mame_dat_url = ""
+    platform.save(
+        update_fields=[
+            "mame_version",
+            "set_layout",
+            "mame_dat_source",
+            "mame_dat_url",
+        ]
+    )
+    result = dict(imported)
+    result.update(
+        version=version,
+        layout=layout,
+        source_url=source_url,
+        checksum=checksum,
+    )
+    return result
+
+
+def import_dat_from_url(platform, url: str, source: str | None = None) -> dict:
+    """Download and import a MAME ListXML/DAT (or other DAT) from a URL."""
+    url = validate_outbound_url((url or "").strip())
+    if source is None:
+        source = (
+            DatFile.Source.MAME
+            if is_mame_platform(platform)
+            else DatFile.Source.MANUAL
+        )
+    with tempfile.TemporaryDirectory(
+        prefix="preservarr-dat-url-", dir=settings.DATA_DIR
+    ) as directory:
+        temp_path = Path(directory) / "download.dat"
+        download = stream_url_to_file(
+            url,
+            temp_path,
+            max_bytes=MAX_MAME_DAT_BYTES,
+            accept="application/xml,text/xml,text/plain,*/*",
+        )
+        if download.get("not_modified"):
+            raise ValueError("The URL returned no new DAT content.")
+        result = import_dat_file(
+            platform,
+            temp_path,
+            source=source,
+            source_url=url,
+        )
+        if is_mame_platform(platform):
+            version = normalize_mame_version(
+                platform.mame_version or result.get("version")
+            )
+            if version:
+                store_mame_dat_in_cache(
+                    version, temp_path, source_url=url, extra={"source": "url"}
+                )
+            platform.mame_dat_source = "url"
+            platform.mame_dat_url = url
+            platform.save(update_fields=["mame_dat_source", "mame_dat_url"])
+            dat_file = _primary_dat(platform)
+            if dat_file is not None:
+                dat_file.etag = download.get("etag") or ""
+                dat_file.last_modified = download.get("last_modified") or ""
+                dat_file.save(
+                    update_fields=["etag", "last_modified", "updated_at"]
+                )
+        result["checksum"] = download.get("sha256", "")
+        return result
+
+
 def sync_platform_dat(
     platform,
     force: bool = False,
     include_clones: bool = True,
 ) -> dict:
     """Synchronise every configured DAT for one platform."""
+    if is_mame_platform(platform):
+        return sync_mame_platform_dat(platform, force=force)
+
     primary_source = source_for(platform.slug)
     sources = []
     if primary_source is not None:
@@ -402,6 +788,9 @@ def import_dat_file(
     path,
     source="manual",
     clone_list_path=None,
+    *,
+    version="",
+    source_url="",
 ) -> dict:
     """Import a DAT downloaded manually (for example official P/C XML)."""
     path = Path(path)
@@ -425,23 +814,26 @@ def import_dat_file(
         mapping = parse_clone_list(clone_content)
     apply_variant_groups(parsed.entries, mapping)
 
+    now = timezone.now()
+    source_value = source.value if hasattr(source, "value") else str(source)
     with transaction.atomic():
         dat_file.name = parsed.name or path.stem
         dat_file.version = parsed.version
         dat_file.source = source
+        dat_file.source_url = source_url
         dat_file.local_path = str(dat_storage_path(platform, dat_file))
         dat_file.checksum = checksum
         dat_file.entry_count = len(parsed.entries)
-        dat_file.checked_at = timezone.now()
-        dat_file.updated_at = timezone.now()
+        dat_file.checked_at = now
+        dat_file.updated_at = now
         if clone_content is not None:
             dat_file.clone_list_checksum = hashlib.sha256(
                 clone_content
             ).hexdigest()
-            dat_file.clone_list_updated_at = timezone.now()
+            dat_file.clone_list_updated_at = now
         dat_file.save()
         _replace_entries(dat_file, parsed)
-        sync_games_from_dat(platform, dat_file)
+        game_result = sync_games_from_dat(platform, dat_file)
 
     _copy_file(path, dat_storage_path(platform, dat_file))
     if clone_content is not None:
@@ -450,12 +842,30 @@ def import_dat_file(
         )
         invalidate_dat_index(platform.pk)
 
+    imported_mame_version = normalize_mame_version(version or parsed.version)
+    if is_mame_platform(platform) and (
+        parsed.is_mame or source_value == DatFile.Source.MAME
+    ):
+        update_fields = []
+        if source_value == DatFile.Source.MANUAL:
+            platform.mame_dat_source = "manual"
+            platform.mame_dat_url = ""
+            update_fields.extend(["mame_dat_source", "mame_dat_url"])
+        if imported_mame_version and platform.mame_version != imported_mame_version:
+            platform.mame_version = imported_mame_version
+            update_fields.append("mame_version")
+        if update_fields:
+            platform.save(update_fields=update_fields)
+
     return {
         "platform": platform.name,
         "status": "imported",
         "entries": len(parsed.entries),
         "name": parsed.name,
         "version": parsed.version,
+        "mame_version": normalize_mame_version(parsed.version),
+        "games_created": game_result.get("created", 0),
+        "games_removed": game_result.get("removed", 0),
     }
 
 

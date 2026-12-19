@@ -119,6 +119,84 @@
       </div>
     </section>
 
+    {% if is_mame %}
+    <section class="panel" id="mame-catalogue">
+      <div class="panel-head">
+        <h2>{% trans "MAME catalogue" %}</h2>
+        <form method="post" action="{% url 'platforms:mame_versions' object.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button class="btn btn-ghost btn-sm" type="submit">{% include "includes/icon.html" with name="retry" %}{% trans "Check available versions" %}</button>
+        </form>
+      </div>
+      <div class="info-list">
+        <div class="info-row"><span class="info-label">{% trans "Pinned version" %}</span><span class="info-value mono">{{ object.mame_version|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Set layout" %}</span><span class="info-value">{{ object.get_set_layout_display }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "MAME DAT source" %}</span><span class="info-value">{{ object.get_mame_dat_source_display }}</span></div>
+        {% if object.mame_dat_source == "url" and object.mame_dat_url %}
+        <div class="info-row"><span class="info-label">{% trans "Custom URL" %}</span><span class="info-value mono path-truncate" title="{{ object.mame_dat_url }}">{{ object.mame_dat_url }}</span></div>
+        {% endif %}
+        {% if latest_mame_version %}
+        <div class="info-row"><span class="info-label">{% trans "Latest available" %}</span><span class="info-value">{{ latest_mame_version.version }}{% if latest_mame_version.date %} · {{ latest_mame_version.date }}{% endif %}</span></div>
+        {% endif %}
+        {% if mame_versions_checked_at %}
+        <div class="info-row"><span class="info-label">{% trans "Version list checked" %}</span><span class="info-value">{{ mame_versions_checked_at }}</span></div>
+        {% endif %}
+        {% if mame_cache_meta %}
+        <div class="info-row"><span class="info-label">{% trans "Cached package" %}</span><span class="info-value mono path-truncate" title="{{ mame_cache_meta.package_url|default:mame_cache_meta.source_url }}">{{ mame_cache_meta.package_url|default:mame_cache_meta.source_url|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Cached checksum" %}</span><span class="info-value mono">{{ mame_cache_meta.dat_sha256|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Cached at" %}</span><span class="info-value">{{ mame_cache_meta.downloaded_at|default:mame_cache_meta.stored_at|default:"—" }}</span></div>
+        {% endif %}
+      </div>
+      {% if mame_update_available and latest_mame_version %}
+      <p class="muted" style="padding:0 16px 8px;">
+        <span class="badge badge-warning">{% trans "New version available" %}</span>
+        {% blocktrans with latest=latest_mame_version.version current=object.mame_version %}MAME {{ latest }} is available; this platform stays pinned to {{ current }} until you preview and confirm an update.{% endblocktrans %}
+      </p>
+      {% endif %}
+      <div class="panel-body stack" style="gap:12px;">
+        <form method="post" action="{% url 'platforms:mame_preview' object.pk %}" class="stack" style="gap:10px;">
+          {% csrf_token %}
+          <div class="field">
+            <label for="mame-version-input">{% trans "Target MAME version" %}</label>
+            <input id="mame-version-input" name="version" list="mame-version-options" value="{{ object.mame_version }}" placeholder="0.289" autocomplete="off">
+            <datalist id="mame-version-options">
+              {% for item in mame_versions %}
+              <option value="{{ item.version }}">{{ item.version }}{% if item.date %} · {{ item.date }}{% endif %}</option>
+              {% endfor %}
+            </datalist>
+            <p class="help">{% trans "Only cached/downloadable progetto-SNAPS versions can be selected. Check available versions to refresh the list." %}</p>
+          </div>
+          <div class="field">
+            <label for="mame-layout-input">{% trans "Set layout" %}</label>
+            <select id="mame-layout-input" name="set_layout">
+              {% for value, label in mame_layout_choices %}
+              <option value="{{ value }}"{% if object.set_layout == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <button class="btn btn-primary btn-sm" type="submit">{% include "includes/icon.html" with name="eye" %}{% trans "Preview update" %}</button>
+          </div>
+          <p class="help">{% trans "Preview downloads and caches the selected version when needed, compares the catalogue and shows the impact before anything changes. Library ROM files are never modified or deleted by a version change." %}</p>
+        </form>
+
+        <details>
+          <summary class="muted">{% trans "Import from a custom MAME DAT/ListXML URL" %}</summary>
+          <form method="post" action="{% url 'platforms:import_dat_url' object.pk %}" class="stack" style="gap:10px;margin-top:10px;">
+            {% csrf_token %}
+            <div class="field">
+              <label for="mame-dat-url-input">{% trans "MAME DAT/XML URL" %}</label>
+              <input id="mame-dat-url-input" type="url" name="dat_url" value="{{ object.mame_dat_url }}" placeholder="https://example.com/MAME.xml" required>
+            </div>
+            <div>
+              <button class="btn btn-ghost btn-sm" type="submit">{% include "includes/icon.html" with name="plus" %}{% trans "Import from URL" %}</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </section>
+    {% endif %}
+
     <section class="panel" id="dat-import">
       <div class="panel-head"><h2>{% trans "DAT catalogue" %}</h2></div>
       <div class="info-list">
@@ -127,7 +205,12 @@
         <div class="info-row"><span class="info-label">{% trans "Name" %}</span><span class="info-value">{{ dat_file.name|default:"—" }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Version" %}</span><span class="info-value mono">{{ dat_file.version|default:"—" }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Entries" %}</span><span class="info-value">{{ dat_file.entry_count }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Checksum" %}</span><span class="info-value mono path-truncate" title="{{ dat_file.checksum }}">{{ dat_file.checksum|default:"—" }}</span></div>
+        {% if dat_file.source_url %}
+        <div class="info-row"><span class="info-label">{% trans "Source URL" %}</span><span class="info-value mono path-truncate" title="{{ dat_file.source_url }}">{{ dat_file.source_url }}</span></div>
+        {% endif %}
         <div class="info-row"><span class="info-label">{% trans "Last checked" %}</span><span class="info-value">{{ dat_file.checked_at|date:"M j, Y H:i"|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Last updated" %}</span><span class="info-value">{{ dat_file.updated_at|date:"M j, Y H:i"|default:"—" }}</span></div>
         {% if extra_dat_files %}
         <div class="info-row">
           <span class="info-label">{% trans "Additional DATs" %}</span>
@@ -148,8 +231,9 @@
       <form method="post" action="{% url 'platforms:import_dat' object.pk %}" enctype="multipart/form-data" class="panel-body stack" style="gap:10px;">
         {% csrf_token %}
         <div class="field">
-          <label for="dat-file-input">{% trans "DAT file" %}</label>
+          <label for="dat-file-input">{% trans "DAT / MAME ListXML file" %}</label>
           <input id="dat-file-input" type="file" name="dat_file" accept=".dat,.xml,.txt" required>
+          {% if is_mame %}<p class="help">{% trans "Upload a MAME ListXML/DAT generated with `mame -listxml` or downloaded from another source. MAME is never run by Preservarr." %}</p>{% endif %}
         </div>
         <div class="field">
           <label for="clone-list-input">{% trans "Clone list (optional)" %}</label>

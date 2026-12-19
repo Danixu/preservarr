@@ -22,6 +22,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
   conflict reporting. CHD/disk files are listed separately and excluded from the
   ZIP until the CHD phase. Catalogue, scanning and duplicate flows are still
   unchanged.
+- Arcade now has a versioned MAME DAT source. The MAME page of progetto-SNAPS
+  is parsed for available versions/dates, the selected version's `.7z` package
+  is downloaded with a size limit, the full `DATs/MAME <version>.dat` member is
+  extracted with `py7zr`, verified by SHA-256 and cached per version without
+  removing previously cached versions. Platforms store a pinned
+  `mame_version`, `set_layout` (`non-merged` default or `split`) and MAME DAT
+  source (progetto-SNAPS, custom URL or manual upload), editable from the
+  platform form/detail page.
+- The Arcade platform page adds a MAME catalogue panel with version/layout
+  selection, a notice when a newer progetto-SNAPS version exists, impact
+  preview before confirming a version/layout change, custom DAT/ListXML URL
+  import with conditional downloads, and manual DAT/XML upload. Version
+  changes never modify or delete library files. A local MAME ListXML generated
+  with `mame -listxml` can be imported with the new `import_mame_xml` command
+  (Preservarr never executes MAME). The XML parser now also recognises MAME
+  Logiqx `<datafile>` DATs containing `<machine>` entries.
 
 ## [0.15.8] - 2026-12-17
 

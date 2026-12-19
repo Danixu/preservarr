@@ -652,6 +652,355 @@ class MameSetDefinitionTests(TestCase):
         self.assertEqual(pacman.zip_name, "pacman.zip")
 
 
+class MameSourceTests(TestCase):
+    SAMPLE_PAGE = """
+    <html><body><table>
+      <tr><td><strong>0.1</strong></td><td>05/02/1997</td>
+          <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_001.7z">Download</a></td></tr>
+      <tr><td><strong>0.<span>2</span></strong></td><td>09/02/1997</td>
+          <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_002.7z">Download</a></td></tr>
+      <tr><td><strong>0.37 <span>(0.37b1)</span></strong></td><td>06/04/2000</td>
+          <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_037b1.7z">Download</a></td></tr>
+      <tr><td><strong>0.2<span>89</span></strong></td><td>31/07 /20 26</td>
+          <td><a href="https://www.progettosnaps.net/download/?tipo=dat_mame&amp;file=/dats/MAME/packs/MAME_Dats_289.7z">Download</a></td></tr>
+    </table></body></html>
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.override = override_settings(DATA_DIR=self.tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.tmp.cleanup)
+
+    def _package_bytes(self, version, xml_text, member_dir="DATs"):
+        import io
+
+        import py7zr
+
+        buffer = io.BytesIO()
+        with py7zr.SevenZipFile(buffer, "w") as archive:
+            archive.writestr(
+                xml_text.encode(), f"{member_dir}/MAME {version}.dat"
+            )
+        return buffer.getvalue()
+
+    def test_version_page_parsing_and_package_urls(self):
+        from apps.dats.mame_source import (
+            parse_progetto_snaps_versions,
+            progetto_snaps_package_url,
+        )
+
+        versions = parse_progetto_snaps_versions(self.SAMPLE_PAGE)
+        self.assertEqual(
+            [item.version for item in versions],
+            ["0.289", "0.37b1", "0.2", "0.1"],
+        )
+        latest = versions[0]
+        self.assertEqual(latest.date, "31/07/2026")
+        self.assertTrue(latest.download_url.endswith("MAME_Dats_289.7z"))
+        old = next(item for item in versions if item.version == "0.37b1")
+        self.assertTrue(old.download_url.endswith("MAME_Dats_037b1.7z"))
+        self.assertTrue(
+            progetto_snaps_package_url("0.1").endswith("MAME_Dats_001.7z")
+        )
+        self.assertTrue(
+            progetto_snaps_package_url("0.37b1").endswith(
+                "MAME_Dats_037b1.7z"
+            )
+        )
+        self.assertTrue(
+            progetto_snaps_package_url("0.289").endswith(
+                "MAME_Dats_289.7z"
+            )
+        )
+
+    @patch("apps.dats.mame_source._fetch_versions_html")
+    def test_refresh_caches_versions_and_detects_newer(self, fetch_html):
+        from apps.dats.mame_source import (
+            cached_mame_versions,
+            latest_mame_version,
+            mame_update_available,
+            refresh_mame_versions,
+        )
+
+        fetch_html.return_value = self.SAMPLE_PAGE
+        versions = refresh_mame_versions()
+        self.assertEqual(versions[0].version, "0.289")
+        cached = cached_mame_versions()
+        self.assertEqual(
+            [item.version for item in cached],
+            ["0.289", "0.37b1", "0.2", "0.1"],
+        )
+        self.assertEqual(latest_mame_version().version, "0.289")
+        self.assertTrue(mame_update_available("0.288"))
+        self.assertFalse(mame_update_available("0.289"))
+        self.assertFalse(mame_update_available(""))
+
+    @patch("apps.dats.mame_source.stream_url_to_file")
+    def test_fetch_extracts_and_keeps_each_cached_version(self, stream):
+        import hashlib
+
+        from apps.dats.mame_source import (
+            cached_mame_dat_path,
+            fetch_progetto_snaps_dat,
+            mame_cache_meta_path,
+            mame_dat_cache_path,
+            normalize_mame_version,
+            read_mame_cache_meta,
+        )
+
+        packages = {
+            "0.289": self._package_bytes("0.289", MAME_PACMAN_LISTXML),
+            "0.290": self._package_bytes("0.290", MAME_GALAGA_LISTXML),
+        }
+
+        def fake_stream(url, destination, **kwargs):
+            version = "0.290" if "290" in url else "0.289"
+            payload = packages[version]
+            Path(destination).write_bytes(payload)
+            return {
+                "not_modified": False,
+                "path": Path(destination),
+                "bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "etag": "",
+                "last_modified": "",
+            }
+
+        stream.side_effect = fake_stream
+        first, first_meta = fetch_progetto_snaps_dat("0.289")
+        second, second_meta = fetch_progetto_snaps_dat("0.290")
+
+        self.assertIn("pacman", first.read_text(encoding="utf-8"))
+        self.assertIn("galaga", second.read_text(encoding="utf-8"))
+        self.assertEqual(first, mame_dat_cache_path("0.289"))
+        self.assertNotEqual(first, second)
+        self.assertTrue(cached_mame_dat_path("0.289").exists())
+        self.assertTrue(cached_mame_dat_path("0.290").exists())
+        self.assertEqual(first_meta["version"], "0.289")
+        self.assertEqual(second_meta["version"], "0.290")
+        self.assertTrue(first_meta["package_url"].endswith("MAME_Dats_289.7z"))
+        self.assertEqual(read_mame_cache_meta("0.289")["dat_sha256"], first_meta["dat_sha256"])
+        self.assertTrue(mame_cache_meta_path("0.290").exists())
+
+        # A second request for a cached pinned version is served locally.
+        calls = stream.call_count
+        again, again_meta = fetch_progetto_snaps_dat("0.289")
+        self.assertEqual(again, first)
+        self.assertEqual(again_meta["dat_sha256"], first_meta["dat_sha256"])
+        self.assertEqual(stream.call_count, calls)
+        self.assertEqual(normalize_mame_version("0.289 (mame0289)"), "0.289")
+
+
+class MameVersionedSyncTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.override = override_settings(DATA_DIR=self.tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.tmp.cleanup)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_dat_source = "progetto-snaps"
+        self.platform.set_layout = "non-merged"
+        self.platform.mame_version = "0.289"
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_dat_source",
+                "set_layout",
+                "mame_version",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+
+    def _seed_cache(self, version, xml_text):
+        from apps.dats.mame_source import store_mame_dat_in_cache
+
+        source = Path(self.tmp.name) / f"source-{version}.xml"
+        source.write_text(xml_text, encoding="utf-8")
+        path, _meta = store_mame_dat_in_cache(version, source)
+        return path
+
+    def test_sync_uses_pinned_version_and_switches_without_deleting_cache(self):
+        from apps.dats.mame_source import (
+            progetto_snaps_package_url,
+        )
+
+        self._seed_cache("0.289", MAME_PACMAN_LISTXML)
+        result = sync_platform_dat(self.platform)
+        self.assertEqual(result["status"], "updated")
+        self.assertEqual(
+            result["entries"],
+            len(parse_dat(MAME_PACMAN_LISTXML).entries),
+        )
+        dat_file = DatFile.objects.get(platform=self.platform, is_primary=True)
+        self.assertEqual(dat_file.source, DatFile.Source.MAME)
+        self.assertEqual(dat_file.version, "0.289")
+        self.assertEqual(
+            dat_file.source_url, progetto_snaps_package_url("0.289")
+        )
+        self.assertEqual(dat_file.machines.count(), 2)
+        self.assertTrue(dat_file.checksum)
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_version, "0.289")
+        self.assertEqual(self.platform.set_layout, "non-merged")
+
+        checked_before = dat_file.checked_at
+        unchanged = sync_platform_dat(self.platform)
+        self.assertEqual(unchanged["status"], "unchanged")
+        self.assertEqual(unchanged["entries"], dat_file.entry_count)
+        dat_file.refresh_from_db()
+        self.assertGreaterEqual(dat_file.checked_at, checked_before)
+
+        # Switching the pinned version imports the new cached DAT but leaves
+        # the previous version in the per-version cache.
+        self._seed_cache(
+            "0.290", MAME_GALAGA_LISTXML.replace('build="0.289"', 'build="0.290"')
+        )
+        self.platform.mame_version = "0.290"
+        self.platform.save(update_fields=["mame_version"])
+        updated = sync_platform_dat(self.platform)
+        self.assertEqual(updated["status"], "updated")
+        dat_file.refresh_from_db()
+        self.assertEqual(dat_file.version, "0.290")
+        self.assertEqual(dat_file.machines.count(), 3)
+        from apps.dats.mame_source import cached_mame_dat_path
+
+        self.assertTrue(cached_mame_dat_path("0.289").exists())
+        self.assertTrue(cached_mame_dat_path("0.290").exists())
+        self.assertEqual(
+            dat_file.source_url, progetto_snaps_package_url("0.290")
+        )
+
+    def test_sync_requires_a_pinned_version(self):
+        self.platform.mame_version = ""
+        self.platform.save(update_fields=["mame_version"])
+        result = sync_platform_dat(self.platform)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("MAME version", result["error"])
+        self.assertFalse(DatFile.objects.filter(platform=self.platform).exists())
+
+    def test_manual_source_is_preserved_not_overwritten(self):
+        source = Path(self.tmp.name) / "manual.xml"
+        source.write_text(MAME_PACMAN_LISTXML, encoding="utf-8")
+        import_dat_file(
+            self.platform, source, source=DatFile.Source.MANUAL
+        )
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_dat_source, "manual")
+        self.assertEqual(self.platform.mame_version, "0.289")
+        dat_file = DatFile.objects.get(platform=self.platform, is_primary=True)
+        result = sync_platform_dat(self.platform)
+        self.assertEqual(result["status"], "manual")
+        self.assertEqual(result["entries"], dat_file.entry_count)
+
+    def test_preview_and_apply_version_reports_impact_and_keeps_files(self):
+        from apps.dats.mame_source import cached_mame_dat_path
+        from apps.dats.sync import apply_mame_version, preview_mame_update
+
+        self._seed_cache("0.289", MAME_PACMAN_LISTXML)
+        sync_platform_dat(self.platform)
+        self._seed_cache(
+            "0.290", MAME_GALAGA_LISTXML.replace('build="0.289"', 'build="0.290"')
+        )
+
+        preview = preview_mame_update(self.platform, "0.290", "split")
+        self.assertEqual(preview["current_version"], "0.289")
+        self.assertEqual(preview["version"], "0.290")
+        self.assertEqual(preview["current_layout"], "non-merged")
+        self.assertEqual(preview["layout"], "split")
+        self.assertTrue(preview["version_changed"])
+        self.assertTrue(preview["layout_changed"])
+        self.assertIn("galaga", preview["added_machines"])
+        self.assertIn("pacman", preview["removed_machines"])
+        self.assertGreater(preview["added_count"], 0)
+        self.assertGreater(preview["removed_count"], 0)
+        self.assertEqual(preview["library_files"], 0)
+
+        applied = apply_mame_version(self.platform, "0.290", "split")
+        self.assertEqual(applied["version"], "0.290")
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_version, "0.290")
+        self.assertEqual(self.platform.set_layout, "split")
+        dat_file = DatFile.objects.get(platform=self.platform, is_primary=True)
+        self.assertEqual(dat_file.version, "0.290")
+        self.assertTrue(cached_mame_dat_path("0.289").exists())
+        self.assertTrue(cached_mame_dat_path("0.290").exists())
+
+    @patch("apps.dats.sync.stream_url_to_file")
+    def test_import_from_custom_url_caches_and_syncs_conditionally(
+        self, stream
+    ):
+        import hashlib
+
+        from apps.dats.mame_source import cached_mame_dat_path
+        from apps.dats.sync import import_dat_from_url
+
+        def fake_stream(url, destination, **kwargs):
+            payload = MAME_GALAGA_LISTXML.encode()
+            Path(destination).write_bytes(payload)
+            return {
+                "not_modified": False,
+                "path": Path(destination),
+                "bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "etag": '"custom"',
+                "last_modified": "Wed, 01 Jan 2026 00:00:00 GMT",
+            }
+
+        stream.side_effect = fake_stream
+        url = "https://example.com/MAME.xml"
+        result = import_dat_from_url(self.platform, url)
+        self.assertEqual(result["entries"], len(parse_dat(MAME_GALAGA_LISTXML).entries))
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_dat_source, "url")
+        self.assertEqual(self.platform.mame_dat_url, url)
+        self.assertEqual(self.platform.mame_version, "0.289")
+        dat_file = DatFile.objects.get(platform=self.platform, is_primary=True)
+        self.assertEqual(dat_file.source_url, url)
+        self.assertEqual(dat_file.etag, '"custom"')
+        self.assertTrue(cached_mame_dat_path("0.289").exists())
+
+        stream.side_effect = lambda *args, **kwargs: {
+            "not_modified": True,
+            "path": Path(args[1]),
+            "bytes": 0,
+            "sha256": "",
+            "etag": '"custom"',
+            "last_modified": "Wed, 01 Jan 2026 00:00:00 GMT",
+        }
+        unchanged = sync_platform_dat(self.platform)
+        self.assertEqual(unchanged["status"], "unchanged")
+        self.assertEqual(unchanged["entries"], dat_file.entry_count)
+
+    def test_import_mame_xml_command_pins_version_and_layout(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        source = Path(self.tmp.name) / "local-mame.xml"
+        source.write_text(MAME_PACMAN_LISTXML, encoding="utf-8")
+        out = StringIO()
+        call_command(
+            "import_mame_xml",
+            platform="arcade",
+            file=str(source),
+            mame_version="0.288",
+            set_layout="split",
+            stdout=out,
+        )
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.mame_version, "0.288")
+        self.assertEqual(self.platform.set_layout, "split")
+        dat_file = DatFile.objects.get(platform=self.platform, is_primary=True)
+        self.assertEqual(dat_file.source, DatFile.Source.MAME)
+        self.assertEqual(dat_file.machines.count(), 2)
+        self.assertIn("imported", out.getvalue())
+
+
 class DatParserTests(TestCase):
     def test_parse_text_dat_with_crc_and_cloneof(self):
         parsed = parse_dat(TEXT_DAT)
@@ -1430,11 +1779,10 @@ class DatSyncTests(TestCase):
         result = sync_platform_dat(platform)
         self.assertEqual(result["status"], "unsupported")
 
-    def test_arcade_and_amstrad_sources_are_available(self):
-        arcade = source_for("arcade")
-        self.assertIsNotNone(arcade)
-        self.assertEqual(arcade.source, "mame")
-        self.assertTrue(arcade.dat_url.endswith("/metadat/mame/MAME.dat"))
+    def test_arcade_uses_versioned_source_and_amstrad_sources_are_available(self):
+        # Arcade is no longer downloaded from the consolidated Libretro file;
+        # it uses the versioned MAME source in apps.dats.mame_source.
+        self.assertIsNone(source_for("arcade"))
 
         acpc = source_for("acpc")
         self.assertIsNotNone(acpc)

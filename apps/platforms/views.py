@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
@@ -26,9 +26,27 @@ from apps.dats.coverage import (
     get_unmapped_dat_files,
     platform_coverage,
 )
+from apps.dats.mame_sets import normalize_set_layout
+from apps.dats.mame_source import (
+    cached_mame_versions,
+    cached_mame_versions_checked_at,
+    is_mame_platform,
+    latest_mame_version,
+    normalize_mame_version,
+    read_mame_cache_meta,
+    refresh_mame_versions,
+)
+from apps.dats.mame_source import (
+    mame_update_available as has_newer_mame_version,
+)
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
-from apps.dats.sync import import_dat_file
+from apps.dats.sync import (
+    apply_mame_version,
+    import_dat_file,
+    import_dat_from_url,
+    preview_mame_update,
+)
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -38,8 +56,12 @@ from apps.games.regions import (
 from apps.library.models import GameFile
 from apps.library.services import ensure_platform_root, platform_library_path
 from apps.platforms.formats import CHD_CODEC_CHOICES
-from apps.platforms.forms import DatImportForm, PlatformForm
-from apps.platforms.models import Platform
+from apps.platforms.forms import DatImportForm, MameUrlImportForm, PlatformForm
+from apps.platforms.models import (
+    MAME_DAT_SOURCE_CHOICES,
+    MAME_SET_LAYOUT_CHOICES,
+    Platform,
+)
 from apps.platforms.sorting import (
     PLATFORM_SORT_CHOICES,
     normalize_platform_sort,
@@ -190,6 +212,9 @@ class PlatformDetailView(PageMixin, DetailView):
         platform = self.object
         root = platform.root_folders.order_by("pk").first()
         primary_dat = platform.dat_file
+        uses_mame = is_mame_platform(platform)
+        mame_versions = cached_mame_versions() if uses_mame else ()
+        latest_mame = mame_versions[0] if mame_versions else None
         context.update(
             {
                 "page_title": platform.name,
@@ -204,7 +229,28 @@ class PlatformDetailView(PageMixin, DetailView):
                 )
                 if primary_dat
                 else platform.dat_files.none(),
-                "has_dat_source": source_for(platform.slug) is not None,
+                "has_dat_source": (
+                    uses_mame or source_for(platform.slug) is not None
+                ),
+                "is_mame": uses_mame,
+                "mame_versions": mame_versions,
+                "mame_versions_checked_at": (
+                    cached_mame_versions_checked_at() if uses_mame else ""
+                ),
+                "latest_mame_version": latest_mame,
+                "mame_update_available": (
+                    has_newer_mame_version(platform.mame_version)
+                    if uses_mame
+                    else False
+                ),
+                "mame_cache_meta": (
+                    read_mame_cache_meta(platform.mame_version)
+                    if uses_mame and platform.mame_version
+                    else {}
+                ),
+                "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
+                "mame_source_choices": MAME_DAT_SOURCE_CHOICES,
+                "mame_url_form": MameUrlImportForm(),
                 "root": root,
                 "root_folders": platform.root_folders.all(),
                 "destination_path": platform_library_path(platform),
@@ -497,6 +543,206 @@ class PlatformImportDatView(View):
                 % {
                     "count": result["entries"],
                     "name": result["name"] or dat_upload.name,
+                },
+            )
+        return redirect("platforms:detail", pk=platform.pk)
+
+
+class PlatformMameVersionsView(View):
+    """Refresh the cached list of available progetto-SNAPS MAME versions."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(
+            Platform, pk=pk, managed=True, slug="arcade"
+        )
+        try:
+            versions = refresh_mame_versions()
+        except Exception as exc:
+            logger.exception(
+                "Could not check MAME versions for platform %s", platform.pk
+            )
+            messages.error(
+                request,
+                _("Could not check available MAME versions: %(error)s")
+                % {"error": exc},
+            )
+        else:
+            latest = versions[0] if versions else None
+            messages.success(
+                request,
+                _("MAME versions refreshed: %(count)s available, latest %(latest)s.")
+                % {
+                    "count": len(versions),
+                    "latest": latest.version if latest else "—",
+                },
+            )
+        detail = reverse("platforms:detail", args=[platform.pk])
+        return redirect(detail + "#mame-catalogue")
+
+
+class PlatformMamePreviewView(View):
+    """Preview and confirm a MAME version or set-layout change."""
+
+    template_name = "platforms/mame_update_preview.html"
+
+    def _validate_target(self, platform, data):
+        version = normalize_mame_version(data.get("version", ""))
+        if not version:
+            messages.error(self.request, _("Select a MAME version first."))
+            return None
+        try:
+            layout = normalize_set_layout(data.get("set_layout"))
+        except ValueError as exc:
+            messages.error(self.request, str(exc))
+            return None
+        if platform.mame_dat_source != "progetto-snaps":
+            messages.error(
+                self.request,
+                _(
+                    "Version updates use the progetto-SNAPS source. Change the "
+                    "MAME DAT source in the platform settings or import a "
+                    "custom URL/manual DAT instead."
+                ),
+            )
+            return None
+        return version, layout
+
+    def _render_preview(self, platform, preview):
+        latest = latest_mame_version()
+        return render(
+            self.request,
+            self.template_name,
+            {
+                "nav": "platforms",
+                "page_title": _("Preview MAME update"),
+                "page_subtitle": platform.name,
+                "platform": platform,
+                "preview": preview,
+                "added_preview": preview["added_machines"][:50],
+                "removed_preview": preview["removed_machines"][:50],
+                "latest_mame_version": latest,
+                "mame_versions": cached_mame_versions(),
+            },
+        )
+
+    def _preview(self, platform, version, layout):
+        try:
+            return preview_mame_update(platform, version, layout)
+        except Exception as exc:
+            logger.exception(
+                "Could not prepare MAME update for platform %s", platform.pk
+            )
+            messages.error(
+                self.request,
+                _("Could not prepare the MAME update: %(error)s")
+                % {"error": exc},
+            )
+            return None
+
+    def get(self, request, pk):
+        platform = get_object_or_404(
+            Platform, pk=pk, managed=True, slug="arcade"
+        )
+        target = self._validate_target(platform, request.GET)
+        if target is None:
+            return redirect(
+                reverse("platforms:detail", args=[platform.pk])
+                + "#mame-catalogue"
+            )
+        version, layout = target
+        preview = self._preview(platform, version, layout)
+        if preview is None:
+            return redirect(
+                reverse("platforms:detail", args=[platform.pk])
+                + "#mame-catalogue"
+            )
+        return self._render_preview(platform, preview)
+
+    def post(self, request, pk):
+        platform = get_object_or_404(
+            Platform, pk=pk, managed=True, slug="arcade"
+        )
+        target = self._validate_target(platform, request.POST)
+        if target is None:
+            return redirect(
+                reverse("platforms:detail", args=[platform.pk])
+                + "#mame-catalogue"
+            )
+        version, layout = target
+        if request.POST.get("confirm") != "1":
+            preview = self._preview(platform, version, layout)
+            if preview is None:
+                return redirect(
+                    reverse("platforms:detail", args=[platform.pk])
+                    + "#mame-catalogue"
+                )
+            return self._render_preview(platform, preview)
+        try:
+            result = apply_mame_version(platform, version, layout)
+        except Exception as exc:
+            logger.exception(
+                "Could not apply MAME update for platform %s", platform.pk
+            )
+            messages.error(
+                request,
+                _("Could not apply the MAME update: %(error)s")
+                % {"error": exc},
+            )
+            return redirect(
+                reverse("platforms:detail", args=[platform.pk])
+                + "#mame-catalogue"
+            )
+        messages.success(
+            request,
+            _(
+                "Arcade is now pinned to MAME %(version)s (%(layout)s) with "
+                "%(entries)s DAT entries. Existing library files were not "
+                "modified or deleted."
+            )
+            % {
+                "version": version,
+                "layout": layout,
+                "entries": result.get("entries", 0),
+            },
+        )
+        return redirect(
+            reverse("platforms:detail", args=[platform.pk])
+            + "#mame-catalogue"
+        )
+
+
+class PlatformImportDatUrlView(View):
+    """Import a MAME ListXML/DAT (or other DAT) from a custom URL."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        form = MameUrlImportForm(request.POST)
+        if not form.is_valid():
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
+            return redirect("platforms:detail", pk=platform.pk)
+        url = form.cleaned_data["dat_url"]
+        try:
+            result = import_dat_from_url(platform, url)
+        except Exception as exc:
+            logger.exception("Could not import DAT URL for platform %s", platform.pk)
+            messages.error(
+                request,
+                _("The DAT could not be imported from the URL: %(error)s")
+                % {"error": exc},
+            )
+        else:
+            messages.success(
+                request,
+                _("Imported %(count)s entries from %(name)s.")
+                % {
+                    "count": result["entries"],
+                    "name": result["name"] or url,
                 },
             )
         return redirect("platforms:detail", pk=platform.pk)

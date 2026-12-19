@@ -186,10 +186,16 @@ def _parse_xml_source(source) -> ParsedDat:
                     element, ("name", "description")
                 )
                 parsed.version = _first_text(element, ("version",))
+                if parsed.name.strip().casefold() == "mame":
+                    parsed.is_mame = True
                 element.clear()
                 continue
             if tag not in {"game", "machine"}:
                 continue
+            if tag == "machine":
+                # MAME-style DATs packaged as Logiqx XML (<datafile>) use
+                # <machine> elements even though the root is not <mame>.
+                parsed.is_mame = True
             _parse_xml_machine(element, parsed)
             element.clear()
     finally:

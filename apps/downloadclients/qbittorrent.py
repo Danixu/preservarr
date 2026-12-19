@@ -81,10 +81,17 @@ class QBittorrentClient:
             "PRESERVARR_QBITTORRENT_TIMEOUT",
             settings.PRESERVARR_INDEXER_TIMEOUT,
         )
+        max_bytes = int(
+            getattr(
+                settings,
+                "PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES",
+                128 * 1024 * 1024,
+            )
+        )
         try:
             validate_outbound_url(url)
             with self._opener().open(request, timeout=timeout) as response:
-                return read_limited(response)
+                return read_limited(response, max_bytes)
         except UnsafeURLError as exc:
             raise QBittorrentError(str(exc)) from exc
         except HTTPError as exc:

@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Large qBittorrent responses (for example torrent listings or file lists of
+  very large torrents) no longer fail with the generic 16 MiB response limit.
+  They now use the configurable `PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES`
+  setting, defaulting to 128 MiB.
+
 ## [0.16.0] - 2026-12-19
 
 ### Added

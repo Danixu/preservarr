@@ -120,6 +120,26 @@ class QBittorrentTests(TestCase):
             opener.requests[1].data.decode(),
         )
 
+    @override_settings(PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES=1024 * 1024)
+    def test_large_response_uses_qbittorrent_specific_limit(self):
+        opener = FakeOpener(
+            [b"Ok.", b"x" * (1024 * 1024 + 1)]
+        )
+        client = QBittorrentClient(self.client, opener=opener)
+
+        with self.assertRaises(QBittorrentError) as error:
+            client.torrents()
+
+        self.assertIn("1048576", str(error.exception))
+
+    def test_qbittorrent_response_limit_is_larger_by_default(self):
+        from django.conf import settings
+
+        self.assertGreater(
+            settings.PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES,
+            settings.PRESERVARR_MAX_RESPONSE_BYTES,
+        )
+
     def test_login_is_reused_for_each_client_instance(self):
         opener = FakeOpener([b"Ok.", b"[]", b"[]"])
         client = QBittorrentClient(self.client, opener=opener)

@@ -269,6 +269,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS` | `168` | Hours between SQLite `ANALYZE` runs (deferred while jobs are active) |
 | `PRESERVARR_INDEXER_TIMEOUT` | `20` | Timeout for indexer searches and connections |
 | `PRESERVARR_QBITTORRENT_TIMEOUT` | `20` | Timeout for download client API calls |
+| `PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES` | `134217728` | Maximum size for qBittorrent API responses (torrent/file listings; 128 MiB) |
 | `PRESERVARR_QBITTORRENT_CACHE_SECONDS` | `10` | Seconds the torrent listing is reused before being queried again |
 | `PRESERVARR_QBITTORRENT_METADATA_TIMEOUT` | `120` | Maximum time a batch waits for magnet metadata |
 | `PRESERVARR_DOWNLOAD_TIMEOUT` | `1800` | Maximum timeout for a direct download |
@@ -751,7 +752,10 @@ providers, direct downloads and download-client connections:
 - Only `http://` and `https://` URLs are accepted, with a valid host and port.
 - Requests use explicit timeouts and reject redirects to unsupported schemes.
 - Text/JSON/feed/HTML/cover responses are capped by
-  `PRESERVARR_MAX_RESPONSE_BYTES` (16 MiB by default).
+  `PRESERVARR_MAX_RESPONSE_BYTES` (16 MiB by default). qBittorrent API
+  responses use a separate, larger configurable cap
+  (`PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES`, 128 MiB by default) because
+  large torrent listings and file lists can exceed the generic limit.
 - Direct ROM downloads are capped by `PRESERVARR_MAX_DOWNLOAD_BYTES` (64 GiB by
   default; set `0` to disable).
 - Downloaded covers must be valid images below `PRESERVARR_MAX_COVER_BYTES`

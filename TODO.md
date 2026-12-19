@@ -240,7 +240,7 @@ Sigue fuera de alcance:
 
 ## Technical status
 
-- Test suite: 872 tests passing (`python manage.py test`).
+- Test suite: 874 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

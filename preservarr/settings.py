@@ -84,6 +84,17 @@ PRESERVARR_INDEXER_TIMEOUT = int(os.environ.get("PRESERVARR_INDEXER_TIMEOUT", "2
 PRESERVARR_QBITTORRENT_TIMEOUT = int(
     os.environ.get("PRESERVARR_QBITTORRENT_TIMEOUT", "20")
 )
+# Torrent listings and file lists for large torrents can be much larger than
+# generic metadata responses, so download-client JSON has its own limit.
+PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES = max(
+    1024 * 1024,
+    int(
+        os.environ.get(
+            "PRESERVARR_QBITTORRENT_MAX_RESPONSE_BYTES",
+            str(128 * 1024 * 1024),
+        )
+    ),
+)
 # The queue is refreshed from qBittorrent through a small local snapshot
 # cache. Keep it short so progress stays fresh, but long enough to avoid
 # querying qBittorrent from several workers at once.

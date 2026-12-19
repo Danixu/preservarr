@@ -217,6 +217,23 @@ class PlatformDetailView(PageMixin, DetailView):
         mame_versions = cached_mame_versions() if uses_mame else ()
         latest_mame = mame_versions[0] if mame_versions else None
         legacy_dat = legacy_libretro_dat(platform) if uses_mame else None
+        mame_cache_meta = (
+            read_mame_cache_meta(platform.mame_version)
+            if uses_mame and platform.mame_version
+            else {}
+        )
+        if mame_cache_meta:
+            mame_cache_meta = {
+                **mame_cache_meta,
+                "source_url": mame_cache_meta.get("source_url")
+                or mame_cache_meta.get("package_url", ""),
+                "package_url": mame_cache_meta.get("package_url")
+                or mame_cache_meta.get("source_url", ""),
+                "stored_at": mame_cache_meta.get("stored_at")
+                or mame_cache_meta.get("downloaded_at", ""),
+                "downloaded_at": mame_cache_meta.get("downloaded_at")
+                or mame_cache_meta.get("stored_at", ""),
+            }
         context.update(
             {
                 "page_title": platform.name,
@@ -245,11 +262,7 @@ class PlatformDetailView(PageMixin, DetailView):
                     if uses_mame
                     else False
                 ),
-                "mame_cache_meta": (
-                    read_mame_cache_meta(platform.mame_version)
-                    if uses_mame and platform.mame_version
-                    else {}
-                ),
+                "mame_cache_meta": mame_cache_meta,
                 "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
                 "mame_source_choices": MAME_DAT_SOURCE_CHOICES,
                 "mame_url_form": MameUrlImportForm(),

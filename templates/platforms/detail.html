@@ -148,9 +148,9 @@
         <div class="info-row"><span class="info-label">{% trans "Version list checked" %}</span><span class="info-value">{{ mame_versions_checked_at }}</span></div>
         {% endif %}
         {% if mame_cache_meta %}
-        <div class="info-row"><span class="info-label">{% trans "Cached package" %}</span><span class="info-value mono path-truncate" title="{{ mame_cache_meta.package_url|default:mame_cache_meta.source_url }}">{{ mame_cache_meta.package_url|default:mame_cache_meta.source_url|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Cached package" %}</span><span class="info-value mono path-truncate" title="{% firstof mame_cache_meta.package_url mame_cache_meta.source_url "—" %}">{% firstof mame_cache_meta.package_url mame_cache_meta.source_url "—" %}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Cached checksum" %}</span><span class="info-value mono">{{ mame_cache_meta.dat_sha256|default:"—" }}</span></div>
-        <div class="info-row"><span class="info-label">{% trans "Cached at" %}</span><span class="info-value">{{ mame_cache_meta.downloaded_at|default:mame_cache_meta.stored_at|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Cached at" %}</span><span class="info-value">{% firstof mame_cache_meta.downloaded_at mame_cache_meta.stored_at "—" %}</span></div>
         {% endif %}
       </div>
       {% if mame_update_available and latest_mame_version %}

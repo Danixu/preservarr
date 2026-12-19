@@ -806,6 +806,21 @@ class PlatformMameUiTests(TestCase):
         self.assertContains(response, 'name="set_layout"')
         self.assertContains(response, "pinned to 0.288")
 
+    @patch("apps.platforms.views.read_mame_cache_meta")
+    def test_detail_accepts_new_cache_meta_schema_without_source_url(self, meta):
+        meta.return_value = {
+            "version": "0.288",
+            "package_url": "https://example.com/MAME_Dats_288.7z",
+            "downloaded_at": "2026-12-19T14:32:03+00:00",
+            "dat_sha256": "abc123",
+        }
+        response = self.client.get(
+            reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "https://example.com/MAME_Dats_288.7z")
+        self.assertContains(response, "2026-12-19T14:32:03+00:00")
+
     def test_edit_saves_mame_layout_source_and_custom_url(self):
         response = self.client.post(
             reverse("platforms:edit", args=[self.platform.pk]),

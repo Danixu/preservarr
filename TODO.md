@@ -218,7 +218,7 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
 
 ## Technical status
 
-- Test suite: 865 tests passing (`python manage.py test`).
+- Test suite: 866 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

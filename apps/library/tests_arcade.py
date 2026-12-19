@@ -478,3 +478,508 @@ class ArcadeVerificationTests(TestCase):
         self.assertContains(response, "Missing")
         self.assertContains(response, "MAME set does not match")
         self.assertContains(response, "1 missing")
+
+
+class ArcadeImportSearchTests(TestCase):
+    ROMS = {
+        "pacman.6e": b"pacman-main-program",
+        "bios.bin": b"neogeo-bios-data",
+        "z80.bin": b"z80-cpu-device",
+        "bad.bin": b"bad-dump-content",
+        "optional.bin": b"optional-content",
+        "201-s1.bin": b"missing-nodump-data",
+    }
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_path = Path(self.tmp.name) / "library" / "arcade"
+        self.root_path.mkdir(parents=True)
+        self.incoming = Path(self.tmp.name) / "incoming"
+        self.incoming.mkdir()
+        override = override_settings(
+            DATA_DIR=self.tmp.name,
+            PRESERVARR_LIBRARY_PATH=str(Path(self.tmp.name) / "library"),
+            PRESERVARR_INTEGRITY_QUARANTINE_DIR=(
+                str(Path(self.tmp.name) / "quarantine")
+            ),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.289"
+        self.platform.mame_dat_source = "manual"
+        self.platform.set_layout = "non-merged"
+        self.platform.compression_level = 1
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_version",
+                "mame_dat_source",
+                "set_layout",
+                "compression_level",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+        xml_path = Path(self.tmp.name) / "mame-0289.xml"
+        xml_path.write_text(self._listxml(), encoding="utf-8")
+        import_dat_file(
+            self.platform, xml_path, source=DatFile.Source.MAME
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_path), platform=self.platform
+        )
+        self.pacman = Game.objects.get(
+            platform=self.platform, short_name="pacman"
+        )
+
+    def _rom(self, name, data, *, extra=""):
+        crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+        sha1 = hashlib.sha1(data).hexdigest().upper()
+        return (
+            f'<rom name="{name}" size="{len(data)}" crc="{crc}" '
+            f'sha1="{sha1}" {extra}/>'
+        )
+
+    def _listxml(self) -> str:
+        r = self.ROMS
+        return f"""<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="neogeo" isbios="yes" runnable="no">
+    <description>Neo-Geo</description>
+    {self._rom("bios.bin", r["bios.bin"])}
+  </machine>
+  <machine name="z80" isdevice="yes" runnable="no">
+    <description>Zilog Z80</description>
+    {self._rom("z80.bin", r["z80.bin"])}
+  </machine>
+  <machine name="pacman" romof="neogeo" runnable="yes">
+    <description>Pac-Man (Midway)</description>
+    <year>1980</year>
+    <manufacturer>Namco (Midway license)</manufacturer>
+    <device_ref name="z80"/>
+    {self._rom("pacman.6e", r["pacman.6e"])}
+    {self._rom("bios.bin", r["bios.bin"], extra='merge="bios.bin"')}
+    {self._rom("bad.bin", r["bad.bin"], extra='status="baddump"')}
+    {self._rom("optional.bin", r["optional.bin"], extra='optional="yes"')}
+    {self._rom("201-s1.bin", r["201-s1.bin"], extra='status="nodump"')}
+  </machine>
+</mame>
+"""
+
+    def _required(self):
+        return {
+            "pacman.6e": self.ROMS["pacman.6e"],
+            "bios.bin": self.ROMS["bios.bin"],
+            "z80.bin": self.ROMS["z80.bin"],
+            "bad.bin": self.ROMS["bad.bin"],
+        }
+
+    def _write_zip(self, path, entries):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for member, data in entries.items():
+                archive.writestr(member, data)
+        return path
+
+    def _write_rom(self, name, data):
+        path = self.incoming / name
+        path.write_bytes(data)
+        return path
+
+    def _import(self, source, **kwargs):
+        from apps.library.importing import import_source
+
+        return import_source(source, self.pacman, **kwargs)
+
+    def test_complete_zip_is_installed_as_short_name_without_changing_members(
+        self,
+    ):
+        source = self._write_zip(
+            self.incoming / "Pac-Man (download).zip", self._required()
+        )
+
+        result = self._import(source)
+
+        target = self.root_path / "pacman.zip"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(result.errors)
+        self.assertTrue(source.exists())
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()), set(self._required()))
+            for member, data in self._required().items():
+                self.assertEqual(archive.read(member), data)
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.game_id, self.pacman.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(
+            set(
+                game_file.members.filter(
+                    status=GameFileMember.Status.VALID
+                ).values_list("name", flat=True)
+            ),
+            set(self._required()),
+        )
+
+        duplicate = self._import(source)
+        self.assertEqual(duplicate.written, [])
+        self.assertEqual(duplicate.skipped, [target])
+
+    def test_loose_roms_accumulate_until_the_set_is_complete(self):
+        from apps.library.parts import game_is_incomplete
+
+        first = self._write_rom("pacman.6e", self.ROMS["pacman.6e"])
+        result = self._import(first)
+
+        target = self.root_path / "pacman.zip"
+        self.assertEqual(result.written, [target])
+        self.assertEqual(GameFile.objects.count(), 1)
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.validation, GameFile.Validation.INVALID)
+        self.assertIn("3 missing", game_file.validation_note)
+        self.assertEqual(
+            game_file.members.get(name="pacman.6e").status,
+            GameFileMember.Status.VALID,
+        )
+        self.assertTrue(game_is_incomplete(self.pacman))
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["pacman.6e"])
+        self.assertFalse((self.root_path / "pacman.6e.zip").exists())
+
+        repeated = self._import(first)
+        self.assertEqual(repeated.written, [])
+        self.assertEqual(repeated.skipped, [target])
+
+        for name in ("bios.bin", "z80.bin", "bad.bin"):
+            source = self._write_rom(name, self.ROMS[name])
+            self._import(source)
+
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertFalse(game_is_incomplete(self.pacman))
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()), set(self._required()))
+        self.assertEqual(GameFile.objects.count(), 1)
+        members = {
+            member.name: member for member in game_file.members.all()
+        }
+        for name in self._required():
+            self.assertEqual(
+                members[name].status, GameFileMember.Status.VALID, name
+            )
+        self.assertEqual(
+            members["optional.bin"].status,
+            GameFileMember.Status.OPTIONAL_MISSING,
+        )
+        self.assertEqual(
+            members["201-s1.bin"].status,
+            GameFileMember.Status.NODUMP,
+        )
+
+    def test_partial_zip_members_are_accumulated_into_the_canonical_set(self):
+        source = self._write_zip(
+            self.incoming / "partial-download.zip",
+            {"pacman.6e": self.ROMS["pacman.6e"]},
+        )
+
+        result = self._import(source)
+
+        target = self.root_path / "pacman.zip"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(result.errors)
+        self.assertTrue(source.exists())
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["pacman.6e"])
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.validation, GameFile.Validation.INVALID)
+        self.assertEqual(
+            game_file.members.get(name="z80.bin").status,
+            GameFileMember.Status.MISSING,
+        )
+
+    def test_folder_import_keeps_a_complete_arcade_zip_whole(self):
+        from apps.library.folder_import import import_folder
+
+        self._write_zip(self.incoming / "pacman.zip", self._required())
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 1, result)
+        self.assertEqual(result["unmatched"], 0, result)
+        self.assertEqual(result["failed"], 0, result)
+        target = self.root_path / "pacman.zip"
+        self.assertTrue(target.exists())
+        self.assertEqual(GameFile.objects.count(), 1)
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.game_id, self.pacman.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()), set(self._required()))
+
+    def test_folder_import_accumulates_loose_arcade_roms(self):
+        from apps.library.folder_import import import_folder
+
+        for name, data in self._required().items():
+            self._write_rom(name, data)
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 4, result)
+        self.assertEqual(result["unmatched"], 0, result)
+        self.assertEqual(result["failed"], 0, result)
+        target = self.root_path / "pacman.zip"
+        self.assertTrue(target.exists())
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()), set(self._required()))
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.member_counts["missing"], 0)
+
+        second = import_folder(self.incoming)
+        self.assertEqual(second["imported"], 0, second)
+        self.assertEqual(second["duplicates"], 4, second)
+
+    def test_search_targets_specific_missing_arcade_members(self):
+        from unittest.mock import patch
+
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from apps.indexers.auto import choose_best_release, verify_release
+        from apps.indexers.models import Indexer
+        from apps.indexers.services import (
+            Release,
+            search_indexer,
+        )
+        from apps.library.arcade import (
+            arcade_missing_member_names,
+            release_supplies_missing_arcade,
+        )
+        from apps.library.parts import game_is_incomplete
+
+        for name in ("bios.bin", "z80.bin", "bad.bin"):
+            self._import(self._write_rom(name, self.ROMS[name]))
+
+        missing_names = arcade_missing_member_names(self.pacman)
+        self.assertEqual(missing_names, ("pacman.6e",))
+        self.assertTrue(game_is_incomplete(self.pacman))
+
+        present = Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title="bios.bin",
+            url="https://example.com/bios.bin",
+            filename="bios.bin",
+            protocol=Indexer.Protocol.DIRECT,
+        )
+        missing = Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title="pacman.6e",
+            url="https://example.com/pacman.6e",
+            filename="pacman.6e",
+            protocol=Indexer.Protocol.DIRECT,
+        )
+        full = Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title="pacman.zip",
+            url="https://example.com/pacman.zip",
+            filename="pacman.zip",
+            protocol=Indexer.Protocol.DIRECT,
+        )
+        self.assertFalse(
+            release_supplies_missing_arcade(self.pacman, present)
+        )
+        self.assertTrue(
+            release_supplies_missing_arcade(self.pacman, missing)
+        )
+        self.assertTrue(release_supplies_missing_arcade(self.pacman, full))
+        self.assertEqual(
+            choose_best_release(self.pacman, [present, missing]), missing
+        )
+        self.assertIsNone(choose_best_release(self.pacman, [present]))
+        self.assertEqual(
+            verify_release(self.pacman, present).status, "already"
+        )
+        self.assertEqual(
+            verify_release(self.pacman, missing).status, "direct"
+        )
+
+        indexer = Indexer.objects.create(
+            name="Arcade archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+
+        def fake_json(url):
+            if "advancedsearch" in url:
+                return {
+                    "response": {"docs": [{"identifier": "mame-set"}]}
+                }
+            return {
+                "files": [
+                    {"name": "pacman.6e", "size": "19"},
+                    {"name": "unrelated.rom", "size": "5"},
+                ]
+            }
+
+        with patch(
+            "apps.indexers.services._fetch_json", side_effect=fake_json
+        ):
+            releases = search_indexer(indexer, self.pacman)
+
+        self.assertEqual(
+            [release.filename for release in releases], ["pacman.6e"]
+        )
+
+        user = get_user_model().objects.create_user(
+            username="arcade-search", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        detail = client.get(
+            reverse("games:detail", args=[self.pacman.pk])
+        )
+        self.assertContains(detail, "Set integrity")
+        self.assertContains(
+            detail,
+            reverse("games:auto_search", args=[self.pacman.pk]),
+        )
+        with patch(
+            "apps.games.views.start_indexer_search",
+            return_value=(None, True),
+        ) as start:
+            client.post(
+                reverse("games:auto_search", args=[self.pacman.pk])
+            )
+            start.assert_called_once()
+
+        self._import(
+            self._write_rom("pacman.6e", self.ROMS["pacman.6e"])
+        )
+        self.pacman.refresh_from_db()
+        self.assertFalse(game_is_incomplete(self.pacman))
+        self.assertEqual(
+            verify_release(self.pacman, full).status, "already"
+        )
+        self.assertIsNone(choose_best_release(self.pacman, [full]))
+        detail = client.get(
+            reverse("games:detail", args=[self.pacman.pk])
+        )
+        self.assertNotContains(
+            detail,
+            reverse("games:auto_search", args=[self.pacman.pk]),
+        )
+
+    def test_rename_arcade_zip_to_short_name_keeps_members_and_bytes(self):
+        from apps.library.renaming import (
+            apply_rename_plan,
+            build_rename_plan,
+        )
+
+        old_path = self._write_zip(
+            self.root_path / "Pac-Man (Midway).zip", self._required()
+        )
+        before = old_path.read_bytes()
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=self.pacman,
+            relative_path=old_path.name,
+            file_name=old_path.name,
+            extension=".zip",
+            size_bytes=len(before),
+        )
+        member = GameFileMember.objects.create(
+            game_file=game_file,
+            name="pacman.6e",
+            status=GameFileMember.Status.VALID,
+            actual_size=len(self.ROMS["pacman.6e"]),
+        )
+
+        plan = build_rename_plan(self.platform)
+        self.assertEqual(plan["counts"]["rename"], 1)
+        self.assertEqual(plan["items"][0]["target"], "pacman.zip")
+
+        result = apply_rename_plan(self.platform)
+
+        self.assertEqual(result["renamed"], 1)
+        target = self.root_path / "pacman.zip"
+        self.assertFalse(old_path.exists())
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_bytes(), before)
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(set(archive.namelist()), set(self._required()))
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.relative_path, "pacman.zip")
+        self.assertEqual(game_file.file_name, "pacman.zip")
+        member.refresh_from_db()
+        self.assertEqual(member.name, "pacman.6e")
+        self.assertEqual(member.game_file_id, game_file.pk)
+        self.assertEqual(game_file.members.count(), 1)
+
+    def test_duplicates_match_zip_members_across_container_compression(self):
+        stored = self.root_path / "stored.zip"
+        deflated = self.root_path / "deflated.zip"
+        for path, compression in (
+            (stored, zipfile.ZIP_STORED),
+            (deflated, zipfile.ZIP_DEFLATED),
+        ):
+            with zipfile.ZipFile(path, "w", compression=compression) as archive:
+                for member, data in self._required().items():
+                    archive.writestr(member, data)
+        keeper = GameFile.objects.create(
+            root=self.root,
+            game=self.pacman,
+            relative_path="stored.zip",
+            file_name="stored.zip",
+            extension=".zip",
+            size_bytes=stored.stat().st_size,
+            crc32="AAAAAAAA",
+        )
+        duplicate = GameFile.objects.create(
+            root=self.root,
+            game=self.pacman,
+            relative_path="deflated.zip",
+            file_name="deflated.zip",
+            extension=".zip",
+            size_bytes=deflated.stat().st_size,
+            crc32="BBBBBBBB",
+        )
+
+        plan = build_duplicate_plan(self.platform)
+
+        self.assertEqual(plan["counts"]["files"], 1)
+        self.assertEqual(plan["items"][0]["keeper"]["id"], keeper.pk)
+        self.assertEqual(plan["items"][0]["files"][0]["id"], duplicate.pk)
+
+    def test_duplicates_require_identical_archive_bytes(self):
+        pacman = self.pacman
+        first_path = self.root_path / "pacman.zip"
+        second_path = self.root_path / "copy" / "pacman.zip"
+        second_path.parent.mkdir(parents=True)
+        first_path.write_bytes(b"aaaa")
+        second_path.write_bytes(b"bbbb")
+        for path, relative in (
+            (first_path, "pacman.zip"),
+            (second_path, "copy/pacman.zip"),
+        ):
+            GameFile.objects.create(
+                root=self.root,
+                game=pacman,
+                relative_path=relative,
+                file_name=path.name,
+                extension=".zip",
+                size_bytes=4,
+                crc32="DEADBEEF",
+            )
+
+        plan = build_duplicate_plan(self.platform)
+        self.assertEqual(plan["counts"]["files"], 0)
+
+        second_path.write_bytes(b"aaaa")
+        plan = build_duplicate_plan(self.platform)
+        self.assertEqual(plan["counts"]["files"], 1)

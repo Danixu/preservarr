@@ -61,8 +61,8 @@ from apps.library.duplicates import (
 )
 from apps.library.models import GameFile, IgnoredDuplicate
 from apps.library.parts import (
-    missing_part_markers,
-    release_supplies_missing_part,
+    game_is_incomplete,
+    release_supplies_missing,
 )
 from apps.library.renaming import apply_rename_plan, build_rename_plan
 from apps.platforms.models import Platform
@@ -203,20 +203,23 @@ class PlatformGamesView(PageMixin, ListView):
             rows = GameFile.objects.filter(
                 game_id__in=[game.pk for game in owned]
             ).only(
-                "game_id", "file_name", "extension", "archive_member", "crc32"
-            )
+                "game_id",
+                "file_name",
+                "extension",
+                "archive_member",
+                "crc32",
+                "validation",
+            ).prefetch_related("members")
             for game_file in rows:
                 files_by_game.setdefault(game_file.game_id, []).append(
                     game_file
                 )
             index = DatIndex.for_platform(self.platform)
             for game in owned:
-                game.has_missing_parts = bool(
-                    missing_part_markers(
-                        game,
-                        files=files_by_game.get(game.pk, []),
-                        index=index,
-                    )
+                game.has_missing_parts = game_is_incomplete(
+                    game,
+                    files=files_by_game.get(game.pk, []),
+                    index=index,
                 )
         for game in games:
             game.search_disabled = bool(
@@ -515,7 +518,7 @@ def _game_detail_context(game: Game) -> dict:
         game.files.select_related("root").prefetch_related("members")
     )
     has_missing_parts = bool(
-        files and missing_part_markers(game, files=files)
+        files and game_is_incomplete(game, files=files)
     )
     arcade = arcade_dependency_context(game)
     if arcade is not None:
@@ -915,10 +918,8 @@ class GameReleaseDownloadView(View):
             Game.objects.select_related("platform"), pk=pk
         )
         has_files = game.files.exists()
-        missing_parts = (
-            missing_part_markers(game) if has_files else set()
-        )
-        if has_files and not missing_parts:
+        incomplete = game_is_incomplete(game) if has_files else False
+        if has_files and not incomplete:
             return _release_response(
                 request,
                 game,
@@ -971,9 +972,7 @@ class GameReleaseDownloadView(View):
             protocol=indexer.protocol,
         )
 
-        if has_files and missing_parts and not release_supplies_missing_part(
-            release, missing_parts
-        ):
+        if has_files and not release_supplies_missing(game, release):
             return _release_response(
                 request,
                 game,
@@ -1041,7 +1040,7 @@ class GameAutoSearchView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        if game.files.exists() and not missing_part_markers(game):
+        if game.files.exists() and not game_is_incomplete(game):
             messages.info(
                 request,
                 _("%(game)s already has files in the library.")

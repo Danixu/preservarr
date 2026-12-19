@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.dats.mame_source import is_mame_platform
 from apps.games.titles import normalize_loose_title
 from apps.indexers.models import Indexer
 from apps.indexers.platforms import platform_match
@@ -11,6 +12,12 @@ from apps.indexers.services import (
     Release,
     expected_size,
     size_is_plausible,
+)
+from apps.library.arcade import (
+    arcade_missing_member_names,
+    arcade_release_match,
+    arcade_set_incomplete,
+    release_supplies_missing_arcade,
 )
 from apps.library.parts import (
     missing_part_markers,
@@ -61,9 +68,20 @@ def score_release(
         if "tosec" in path:
             score -= 5
 
+    arcade = is_mame_platform(game.platform)
+    if arcade:
+        kind, member_name = arcade_release_match(game, release)
+        if kind == "full":
+            score += 50
+        elif kind == "member":
+            missing = set(arcade_missing_member_names(game))
+            if member_name in missing:
+                score += 60
+            else:
+                score += 10
     if expected is None:
         expected = expected_size(game)
-    if release.size and expected:
+    if not arcade and release.size and expected:
         ratio = release.size / expected
         if 0.4 <= ratio <= 1.5:
             score += 20
@@ -91,11 +109,22 @@ def score_release(
 def choose_best_release(game, releases: list[Release]) -> Release | None:
     if not releases:
         return None
-    missing_parts = (
-        missing_part_markers(game) if game.files.exists() else set()
-    )
-    if game.files.exists() and not missing_parts:
-        return None
+    has_files = game.files.exists()
+    arcade = is_mame_platform(game.platform)
+    if arcade:
+        files = list(game.files.all()) if has_files else []
+        if files and not arcade_set_incomplete(game, files=files):
+            return None
+        missing_parts = (
+            set(arcade_missing_member_names(game, files=files))
+            if files
+            else set()
+        )
+    else:
+        files = []
+        missing_parts = missing_part_markers(game) if has_files else set()
+        if has_files and not missing_parts:
+            return None
     # A confidently detected different platform, or an impossible size, is
     # never a valid automatic match. If every result is wrong, return nothing
     # instead of downloading the wrong console's game.
@@ -106,7 +135,15 @@ def choose_best_release(game, releases: list[Release]) -> Release | None:
         if platform_match(game, release) >= 0
         and size_is_plausible(game, release, expected)
     ]
-    if missing_parts and candidates:
+    if arcade and files:
+        candidates = [
+            release
+            for release in candidates
+            if release_supplies_missing_arcade(
+                game, release, missing_parts
+            )
+        ]
+    elif missing_parts and candidates:
         allowed = [
             release
             for release in candidates
@@ -140,14 +177,26 @@ def verify_release(game, release: Release) -> ReleaseDecision:
     from apps.core.models import BackgroundJob
     from apps.downloadclients.models import DownloadClient, DownloadItem
 
-    missing_parts = (
-        missing_part_markers(game) if game.files.exists() else set()
-    )
-    if game.files.exists() and (
-        not missing_parts
-        or not release_supplies_missing_part(release, missing_parts)
-    ):
-        return ReleaseDecision("already")
+    has_files = game.files.exists()
+    if is_mame_platform(game.platform):
+        files = list(game.files.all()) if has_files else []
+        incomplete = (
+            arcade_set_incomplete(game, files=files) if files else False
+        )
+        supplies = (
+            release_supplies_missing_arcade(game, release) if files else True
+        )
+        if has_files and (not incomplete or not supplies):
+            return ReleaseDecision("already")
+    else:
+        missing_parts = (
+            missing_part_markers(game) if has_files else set()
+        )
+        if has_files and (
+            not missing_parts
+            or not release_supplies_missing_part(release, missing_parts)
+        ):
+            return ReleaseDecision("already")
 
     torrent_hash = _torrent_hash(release.url)
     target = _target_name(release.filename or release.title)

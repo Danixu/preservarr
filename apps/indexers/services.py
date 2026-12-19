@@ -28,9 +28,12 @@ from django.conf import settings
 from apps.core.outbound import open_url as urlopen
 from apps.core.outbound import read_limited
 from apps.dats.index import DatIndex
+from apps.dats.mame_catalogue import arcade_set_definition
+from apps.dats.mame_source import is_mame_platform
 from apps.games.titles import normalize_loose_title
 from apps.indexers.models import Indexer
 from apps.indexers.platforms import best_console, platform_match
+from apps.library.arcade import arcade_missing_member_names
 
 USER_AGENT = "Preservarr/1.0 (self-hosted ROM manager)"
 
@@ -185,6 +188,13 @@ def _allowed_extensions(game) -> set[str]:
         for extension in (game.platform.extension_list or [])
         if extension.startswith(".")
     }
+    if is_mame_platform(game.platform):
+        definition = arcade_set_definition(game)
+        if definition is not None:
+            for member in definition.members:
+                suffix = Path(member.name).suffix.lower()
+                if suffix:
+                    extensions.add(suffix)
     # Platforms without configured extensions fall back to archives.
     return extensions or {".zip", ".7z"}
 
@@ -198,11 +208,13 @@ def expected_size(game, *, index=None) -> int | None:
     """
     if index is None:
         index = DatIndex.for_platform(game.platform)
-    sizes = [
-        entry.size
-        for entry in index.entries_for_title(game.title)
-        if entry.size
-    ]
+    if is_mame_platform(game.platform) and game.short_name:
+        entries = index.entries_for_game(
+            game.title, short_name=game.short_name
+        )
+    else:
+        entries = index.entries_for_title(game.title)
+    sizes = [entry.size for entry in entries if entry.size]
     if not sizes:
         return None
     return int(median(sizes))
@@ -235,6 +247,18 @@ def size_is_plausible(
     Unknown sizes are accepted: only a confident mismatch is rejected, so
     indexers that do not report a size keep working.
     """
+    if is_mame_platform(game.platform):
+        if not release.size:
+            return True
+        definition = arcade_set_definition(game)
+        if definition is None:
+            return True
+        sizes = [member.size for member in definition.members if member.size]
+        if not sizes:
+            return True
+        total = sum(sizes)
+        limit = max(total * 2, max(sizes) * 3) + 10 * 1024 * 1024
+        return release.size <= limit
     if expected is None:
         expected = expected_size(game, index=index)
     if not release.size or not expected:
@@ -251,7 +275,18 @@ def _size_is_plausible(release: Release, limit: int | None) -> bool:
 
 def _game_titles(game, *, index=None) -> list[str]:
     """Equivalent DAT names first, then the plain game title."""
-    titles: list[str] = []
+    if is_mame_platform(game.platform):
+        titles: list[str] = []
+        short_name = (game.short_name or "").strip()
+        if short_name:
+            titles.append(short_name)
+        for name in arcade_missing_member_names(game)[:12]:
+            if name not in titles:
+                titles.append(name)
+        if game.title and game.title not in titles:
+            titles.append(game.title)
+        return titles
+    titles = []
     if index is None:
         index = DatIndex.for_platform(game.platform)
     target = normalize_loose_title(game.title)
@@ -291,7 +326,15 @@ def _stem_without_archive(name: str) -> str:
 def _match_score(
     filename: str, titles: list[str], rom_extensions: set[str]
 ) -> int:
-    stem = _stem_without_archive(filename)
+    base_name = Path(str(filename).replace("\\", "/")).name
+    raw_targets = {title.casefold() for title in titles if title}
+    stem_raw = _stem_without_archive(base_name)
+    if (
+        base_name.casefold() in raw_targets
+        or stem_raw.casefold() in raw_targets
+    ):
+        return 120
+    stem = stem_raw
     suffix = Path(stem).suffix.lower()
     if suffix in rom_extensions:
         stem = Path(stem).stem
@@ -302,6 +345,12 @@ def _match_score(
     # Archive items are user uploads, so be strict: a fuzzy match can easily
     # pick a romhack or a sequel instead of the requested game.
     return 100 if stem in targets else 0
+
+
+def _search_queries(game) -> list[str]:
+    if is_mame_platform(game.platform):
+        return _game_titles(game) or [game.title]
+    return [game.title]
 
 
 def _archive_queries(game) -> list[str]:
@@ -431,14 +480,15 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
     dat_index = DatIndex.for_platform(game.platform)
     titles = _game_titles(game, index=dat_index)
     queries: list[str] = []
-    for candidate in (titles[0], game.title, normalize_loose_title(game.title)):
+    candidates_for_query = (*titles, game.title, normalize_loose_title(game.title))
+    for candidate in candidates_for_query:
         if candidate and candidate not in queries:
             queries.append(candidate)
 
     console = best_console(game.platform, _minerva_consoles(base))
     max_size = _max_release_size(game, index=dat_index)
 
-    data = None
+    data: list = []
     last_error: IndexerError | None = None
     for query in queries:
         params = [("query", query), ("offset", "0")]
@@ -447,7 +497,7 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
         if max_size:
             params.append(("max_size", str(max_size)))
         try:
-            data = _fetch_json(
+            found = _fetch_json(
                 f"{base}/v1/api/rom/search?{urlencode(params)}"
             )
         except IndexerError as exc:
@@ -456,10 +506,12 @@ def search_minerva(indexer: Indexer, game) -> list[Release]:
             if "HTTP 404" in str(exc):
                 continue
             raise
-        if isinstance(data, list) and data:
-            break
+        if isinstance(found, list) and found:
+            data.extend(found)
+            if not is_mame_platform(game.platform):
+                break
 
-    if last_error is not None and data is None:
+    if last_error is not None and not data:
         raise last_error
     if not isinstance(data, list):
         raise IndexerError("MiNERVA returned an unexpected response.")
@@ -554,46 +606,52 @@ def search_prowlarr(indexer: Indexer, game) -> list[Release]:
     if not indexer.api_key:
         raise IndexerError("The Prowlarr API key is missing.")
     base = (indexer.base_url or "").rstrip("/")
-    params = [
-        ("query", game.title),
-        ("type", "search"),
-        ("indexerIds", str(indexer.prowlarr_indexer_id)),
-        ("limit", "50"),
-    ]
-    data = _fetch_json(
-        f"{base}/api/v1/search?{urlencode(params)}",
-        headers={"X-Api-Key": indexer.api_key},
-    )
-    if not isinstance(data, list):
-        raise IndexerError("Prowlarr returned an unexpected response.")
-
+    queries = _search_queries(game)
     releases: list[Release] = []
-    for result in data:
-        if result.get("protocol") != "torrent":
-            continue
-        url = result.get("magnetUrl") or result.get("downloadUrl") or ""
-        title = result.get("title") or result.get("guid") or ""
-        if not url or not title:
-            continue
-        releases.append(
-            Release(
-                indexer_id=indexer.pk,
-                indexer_name=indexer.name,
-                title=title,
-                url=url,
-                filename=title,
-                size=_int(result.get("size")),
-                protocol=Indexer.Protocol.TORRENT,
-                info_url=(
-                    result.get("infoUrl")
-                    or (
-                        result.get("guid")
-                        if str(result.get("guid") or "").startswith("http")
-                        else ""
-                    )
-                ),
-            )
+    seen: set[tuple[str, str]] = set()
+    for query in queries:
+        params = [
+            ("query", query),
+            ("type", "search"),
+            ("indexerIds", str(indexer.prowlarr_indexer_id)),
+            ("limit", "50"),
+        ]
+        data = _fetch_json(
+            f"{base}/api/v1/search?{urlencode(params)}",
+            headers={"X-Api-Key": indexer.api_key},
         )
+        if not isinstance(data, list):
+            raise IndexerError("Prowlarr returned an unexpected response.")
+        for result in data:
+            if result.get("protocol") != "torrent":
+                continue
+            url = result.get("magnetUrl") or result.get("downloadUrl") or ""
+            title = result.get("title") or result.get("guid") or ""
+            if not url or not title:
+                continue
+            key = (url, title)
+            if key in seen:
+                continue
+            seen.add(key)
+            releases.append(
+                Release(
+                    indexer_id=indexer.pk,
+                    indexer_name=indexer.name,
+                    title=title,
+                    url=url,
+                    filename=title,
+                    size=_int(result.get("size")),
+                    protocol=Indexer.Protocol.TORRENT,
+                    info_url=(
+                        result.get("infoUrl")
+                        or (
+                            result.get("guid")
+                            if str(result.get("guid") or "").startswith("http")
+                            else ""
+                        )
+                    ),
+                )
+            )
     return releases[:25]
 
 
@@ -606,25 +664,34 @@ def search_torznab(indexer: Indexer, game) -> list[Release]:
         if base.endswith(("/api", "/torznab"))
         else f"{base}/api"
     )
-    params = [
-        ("t", "search"),
-        ("q", game.title),
-        ("limit", "100"),
-    ]
-    if indexer.api_key:
-        params.append(("apikey", indexer.api_key))
-    categories = [
-        str(value) for value in (indexer.categories or []) if value is not None
-    ]
-    if categories:
-        params.append(("cat", ",".join(categories)))
-    root = _xml_root(_fetch_text(f"{endpoint}?{urlencode(params)}"))
-    releases = []
-    for item in root.iter("item"):
-        release = _release_from_feed_item(
-            item, indexer, Indexer.Protocol.TORRENT
-        )
-        if release is not None:
+    releases: list[Release] = []
+    seen: set[tuple[str, str]] = set()
+    for query in _search_queries(game):
+        params = [
+            ("t", "search"),
+            ("q", query),
+            ("limit", "100"),
+        ]
+        if indexer.api_key:
+            params.append(("apikey", indexer.api_key))
+        categories = [
+            str(value)
+            for value in (indexer.categories or [])
+            if value is not None
+        ]
+        if categories:
+            params.append(("cat", ",".join(categories)))
+        root = _xml_root(_fetch_text(f"{endpoint}?{urlencode(params)}"))
+        for item in root.iter("item"):
+            release = _release_from_feed_item(
+                item, indexer, Indexer.Protocol.TORRENT
+            )
+            if release is None:
+                continue
+            key = (release.url, release.title)
+            if key in seen:
+                continue
+            seen.add(key)
             releases.append(release)
     return releases[:50]
 
@@ -696,69 +763,77 @@ def search_html(indexer: Indexer, game) -> list[Release]:
         raise IndexerError(
             "The HTML search URL must contain a {query} placeholder."
         )
-    search_url = urljoin(
-        indexer.base_url or "",
-        template.replace("{query}", quote_plus(game.title)),
-    )
-    html_text = _fetch_text(search_url)
     result_selector = (indexer.html_result_selector or "").strip()
     if not result_selector:
         raise IndexerError("The HTML result selector is empty.")
-    try:
-        soup = BeautifulSoup(html_text, "html.parser")
-        rows = soup.select(result_selector)
-    except Exception as exc:
-        raise IndexerError(f"Could not parse the HTML page: {exc}") from exc
-
     title_selector = (indexer.html_title_selector or "").strip()
     link_selector = (indexer.html_link_selector or "").strip()
     size_selector = (indexer.html_size_selector or "").strip()
     filename_selector = (indexer.html_filename_selector or "").strip()
     releases: list[Release] = []
-    for row in rows[:100]:
-        title_node = (
-            row.select_one(title_selector) if title_selector else None
+    seen: set[tuple[str, str]] = set()
+    for query in _search_queries(game):
+        search_url = urljoin(
+            indexer.base_url or "",
+            template.replace("{query}", quote_plus(query)),
         )
-        title = _html_text(title_node) or _html_text(row)
-        if not title:
-            continue
-        if link_selector:
-            link_node = row.select_one(link_selector)
-        elif getattr(row, "name", "") == "a" and row.get("href"):
-            link_node = row
-        else:
-            link_node = row.select_one("a[href]")
-        href = (link_node.get("href") or "").strip() if link_node else ""
-        if not href:
-            continue
-        link = urljoin(search_url, href)
-        filename = ""
-        if filename_selector:
-            filename = _html_text(row.select_one(filename_selector))
-        if not filename:
-            path_name = unquote(urlsplit(link).path.rsplit("/", 1)[-1])
-            filename = path_name or title
-        size = None
-        if size_selector:
-            size = _parse_size(_html_text(row.select_one(size_selector)))
-        protocol = (
-            Indexer.Protocol.TORRENT
-            if link.startswith("magnet:") or indexer.protocol == Indexer.Protocol.TORRENT
-            else Indexer.Protocol.DIRECT
-        )
-        releases.append(
-            Release(
-                indexer_id=indexer.pk,
-                indexer_name=indexer.name,
-                title=title,
-                url=link,
-                filename=filename,
-                size=size,
-                protocol=protocol,
-                info_url=link if not link.startswith("magnet:") else "",
+        html_text = _fetch_text(search_url)
+        try:
+            soup = BeautifulSoup(html_text, "html.parser")
+            rows = soup.select(result_selector)
+        except Exception as exc:
+            raise IndexerError(
+                f"Could not parse the HTML page: {exc}"
+            ) from exc
+        for row in rows[:100]:
+            title_node = (
+                row.select_one(title_selector) if title_selector else None
             )
-        )
-    return releases
+            title = _html_text(title_node) or _html_text(row)
+            if not title:
+                continue
+            if link_selector:
+                link_node = row.select_one(link_selector)
+            elif getattr(row, "name", "") == "a" and row.get("href"):
+                link_node = row
+            else:
+                link_node = row.select_one("a[href]")
+            href = (link_node.get("href") or "").strip() if link_node else ""
+            if not href:
+                continue
+            link = urljoin(search_url, href)
+            filename = ""
+            if filename_selector:
+                filename = _html_text(row.select_one(filename_selector))
+            if not filename:
+                path_name = unquote(urlsplit(link).path.rsplit("/", 1)[-1])
+                filename = path_name or title
+            size = None
+            if size_selector:
+                size = _parse_size(_html_text(row.select_one(size_selector)))
+            protocol = (
+                Indexer.Protocol.TORRENT
+                if link.startswith("magnet:")
+                or indexer.protocol == Indexer.Protocol.TORRENT
+                else Indexer.Protocol.DIRECT
+            )
+            key = (link, title)
+            if key in seen:
+                continue
+            seen.add(key)
+            releases.append(
+                Release(
+                    indexer_id=indexer.pk,
+                    indexer_name=indexer.name,
+                    title=title,
+                    url=link,
+                    filename=filename,
+                    size=size,
+                    protocol=protocol,
+                    info_url=link if not link.startswith("magnet:") else "",
+                )
+            )
+    return releases[:100]
 
 
 def is_headerless_release(release: Release) -> bool:

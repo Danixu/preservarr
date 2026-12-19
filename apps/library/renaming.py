@@ -67,6 +67,8 @@ def target_file_name(
         and (game.short_name or "").strip()
     ):
         stem = game.short_name.strip()
+        if extension.lower() == ".zip":
+            extension = ".zip"
     else:
         stem = dat_stem or game.title
     return f"{sanitize_filename_stem(stem)}{extension}"

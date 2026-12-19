@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import zipfile
 import zlib
 from contextlib import contextmanager
@@ -17,6 +18,9 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from apps.dats.index import DatEntry, DatIndex, match_payload_maps
+from apps.dats.mame_catalogue import arcade_set_definition
+from apps.dats.mame_source import is_mame_platform
+from apps.library.arcade import arcade_short_name
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import TargetedGameMatcher, build_game_index
 from apps.library.models import GameFile
@@ -676,6 +680,494 @@ def _verify_payload(verifier, payload, extension: str):
     return verifier.verify(payload, extension)
 
 
+def _arcade_expected_members(game) -> dict:
+    definition = arcade_set_definition(game)
+    if definition is None:
+        return {}
+    return {
+        member.name: member
+        for member in definition.members
+        if not member.is_disk and not member.known_missing
+    }
+
+
+def _arcade_entry_for_member(
+    platform, game, crc: str, filename: str, resolved_entry=None
+):
+    if resolved_entry is not None and (
+        not getattr(resolved_entry, "name", "")
+        or resolved_entry.name == game.short_name
+    ):
+        return resolved_entry
+    from apps.dats.models import DatGame
+
+    rows = DatGame.objects.filter(
+        dat__platform=platform,
+        name=game.short_name,
+        is_disk=False,
+    )
+    if crc:
+        matches = list(rows.filter(crc__iexact=crc)[:20])
+        if matches:
+            if filename:
+                wanted = Path(filename).name.casefold()
+                for match in matches:
+                    if (match.rom_name or "").casefold() == wanted:
+                        return match
+            return matches[0]
+    if filename:
+        return rows.filter(rom_name__iexact=Path(filename).name).first()
+    return None
+
+
+@contextmanager
+def _open_arcade_payload(payload):
+    if isinstance(payload, Path):
+        with payload.open("rb") as handle:
+            yield handle
+    else:
+        with payload.open() as handle:
+            yield handle
+
+
+def _arcade_zip_selected_payload(source: Path, target_name: str):
+    """Open one selected member of an Arcade wrapper ZIP as a stream."""
+    if not target_name:
+        return []
+    max_bytes, _max_members = _import_limits()
+    try:
+        with zipfile.ZipFile(source) as archive:
+            infos = [
+                info
+                for info in archive.infolist()
+                if not info.is_dir()
+                and (
+                    info.filename == target_name
+                    or Path(info.filename).name == Path(target_name).name
+                )
+            ]
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise PackingError(f"Could not inspect the ZIP archive: {exc}") from exc
+    if not infos:
+        return []
+    info = infos[0]
+    return [
+        ZipMemberPayload(
+            source,
+            info,
+            Path(info.filename).name,
+            max_bytes=max_bytes,
+            single_member=len(infos) == 1,
+        )
+    ]
+
+
+def _arcade_valid_zip_members(source: Path, expected_members: dict):
+    """Yield readable members of a partial ZIP that match expected hashes."""
+    max_bytes, _max_members = _import_limits()
+    try:
+        with zipfile.ZipFile(source) as archive:
+            infos = archive.infolist()
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise PackingError(f"Could not inspect the ZIP archive: {exc}") from exc
+    seen: set[str] = set()
+    for info in infos:
+        if info.is_dir() or not info.file_size:
+            continue
+        expected = expected_members.get(info.filename)
+        if expected is None or info.filename in seen:
+            continue
+        if expected.size is not None and info.file_size != expected.size:
+            continue
+        crc = f"{info.CRC & 0xFFFFFFFF:08X}"
+        if expected.crc and crc.upper() != expected.crc.upper():
+            continue
+        seen.add(info.filename)
+        yield ZipMemberPayload(
+            source,
+            info,
+            expected.name,
+            max_bytes=max_bytes,
+            single_member=False,
+        )
+
+
+def _arcade_member_is_present(archive, expected, member_name: str) -> bool:
+    try:
+        info = archive.getinfo(member_name)
+    except KeyError:
+        return False
+    if info.is_dir():
+        return False
+    if expected is not None:
+        if expected.size is not None and info.file_size != expected.size:
+            return False
+        crc = f"{info.CRC & 0xFFFFFFFF:08X}"
+        if expected.crc and crc.upper() != expected.crc.upper():
+            return False
+    return True
+
+
+def _arcade_merge_member(
+    destination: Path,
+    member_name: str,
+    payload,
+    level: int,
+    expected=None,
+) -> bool:
+    """Insert/replace one member in ``destination`` without recompressing all."""
+    if not destination.exists():
+        pack_zip(payload, destination, member_name, level)
+        return True
+    temp = destination.with_name(f"{destination.name}.part")
+    changed = False
+    try:
+        with zipfile.ZipFile(destination) as current:
+            if _arcade_member_is_present(current, expected, member_name):
+                return False
+            with zipfile.ZipFile(
+                temp,
+                "w",
+                compression=zipfile.ZIP_DEFLATED,
+                compresslevel=max(0, min(9, level)),
+            ) as output:
+                for info in current.infolist():
+                    if info.is_dir() or info.filename == member_name:
+                        continue
+                    copied = zipfile.ZipInfo(
+                        info.filename, date_time=info.date_time
+                    )
+                    copied.compress_type = info.compress_type
+                    copied.external_attr = info.external_attr
+                    copied.extra = info.extra
+                    copied.comment = info.comment
+                    with current.open(info) as reader, output.open(
+                        copied, "w"
+                    ) as writer:
+                        shutil.copyfileobj(
+                            reader, writer, length=CHUNK_SIZE
+                        )
+                new_info = zipfile.ZipInfo(
+                    member_name, date_time=time.localtime()[:6]
+                )
+                new_info.compress_type = zipfile.ZIP_DEFLATED
+                new_info.external_attr = 0o600 << 16
+                with _open_arcade_payload(payload) as reader, output.open(
+                    new_info, "w"
+                ) as writer:
+                    shutil.copyfileobj(reader, writer, length=CHUNK_SIZE)
+        os.replace(temp, destination)
+        changed = True
+    except Exception as exc:
+        temp.unlink(missing_ok=True)
+        if isinstance(exc, PackingError):
+            raise
+        raise PackingError(str(exc)) from exc
+    return changed
+
+
+def _arcade_archive_is_valid(verifier, destination: Path, short_name: str) -> bool:
+    try:
+        result = verifier.verify(
+            destination, ".zip", short_name=short_name
+        )
+    except TypeError:
+        result = verifier.verify(destination, ".zip")
+    return result.validation == GameFile.Validation.VALID
+
+
+def _install_arcade_archive(
+    source: Path,
+    destination: Path,
+    verifier,
+    short_name: str,
+    mode: str,
+    result: ImportResult,
+) -> None:
+    """Install a complete set archive under ``<short_name>.zip`` unchanged."""
+    try:
+        same_file = (
+            destination.exists()
+            and os.path.samefile(source, destination)
+        )
+    except OSError:
+        same_file = False
+    if same_file:
+        result.add_skipped(
+            destination, _("The destination file already exists.")
+        )
+        return
+    if destination.exists() and _arcade_archive_is_valid(
+        verifier, destination, short_name
+    ):
+        result.add_skipped(
+            destination, _("The destination file already exists.")
+        )
+        return
+    temp = destination.with_name(f"{destination.name}.part")
+    try:
+        if mode == "move":
+            shutil.move(str(source), str(temp))
+        elif mode == "hardlink":
+            try:
+                os.link(source, temp)
+            except OSError as exc:
+                reason = (
+                    "different filesystem"
+                    if exc.errno == errno.EXDEV
+                    else str(exc)
+                )
+                shutil.copy2(source, temp)
+                result.warnings.append(
+                    _(
+                        "%(file)s: hardlink not possible (%(reason)s); "
+                        "copied instead."
+                    )
+                    % {"file": source.name, "reason": reason}
+                )
+        else:
+            shutil.copy2(source, temp)
+        os.replace(temp, destination)
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise
+    result.written.append(destination)
+
+
+def _arcade_payload_crc_size(payload, fallback_crc: str = ""):
+    crc = (getattr(payload, "crc32", "") or fallback_crc or "").strip().upper()
+    try:
+        size = int(payload.size)
+    except (AttributeError, TypeError, ValueError):
+        size = int(payload.stat().st_size)
+    return crc, size
+
+
+def _arcade_member_for_payload(
+    payload,
+    expected_members: dict,
+    platform,
+    game,
+    *,
+    fallback_crc: str = "",
+    resolved_entry=None,
+):
+    payload_name = Path(
+        str(getattr(payload, "name", "")).replace("\\", "/")
+    ).name
+    crc, size = _arcade_payload_crc_size(payload, fallback_crc)
+    expected = expected_members.get(payload_name)
+    if expected is not None:
+        size_matches = expected.size is None or expected.size == size
+        crc_matches = not expected.crc or expected.crc.upper() == crc
+        if size_matches and crc_matches:
+            return payload_name, None, expected
+
+    entry = _arcade_entry_for_member(
+        platform,
+        game,
+        crc,
+        payload_name,
+        resolved_entry=resolved_entry,
+    )
+    if entry is not None:
+        entry_name = (getattr(entry, "name", "") or "").strip()
+        if entry_name and entry_name != game.short_name:
+            entry = None
+    if entry is None:
+        return None
+    member_name = (
+        (getattr(entry, "rom_name", "") or "").strip() or payload_name
+    )
+    expected = expected_members.get(member_name)
+    if expected is None:
+        return None
+    return member_name, entry, expected
+
+
+def _import_arcade_member(
+    payload,
+    *,
+    platform,
+    game,
+    destination: Path,
+    expected_members: dict,
+    verifier,
+    lookup,
+    resolved_entry,
+    mode: str,
+    result: ImportResult,
+) -> None:
+    verification = _verify_payload(verifier, payload, payload.suffix)
+    if verification.validation == GameFile.Validation.INVALID:
+        result.errors.append(
+            f"{payload.name}: "
+            f"{verification.note or 'CRC does not match the DAT.'}"
+        )
+        return
+    resolved = _arcade_member_for_payload(
+        payload,
+        expected_members,
+        platform,
+        game,
+        fallback_crc=verification.crc32,
+        resolved_entry=resolved_entry,
+    )
+    if resolved is None:
+        result.errors.append(
+            f"{payload.name}: the ROM is not part of the {game.short_name} "
+            "set definition."
+        )
+        return
+    member_name, _entry, expected = resolved
+    changed = _arcade_merge_member(
+        destination,
+        member_name,
+        payload,
+        platform.compression_level,
+        expected=expected,
+    )
+    if changed:
+        result.written.append(destination)
+        if mode == "move" and isinstance(payload, Path):
+            payload.unlink(missing_ok=True)
+    else:
+        result.add_skipped(
+            destination, _("The ROM member already exists in the set.")
+        )
+
+
+def _import_arcade_source(
+    source: Path,
+    game,
+    *,
+    platform,
+    mode: str,
+    cache: ImportCache,
+    resolved_entry,
+    selected_payload,
+    result: ImportResult,
+) -> None:
+    destination_dir = platform_library_path(platform)
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    short_name = arcade_short_name(game)
+    if not short_name:
+        result.errors.append(
+            f"{source.name}: the Arcade game has no short name."
+        )
+        return
+    destination = destination_dir / f"{short_name}.zip"
+    expected_members = _arcade_expected_members(game)
+    if not expected_members:
+        result.errors.append(
+            f"{source.name}: no MAME set definition is available for "
+            f"{short_name}."
+        )
+        return
+    verifier = cache.verifier(platform)
+    lookup = None if resolved_entry is not None else cache.for_platform(platform)
+    suffix = source.suffix.lower()
+    try:
+        if selected_payload is not None:
+            target_name = getattr(selected_payload, "name", "")
+            if suffix == ".zip":
+                payloads = _arcade_zip_selected_payload(source, target_name)
+            elif source.is_file() and suffix not in ARCHIVES:
+                payloads = [source]
+            else:
+                payloads = []
+            for payload in payloads:
+                _import_arcade_member(
+                    payload,
+                    platform=platform,
+                    game=game,
+                    destination=destination,
+                    expected_members=expected_members,
+                    verifier=verifier,
+                    lookup=lookup,
+                    resolved_entry=resolved_entry,
+                    mode=mode,
+                    result=result,
+                )
+            return
+        if suffix == ".zip":
+            verification, _payloads = verifier.inspect(
+                source, ".zip", short_name=short_name
+            )
+            if (
+                getattr(verification, "arcade_set", False)
+                and verification.validation == GameFile.Validation.VALID
+            ):
+                _install_arcade_archive(
+                    source,
+                    destination,
+                    verifier,
+                    short_name,
+                    mode,
+                    result,
+                )
+                return
+            changed = False
+            for payload in _arcade_valid_zip_members(
+                source, expected_members
+            ):
+                resolved = _arcade_member_for_payload(
+                    payload,
+                    expected_members,
+                    platform,
+                    game,
+                    fallback_crc=payload.crc32,
+                )
+                if resolved is None:
+                    continue
+                member_name, _entry, expected = resolved
+                if _arcade_merge_member(
+                    destination,
+                    member_name,
+                    payload,
+                    platform.compression_level,
+                    expected=expected,
+                ):
+                    changed = True
+            if changed:
+                result.written.append(destination)
+                if mode == "move" and source != destination:
+                    source.unlink(missing_ok=True)
+            else:
+                result.errors.append(
+                    f"{source.name}: "
+                    f"{verification.note or 'No valid MAME set members found.'}"
+                )
+            return
+        if source.is_file():
+            _import_arcade_member(
+                source,
+                platform=platform,
+                game=game,
+                destination=destination,
+                expected_members=expected_members,
+                verifier=verifier,
+                lookup=lookup,
+                resolved_entry=resolved_entry,
+                mode=mode,
+                result=result,
+            )
+            return
+        result.errors.append(
+            f"{source.name}: Arcade sets must be imported from a ZIP "
+            "archive or loose ROM files."
+        )
+    except (
+        PackingError,
+        DiscImageError,
+        StreamingError,
+        OSError,
+        ValueError,
+        zipfile.BadZipFile,
+    ) as exc:
+        result.errors.append(f"{source.name}: {exc}")
+
+
 def import_source(
     source: Path,
     game,
@@ -730,61 +1222,73 @@ def import_source(
         else None
     )
     try:
-        try:
-            payloads = _iter_payloads(
-                source, get_workspace, platform, target=target
+        if is_mame_platform(platform):
+            _import_arcade_source(
+                source,
+                game,
+                platform=platform,
+                mode=mode,
+                cache=cache,
+                resolved_entry=resolved_entry,
+                selected_payload=selected_payload,
+                result=result,
             )
-            for payload in payloads:
-                if not payload.exists():
-                    continue
-                try:
-                    verification = _verify_payload(
-                        verifier, payload, payload.suffix
-                    )
-                    if verification.validation == GameFile.Validation.INVALID:
-                        result.errors.append(
-                            f"{payload.name}: "
-                            f"{verification.note or 'CRC does not match the DAT.'}"
-                        )
+        else:
+            try:
+                payloads = _iter_payloads(
+                    source, get_workspace, platform, target=target
+                )
+                for payload in payloads:
+                    if not payload.exists():
                         continue
-                    if resolved_entry is not None:
-                        entry = resolved_entry
-                    else:
-                        entry = _match_index_payload(
+                    try:
+                        verification = _verify_payload(
+                            verifier, payload, payload.suffix
+                        )
+                        if verification.validation == GameFile.Validation.INVALID:
+                            result.errors.append(
+                                f"{payload.name}: "
+                                f"{verification.note or 'CRC does not match the DAT.'}"
+                            )
+                            continue
+                        if resolved_entry is not None:
+                            entry = resolved_entry
+                        else:
+                            entry = _match_index_payload(
+                                payload,
+                                lookup.dat_index,
+                                known_crc=verification.crc32,
+                            )
+                        if restrict_to_game and not _payload_belongs_to_game(
+                            payload, entry, game, game_index
+                        ):
+                            continue
+                        _write_payload(
                             payload,
-                            lookup.dat_index,
-                            known_crc=verification.crc32,
+                            platform,
+                            destination_dir,
+                            entry,
+                            result,
+                            mode=mode,
+                            game=game,
+                            workspace=get_workspace,
                         )
-                    if restrict_to_game and not _payload_belongs_to_game(
-                        payload, entry, game, game_index
-                    ):
-                        continue
-                    _write_payload(
-                        payload,
-                        platform,
-                        destination_dir,
-                        entry,
-                        result,
-                        mode=mode,
-                        game=game,
-                        workspace=get_workspace,
-                    )
-                except (
-                    PackingError,
-                    DiscImageError,
-                    StreamingError,
-                    OSError,
-                    ValueError,
-                ) as exc:
-                    result.errors.append(f"{payload.name}: {exc}")
-        except (
-            PackingError,
-            DiscImageError,
-            StreamingError,
-            OSError,
-            ValueError,
-        ) as exc:
-            result.errors.append(f"{source.name}: {exc}")
+                    except (
+                        PackingError,
+                        DiscImageError,
+                        StreamingError,
+                        OSError,
+                        ValueError,
+                    ) as exc:
+                        result.errors.append(f"{payload.name}: {exc}")
+            except (
+                PackingError,
+                DiscImageError,
+                StreamingError,
+                OSError,
+                ValueError,
+            ) as exc:
+                result.errors.append(f"{source.name}: {exc}")
     finally:
         if workspace is not None:
             shutil.rmtree(workspace, ignore_errors=True)

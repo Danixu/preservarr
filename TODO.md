@@ -128,11 +128,24 @@ borran ni se marcan como fallo del set en estas fases:
   integridad para miembros faltantes y metadatos de set/versión, y tests de
   set completo, faltantes, extras, CRC/SHA1/tamaño, máquina/versión
   desconocida, `split`, integridad y UI.
-- [ ] **Fase 6 — Importación, descargas y renombrado**: importar sets completos
+- [x] **Fase 6 — Importación, descargas y renombrado**: importar sets completos
   o acumular ROMs sueltas hasta completar el ZIP; búsqueda de ROMs concretas
   faltantes; no aceptar fragmentos como juego completo; renombrar ZIP a
   `<short_name>.zip` sin tocar miembros; duplicados sólo de copias exactas del
-  mismo set.
+  mismo set. Implementado con `apps/library/arcade.py` e integración en
+  importación directa, importación de carpetas y descargas: los ZIP completos
+  se instalan sin recomprimir como `<short_name>.zip`; las ROMs sueltas
+  (incluidas BIOS/dispositivos de sets `non-merged`) se acumulan miembro a
+  miembro en el ZIP canónico hasta completar el set y un fragmento nunca se
+  considera set completo. La búsqueda automática/interactiva se habilita para
+  sets Arcade incompletos, consulta y selecciona miembros concretos faltantes
+  (`pacman.6e`, etc.) o el set completo, y rechaza descargas dirigidas a
+  miembros ya presentes. Renombrar un ZIP Arcade usa `<short_name>.zip` sin
+  tocar el contenedor ni sus miembros, y los duplicados comparan el contenido
+  exacto del set (miembros del ZIP o bytes), nunca un CRC parcial. Tests de
+  importación completa, acumulación de ROMs sueltas y ZIP parciales,
+  importación de carpetas, búsqueda/selección de miembros faltantes, renombrado,
+  duplicados exactos y no regresión.
 - [ ] **Fase 7 — Cierre**: UI de completitud/dependencias, traducciones,
   README/CHANGELOG, tests de regresión (clones, cambio de versión sin borrado,
   sets incompletos/extras, migración) y validación completa (`ruff`,
@@ -140,8 +153,8 @@ borran ni se marcan como fallo del set en estas fases:
 
 ### Próximo paso
 
-- [ ] **Fase 5**: verificación completa del ZIP Arcade (miembros,
-  faltantes/extras/hashes/versión, estado de integridad y detalle de juego).
+- [ ] **Fase 7**: cierre de la gestión Arcade (UI, traducciones, documentación,
+  regresión y validación completa).
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -176,7 +189,7 @@ borran ni se marcan como fallo del set en estas fases:
 
 ## Technical status
 
-- Test suite: 829 tests passing (`python manage.py test`).
+- Test suite: 849 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

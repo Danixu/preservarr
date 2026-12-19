@@ -2730,7 +2730,7 @@ def _run_platform_auto_search(job_id: int) -> None:
         from apps.indexers.auto import choose_best_release, queue_release_download
         from apps.indexers.models import Indexer
         from apps.indexers.services import search_indexer
-        from apps.library.parts import missing_part_markers
+        from apps.library.parts import game_is_incomplete
 
         job = BackgroundJob.objects.select_related("platform", "user").get(
             pk=job_id
@@ -2749,7 +2749,7 @@ def _run_platform_auto_search(job_id: int) -> None:
                 status__in=[Game.Status.MISSING, Game.Status.OWNED],
                 monitored=True,
             )
-            .prefetch_related("files")
+            .prefetch_related("files__members")
             .order_by("sort_title", "title")
         )
         games = []
@@ -2763,7 +2763,7 @@ def _run_platform_auto_search(job_id: int) -> None:
                 continue
             if dat_index is None:
                 dat_index = DatIndex.for_platform(platform)
-            if missing_part_markers(
+            if game_is_incomplete(
                 game, files=files, index=dat_index
             ):
                 games.append(game)

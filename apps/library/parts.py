@@ -96,11 +96,40 @@ def release_supplies_missing_part(release, missing_markers: set[str]) -> bool:
     return not marker or marker in missing_markers
 
 
+def game_is_incomplete(game, *, files=None, index=None) -> bool:
+    """Whether an owned game still needs a missing part or set member."""
+    from apps.dats.mame_source import is_mame_platform
+
+    platform = getattr(game, "platform", None)
+    if platform is not None and is_mame_platform(platform):
+        from apps.library.arcade import arcade_set_incomplete
+
+        return arcade_set_incomplete(game, files=files)
+    return bool(missing_part_markers(game, files=files, index=index))
+
+
+def release_supplies_missing(game, release, missing_markers=None) -> bool:
+    """Whether ``release`` can supply what the game is missing."""
+    from apps.dats.mame_source import is_mame_platform
+    from apps.library.arcade import release_supplies_missing_arcade
+
+    platform = getattr(game, "platform", None)
+    if platform is not None and is_mame_platform(platform):
+        return release_supplies_missing_arcade(
+            game, release, missing_markers
+        )
+    if missing_markers is None:
+        missing_markers = missing_part_markers(game)
+    return release_supplies_missing_part(release, missing_markers)
+
+
 __all__ = [
     "expected_part_markers",
+    "game_is_incomplete",
     "missing_part_markers",
     "owned_part_markers",
     "release_part_value",
-    "release_source_name",
+    "release_supplies_missing",
     "release_supplies_missing_part",
+    "release_source_name",
 ]

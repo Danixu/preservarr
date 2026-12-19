@@ -16,6 +16,7 @@ stays owned.
 from __future__ import annotations
 
 import hashlib
+import zipfile
 from pathlib import Path
 
 from django.utils.translation import gettext as _
@@ -284,7 +285,53 @@ def _item_key(item: dict) -> str:
 
 
 def _arcade_file_fingerprint(game_file: GameFile):
-    """Exact content identity of one Arcade archive/file copy."""
+    """Exact set identity of one Arcade archive/file copy.
+
+    The stored ``crc32`` for an Arcade ZIP is the CRC of one ROM member, not
+    of the archive itself, so two different sets could share it. For a ZIP,
+    fingerprint every member by name, size and CRC so recompressed copies of
+    the same set are still exact duplicates. Other files fall back to a hash
+    of their bytes, then to the stored hashes when the file is unavailable.
+    """
+    try:
+        path = game_file.full_path
+        if path.is_file():
+            if path.suffix.lower() == ".zip":
+                try:
+                    with zipfile.ZipFile(path) as archive:
+                        members = [
+                            (
+                                info.filename,
+                                info.file_size,
+                                f"{info.CRC & 0xFFFFFFFF:08X}",
+                            )
+                            for info in archive.infolist()
+                            if not info.is_dir()
+                        ]
+                except (OSError, zipfile.BadZipFile):
+                    members = []
+                if members:
+                    members.sort()
+                    raw = "\x1f".join(
+                        f"{name}\x1e{size}\x1e{crc}"
+                        for name, size, crc in members
+                    )
+                    return (
+                        "zip-members",
+                        hashlib.sha1(raw.encode("utf-8")).hexdigest().upper(),
+                        len(members),
+                    )
+            digest = hashlib.sha1()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            return (
+                "file-sha1",
+                digest.hexdigest().upper(),
+                int(path.stat().st_size),
+            )
+    except OSError:
+        pass
     size = int(game_file.size_bytes or 0)
     crc = (game_file.crc32 or "").strip().upper()
     if crc:
@@ -295,17 +342,7 @@ def _arcade_file_fingerprint(game_file: GameFile):
     sha1 = (game_file.sha1 or "").strip().upper()
     if sha1:
         return ("sha1", sha1, size)
-    try:
-        path = game_file.full_path
-        if not path.is_file():
-            return None
-        digest = hashlib.sha1()
-        with path.open("rb") as handle:
-            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                digest.update(chunk)
-    except OSError:
-        return None
-    return ("sha1", digest.hexdigest().upper(), size)
+    return None
 
 
 def _arcade_duplicate_items(platform) -> list[dict]:

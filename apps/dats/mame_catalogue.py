@@ -22,6 +22,28 @@ def _primary_dat(platform) -> DatFile | None:
     return DatFile.objects.filter(platform=platform, is_primary=True).first()
 
 
+def arcade_set_definition(game):
+    """Resolved MAME set definition for one catalogue game, if available."""
+    platform = getattr(game, "platform", None)
+    if platform is None or not is_mame_platform(platform):
+        return None
+    short_name = (getattr(game, "short_name", "") or "").strip()
+    dat_file = _primary_dat(platform)
+    if not short_name or dat_file is None:
+        return None
+    try:
+        layout = normalize_set_layout(
+            getattr(platform, "set_layout", "non-merged")
+        )
+    except ValueError:
+        layout = "non-merged"
+    resolver = MameSetResolver.from_dat_file(dat_file)
+    try:
+        return resolver.definition(short_name, layout=layout)
+    except (KeyError, ValueError):
+        return None
+
+
 def _dependency_kind(machine, *, cloneof: str = "", romof: str = "") -> str:
     name = (getattr(machine, "name", "") or "").strip()
     if getattr(machine, "is_bios", False):

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from apps.core.db import close_old_connections
+from apps.dats.mame_source import is_mame_platform
 from apps.dats.models import DatGame
 from apps.games.regions import filtered_game_ids
 from apps.games.titles import (
@@ -12,8 +13,9 @@ from apps.games.titles import (
     normalize_release_title,
     release_part_marker,
 )
+from apps.library.arcade import arcade_game_for_member
 from apps.library.importing import ImportCache, import_source
-from apps.library.models import GameFile
+from apps.library.models import GameFile, GameFileMember
 from apps.library.services import ensure_platform_root, index_library_files
 from apps.library.verification import (
     DescriptorFileError,
@@ -141,6 +143,17 @@ def import_folder(
         extensions.update(
             extension.lower() for extension in platform.extension_list
         )
+        if is_mame_platform(platform):
+            rom_names = (
+                DatGame.objects.filter(dat__platform=platform)
+                .exclude(rom_name="")
+                .values_list("rom_name", flat=True)
+                .distinct()
+            )
+            for rom_name in rom_names:
+                suffix = Path(rom_name).suffix.lower()
+                if suffix:
+                    extensions.add(suffix)
     files = _candidate_files(root, extensions)
     if progress is not None:
         progress.set_total(len(files))
@@ -184,6 +197,54 @@ def import_folder(
             names = list(game.files.values_list("file_name", flat=True))
             game_file_names[game.pk] = names
         return names
+
+    arcade_members: dict[int, tuple[set[str], set[str]]] = {}
+
+    def arcade_state_for(game) -> tuple[set[str], set[str]]:
+        state = arcade_members.get(game.pk)
+        if state is None:
+            names: set[str] = set()
+            crcs: set[str] = set()
+            rows = GameFileMember.objects.filter(
+                game_file__game=game
+            ).values_list("name", "status", "actual_crc32")
+            for name, status, crc in rows:
+                if status in {
+                    GameFileMember.Status.VALID,
+                    GameFileMember.Status.NODUMP,
+                    GameFileMember.Status.OPTIONAL_MISSING,
+                }:
+                    names.add((name or "").casefold())
+                if crc:
+                    crcs.add(crc.upper())
+            state = (names, crcs)
+            arcade_members[game.pk] = state
+        return state
+
+    def arcade_candidates_present(game, candidates) -> bool:
+        names, crcs = arcade_state_for(game)
+        for _platform, entry, payload in candidates:
+            member_name = (
+                getattr(entry, "rom_name", "") or payload.name
+            )
+            payload_crc = (payload.crc32 or "").upper()
+            if member_name.casefold() in names:
+                continue
+            if payload_crc and payload_crc in crcs:
+                continue
+            return False
+        return True
+
+    def remember_arcade_candidates(game, candidates) -> None:
+        names, crcs = arcade_state_for(game)
+        for _platform, entry, payload in candidates:
+            member_name = (
+                getattr(entry, "rom_name", "") or payload.name
+            )
+            names.add(member_name.casefold())
+            payload_crc = (payload.crc32 or "").upper()
+            if payload_crc:
+                crcs.add(payload_crc)
     for path in files:
         if cancel_check is not None and cancel_check():
             break
@@ -235,14 +296,51 @@ def import_folder(
             continue
 
         grouped: dict[tuple[int, str], list] = {}
+        arcade_group_games = {}
+        unresolved_arcade = []
         for platform, entry, payload in matches:
-            grouped.setdefault((platform.pk, entry.name), []).append(
+            if is_mame_platform(platform):
+                game = find_game(platform, entry)
+                if game is None:
+                    game = arcade_game_for_member(
+                        platform,
+                        rom_name=getattr(entry, "rom_name", ""),
+                        crc=getattr(entry, "crc", ""),
+                    )
+                if game is None:
+                    unresolved_arcade.append((platform, entry, payload))
+                    continue
+                key = (platform.pk, f"arcade:{game.pk}")
+                arcade_group_games[key] = game
+            else:
+                key = (platform.pk, entry.name)
+            grouped.setdefault(key, []).append(
                 (platform, entry, payload)
+            )
+        resolved_arcade_platforms = {
+            platform_id
+            for platform_id, name in grouped
+            if name.startswith("arcade:")
+        }
+        for platform, _entry, _payload in unresolved_arcade:
+            if platform.pk in resolved_arcade_platforms:
+                continue
+            result["unmatched"] += 1
+            emit(
+                path,
+                "unmatched",
+                platform=platform,
+                message="No matching Arcade set for this ROM",
             )
 
         for (platform_id, entry_name), candidates in grouped.items():
             platform, entry, payload = min(candidates, key=_match_sort_key)
-            game = find_game(platform, entry)
+            if is_mame_platform(platform):
+                game = arcade_group_games.get((platform_id, entry_name))
+            else:
+                game = None
+            if game is None:
+                game = find_game(platform, entry)
             if game is None or not game_is_allowed(platform, game):
                 # The CRC matched a DAT, but this entry did not survive the
                 # catalogue filters (1G1R or version grouping). Do not copy
@@ -256,39 +354,58 @@ def import_folder(
                 )
                 continue
             crc = (payload.crc32 or "").upper()
-            if crc and (crc in existing_crcs or crc in seen_crcs):
-                result["duplicates"] += 1
-                emit(
-                    path,
-                    "duplicate",
-                    game=game,
-                    platform=platform,
-                    message="This CRC is already present in the library.",
-                )
-                continue
-            existing_names = existing_names_for(game)
-            if existing_names and not _is_additional_disc(
-                entry, existing_names
-            ):
-                result["duplicates"] += 1
-                emit(
-                    path,
-                    "duplicate",
-                    game=game,
-                    platform=platform,
-                    message=(
-                        "This game already has a different release in the "
-                        "library."
-                    ),
-                )
-                continue
-            if crc:
-                seen_crcs.add(crc)
+            arcade = is_mame_platform(platform)
+            if arcade:
+                if arcade_candidates_present(game, candidates):
+                    result["duplicates"] += 1
+                    emit(
+                        path,
+                        "duplicate",
+                        game=game,
+                        platform=platform,
+                        message=(
+                            "These MAME set members are already present in "
+                            "the library."
+                        ),
+                    )
+                    continue
+            else:
+                if crc and (crc in existing_crcs or crc in seen_crcs):
+                    result["duplicates"] += 1
+                    emit(
+                        path,
+                        "duplicate",
+                        game=game,
+                        platform=platform,
+                        message="This CRC is already present in the library.",
+                    )
+                    continue
+                existing_names = existing_names_for(game)
+                if existing_names and not _is_additional_disc(
+                    entry, existing_names
+                ):
+                    result["duplicates"] += 1
+                    emit(
+                        path,
+                        "duplicate",
+                        game=game,
+                        platform=platform,
+                        message=(
+                            "This game already has a different release in the "
+                            "library."
+                        ),
+                    )
+                    continue
+                if crc:
+                    seen_crcs.add(crc)
             if dry_run:
                 result["ready"] += 1
-                existing_names.append(
-                    Path(entry.rom_name or entry.name).name
-                )
+                if arcade:
+                    remember_arcade_candidates(game, candidates)
+                else:
+                    existing_names.append(
+                        Path(entry.rom_name or entry.name).name
+                    )
                 emit(
                     path,
                     "ready",
@@ -307,7 +424,7 @@ def import_folder(
                     mode=mode,
                     cache=import_cache,
                     resolved_entry=entry,
-                    selected_payload=payload,
+                    selected_payload=None if arcade else payload,
                 )
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1
@@ -330,11 +447,14 @@ def import_folder(
                 written_paths.setdefault(platform_id, []).extend(
                     imported.written
                 )
-                existing_names.extend(
-                    target.name for target in imported.written
-                )
-                if crc:
-                    existing_crcs.add(crc)
+                if arcade:
+                    remember_arcade_candidates(game, candidates)
+                else:
+                    existing_names.extend(
+                        target.name for target in imported.written
+                    )
+                    if crc:
+                        existing_crcs.add(crc)
                 emit(
                     path,
                     "imported",

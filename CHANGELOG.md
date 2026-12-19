@@ -9,6 +9,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Arcade sets can now be imported as complete ZIPs or built from loose ROMs:
+  complete archives are installed unchanged as `<short_name>.zip`, while
+  individual ROMs (including `non-merged` BIOS/device members) are accumulated
+  into that canonical ZIP until the set is complete. Partial sets stay invalid
+  and never count as complete games, and folder imports recognise both whole
+  Arcade archives and loose member files. Searches for incomplete Arcade sets
+  are enabled and target the specific missing ROM names (or a full set),
+  rejecting releases for members already present, and automatic selection and
+  manual downloads follow the same rule. Renaming an Arcade ZIP targets
+  `<short_name>.zip` without modifying its members, and Arcade duplicate
+  cleanup only treats exact copies of the same set (identical ZIP members or
+  file bytes) as duplicates.
 - Arcade ZIP sets are now verified as a whole against the pinned MAME DAT:
   every member is inspected and compared by name, size, CRC32 and
   MD5/SHA1 against `MameSetResolver` for the platform's `non-merged` or

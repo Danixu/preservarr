@@ -12,7 +12,7 @@
 <body class="auth-page">
   <main class="auth-card">
     <div class="auth-brand">
-      <span class="brand-mark">P</span>
+      <span class="brand-mark" aria-hidden="true"><img src="{% static 'brand.svg' %}" alt=""></span>
       <span class="brand-text">
         <strong>{{ app_settings.instance_name|default:"Preservarr" }}</strong>
         <small>{% trans "ROM library" %}</small>

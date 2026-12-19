@@ -148,12 +148,19 @@ code {
   place-items: center;
   width: 38px;
   height: 38px;
+  padding: 3px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: linear-gradient(135deg, rgba(139, 108, 255, 0.18), rgba(79, 140, 255, 0.12));
+  border: 1px solid rgba(139, 108, 255, 0.28);
   color: #fff;
-  font-weight: 800;
-  font-size: 19px;
-  box-shadow: 0 8px 20px rgba(139, 108, 255, 0.35);
+  box-shadow: 0 8px 20px rgba(139, 108, 255, 0.22);
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .brand-text {

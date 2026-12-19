@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-19
+
+### Changed
+
+- Replaced the letter-based brand mark and favicon with a ROM cartridge
+  icon featuring the preservation check badge.
+
 ## [0.16.1] - 2026-12-19
 
 ### Added

@@ -59,10 +59,17 @@ plataformas.
   fabricante, `sampleof`, `sourcefile`), modelos `DatMachine`/campos nuevos de
   `DatGame`, migración y sync/import guardando metadatos. Tests de parser y
   persistencia. Sin cambiar aún el catálogo ni el escaneo.
-- [ ] **Fase 2 — Cálculo de sets**: helper compartido para resolver
-  `non-merged`/`split` (ROMs requeridos, opcionales, BIOS/dispositivos,
-  `cloneof`/`romof`, `merge`, `nodump`) y expectativas exactas de miembros del
-  ZIP. Tests con XML reales de varias versiones.
+- [x] **Fase 2 — Cálculo de sets**: helper compartido `apps/dats/mame_sets.py`
+  (`MameSetResolver`, `MameSetDefinition`, `MameSetMember`) para resolver
+  `non-merged`/`split`: ROMs requeridos, opcionales, `nodump`/`baddump`,
+  BIOS/dispositivos vía `device_ref`, `cloneof`/`romof`, `merge`, conflictos de
+  nombres y expectativas exactas de miembros del ZIP `<short_name>.zip`.
+  `non-merged` incrusta también las ROMs de dispositivos y usa el nombre XML
+  de cada ROM (incluidas las compartidas con alias); `split` omite las entradas
+  con `merge` y expone las dependencias externas. Los `disk`/CHD se separan del
+  ZIP y quedan pendientes para la fase de CHDs. Tests con ListXML reales de
+  varias versiones, casos BIOS/dispositivos, opcionales, `nodump`, duplicados,
+  conflictos y modelos persistidos. Sin cambiar aún catálogo ni escaneo.
 - [ ] **Fase 3 — Fuente versionada y selector**: sincronización/caché de DATs
   MAME por versión, extracción del paquete progetto-SNAPS, checksum, subida
   manual/URL, campos de plataforma (`mame_version`, `set_layout`, fuente),
@@ -86,13 +93,11 @@ plataformas.
   sets incompletos/extras, migración) y validación completa (`ruff`,
   `manage.py check`, `makemigrations --check`, suite).
 
-### Primer paso en curso
+### Próximo paso
 
-- [x] **Fase 1**: ampliar `apps/dats/parsers.py` y el modelo de datos para
-  conservar toda la información de MAME ListXML y persistirla al sincronizar o
-  importar un DAT. Completado con `ParsedMachine`, campos nuevos de
-  `ParsedEntry`/`DatGame`, modelo `DatMachine`, migración
-  `dats.0004_mame_machine_metadata` y tests de parser/persistencia.
+- [ ] **Fase 3**: fuente versionada de DATs MAME por versión (progetto-SNAPS)
+  con caché, checksum, subida manual/URL, campos de plataforma
+  (`mame_version`, `set_layout`, fuente) y selector/actualización con preview.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -127,7 +132,7 @@ plataformas.
 
 ## Technical status
 
-- Test suite: 790 tests passing (`python manage.py test`).
+- Test suite: 797 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

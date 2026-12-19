@@ -15,6 +15,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   plus per-file `merge`, `optional`, `status`, disk flag and MAME region. This
   is the first step towards complete Arcade set management; existing catalogue,
   scanning and duplicate flows are unchanged.
+- Added a shared MAME set resolver (`apps/dats/mame_sets.py`) that computes the
+  exact expected ZIP members for `non-merged` and `split` layouts, including
+  shared parent/BIOS ROM aliases, optional/`nodump` state, embedded device ROMs
+  for self-contained sets, external dependencies for split sets, and filename
+  conflict reporting. CHD/disk files are listed separately and excluded from the
+  ZIP until the CHD phase. Catalogue, scanning and duplicate flows are still
+  unchanged.
 
 ## [0.15.8] - 2026-12-17
 

@@ -7,6 +7,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.dats.game_sync import sync_games_from_dat
+from apps.dats.mame_sets import (
+    MameSetResolver,
+    normalize_set_layout,
+)
 from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
     apply_variant_groups,
@@ -303,6 +307,349 @@ class MameParserMetadataTests(TestCase):
         self.assertFalse(
             DatGame.objects.filter(dat=dat_file, machine__isnull=False).exists()
         )
+
+
+MAME_PACMAN_LISTXML = """<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="puckman" sourcefile="pacman/pacman.cpp" runnable="yes">
+    <description>Puck Man (Japan, set 1)</description>
+    <year>1980</year>
+    <manufacturer>Namco</manufacturer>
+    <rom name="pm1_prg1.6e" size="2048" crc="f36e88ab" sha1="813cecf44bf5464b1aed64b36f5047e4c79ba176" region="maincpu" offset="0" status="good"/>
+    <rom name="pm1_prg2.6k" size="2048" crc="618bd9b3" sha1="b9ca52b63a49ddece768378d331deebbe34fe177" region="maincpu" offset="800" status="good"/>
+    <rom name="pm1_prg3.6f" size="2048" crc="7d177853" sha1="9b5ddaaa8b564654f97af193dbcc29f81f230a25" region="maincpu" offset="1000" status="good"/>
+    <rom name="pm1_prg4.6m" size="2048" crc="d3e8914c" sha1="c2f00e1773c6864435f29c8b7f44f2ef85d227d3" region="maincpu" offset="1800" status="good"/>
+    <rom name="pm1_prg5.6h" size="2048" crc="6bf4f625" sha1="afe72fdfec66c145b53ed865f98734686b26e921" region="maincpu" offset="2000" status="good"/>
+    <rom name="pm1_prg6.6n" size="2048" crc="a948ce83" sha1="08759833f7e0690b2ccae573c929e2a48e5bde7f" region="maincpu" offset="2800" status="good"/>
+    <rom name="pm1_prg7.6j" size="2048" crc="b6289b26" sha1="d249fa9cdde774d5fee7258147cd25fa3f4dc2b3" region="maincpu" offset="3000" status="good"/>
+    <rom name="pm1_prg8.6p" size="2048" crc="17a88c13" sha1="eb462de79f49b7aa8adb0cc6d31535b10550c0ce" region="maincpu" offset="3800" status="good"/>
+    <rom name="pm1_chg1.5e" size="2048" crc="2066a0b7" sha1="6d4ccc27d6be185589e08aa9f18702b679e49a4a" region="gfx1" offset="0" status="good"/>
+    <rom name="pm1_chg2.5h" size="2048" crc="3591b89d" sha1="79bb456be6c39c1ccd7d077fbe181523131fb300" region="gfx1" offset="800" status="good"/>
+    <rom name="pm1_chg3.5f" size="2048" crc="9e39323a" sha1="be933e691df4dbe7d12123913c3b7b7b585b7a35" region="gfx1" offset="1000" status="good"/>
+    <rom name="pm1_chg4.5j" size="2048" crc="1b1d9096" sha1="53771c573051db43e7185b1d188533056290a620" region="gfx1" offset="1800" status="good"/>
+    <rom name="pm1-1.7f" size="32" crc="2fc650bd" sha1="8d0268dee78e47c712202b0ec4f1f51109b1f2a5" region="proms" offset="0" status="good"/>
+    <rom name="pm1-4.4a" size="256" crc="3eb3a8e4" sha1="19097b5f60d1030f8b82d9f1d3a241f93e5c75d6" region="proms" offset="20" status="good"/>
+    <rom name="pm1-3.1m" size="256" crc="a9cc86bf" sha1="bbcec0570aeceb582ff8238a4bc8546a23430081" region="namco" offset="0" status="good"/>
+    <rom name="pm1-2.3m" size="256" crc="77245b66" sha1="0c4d0bee858b97632411c440bea6948a74759746" region="namco" offset="100" status="good"/>
+  </machine>
+  <machine name="pacman" sourcefile="pacman/pacman.cpp" cloneof="puckman" romof="puckman" runnable="yes">
+    <description>Pac-Man (Midway)</description>
+    <year>1980</year>
+    <manufacturer>Namco (Midway license)</manufacturer>
+    <rom name="pacman.6e" size="4096" crc="c1e6ab10" sha1="e87e059c5be45753f7e9f33dff851f16d6751181" region="maincpu" offset="0" status="good"/>
+    <rom name="pacman.6f" size="4096" crc="1a6fb2d4" sha1="674d3a7f00d8be5e38b1fdc208ebef5a92d38329" region="maincpu" offset="1000" status="good"/>
+    <rom name="pacman.6h" size="4096" crc="bcdd1beb" sha1="8e47e8c2c4d6117d174cdac150392042d3e0a881" region="maincpu" offset="2000" status="good"/>
+    <rom name="pacman.6j" size="4096" crc="817d94e3" sha1="d4a70d56bb01d27d094d73db8667ffb00ca69cb9" region="maincpu" offset="3000" status="good"/>
+    <rom name="pacman.5e" size="4096" crc="0c944964" sha1="06ef227747a440831c9a3a613b76693d52a2f0a9" region="gfx1" offset="0" status="good"/>
+    <rom name="pacman.5f" size="4096" crc="958fedf9" sha1="4a937ac02216ea8c96477d4a15522070507fb599" region="gfx1" offset="1000" status="good"/>
+    <rom name="82s123.7f" merge="pm1-1.7f" size="32" crc="2fc650bd" sha1="8d0268dee78e47c712202b0ec4f1f51109b1f2a5" region="proms" offset="0" status="good"/>
+    <rom name="82s126.4a" merge="pm1-4.4a" size="256" crc="3eb3a8e4" sha1="19097b5f60d1030f8b82d9f1d3a241f93e5c75d6" region="proms" offset="20" status="good"/>
+    <rom name="82s126.1m" merge="pm1-3.1m" size="256" crc="a9cc86bf" sha1="bbcec0570aeceb582ff8238a4bc8546a23430081" region="namco" offset="0" status="good"/>
+    <rom name="82s126.3m" merge="pm1-2.3m" size="256" crc="77245b66" sha1="0c4d0bee858b97632411c440bea6948a74759746" region="namco" offset="100" status="good"/>
+  </machine>
+</mame>
+"""
+
+
+MAME_GALAGA_LISTXML = """<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="galaga" sourcefile="namco/galaga.cpp" runnable="yes">
+    <description>Galaga (Namco rev. B)</description>
+    <year>1981</year>
+    <manufacturer>Namco</manufacturer>
+    <rom name="gg1_1b.3p" size="4096" crc="ab036c9f" region="maincpu" offset="0"/>
+    <rom name="gg1_2b.3m" size="4096" crc="d9232240" region="maincpu" offset="1000"/>
+    <rom name="gg1_3.2m" size="4096" crc="753ce503" region="maincpu" offset="2000"/>
+    <rom name="gg1_4b.2l" size="4096" crc="499fcc76" region="maincpu" offset="3000"/>
+    <rom name="gg1_5b.3f" size="4096" crc="bb5caae3" region="sub" offset="0"/>
+    <rom name="gg1_7b.2c" size="4096" crc="d016686b" region="sub2" offset="0"/>
+    <rom name="gg1_9.4l" size="4096" crc="58b2f47c" region="gfx1" offset="0"/>
+    <rom name="gg1_11.4d" size="4096" crc="ad447c80" region="gfx2" offset="0"/>
+    <rom name="gg1_10.4f" size="4096" crc="dd6f1afc" region="gfx2" offset="1000"/>
+    <rom name="prom-5.5n" size="32" crc="54603c6b" region="proms" offset="0"/>
+    <rom name="prom-4.2n" size="256" crc="59b6edab" region="proms" offset="20"/>
+    <rom name="prom-3.1c" size="256" crc="4a04bb6b" region="proms" offset="120"/>
+    <rom name="prom-1.1d" size="256" crc="7a2815b4" region="namco" offset="0"/>
+    <rom name="prom-2.5c" size="256" crc="77245b66" region="namco" offset="100"/>
+    <device_ref tag=":maincpu" name="z80"/>
+    <device_ref tag=":51xx" name="namco51"/>
+    <device_ref tag=":54xx" name="namco54"/>
+  </machine>
+  <machine name="namco51" sourcefile="namco/namco51.cpp" isdevice="yes" runnable="no">
+    <description>Namco 51xx</description>
+    <rom name="51xx.bin" size="1024" crc="c2f57ef8" region="mcu" offset="0"/>
+    <device_ref tag=":_tmp:mcu" name="mb8843"/>
+  </machine>
+  <machine name="namco54" sourcefile="namco/namco54.cpp" isdevice="yes" runnable="no">
+    <description>Namco 54xx</description>
+    <rom name="54xx.bin" size="1024" crc="ee7357e0" region="mcu" offset="0"/>
+    <device_ref tag=":_tmp:mcu" name="mb8844"/>
+  </machine>
+</mame>
+"""
+
+
+MAME_CONFLICT_LISTXML = """<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="conflict" runnable="yes">
+    <description>Conflict fixture</description>
+    <rom name="same.bin" size="8" crc="aaaaaaaa" region="a" offset="0"/>
+    <rom name="same.bin" size="8" crc="aaaaaaaa" region="b" offset="0"/>
+    <rom name="shared.bin" size="4" crc="11111111" region="maincpu" offset="0"/>
+    <device_ref tag=":dev" name="romdevice"/>
+  </machine>
+  <machine name="romdevice" isdevice="yes" runnable="no">
+    <description>ROM device</description>
+    <rom name="same.bin" size="8" crc="aaaaaaaa" region="dev" offset="0"/>
+    <rom name="shared.bin" size="4" crc="22222222" region="dev" offset="0"/>
+  </machine>
+</mame>
+"""
+
+
+class MameSetDefinitionTests(TestCase):
+    def test_non_merged_clone_uses_xml_rom_names_and_dependencies(self):
+        parsed = parse_dat(MAME_PACMAN_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+
+        pacman = resolver.definition("pacman")
+        self.assertEqual(pacman.machine, "pacman")
+        self.assertEqual(pacman.layout, "non-merged")
+        self.assertEqual(pacman.zip_name, "pacman.zip")
+        self.assertEqual(
+            {member.name for member in pacman.members},
+            {
+                "pacman.6e",
+                "pacman.6f",
+                "pacman.6h",
+                "pacman.6j",
+                "pacman.5e",
+                "pacman.5f",
+                "82s123.7f",
+                "82s126.4a",
+                "82s126.1m",
+                "82s126.3m",
+            },
+        )
+        self.assertNotIn(
+            "pm1-1.7f", {member.name for member in pacman.members}
+        )
+        shared = next(
+            member for member in pacman.members if member.name == "82s123.7f"
+        )
+        self.assertEqual(shared.merge, "pm1-1.7f")
+        self.assertEqual(shared.source, "pacman")
+        self.assertEqual(shared.size, 32)
+        self.assertEqual(shared.crc, "2FC650BD")
+        self.assertEqual(shared.region, "proms")
+        self.assertTrue(shared.required)
+        self.assertEqual(pacman.dependencies, ("puckman",))
+        self.assertEqual(pacman.embedded_dependencies, ())
+        self.assertEqual(pacman.external_dependencies, ())
+        self.assertEqual(pacman.conflicts, ())
+        self.assertEqual(
+            len(pacman.required_members), len(pacman.members)
+        )
+
+        split = resolver.definition("pacman", layout="split")
+        self.assertEqual(
+            {member.name for member in split.members},
+            {
+                "pacman.6e",
+                "pacman.6f",
+                "pacman.6h",
+                "pacman.6j",
+                "pacman.5e",
+                "pacman.5f",
+            },
+        )
+        self.assertEqual(split.dependencies, ("puckman",))
+        self.assertEqual(split.external_dependencies, ("puckman",))
+        self.assertEqual(split.embedded_dependencies, ())
+
+        parent = resolver.definition("puckman")
+        self.assertEqual(len(parent.members), 16)
+        self.assertIn(
+            "pm1-1.7f", {member.name for member in parent.members}
+        )
+        self.assertEqual(parent.dependencies, ())
+        parent_split = resolver.definition("puckman", layout="split")
+        self.assertEqual(len(parent_split.members), 16)
+
+    def test_older_game_tag_listxml_uses_same_set_rules(self):
+        older_xml = """<?xml version="1.0"?>
+<mame build="0.106">
+  <game name="puckman" runnable="yes">
+    <description>PuckMan</description>
+    <rom name="puckman.6e" size="4096" crc="aaaaaaaa" region="maincpu"/>
+    <rom name="pacman.5e" size="4096" crc="bbbbbbbb" region="gfx1"/>
+  </game>
+  <game name="newpuckx" cloneof="puckman" romof="puckman" runnable="yes">
+    <description>New Puck-X</description>
+    <rom name="newpuck.6e" size="4096" crc="cccccccc" region="maincpu"/>
+    <rom name="pacman.6f" merge="puckman.6e" size="4096" crc="aaaaaaaa" region="maincpu"/>
+    <rom name="pacman.5e" merge="pacman.5e" size="4096" crc="bbbbbbbb" region="gfx1"/>
+  </game>
+</mame>
+"""
+        resolver = MameSetResolver.from_parsed_dat(parse_dat(older_xml))
+        non_merged = resolver.definition("newpuckx")
+        self.assertEqual(
+            [member.name for member in non_merged.members],
+            ["newpuck.6e", "pacman.6f", "pacman.5e"],
+        )
+        self.assertEqual(
+            [member.merge for member in non_merged.members],
+            ["", "puckman.6e", "pacman.5e"],
+        )
+        split = resolver.definition("newpuckx", layout="split")
+        self.assertEqual(
+            [member.name for member in split.members], ["newpuck.6e"]
+        )
+        self.assertEqual(split.external_dependencies, ("puckman",))
+
+    def test_non_merged_embeds_device_roms_and_split_keeps_dependencies(self):
+        parsed = parse_dat(MAME_GALAGA_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+
+        galaga = resolver.definition("galaga")
+        self.assertEqual(len(galaga.members), 16)
+        names = {member.name for member in galaga.members}
+        self.assertIn("gg1_1b.3p", names)
+        self.assertIn("51xx.bin", names)
+        self.assertIn("54xx.bin", names)
+        self.assertEqual(
+            next(
+                member for member in galaga.members
+                if member.name == "51xx.bin"
+            ).source,
+            "namco51",
+        )
+        self.assertEqual(
+            galaga.dependencies, ("namco51", "namco54")
+        )
+        self.assertEqual(
+            galaga.embedded_dependencies, ("namco51", "namco54")
+        )
+        self.assertEqual(galaga.external_dependencies, ())
+
+        split = resolver.definition("galaga", layout="split")
+        self.assertEqual(len(split.members), 14)
+        split_names = {member.name for member in split.members}
+        self.assertNotIn("51xx.bin", split_names)
+        self.assertNotIn("54xx.bin", split_names)
+        self.assertEqual(split.dependencies, ("namco51", "namco54"))
+        self.assertEqual(split.external_dependencies, ("namco51", "namco54"))
+        self.assertEqual(split.embedded_dependencies, ())
+
+    def test_optional_nodump_and_disks_are_classified_outside_zip_roms(self):
+        parsed = parse_dat(MAME_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+
+        mslug = resolver.definition("mslug")
+        self.assertEqual(
+            [member.name for member in mslug.members],
+            ["201-p1.bin", "sp-s2.sp1", "201-s1.bin"],
+        )
+        self.assertEqual(
+            [member.name for member in mslug.required_members],
+            ["201-p1.bin"],
+        )
+        optional = mslug.optional_members[0]
+        self.assertEqual(optional.name, "sp-s2.sp1")
+        self.assertTrue(optional.optional)
+        self.assertFalse(optional.required)
+        self.assertEqual(optional.merge, "sp-s2.sp1")
+        nodump = mslug.known_missing_members[0]
+        self.assertEqual(nodump.name, "201-s1.bin")
+        self.assertTrue(nodump.known_missing)
+        self.assertFalse(nodump.required)
+        self.assertEqual([disk.name for disk in mslug.disks], ["mslug"])
+        self.assertTrue(mslug.disks[0].is_disk)
+        self.assertNotIn("mslug", {member.name for member in mslug.members})
+        self.assertEqual(mslug.dependencies, ("neogeo",))
+        self.assertEqual(mslug.external_dependencies, ())
+
+        split = resolver.definition("mslug", layout="split")
+        self.assertEqual(
+            [member.name for member in split.members],
+            ["201-p1.bin", "201-s1.bin"],
+        )
+        self.assertEqual(split.optional_members, ())
+        self.assertEqual(
+            [member.name for member in split.known_missing_members],
+            ["201-s1.bin"],
+        )
+        self.assertEqual([disk.name for disk in split.disks], ["mslug"])
+        self.assertEqual(split.external_dependencies, ("neogeo",))
+
+    def test_duplicate_members_dedupe_and_conflicts_are_reported(self):
+        parsed = parse_dat(MAME_CONFLICT_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+
+        result = resolver.definition("conflict")
+        self.assertEqual(
+            [member.name for member in result.members],
+            ["same.bin", "shared.bin"],
+        )
+        self.assertEqual(result.members[0].source, "conflict")
+        self.assertEqual(result.members[1].source, "conflict")
+        self.assertEqual(result.embedded_dependencies, ("romdevice",))
+        self.assertEqual(len(result.conflicts), 1)
+        conflict = result.conflicts[0]
+        self.assertEqual(conflict.name, "shared.bin")
+        self.assertEqual(conflict.existing.source, "conflict")
+        self.assertEqual(conflict.existing.crc, "11111111")
+        self.assertEqual(conflict.incoming.source, "romdevice")
+        self.assertEqual(conflict.incoming.crc, "22222222")
+
+    def test_layout_normalization_and_validation(self):
+        self.assertEqual(normalize_set_layout("nonmerged"), "non-merged")
+        self.assertEqual(normalize_set_layout("non_merged"), "non-merged")
+        self.assertEqual(normalize_set_layout("SPLIT"), "split")
+        self.assertEqual(normalize_set_layout(None), "non-merged")
+        with self.assertRaisesRegex(ValueError, "merged"):
+            normalize_set_layout("merged")
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            normalize_set_layout("folder")
+
+        parsed = parse_dat(MAME_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+        with self.assertRaises(KeyError):
+            resolver.definition("missing")
+        with self.assertRaisesRegex(ValueError, "merged"):
+            resolver.definition("mslug", layout="merged")
+
+    def test_resolver_reads_persisted_mame_models(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(DATA_DIR=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        platform = Platform.objects.get(slug="arcade")
+        Game.objects.filter(platform=platform).delete()
+        DatFile.objects.filter(platform=platform).delete()
+        dat_path = Path(tmp.name) / "mame.xml"
+        dat_path.write_text(MAME_PACMAN_LISTXML, encoding="utf-8")
+        import_dat_file(platform, dat_path, source=DatFile.Source.MAME)
+
+        dat_file = DatFile.objects.get(platform=platform, is_primary=True)
+        resolver = MameSetResolver.from_dat_file(dat_file)
+        pacman = resolver.definition("pacman", layout="split")
+        self.assertEqual(
+            {member.name for member in pacman.members},
+            {
+                "pacman.6e",
+                "pacman.6f",
+                "pacman.6h",
+                "pacman.6j",
+                "pacman.5e",
+                "pacman.5f",
+            },
+        )
+        self.assertEqual(pacman.dependencies, ("puckman",))
+        self.assertEqual(pacman.zip_name, "pacman.zip")
 
 
 class DatParserTests(TestCase):

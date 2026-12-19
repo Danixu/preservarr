@@ -146,15 +146,22 @@ borran ni se marcan como fallo del set en estas fases:
   importación completa, acumulación de ROMs sueltas y ZIP parciales,
   importación de carpetas, búsqueda/selección de miembros faltantes, renombrado,
   duplicados exactos y no regresión.
-- [ ] **Fase 7 — Cierre**: UI de completitud/dependencias, traducciones,
+- [x] **Fase 7 — Cierre**: UI de completitud/dependencias, traducciones,
   README/CHANGELOG, tests de regresión (clones, cambio de versión sin borrado,
   sets incompletos/extras, migración) y validación completa (`ruff`,
-  `manage.py check`, `makemigrations --check`, suite).
+  `manage.py check`, `makemigrations --check`, suite). Implementado con
+  resumen de completitud en el detalle de juego (badge general, versión MAME,
+  layout, recuento de miembros obligatorios/opcionales/`nodump`/discos,
+  listas visibles de faltantes/discrepancias/extras/desconocidos y estados por
+  fichero), metadatos MAME y de miembros en la página de integridad, catálogo
+  completo de traducciones al español actualizado y compilado, sección
+  **Arcade / MAME** en el README con alcance y fuera de alcance explícitos, y
+  tests de regresión de UI/traducciones, metadatos de integridad, cambio de
+  versión sin borrar archivos, clones, sets incompletos/extras y migración.
 
 ### Próximo paso
 
-- [ ] **Fase 7**: cierre de la gestión Arcade (UI, traducciones, documentación,
-  regresión y validación completa).
+- Ninguno: fases 1–7 completadas.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -189,7 +196,7 @@ borran ni se marcan como fallo del set en estas fases:
 
 ## Technical status
 
-- Test suite: 849 tests passing (`python manage.py test`).
+- Test suite: 853 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

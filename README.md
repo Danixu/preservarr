@@ -787,14 +787,15 @@ and new games appear when the platform is synchronised. Existing games keep
 their status, files and metadata.
 
 Most platforms download their DAT from the libretro mirror automatically,
-including Arcade (MAME), Amstrad CPC (TOSEC), Sinclair ZX81, DOS, ScummVM,
-Neo Geo MVS and the libretro-maintained console DATs. For a platform without
-an automatic source, open its page and use **Import DAT** to upload a `.dat`
-or `.xml` file (and, optionally, a Retool clone list). The same import is
-available from the command line:
+including Amstrad CPC (TOSEC), Sinclair ZX81, DOS, ScummVM, Neo Geo MVS and
+the libretro-maintained console DATs. Arcade (MAME) instead uses the pinned
+MAME version workflow described in [Arcade / MAME](#arcade--mame). For a
+platform without an automatic source, open its page and use **Import DAT** to
+upload a `.dat` or `.xml` file (and, optionally, a Retool clone list). The same
+import is available from the command line:
 
 ```bash
-python manage.py import_dat --platform arcade --file MAME.dat --source mame
+python manage.py import_dat --platform snes --file snes.dat
 ```
 
 ### 1G1R and region priority
@@ -1066,6 +1067,98 @@ are not touched.
 
 The **Do it** button applies the renames that are ready to change, updates the
 indexed library paths and records a history event.
+
+## Arcade / MAME
+
+Arcade is managed as a **versioned MAME catalogue of complete ROM sets** instead
+of the old consolidated Libretro `MAME.dat`. Every runnable non-BIOS/non-device
+machine is one `Game` whose identity is `short_name` and whose display title is
+the MAME `description`; the expected archive is `<short_name>.zip`. Arcade
+ignores 1G1R, regional grouping and revision grouping. Clones remain separate
+games linked as parent/clone dependencies and are never merged or deleted as
+duplicates. BIOS and device machines are not listed as games; they appear as
+dependencies with `nodump`/`baddump`/optional states on the game page.
+
+### Pinned version and set layout
+
+On the Arcade platform page, **MAME catalogue** shows the pinned MAME version,
+the set layout, the DAT source, the latest available progetto-SNAPS version,
+the cached package and checksum. Nothing changes automatically: **Check
+available versions** refreshes the version list, and **Preview update**
+downloads/caches the selected version when needed and opens an impact preview
+(machines added/removed, DAT counts, layout change and preserved library files)
+before you confirm. Switching versions or layouts never modifies or deletes
+files in the library; files whose machine disappeared from the new DAT remain
+indexed as unmatched on disk, and previous cached versions are kept.
+
+Supported set layouts are:
+
+- **`non-merged`** (default): each ZIP is self-contained, including ROMs merged
+  from parents, BIOS and referenced devices.
+- **`split`**: parent/BIOS/device members with `merge` are left to their
+  external dependency archives; the game page marks those dependencies as
+  **External archive**.
+
+The main source is progetto-SNAPS (`MAME <version>.dat`, cached per version
+with its SHA-256 checksum). You can also upload a ListXML/DAT, import it from a
+custom URL, or import a local XML generated elsewhere with `mame -listxml`
+without running MAME on the server:
+
+```bash
+python manage.py import_mame_xml \
+  --platform arcade --file /path/to/mame.xml \
+  --mame-version 0.289 --set-layout non-merged
+```
+
+### Verification, completeness and dependencies
+
+Scanning or integrity verification checks the whole `<short_name>.zip` against
+`MameSetResolver` and the pinned MAME DAT: every member is inspected and
+compared by name, size, CRC32 and SHA1/MD5 when published. The result is stored
+per member in `GameFileMember` as valid, missing, extra, hash mismatch, size
+mismatch, known `nodump`, optional missing or unknown machine/incompatible
+version. Required missing members, extras, wrong hashes/sizes and conflicts
+mark the set invalid; `nodump` and optional omissions do not.
+
+The game detail page shows an overall set badge (**Complete set**,
+**Incomplete set**, **Partial set**, **Unverified set** or **No archive**),
+the pinned MAME version/layout, expected archive, required/optional/`nodump`
+counts, dependencies, known file states, member totals and the list of
+missing/mismatched/extra members. The integrity scan refreshes the same member
+rows, reports missing Arcade members separately, adds MAME version/layout and
+member details to issues, and matches Arcade files by `short_name` rather than
+by descriptive title.
+
+CHD/discs, samples, software lists and the `merged` layout are explicitly out of
+scope for the ZIP ROM-set workflow; MAME `disk` entries are shown as known
+states/counts but are not verified or deleted here.
+
+### Import, search and duplicates for Arcade
+
+- A complete ZIP is verified as a set and installed unchanged as
+  `<short_name>.zip`; its members are never recompressed or rewritten.
+- Loose ROM files (including BIOS/device ROMs of `non-merged` sets) are
+  accumulated member by member into the canonical ZIP until the set is
+  complete. Partial ZIPs accumulate their valid members too. A fragment is
+  never accepted as a complete game: it stays invalid with its missing members
+  listed, and can be completed later.
+- Both direct downloads and the folder **Importer** recognise Arcade sets and
+  loose members, including MAME extension names such as `.6e`.
+- Automatic and interactive searches are enabled for incomplete owned sets.
+  They query the specific missing ROM names (for example `pacman.6e`) as well
+  as the `short_name`/full set, choose either a missing member or the whole set,
+  and reject releases for members already present. Platform auto-search
+  includes incomplete owned Arcade sets.
+- **Preview renaming** renames an Arcade ZIP to `<short_name>.zip` without
+  touching the archive bytes or its members.
+- Arcade duplicate cleanup only proposes exact copies of the same set (same ZIP
+  member names, sizes and CRCs, or identical non-ZIP bytes) and never proposes
+  deleting clones or different sets.
+
+The legacy Libretro Arcade catalogue is detected and migrated with a
+non-destructive preview: unambiguous previous `Game` rows keep their metadata,
+status and linked files, while ambiguous/unmatched legacy files stay on disk as
+unmatched without deleting anything.
 
 ## Predefined platforms
 

@@ -474,10 +474,97 @@ class ArcadeVerificationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Set integrity")
+        self.assertContains(response, "Incomplete set")
+        self.assertContains(response, "Required members")
+        self.assertContains(response, "MAME 0.289")
         self.assertContains(response, "z80.bin")
+        self.assertContains(response, "Missing members")
         self.assertContains(response, "Missing")
         self.assertContains(response, "MAME set does not match")
         self.assertContains(response, "1 missing")
+
+    def test_arcade_detail_labels_are_translated_in_spanish(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        entries = self._required()
+        entries.pop("z80.bin")
+        self._write_zip("pacman.zip", entries)
+        self._scan()
+        user = get_user_model().objects.create_user(
+            username="arcade-spanish", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        session = client.session
+        session["preservarr_language"] = "es"
+        session.save()
+
+        response = client.get(
+            reverse("games:detail", args=[self.pacman.pk])
+        )
+
+        self.assertContains(response, "Set incompleto")
+        self.assertContains(response, "Miembros faltantes")
+        self.assertContains(response, "Nombre corto")
+        self.assertContains(response, "Dependencias")
+
+    def test_integrity_page_shows_arcade_issue_metadata(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        entries = self._required()
+        entries["extra.bin"] = b"not-in-the-set"
+        entries.pop("z80.bin")
+        self._write_zip("pacman.zip", entries)
+        self._scan()
+        run_integrity_scan(IntegrityScan.objects.create().pk)
+        user = get_user_model().objects.create_user(
+            username="arcade-integrity",
+            password="secret",
+            is_staff=True,
+        )
+        client = Client()
+        client.force_login(user)
+
+        response = client.get(reverse("core:integrity"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "MAME 0.289")
+        self.assertContains(response, "Missing")
+        self.assertContains(response, "z80.bin")
+        self.assertContains(response, "Extra")
+        self.assertContains(response, "extra.bin")
+
+    def test_game_detail_shows_complete_set_and_extra_members(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        self._write_zip("pacman.zip", self._required())
+        self._scan()
+        user = get_user_model().objects.create_user(
+            username="arcade-complete", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+
+        response = client.get(
+            reverse("games:detail", args=[self.pacman.pk])
+        )
+        self.assertContains(response, "Complete set")
+        self.assertContains(response, "Required members")
+        self.assertNotContains(response, "Missing members")
+
+        entries = self._required()
+        entries["extra.bin"] = b"extra-data"
+        self._write_zip("pacman.zip", entries)
+        self._scan()
+        response = client.get(
+            reverse("games:detail", args=[self.pacman.pk])
+        )
+        self.assertContains(response, "Incomplete set")
+        self.assertContains(response, "Extra members")
+        self.assertContains(response, "extra.bin")
 
 
 class ArcadeImportSearchTests(TestCase):

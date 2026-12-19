@@ -8,7 +8,7 @@ dependencies, together with known ``nodump``/``baddump`` and optional states.
 from __future__ import annotations
 
 from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
-from apps.dats.mame_source import is_mame_platform
+from apps.dats.mame_source import is_mame_platform, normalize_mame_version
 from apps.dats.models import DatFile
 from apps.games.models import Game
 
@@ -69,6 +69,13 @@ def arcade_dependency_context(game) -> dict | None:
             "short_name": short_name,
             "zip_name": expected_zip_name(game),
             "layout": getattr(platform, "set_layout", "non-merged"),
+            "mame_version": normalize_mame_version(
+                getattr(platform, "mame_version", "")
+            ),
+            "required_count": 0,
+            "optional_count": 0,
+            "nodump_count": 0,
+            "disk_count": 0,
             "dependencies": [],
             "known_states": [],
             "unknown_machine": True,
@@ -82,6 +89,14 @@ def arcade_dependency_context(game) -> dict | None:
             "short_name": short_name,
             "zip_name": expected_zip_name(game),
             "layout": layout,
+            "mame_version": normalize_mame_version(
+                getattr(platform, "mame_version", "")
+                or getattr(dat_file, "version", "")
+            ),
+            "required_count": 0,
+            "optional_count": 0,
+            "nodump_count": 0,
+            "disk_count": 0,
             "dependencies": [],
             "known_states": [],
             "unknown_machine": True,
@@ -170,6 +185,14 @@ def arcade_dependency_context(game) -> dict | None:
         "short_name": short_name,
         "zip_name": expected_zip_name(game),
         "layout": layout,
+        "mame_version": normalize_mame_version(
+            getattr(platform, "mame_version", "")
+            or getattr(dat_file, "version", "")
+        ),
+        "required_count": len(definition.required_members),
+        "optional_count": len(definition.optional_members),
+        "nodump_count": len(definition.known_missing_members),
+        "disk_count": len(definition.disks),
         "dependencies": dependencies,
         "known_states": known_states,
         "unknown_machine": False,

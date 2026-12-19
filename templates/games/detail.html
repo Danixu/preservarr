@@ -78,6 +78,11 @@
     </div>
     <div class="hero-meta">
       <span class="badge badge-{{ object.display_status_badge }}">{{ object.display_status_label }}</span>
+      {% if arcade.completeness %}
+      <span class="badge badge-{{ arcade.completeness.badge }}">{{ arcade.completeness.label }}</span>
+      {% elif object.verification_status %}
+      <span class="badge badge-{{ object.verification_badge }}" title="{{ object.verification_detail }}">{{ object.verification_label }}</span>
+      {% endif %}
       {% if not object.monitored %}
       <span class="badge badge-muted">{% trans "Unmonitored" %}</span>
       {% endif %}
@@ -115,12 +120,26 @@
     <section class="panel" id="arcade-dependencies">
       <div class="section-title">
         <h2>{% trans "MAME set" %}</h2>
-        <span class="badge badge-muted">{{ arcade.layout }}</span>
+        <span class="table-actions">
+          {% if arcade.mame_version %}<span class="badge badge-info mono">MAME {{ arcade.mame_version }}</span>{% endif %}
+          <span class="badge badge-muted">{{ arcade.layout }}</span>
+          {% if arcade.completeness %}<span class="badge badge-{{ arcade.completeness.badge }}">{{ arcade.completeness.label }}</span>{% endif %}
+        </span>
       </div>
       <div class="panel-body stack">
         <div class="meta-grid">
           <div class="meta-item"><div class="label">{% trans "Short name" %}</div><div class="value mono">{{ arcade.short_name|default:"—" }}</div></div>
           <div class="meta-item"><div class="label">{% trans "Expected ZIP" %}</div><div class="value mono">{{ arcade.zip_name|default:"—" }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Required members" %}</div><div class="value mono">{{ arcade.required_count }}</div></div>
+          {% if arcade.optional_count %}
+          <div class="meta-item"><div class="label">{% trans "Optional members" %}</div><div class="value mono">{{ arcade.optional_count }}</div></div>
+          {% endif %}
+          {% if arcade.nodump_count %}
+          <div class="meta-item"><div class="label">{% trans "Known nodump members" %}</div><div class="value mono">{{ arcade.nodump_count }}</div></div>
+          {% endif %}
+          {% if arcade.disk_count %}
+          <div class="meta-item"><div class="label">{% trans "Disc images (out of ZIP scope)" %}</div><div class="value mono">{{ arcade.disk_count }}</div></div>
+          {% endif %}
         </div>
         <div>
           <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Dependencies" %}</div>
@@ -181,6 +200,30 @@
               <div class="cell-sub">
                 {% blocktrans with valid=item.counts.valid missing=item.counts.missing extra=item.counts.extra mismatch=item.counts.mismatch nodump=item.counts.nodump optional=item.counts.optional_missing unknown=item.counts.unknown %}{{ valid }} valid · {{ missing }} missing · {{ extra }} extra · {{ mismatch }} mismatched · {{ nodump }} nodump · {{ optional }} optional missing · {{ unknown }} unknown{% endblocktrans %}
               </div>
+              {% if item.missing_members %}
+              <div class="mt-2">
+                <span class="badge badge-danger">{% trans "Missing members" %}</span>
+                <span class="mono cell-sub">{% for member in item.missing_members|slice:":20" %}{{ member.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.missing_members|length > 20 %} …{% endif %}</span>
+              </div>
+              {% endif %}
+              {% if item.mismatch_members %}
+              <div class="mt-2">
+                <span class="badge badge-danger">{% trans "Mismatched members" %}</span>
+                <span class="mono cell-sub">{% for member in item.mismatch_members|slice:":20" %}{{ member.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.mismatch_members|length > 20 %} …{% endif %}</span>
+              </div>
+              {% endif %}
+              {% if item.extra_members %}
+              <div class="mt-2">
+                <span class="badge badge-warning">{% trans "Extra members" %}</span>
+                <span class="mono cell-sub">{% for member in item.extra_members|slice:":20" %}{{ member.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.extra_members|length > 20 %} …{% endif %}</span>
+              </div>
+              {% endif %}
+              {% if item.unknown_members %}
+              <div class="mt-2">
+                <span class="badge badge-warning">{% trans "Unknown machine members" %}</span>
+                <span class="mono cell-sub">{% for member in item.unknown_members|slice:":20" %}{{ member.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.unknown_members|length > 20 %} …{% endif %}</span>
+              </div>
+              {% endif %}
               <details class="mt-2">
                 <summary>{% blocktrans count counter=item.members|length %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktrans %}</summary>
                 <div class="table-wrap">

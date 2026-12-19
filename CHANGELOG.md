@@ -9,6 +9,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Arcade/MAME management is complete: the game detail page now shows an
+  overall set completeness badge, pinned MAME version and layout, required/
+  optional/`nodump`/disc member counts, visible missing/mismatched/extra/
+  unknown member lists and per-file member states, while the integrity page
+  displays MAME version/layout and missing/extra/hash/size metadata for set
+  issues. The Spanish translation catalogue was fully updated and compiled for
+  the new Arcade UI and messages, the README now documents the versioned MAME
+  workflow, layouts, verification, imports/search/rename/duplicates and the
+  explicit out-of-scope resources (CHD/discs, samples, software lists and
+  `merged`), and regression tests cover version changes without deleting
+  library files, clones, incomplete/extra sets, migration, integrity metadata
+  and translated UI labels.
 - Arcade sets can now be imported as complete ZIPs or built from loose ROMs:
   complete archives are installed unchanged as `<short_name>.zip`, while
   individual ROMs (including `non-merged` BIOS/device members) are accumulated

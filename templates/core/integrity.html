@@ -114,10 +114,46 @@
             </td>
             <td>
               {{ issue.detail }}
+              {% if issue.metadata.mame_version %}
+              <div class="cell-sub">MAME {{ issue.metadata.mame_version }}{% if issue.metadata.set_layout %} · {{ issue.metadata.set_layout }}{% endif %}</div>
+              {% endif %}
               {% if issue.metadata.missing %}
               <div class="cell-sub">
+                <strong>{% trans "Missing" %}:</strong>
                 {% for item in issue.metadata.missing|slice:":5" %}
                   {{ item.rom_name|default:item.crc }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if issue.metadata.extra %}
+              <div class="cell-sub">
+                <strong>{% trans "Extra" %}:</strong>
+                {% for item in issue.metadata.extra|slice:":5" %}
+                  {{ item.rom_name|default:item.name }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if issue.metadata.hash_mismatch %}
+              <div class="cell-sub">
+                <strong>{% trans "Wrong hash" %}:</strong>
+                {% for item in issue.metadata.hash_mismatch|slice:":5" %}
+                  {{ item.rom_name|default:item.name }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if issue.metadata.size_mismatch %}
+              <div class="cell-sub">
+                <strong>{% trans "Wrong size" %}:</strong>
+                {% for item in issue.metadata.size_mismatch|slice:":5" %}
+                  {{ item.rom_name|default:item.name }}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if issue.metadata.unknown %}
+              <div class="cell-sub">
+                <strong>{% trans "Unknown machine" %}:</strong>
+                {% for item in issue.metadata.unknown|slice:":5" %}
+                  {{ item.rom_name|default:item.name }}{% if not forloop.last %}, {% endif %}
                 {% endfor %}
               </div>
               {% endif %}

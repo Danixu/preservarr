@@ -290,6 +290,10 @@ class ArcadeCatalogueTests(TestCase):
         context = arcade_dependency_context(pacman)
         self.assertEqual(context["short_name"], "pacman")
         self.assertEqual(context["zip_name"], "pacman.zip")
+        self.assertEqual(context["mame_version"], "0.289")
+        self.assertEqual(context["required_count"], 3)
+        self.assertEqual(context["optional_count"], 1)
+        self.assertEqual(context["nodump_count"], 1)
         self.assertFalse(context["unknown_machine"])
         deps = {dep["short_name"]: dep for dep in context["dependencies"]}
         self.assertEqual(deps["neogeo"]["kind"], "bios")
@@ -307,6 +311,87 @@ class ArcadeCatalogueTests(TestCase):
         self.assertEqual(states["201-s1.bin"], "nodump")
         self.assertEqual(states["bad.bin"], "baddump")
         self.assertEqual(states["sp-s2.sp1"], "optional")
+
+
+class ArcadeVersionRegressionTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        override = override_settings(DATA_DIR=self.tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.289"
+        self.platform.set_layout = "non-merged"
+        self.platform.save(
+            update_fields=["managed", "mame_version", "set_layout"]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+
+    def test_mame_version_change_keeps_library_files_on_disk(self):
+        from apps.dats.mame_source import store_mame_dat_in_cache
+        from apps.dats.sync import apply_mame_version
+
+        old_path = Path(self.tmp.name) / "mame-0289.xml"
+        old_path.write_text(ARCADE_LISTXML, encoding="utf-8")
+        import_dat_file(
+            self.platform, old_path, source=DatFile.Source.MAME
+        )
+        pacman = Game.objects.get(
+            platform=self.platform, short_name="pacman"
+        )
+        root_path = Path(self.tmp.name) / "library" / "arcade"
+        root_path.mkdir(parents=True)
+        root = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        archive = root_path / "pacman.zip"
+        archive.write_bytes(b"pacman-library-data")
+        game_file = GameFile.objects.create(
+            root=root,
+            game=pacman,
+            relative_path="pacman.zip",
+            file_name="pacman.zip",
+            extension=".zip",
+            size_bytes=archive.stat().st_size,
+            crc32="BBBB2222",
+        )
+        new_xml = """<?xml version="1.0"?>
+<mame build="0.290">
+  <machine name="galaga" runnable="yes">
+    <description>Galaga (Namco rev. B)</description>
+    <year>1981</year>
+    <manufacturer>Namco</manufacturer>
+    <rom name="gg1.bin" size="4" crc="CCCC3333" region="maincpu"/>
+  </machine>
+</mame>
+"""
+        new_path = Path(self.tmp.name) / "mame-0290.xml"
+        new_path.write_text(new_xml, encoding="utf-8")
+        store_mame_dat_in_cache("0.290", new_path)
+
+        applied = apply_mame_version(
+            self.platform, "0.290", "non-merged"
+        )
+
+        self.assertEqual(applied["version"], "0.290")
+        self.assertTrue(archive.exists())
+        self.assertEqual(archive.read_bytes(), b"pacman-library-data")
+        game_file.refresh_from_db()
+        self.assertIsNone(game_file.game_id)
+        self.assertTrue(GameFile.objects.filter(pk=game_file.pk).exists())
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, short_name="pacman"
+            ).exists()
+        )
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform, short_name="galaga"
+            ).exists()
+        )
 
 
 class ArcadeMigrationTests(TestCase):

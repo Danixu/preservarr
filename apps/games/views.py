@@ -59,7 +59,7 @@ from apps.library.duplicates import (
     ignore_duplicate,
     iter_duplicate_plan_cleanup,
 )
-from apps.library.models import GameFile, IgnoredDuplicate
+from apps.library.models import GameFile, GameFileMember, IgnoredDuplicate
 from apps.library.parts import (
     game_is_incomplete,
     release_supplies_missing,
@@ -522,14 +522,101 @@ def _game_detail_context(game: Game) -> dict:
     )
     arcade = arcade_dependency_context(game)
     if arcade is not None:
-        arcade["files"] = [
-            {
-                "file": game_file,
-                "counts": game_file.member_counts,
-                "members": list(game_file.members.all()),
-            }
+        arcade_files = []
+        totals = {
+            "total": 0,
+            "valid": 0,
+            "missing": 0,
+            "extra": 0,
+            "hash_mismatch": 0,
+            "size_mismatch": 0,
+            "nodump": 0,
+            "optional_missing": 0,
+            "unknown": 0,
+            "mismatch": 0,
+            "issues": 0,
+        }
+        for game_file in files:
+            members = list(game_file.members.all())
+            counts = game_file.member_counts
+            for key in totals:
+                totals[key] += counts.get(key, 0)
+            arcade_files.append(
+                {
+                    "file": game_file,
+                    "counts": counts,
+                    "members": members,
+                    "missing_members": [
+                        member
+                        for member in members
+                        if member.status == GameFileMember.Status.MISSING
+                    ],
+                    "extra_members": [
+                        member
+                        for member in members
+                        if member.status == GameFileMember.Status.EXTRA
+                    ],
+                    "mismatch_members": [
+                        member
+                        for member in members
+                        if member.status
+                        in {
+                            GameFileMember.Status.HASH_MISMATCH,
+                            GameFileMember.Status.SIZE_MISMATCH,
+                        }
+                    ],
+                    "unknown_members": [
+                        member
+                        for member in members
+                        if member.status == GameFileMember.Status.UNKNOWN
+                    ],
+                }
+            )
+        arcade["files"] = arcade_files
+        valid_files = sum(
+            1
             for game_file in files
-        ]
+            if game_file.validation == GameFile.Validation.VALID
+        )
+        if not files:
+            status, label, badge = (
+                "empty",
+                _("No archive"),
+                "muted",
+            )
+        elif valid_files == len(files):
+            status, label, badge = (
+                "complete",
+                _("Complete set"),
+                "success",
+            )
+        elif valid_files:
+            status, label, badge = (
+                "partial",
+                _("Partial set"),
+                "warning",
+            )
+        elif any(
+            game_file.validation == GameFile.Validation.INVALID
+            for game_file in files
+        ):
+            status, label, badge = (
+                "incomplete",
+                _("Incomplete set"),
+                "danger",
+            )
+        else:
+            status, label, badge = (
+                "unverified",
+                _("Unverified set"),
+                "muted",
+            )
+        arcade["completeness"] = {
+            "status": status,
+            "label": label,
+            "badge": badge,
+            "counts": totals,
+        }
     return {
         "files": files,
         "has_missing_parts": has_missing_parts,

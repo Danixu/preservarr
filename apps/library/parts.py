@@ -96,6 +96,20 @@ def release_supplies_missing_part(release, missing_markers: set[str]) -> bool:
     return not marker or marker in missing_markers
 
 
+def game_has_files(game) -> bool:
+    """Whether a game has its own files or the archive of a merged parent."""
+    from apps.dats.mame_source import is_mame_platform
+
+    platform = getattr(game, "platform", None)
+    if platform is not None and is_mame_platform(platform):
+        from apps.library.arcade import arcade_container_game
+
+        container = arcade_container_game(game)
+        if container.pk != getattr(game, "pk", None):
+            return container.files.exists()
+    return game.files.exists()
+
+
 def game_is_incomplete(game, *, files=None, index=None) -> bool:
     """Whether an owned game still needs a missing part or set member."""
     from apps.dats.mame_source import is_mame_platform
@@ -125,6 +139,7 @@ def release_supplies_missing(game, release, missing_markers=None) -> bool:
 
 __all__ = [
     "expected_part_markers",
+    "game_has_files",
     "game_is_incomplete",
     "missing_part_markers",
     "owned_part_markers",

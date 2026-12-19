@@ -208,7 +208,9 @@ class PlatformForm(StyledModelForm):
             self.fields["mame_dat_url"].required = False
             self.fields["set_layout"].help_text = _(
                 "Non-merged is self-contained (includes parent, BIOS and "
-                "device ROMs); split expects those dependencies as separate ZIPs."
+                "device ROMs); split expects those dependencies as separate "
+                "ZIPs; merged combines parent and clone ROMs in the parent "
+                "archive."
             )
             self.fields["mame_dat_source"].help_text = _(
                 "Versioned progetto-SNAPS packages, a custom ListXML/DAT URL, "

@@ -23,6 +23,87 @@ def arcade_is_game(game) -> bool:
     )
 
 
+def arcade_archive_machine(game) -> str:
+    """Machine name owning the ZIP/CHD archive for this game/layout."""
+    definition = arcade_set_definition(game)
+    if (
+        definition is not None
+        and definition.archive_machine
+        and definition.layout == "merged"
+    ):
+        return definition.archive_machine.strip()
+    return arcade_short_name(game)
+
+
+def arcade_container_game(game):
+    """Parent Game that owns a merged set archive for a clone game."""
+    if not arcade_is_game(game):
+        return game
+    definition = arcade_set_definition(game)
+    if definition is None or definition.layout != "merged":
+        return game
+    archive = (definition.archive_machine or "").strip()
+    if not archive or archive == arcade_short_name(game):
+        return game
+    from apps.games.models import Game
+
+    parent = (
+        Game.objects.filter(
+            platform=game.platform, short_name=archive
+        ).first()
+    )
+    return parent or game
+
+
+def arcade_family_game_ids_for_platform(
+    platform, short_names
+) -> set[int]:
+    """All catalogue Game ids in the merged parent/clone families."""
+    if not is_mame_platform(platform):
+        return set()
+    names = {name.strip() for name in short_names if (name or "").strip()}
+    if not names:
+        return set()
+    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
+    from apps.dats.models import DatFile
+    from apps.games.models import Game
+
+    dat_file = DatFile.objects.filter(
+        platform=platform, is_primary=True
+    ).first()
+    if dat_file is None:
+        return set()
+    try:
+        layout = normalize_set_layout(
+            getattr(platform, "set_layout", "non-merged")
+        )
+    except ValueError:
+        layout = "non-merged"
+    if layout != "merged":
+        return set()
+    resolver = MameSetResolver.from_dat_file(dat_file)
+    family: set[str] = set()
+    for name in names:
+        if name in resolver.machines:
+            family.update(resolver.clone_family(name))
+    if not family:
+        return set()
+    return set(
+        Game.objects.filter(
+            platform=platform, short_name__in=family
+        ).values_list("pk", flat=True)
+    )
+
+
+def _container_files(game, files=None) -> list:
+    container = arcade_container_game(game)
+    if container.pk != getattr(game, "pk", None):
+        return list(container.files.all())
+    if files is None:
+        return list(game.files.all())
+    return list(files)
+
+
 def arcade_members(game):
     definition = arcade_set_definition(game)
     return definition.members if definition is not None else ()
@@ -58,7 +139,7 @@ def arcade_missing_disk_names(game, *, files=None) -> tuple[str, ...]:
     """Required CHD disk images not present as valid library files."""
     if not arcade_is_game(game):
         return ()
-    files = list(game.files.all()) if files is None else list(files)
+    files = _container_files(game, files)
     valid = _valid_member_names(files)
     missing: list[str] = []
     for disk in arcade_disks(game):
@@ -132,10 +213,7 @@ def arcade_missing_member_names(
     platform = getattr(game, "platform", None)
     if platform is None or not is_mame_platform(platform):
         return ()
-    if files is None:
-        files = list(game.files.all())
-    else:
-        files = list(files)
+    files = _container_files(game, files)
     missing: list[str] = []
     seen: set[str] = set()
     for game_file in files:
@@ -165,7 +243,7 @@ def arcade_set_incomplete(game, *, files=None) -> bool:
     platform = getattr(game, "platform", None)
     if platform is None or not is_mame_platform(platform):
         return False
-    files = list(game.files.all()) if files is None else list(files)
+    files = _container_files(game, files)
     if not files:
         return False
     if any(
@@ -208,21 +286,31 @@ def arcade_release_match(game, release) -> tuple[str, str]:
     identifiers = _release_identifiers(release)
     if not identifiers:
         return "", ""
-    short_name = arcade_short_name(game).casefold()
-    full_names = {short_name, f"{short_name}.zip"}
+    archive_short = arcade_archive_machine(game).casefold()
+    full_names = {
+        archive_short,
+        f"{archive_short}.zip",
+        f"{archive_short}.chd",
+    }
     if identifiers & full_names:
         return "full", ""
-    title = (getattr(game, "title", "") or "").strip()
-    title_norm = normalize_loose_title(title)
-    short_norm = normalize_loose_title(arcade_short_name(game))
-    if title and any(
+    container = arcade_container_game(game)
+    title_values = [
+        (getattr(game, "title", "") or "").strip(),
+        (getattr(container, "title", "") or "").strip(),
+    ]
+    titles = list(dict.fromkeys(value for value in title_values if value))
+    title_norms = {normalize_loose_title(title) for title in titles}
+    short_norm = normalize_loose_title(archive_short)
+    if any(
         identifier == title.casefold()
         or identifier == f"{title.casefold()}.zip"
+        for title in titles
         for identifier in identifiers
     ):
         return "full", ""
     normalized = {normalize_loose_title(value) for value in identifiers}
-    if title_norm and title_norm in normalized:
+    if title_norms & normalized:
         return "full", ""
     if short_norm and short_norm in normalized:
         return "full", ""
@@ -264,7 +352,10 @@ def release_supplies_missing_arcade(
 
 
 __all__ = [
+    "arcade_archive_machine",
+    "arcade_container_game",
     "arcade_disks",
+    "arcade_family_game_ids_for_platform",
     "arcade_game_for_member",
     "arcade_is_game",
     "arcade_member_names",

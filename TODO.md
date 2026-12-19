@@ -32,9 +32,10 @@ plataformas.
   cambio con preview de impacto y sin borrado automático. Mostrar versión,
   fuente, fecha y checksum.
 - **Diseño de set**: soportar `non-merged` (recomendado por defecto: cada
-  ZIP es autónomo con ROMs de padre/BIOS/dispositivo) y `split` (estándar
-  MAME; padre/BIOS como dependencias separadas). `merged` queda para una fase
-  posterior salvo necesidad explícita.
+  ZIP es autónomo con ROMs de padre/BIOS/dispositivo), `split` (estándar
+  MAME; padre/BIOS como dependencias separadas) y `merged` (ROMs de padre y
+  clones combinadas en el ZIP del padre, con BIOS/dispositivos como
+  dependencias externas).
 - **Identidad arcade**: un `Game` por máquina con `short_name` como
   identidad y `description` como título visible; el ZIP esperado se llama
   `<short_name>.zip`. En Arcade no aplicar 1G1R, agrupación de variantes
@@ -65,8 +66,7 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
   verifican ni asocian al set en esta fase.
 - **Software lists**: los catálogos MESS/software list no se importan ni se
   gestionan como sets Arcade aquí.
-- **Layout `merged`**: sólo se soportan `non-merged` y `split`; `merged` se
-  rechaza explícitamente hasta una fase posterior.
+- **Layout `merged`**: ya soportado en la Fase 9 (ver abajo).
 
 ### Fases de implementación
 
@@ -169,12 +169,21 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
   teniendo en cuenta el ZIP y los CHD, issues de integridad para discos
   faltantes, importación directa y por carpeta a `<short_name>/<disk>.chd`,
   búsqueda de discos concretos faltantes, renombrado a layout canónico y tests
-  con `chdman`. Samples, software lists y layout `merged` siguen fuera de
-  alcance.
+  con `chdman`. Samples y software lists siguen fuera de alcance.
+- [x] **Fase 9 — Layout `merged`**: soporte del layout `merged` de MAME.
+  `MameSetResolver` combina las ROMs únicas del padre y todos sus clones en el
+  archivo del padre (`archive_machine`/`family`), omite entradas `merge`
+  duplicadas y mantiene BIOS/dispositivos/`romof` como dependencias externas;
+  verificación/escaneo validan el ZIP del padre contra la familia completa y
+  marcan como propietarios a padre y clones; importación directa, importación
+  por carpetas, búsqueda, renombrado y CHD usan el nombre corto del padre;
+  selector de layout, migración `platforms.0020`, vista previa y tests de
+  resolución, verificación, importación, agrupación en carpetas y renombrado.
+  Samples y software lists siguen fuera de alcance.
 
 ### Próximo paso
 
-- Ninguno: fases 1–8 completadas.
+- Ninguno: fases 1–9 completadas.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -209,7 +218,7 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
 
 ## Technical status
 
-- Test suite: 859 tests passing (`python manage.py test`).
+- Test suite: 865 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

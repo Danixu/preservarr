@@ -69,6 +69,7 @@ def arcade_dependency_context(game) -> dict | None:
             "short_name": short_name,
             "zip_name": expected_zip_name(game),
             "layout": getattr(platform, "set_layout", "non-merged"),
+            "archive_machine": short_name,
             "mame_version": normalize_mame_version(
                 getattr(platform, "mame_version", "")
             ),
@@ -89,6 +90,7 @@ def arcade_dependency_context(game) -> dict | None:
             "short_name": short_name,
             "zip_name": expected_zip_name(game),
             "layout": layout,
+            "archive_machine": short_name,
             "mame_version": normalize_mame_version(
                 getattr(platform, "mame_version", "")
                 or getattr(dat_file, "version", "")
@@ -185,6 +187,11 @@ def arcade_dependency_context(game) -> dict | None:
         "short_name": short_name,
         "zip_name": expected_zip_name(game),
         "layout": layout,
+        "archive_machine": (
+            (definition.archive_machine or short_name)
+            if layout == "merged"
+            else short_name
+        ),
         "mame_version": normalize_mame_version(
             getattr(platform, "mame_version", "")
             or getattr(dat_file, "version", "")

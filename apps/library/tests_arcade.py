@@ -1367,3 +1367,237 @@ class ArcadeChdTests(TestCase):
         self.assertEqual(game_file.file_name, "disk1.chd")
         member.refresh_from_db()
         self.assertEqual(member.name, "disk1")
+
+
+class ArcadeMergedLayoutTests(TestCase):
+    PARENT_ROM = b"puckman-parent-rom"
+    CLONE_ROM = b"pacman-clone-rom"
+    CLONE_ALIAS = b"puckman-parent-rom"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_path = Path(self.tmp.name) / "library" / "arcade"
+        self.root_path.mkdir(parents=True)
+        self.incoming = Path(self.tmp.name) / "incoming"
+        self.incoming.mkdir()
+        override = override_settings(
+            DATA_DIR=self.tmp.name,
+            PRESERVARR_LIBRARY_PATH=str(Path(self.tmp.name) / "library"),
+            PRESERVARR_INTEGRITY_QUARANTINE_DIR=(
+                str(Path(self.tmp.name) / "quarantine")
+            ),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.289"
+        self.platform.mame_dat_source = "manual"
+        self.platform.set_layout = "merged"
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_version",
+                "mame_dat_source",
+                "set_layout",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+        xml_path = Path(self.tmp.name) / "mame-0289.xml"
+        xml_path.write_text(self._listxml(), encoding="utf-8")
+        import_dat_file(
+            self.platform, xml_path, source=DatFile.Source.MAME
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_path), platform=self.platform
+        )
+        self.parent = Game.objects.get(
+            platform=self.platform, short_name="puckman"
+        )
+        self.clone = Game.objects.get(
+            platform=self.platform, short_name="pacman"
+        )
+
+    def _rom(self, name, data, *, extra=""):
+        crc = f"{zlib.crc32(data) & 0xFFFFFFFF:08X}"
+        sha1 = hashlib.sha1(data).hexdigest().upper()
+        return (
+            f'<rom name="{name}" size="{len(data)}" crc="{crc}" '
+            f'sha1="{sha1}" {extra}/>'
+        )
+
+    def _listxml(self) -> str:
+        p = self.PARENT_ROM
+        c = self.CLONE_ROM
+        return f"""<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="puckman" runnable="yes">
+    <description>PuckMan (Japan set 1)</description>
+    <year>1980</year>
+    <manufacturer>Namco</manufacturer>
+    {self._rom("pm1.6e", p)}
+  </machine>
+  <machine name="pacman" cloneof="puckman" runnable="yes">
+    <description>Pac-Man (Midway)</description>
+    <year>1980</year>
+    <manufacturer>Namco (Midway license)</manufacturer>
+    {self._rom("pacman.6e", c)}
+    {self._rom("pm1_alias.6e", p, extra='merge="pm1.6e"')}
+  </machine>
+</mame>
+"""
+
+    def _merged_entries(self):
+        return {
+            "pm1.6e": self.PARENT_ROM,
+            "pacman.6e": self.CLONE_ROM,
+        }
+
+    def _write_zip(self, path, entries):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for member, data in entries.items():
+                archive.writestr(member, data)
+        return path
+
+    def test_merged_parent_zip_verifies_family_and_clone_is_complete(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from apps.library.arcade import (
+            arcade_archive_machine,
+            arcade_set_incomplete,
+        )
+
+        self._write_zip(
+            self.root_path / "puckman.zip", self._merged_entries()
+        )
+        scan_root(self.root, fetch_covers=False)
+
+        game_file = GameFile.objects.get(relative_path="puckman.zip")
+        self.assertEqual(game_file.game_id, self.parent.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(
+            set(
+                game_file.members.filter(
+                    status=GameFileMember.Status.VALID
+                ).values_list("name", flat=True)
+            ),
+            set(self._merged_entries()),
+        )
+        self.assertEqual(arcade_archive_machine(self.clone), "puckman")
+        self.assertFalse(arcade_set_incomplete(self.clone))
+        self.assertFalse(arcade_set_incomplete(self.parent))
+        self.parent.refresh_from_db()
+        self.clone.refresh_from_db()
+        self.assertEqual(self.parent.status, Game.Status.OWNED)
+        self.assertEqual(self.clone.status, Game.Status.OWNED)
+
+        user = get_user_model().objects.create_user(
+            username="arcade-merged", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        response = client.get(
+            reverse("games:detail", args=[self.clone.pk])
+        )
+        self.assertContains(response, "Complete set")
+        self.assertContains(response, "puckman.zip")
+
+    def test_merged_clone_only_zip_is_invalid(self):
+        self._write_zip(
+            self.root_path / "pacman.zip",
+            {
+                "pacman.6e": self.CLONE_ROM,
+                "pm1_alias.6e": self.CLONE_ALIAS,
+            },
+        )
+        scan_root(self.root, fetch_covers=False)
+
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(
+            game_file.validation, GameFile.Validation.INVALID
+        )
+        self.assertIn("1 missing", game_file.validation_note)
+        self.assertIn("pm1.6e", game_file.validation_note)
+
+    def test_merged_import_and_folder_import_use_parent_archive(self):
+        from apps.library.folder_import import import_folder
+        from apps.library.importing import import_source
+
+        source = self._write_zip(
+            self.incoming / "download.zip", self._merged_entries()
+        )
+        result = import_source(source, self.clone)
+
+        target = self.root_path / "puckman.zip"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(result.errors)
+        game_file = GameFile.objects.get(relative_path="puckman.zip")
+        self.assertEqual(game_file.game_id, self.parent.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+        # A second copy in a folder import is recognised as complete.
+        folder = Path(self.tmp.name) / "folder"
+        self._write_zip(folder / "puckman.zip", self._merged_entries())
+        folder_result = import_folder(folder)
+
+        self.assertEqual(folder_result["imported"], 0, folder_result)
+        self.assertEqual(folder_result["unmatched"], 0, folder_result)
+        self.assertEqual(folder_result["failed"], 0, folder_result)
+
+    def test_merged_folder_import_groups_parent_and_clone_members(self):
+        from apps.library.folder_import import import_folder
+
+        self._write_zip(
+            self.incoming / "merged-set.zip", self._merged_entries()
+        )
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 1, result)
+        self.assertEqual(result["unmatched"], 0, result)
+        self.assertEqual(result["failed"], 0, result)
+        target = self.root_path / "puckman.zip"
+        self.assertTrue(target.exists())
+        self.assertFalse((self.root_path / "pacman.zip").exists())
+        game_file = GameFile.objects.get(relative_path="puckman.zip")
+        self.assertEqual(game_file.game_id, self.parent.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+    def test_merged_rename_targets_parent_zip_without_touching_members(self):
+        from apps.library.renaming import (
+            apply_rename_plan,
+            build_rename_plan,
+        )
+
+        old_path = self._write_zip(
+            self.root_path / "download.zip", self._merged_entries()
+        )
+        before = old_path.read_bytes()
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=self.clone,
+            relative_path=old_path.name,
+            file_name=old_path.name,
+            extension=".zip",
+            size_bytes=len(before),
+        )
+
+        plan = build_rename_plan(self.platform)
+        self.assertEqual(plan["items"][0]["target"], "puckman.zip")
+
+        result = apply_rename_plan(self.platform)
+
+        self.assertEqual(result["renamed"], 1)
+        target = self.root_path / "puckman.zip"
+        self.assertTrue(target.exists())
+        self.assertEqual(target.read_bytes(), before)
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                set(archive.namelist()), set(self._merged_entries())
+            )
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.relative_path, "puckman.zip")

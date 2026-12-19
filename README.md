@@ -1098,6 +1098,12 @@ Supported set layouts are:
 - **`split`**: parent/BIOS/device members with `merge` are left to their
   external dependency archives; the game page marks those dependencies as
   **External archive**.
+- **`merged`**: parent and clone ROMs are combined in the parent archive
+  (`<parent_short_name>.zip`, or `<parent_short_name>/<disk>.chd` for CHDs);
+  shared `merge` entries are stored once and BIOS/device/`romof` dependencies
+  remain external archives. Clone catalogue entries use the parent archive,
+  so a single parent ZIP completes its whole parent/clone family. Repository
+  preview shows the source archives explicitly before applying the layout.
 
 The main source is progetto-SNAPS (`MAME <version>.dat`, cached per version
 with its SHA-256 checksum). You can also upload a ListXML/DAT, import it from a
@@ -1129,12 +1135,13 @@ refreshes the same member rows, reports missing Arcade members and required
 CHD disks separately, adds MAME version/layout and member details to issues,
 and matches Arcade files by `short_name` rather than by descriptive title.
 
-Samples, software lists and the `merged` layout remain explicitly out of scope.
+Samples and software lists remain explicitly out of scope.
 
 ### Import, search and duplicates for Arcade
 
 - A complete ZIP is verified as a set and installed unchanged as
-  `<short_name>.zip`; its members are never recompressed or rewritten.
+  `<short_name>.zip` (or the parent `<short_name>.zip` in `merged` layout);
+  its members are never recompressed or rewritten.
 - MAME CHD images are verified on import and installed in the standard layout
   `<short_name>/<disk_name>.chd`; both direct downloads and the folder
   **Importer** recognise `.chd` files by their CHD hashes (or the unique disk
@@ -1152,9 +1159,10 @@ Samples, software lists and the `merged` layout remain explicitly out of scope.
   `pacman.6e` or `disk1`) as well as the `short_name`/full set, choose either
   a missing member/disk or the whole set, and reject releases for members
   already present. Platform auto-search includes incomplete owned Arcade sets.
-- **Preview renaming** renames an Arcade ZIP to `<short_name>.zip` without
-  touching the archive bytes or its members, and moves CHD files to
-  `<short_name>/<disk_name>.chd` without touching their bytes.
+- **Preview renaming** renames an Arcade ZIP to `<short_name>.zip` (the parent
+  short name in `merged` layout) without touching the archive bytes or its
+  members, and moves CHD files to `<short_name>/<disk_name>.chd` without
+  touching their bytes.
 - Arcade duplicate cleanup only proposes exact copies of the same set (same ZIP
   member names, sizes and CRCs, or identical non-ZIP bytes) and never proposes
   deleting clones or different sets.

@@ -1,10 +1,9 @@
 """Resolve MAME machine ROM sets into expected archive members.
 
 The helper is shared by scanning, verification, import and download code so
-``split`` and ``non-merged`` layouts are interpreted consistently from the
-MAME ListXML/DAT metadata.  Only ROMs stored inside ``<short_name>.zip`` are
-resolved here; CHD/disk layout is exposed separately and left for the CHD
-phase.
+``split``, ``non-merged`` and ``merged`` layouts are interpreted consistently
+from the MAME ListXML/DAT metadata.  ROMs stored inside the parent archive are
+resolved here; CHD/disk layout is exposed separately.
 """
 
 from __future__ import annotations
@@ -13,26 +12,25 @@ from dataclasses import dataclass
 
 SET_LAYOUT_NON_MERGED = "non-merged"
 SET_LAYOUT_SPLIT = "split"
-SET_LAYOUTS = (SET_LAYOUT_NON_MERGED, SET_LAYOUT_SPLIT)
+SET_LAYOUT_MERGED = "merged"
+SET_LAYOUTS = (
+    SET_LAYOUT_NON_MERGED,
+    SET_LAYOUT_SPLIT,
+    SET_LAYOUT_MERGED,
+)
 
 
 def normalize_set_layout(layout: str | None) -> str:
     """Return a supported Set layout name.
 
-    ``nonmerged`` is accepted as an alias for ``non-merged``.  ``merged`` is
-    intentionally rejected: the application supports split and non-merged
-    sets (non-merged is the self-contained default) while full merged sets
-    belong to a later phase.
+    ``nonmerged`` is accepted as an alias for ``non-merged``. Supported layouts
+    are self-contained ``non-merged``, dependency-based ``split`` and
+    parent/clone combined ``merged``.
     """
     value = (layout or SET_LAYOUT_NON_MERGED).strip().casefold()
     value = value.replace("_", "-")
     if value == "nonmerged":
         value = SET_LAYOUT_NON_MERGED
-    if value == "merged":
-        raise ValueError(
-            "The merged MAME set layout is not supported yet; use "
-            "'non-merged' or 'split'."
-        )
     if value not in SET_LAYOUTS:
         choices = ", ".join(SET_LAYOUTS)
         raise ValueError(f"Unknown MAME set layout {layout!r}; use {choices}.")
@@ -86,6 +84,8 @@ class MameSetDefinition:
 
     machine: str
     layout: str
+    archive_machine: str = ""
+    family: tuple[str, ...] = ()
     members: tuple[MameSetMember, ...] = ()
     disks: tuple[MameSetMember, ...] = ()
     dependencies: tuple[str, ...] = ()
@@ -96,7 +96,7 @@ class MameSetDefinition:
 
     @property
     def zip_name(self) -> str:
-        return f"{self.machine}.zip"
+        return f"{self.archive_machine or self.machine}.zip"
 
     @property
     def required_members(self) -> tuple[MameSetMember, ...]:
@@ -119,10 +119,22 @@ class MameSetDefinition:
         Non-merged sets embed all required ROMs (including parent/BIOS entries
         from the machine's ListXML and device ROMs) in the game archive.  Split
         sets omit shared parent/BIOS entries and device ROMs, so those machines
-        remain external archives.
+        remain external archives.  Merged sets combine the parent and clone
+        ROMs in the parent archive, while BIOS/device/romof dependencies remain
+        external archives.
         """
         if self.layout == SET_LAYOUT_SPLIT:
             return self.dependencies
+        if self.layout == SET_LAYOUT_MERGED:
+            family = set(self.family)
+            family.add(self.machine)
+            if self.archive_machine:
+                family.add(self.archive_machine)
+            return tuple(
+                dependency
+                for dependency in self.dependencies
+                if dependency not in family
+            )
         return ()
 
 
@@ -205,6 +217,11 @@ class MameSetResolver:
 
     def __init__(self, machines=(), entries=()):
         self.machines = {machine.name: machine for machine in machines}
+        self.clone_children: dict[str, list[str]] = {}
+        for name, machine in self.machines.items():
+            parent = (getattr(machine, "cloneof", "") or "").strip()
+            if parent:
+                self.clone_children.setdefault(parent, []).append(name)
         self.entries_by_machine: dict[str, list] = {}
         self.disk_entries_by_name: dict[str, list] = {}
         for entry in entries:
@@ -292,6 +309,44 @@ class MameSetResolver:
                 visit(ref_name)
         return tuple(embedded)
 
+    def root_machine(self, machine_name: str) -> str:
+        """Return the parent/root machine of a parent-clone family."""
+        seen: set[str] = set()
+        current = machine_name
+        while current not in seen:
+            seen.add(current)
+            machine = self.machines.get(current)
+            parent = (
+                (getattr(machine, "cloneof", "") or "").strip()
+                if machine is not None
+                else ""
+            )
+            parent_machine = self.machines.get(parent)
+            if (
+                not parent
+                or parent_machine is None
+                or parent in seen
+                or getattr(parent_machine, "is_bios", False)
+                or getattr(parent_machine, "is_device", False)
+            ):
+                break
+            current = parent
+        return current
+
+    def clone_family(self, machine_name: str) -> tuple[str, ...]:
+        """Root machine and every clone below it in the same family."""
+        root = self.root_machine(machine_name)
+        family = [root]
+        queue = [root]
+        while queue:
+            current = queue.pop(0)
+            for child in self.clone_children.get(current, ()):
+                if child in family:
+                    continue
+                family.append(child)
+                queue.append(child)
+        return tuple(family)
+
     def definition(
         self, machine_name: str, layout: str = SET_LAYOUT_NON_MERGED
     ) -> MameSetDefinition:
@@ -302,6 +357,39 @@ class MameSetResolver:
         members = _MemberCollector()
         disks = _MemberCollector()
         embedded: tuple[str, ...] = ()
+
+        if layout == SET_LAYOUT_MERGED:
+            archive_machine = self.root_machine(machine_name)
+            family = self.clone_family(archive_machine)
+            for family_machine in family:
+                for entry in self.entries_by_machine.get(
+                    family_machine, ()
+                ):
+                    if (entry.merge or "").strip():
+                        continue
+                    member = _member_from_entry(entry, family_machine)
+                    if member.is_disk:
+                        disks.add(member)
+                    else:
+                        members.add(member)
+            dependencies = tuple(
+                dependency
+                for dependency in self._dependencies(machine_name)
+                if dependency not in family
+            )
+            return MameSetDefinition(
+                machine=machine_name,
+                layout=layout,
+                archive_machine=archive_machine,
+                family=family,
+                members=tuple(members.members),
+                disks=tuple(disks.members),
+                dependencies=dependencies,
+                embedded_dependencies=(),
+                conflicts=tuple(members.conflicts),
+                cloneof=(getattr(machine, "cloneof", "") or "").strip(),
+                romof=(getattr(machine, "romof", "") or "").strip(),
+            )
 
         for entry in self.entries_by_machine.get(machine_name, ()):
             if layout == SET_LAYOUT_SPLIT and (entry.merge or "").strip():
@@ -323,6 +411,8 @@ class MameSetResolver:
         return MameSetDefinition(
             machine=machine_name,
             layout=layout,
+            archive_machine=machine_name,
+            family=(machine_name,),
             members=tuple(members.members),
             disks=tuple(disks.members),
             dependencies=self._dependencies(machine_name),

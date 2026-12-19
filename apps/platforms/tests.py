@@ -814,7 +814,7 @@ class PlatformMameUiTests(TestCase):
                 "extensions": ".zip,.7z,.chd",
                 "import_format": "zip",
                 "compression_level": "6",
-                "set_layout": "split",
+                "set_layout": "merged",
                 "mame_dat_source": "url",
                 "mame_dat_url": "https://example.com/MAME.xml",
                 "monitored": "on",
@@ -823,7 +823,7 @@ class PlatformMameUiTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.platform.refresh_from_db()
-        self.assertEqual(self.platform.set_layout, "split")
+        self.assertEqual(self.platform.set_layout, "merged")
         self.assertEqual(self.platform.mame_dat_source, "url")
         self.assertEqual(self.platform.mame_dat_url, "https://example.com/MAME.xml")
         self.assertEqual(self.platform.mame_version, "0.288")
@@ -902,11 +902,11 @@ class PlatformMameUiTests(TestCase):
     def test_preview_rejects_invalid_layout(self):
         response = self.client.get(
             reverse("platforms:mame_preview", args=[self.platform.pk]),
-            {"version": "0.289", "set_layout": "merged"},
+            {"version": "0.289", "set_layout": "folder"},
             follow=True,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "merged")
+        self.assertContains(response, "folder")
 
     @patch("apps.platforms.views.import_dat_from_url")
     def test_import_from_custom_url(self, import_url):

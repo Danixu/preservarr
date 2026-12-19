@@ -30,7 +30,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--set-layout",
             dest="set_layout",
-            choices=["non-merged", "split"],
+            choices=["non-merged", "split", "merged"],
             help="MAME set layout to store on the platform.",
         )
 

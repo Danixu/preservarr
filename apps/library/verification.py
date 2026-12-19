@@ -804,6 +804,11 @@ class DatVerifier:
                 ),
                 [],
             )
+        archive_machine = (
+            (definition.archive_machine or machine_name)
+            if layout == "merged"
+            else machine_name
+        )
 
         disks = [member for member in definition.disks if member.is_disk]
         disk_by_stem = next(
@@ -845,7 +850,7 @@ class DatVerifier:
                 VerificationResult(
                     validation=GameFile.Validation.INVALID,
                     note=reason[:255],
-                    dat_entry_name=machine_name,
+                    dat_entry_name=archive_machine,
                     members=(member,),
                     arcade_set=True,
                 ),
@@ -869,7 +874,7 @@ class DatVerifier:
                 VerificationResult(
                     validation=GameFile.Validation.UNSUPPORTED,
                     note=detail[:255],
-                    dat_entry_name=machine_name,
+                    dat_entry_name=archive_machine,
                     members=(member,),
                     arcade_set=True,
                 ),
@@ -938,7 +943,7 @@ class DatVerifier:
             VerificationResult(
                 validation=validation,
                 note=note[:255],
-                dat_entry_name=machine_name,
+                dat_entry_name=archive_machine,
                 members=(member,),
                 arcade_set=True,
             ),
@@ -1068,6 +1073,11 @@ class DatVerifier:
                 payloads,
             )
 
+        archive_machine = (
+            (definition.archive_machine or machine_name)
+            if layout == "merged"
+            else machine_name
+        )
         actual_by_name: dict[str, Payload] = {}
         for payload in payloads:
             actual_by_name.setdefault(payload.name, payload)
@@ -1200,7 +1210,7 @@ class DatVerifier:
             crc32=first.crc32.lower() if first is not None else "",
             archive_member=first.name if first is not None else "",
             note=note[:255],
-            dat_entry_name=machine_name,
+            dat_entry_name=archive_machine,
             dat_variant_group="",
             members=tuple(members),
             arcade_set=True,

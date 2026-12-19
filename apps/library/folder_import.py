@@ -16,7 +16,10 @@ from apps.games.titles import (
     normalize_release_title,
     release_part_marker,
 )
-from apps.library.arcade import arcade_game_for_member
+from apps.library.arcade import (
+    arcade_container_game,
+    arcade_game_for_member,
+)
 from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile, GameFileMember
 from apps.library.services import ensure_platform_root, index_library_files
@@ -313,6 +316,16 @@ def import_folder(
                         .first()
                     )
                 if entry is None:
+                    entry = (
+                        DatGame.objects.filter(
+                            dat__platform=platform,
+                            rom_name=disk_name,
+                            is_disk=True,
+                        )
+                        .select_related("dat__platform")
+                        .first()
+                    )
+                if entry is None:
                     result["unmatched"] += 1
                     emit(
                         path,
@@ -383,6 +396,8 @@ def import_folder(
                         rom_name=getattr(entry, "rom_name", ""),
                         crc=getattr(entry, "crc", ""),
                     )
+                if game is not None:
+                    game = arcade_container_game(game)
                 if game is None:
                     unresolved_arcade.append((platform, entry, payload))
                     continue

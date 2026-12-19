@@ -135,6 +135,26 @@ def crc32_checksum(path: Path) -> str:
     return f"{checksum & 0xFFFFFFFF:08x}"
 
 
+def _expand_merged_family_ids(platform, game_ids: set[int]) -> set[int]:
+    if not game_ids or platform is None:
+        return game_ids
+    from apps.dats.mame_source import is_mame_platform
+    from apps.library.arcade import arcade_family_game_ids_for_platform
+
+    if not is_mame_platform(platform) or getattr(
+        platform, "set_layout", "non-merged"
+    ) != "merged":
+        return game_ids
+    short_names = set(
+        Game.objects.filter(pk__in=game_ids).values_list(
+            "short_name", flat=True
+        )
+    )
+    return game_ids | arcade_family_game_ids_for_platform(
+        platform, short_names
+    )
+
+
 def scan_root(
     root: RootFolder,
     compute_hashes: bool = True,
@@ -364,6 +384,9 @@ def scan_root(
             end_search_document_suspension(search_token)
             search_token = None
         reindex_file_ids(search_file_ids)
+        owned_game_ids = _expand_merged_family_ids(
+            root.platform, owned_game_ids
+        )
         for start in range(0, len(owned_game_ids), 500):
             chunk = list(owned_game_ids)[start : start + 500]
             Game.objects.filter(pk__in=chunk).exclude(
@@ -396,11 +419,25 @@ def scan_root(
             # matching is corrected. Reset entries that kept an "owned" status
             # but no longer have any file linked to them.
             if root.platform is not None:
-                Game.objects.filter(
+                stale_owned = Game.objects.filter(
                     platform=root.platform,
                     status=Game.Status.OWNED,
                     files__isnull=True,
-                ).update(status=Game.Status.MISSING)
+                )
+                merged_family_ids = _expand_merged_family_ids(
+                    root.platform,
+                    set(
+                        GameFile.objects.filter(
+                            root__platform=root.platform,
+                            game__isnull=False,
+                        ).values_list("game_id", flat=True)
+                    ),
+                )
+                if merged_family_ids:
+                    stale_owned = stale_owned.exclude(
+                        pk__in=merged_family_ids
+                    )
+                stale_owned.update(status=Game.Status.MISSING)
 
         if fetch_covers and not cancelled and cover_game_ids:
             cover_games = (
@@ -682,6 +719,9 @@ def index_library_files(
         end_search_document_suspension(search_token)
 
     reindex_file_ids(search_file_ids)
+    owned_game_ids = _expand_merged_family_ids(
+        root.platform, owned_game_ids
+    )
     for start in range(0, len(owned_game_ids), 500):
         chunk = list(owned_game_ids)[start : start + 500]
         Game.objects.filter(pk__in=chunk).exclude(

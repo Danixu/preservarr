@@ -61,6 +61,7 @@ from apps.library.duplicates import (
 )
 from apps.library.models import GameFile, GameFileMember, IgnoredDuplicate
 from apps.library.parts import (
+    game_has_files,
     game_is_incomplete,
     release_supplies_missing,
 )
@@ -514,6 +515,7 @@ class GameSearchView(SearchListView):
 def _game_detail_context(game: Game) -> dict:
     from apps.dats.mame_catalogue import arcade_dependency_context
     from apps.library.arcade import (
+        arcade_container_game,
         arcade_disks,
         arcade_missing_disk_names,
         arcade_missing_member_names,
@@ -522,10 +524,18 @@ def _game_detail_context(game: Game) -> dict:
     files = list(
         game.files.select_related("root").prefetch_related("members")
     )
+    arcade = arcade_dependency_context(game)
+    if arcade is not None and arcade.get("layout") == "merged" and not files:
+        container = arcade_container_game(game)
+        if container.pk != game.pk:
+            files = list(
+                container.files.select_related("root").prefetch_related(
+                    "members"
+                )
+            )
     has_missing_parts = bool(
         files and game_is_incomplete(game, files=files)
     )
-    arcade = arcade_dependency_context(game)
     if arcade is not None:
         arcade_files = []
         totals = {
@@ -1026,7 +1036,7 @@ class GameReleaseDownloadView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        has_files = game.files.exists()
+        has_files = game_has_files(game)
         incomplete = game_is_incomplete(game) if has_files else False
         if has_files and not incomplete:
             return _release_response(
@@ -1149,7 +1159,7 @@ class GameAutoSearchView(View):
         game = get_object_or_404(
             Game.objects.select_related("platform"), pk=pk
         )
-        if game.files.exists() and not game_is_incomplete(game):
+        if game_has_files(game) and not game_is_incomplete(game):
             messages.info(
                 request,
                 _("%(game)s already has files in the library.")

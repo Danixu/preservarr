@@ -607,9 +607,9 @@ class MameSetDefinitionTests(TestCase):
         self.assertEqual(normalize_set_layout("nonmerged"), "non-merged")
         self.assertEqual(normalize_set_layout("non_merged"), "non-merged")
         self.assertEqual(normalize_set_layout("SPLIT"), "split")
+        self.assertEqual(normalize_set_layout("merged"), "merged")
+        self.assertEqual(normalize_set_layout("MERGED"), "merged")
         self.assertEqual(normalize_set_layout(None), "non-merged")
-        with self.assertRaisesRegex(ValueError, "merged"):
-            normalize_set_layout("merged")
         with self.assertRaisesRegex(ValueError, "Unknown"):
             normalize_set_layout("folder")
 
@@ -617,8 +617,46 @@ class MameSetDefinitionTests(TestCase):
         resolver = MameSetResolver.from_parsed_dat(parsed)
         with self.assertRaises(KeyError):
             resolver.definition("missing")
-        with self.assertRaisesRegex(ValueError, "merged"):
-            resolver.definition("mslug", layout="merged")
+        merged = resolver.definition("mslug", layout="merged")
+        self.assertEqual(merged.archive_machine, "mslug")
+
+    def test_merged_layout_combines_parent_and_clone_roms_in_parent(self):
+        parsed = parse_dat(MAME_PACMAN_LISTXML)
+        resolver = MameSetResolver.from_parsed_dat(parsed)
+
+        parent = resolver.definition("puckman", layout="merged")
+        clone = resolver.definition("pacman", layout="merged")
+        self.assertEqual(parent.archive_machine, "puckman")
+        self.assertEqual(parent.zip_name, "puckman.zip")
+        self.assertEqual(clone.archive_machine, "puckman")
+        self.assertEqual(clone.zip_name, "puckman.zip")
+        self.assertEqual(set(parent.family), {"puckman", "pacman"})
+        self.assertEqual(
+            [member.name for member in parent.members],
+            [member.name for member in clone.members],
+        )
+        names = {member.name for member in parent.members}
+        self.assertIn("pm1_prg1.6e", names)
+        self.assertIn("pacman.6e", names)
+        self.assertIn("pacman.5f", names)
+        self.assertIn("pm1-1.7f", names)
+        self.assertNotIn("82s123.7f", names)
+        split_parent = {
+            member.name
+            for member in resolver.definition(
+                "puckman", layout="split"
+            ).members
+        }
+        split_clone = {
+            member.name
+            for member in resolver.definition(
+                "pacman", layout="split"
+            ).members
+        }
+        self.assertNotIn("pacman.6e", split_parent)
+        self.assertIn("pacman.6e", split_clone)
+        self.assertNotIn("82s123.7f", split_clone)
+        self.assertEqual(names, split_parent | split_clone)
 
     def test_resolver_reads_persisted_mame_models(self):
         tmp = tempfile.TemporaryDirectory()

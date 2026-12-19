@@ -17,6 +17,7 @@ from apps.platforms.formats import (
 MAME_SET_LAYOUT_CHOICES = (
     ("non-merged", "Non-merged (self-contained)"),
     ("split", "Split"),
+    ("merged", "Merged (parent and clones combined)"),
 )
 
 MAME_DAT_SOURCE_CHOICES = (
@@ -171,7 +172,11 @@ class Platform(models.Model):
         max_length=20,
         choices=MAME_SET_LAYOUT_CHOICES,
         default="non-merged",
-        help_text="Expected MAME ZIP layout: non-merged is self-contained, split uses dependencies.",
+        help_text=(
+            "Expected MAME ZIP layout: non-merged is self-contained, split "
+            "uses dependency archives, merged combines clones in the parent "
+            "archive."
+        ),
     )
     mame_dat_source = models.CharField(
         max_length=20,

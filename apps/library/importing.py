@@ -1120,7 +1120,13 @@ def _import_arcade_source(
             f"{source.name}: the Arcade game has no short name."
         )
         return
-    destination = destination_dir / f"{short_name}.zip"
+    definition = arcade_set_definition(game)
+    archive_short = (
+        (definition.archive_machine or short_name).strip()
+        if definition is not None and definition.layout == "merged"
+        else short_name
+    )
+    destination = destination_dir / f"{archive_short}.zip"
     verifier = cache.verifier(platform)
     suffix = source.suffix.lower()
     if suffix == ".chd":
@@ -1149,13 +1155,13 @@ def _import_arcade_source(
                 or source.stem
             )
             disk_destination = (
-                destination_dir / short_name / f"{disk_name}.chd"
+                destination_dir / archive_short / f"{disk_name}.chd"
             )
             _install_arcade_chd(
                 source,
                 disk_destination,
                 verifier,
-                short_name,
+                archive_short,
                 mode,
                 result,
             )
@@ -1172,7 +1178,7 @@ def _import_arcade_source(
     if not expected_members:
         result.errors.append(
             f"{source.name}: no MAME set definition is available for "
-            f"{short_name}."
+            f"{archive_short}."
         )
         return
     lookup = None if resolved_entry is not None else cache.for_platform(platform)
@@ -1211,7 +1217,7 @@ def _import_arcade_source(
                     source,
                     destination,
                     verifier,
-                    short_name,
+                    archive_short,
                     mode,
                     result,
                 )

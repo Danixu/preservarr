@@ -52,7 +52,10 @@ def sanitize_filename_stem(value: str) -> str:
 
 
 def target_file_name(
-    game_file: GameFile, dat_stem: str | None = None
+    game_file: GameFile,
+    dat_stem: str | None = None,
+    *,
+    arcade_archive: str = "",
 ) -> str:
     """Name a ROM file after its DAT ROM entry, preserving its extension."""
     extension = game_file.extension or Path(game_file.file_name).suffix
@@ -66,7 +69,7 @@ def target_file_name(
         and is_mame_platform(game.platform)
         and (game.short_name or "").strip()
     ):
-        stem = game.short_name.strip()
+        stem = (arcade_archive or game.short_name).strip()
         if extension.lower() == ".zip":
             extension = ".zip"
     else:
@@ -74,7 +77,9 @@ def target_file_name(
     return f"{sanitize_filename_stem(stem)}{extension}"
 
 
-def _arcade_disk_target(game_file: GameFile) -> str | None:
+def _arcade_disk_target(
+    game_file: GameFile, archive_short: str = ""
+) -> str | None:
     """Canonical ``<short_name>/<disk>.chd`` path for an Arcade CHD file."""
     from apps.dats.mame_source import is_mame_platform
 
@@ -96,7 +101,9 @@ def _arcade_disk_target(game_file: GameFile) -> str | None:
             member_name = member.name
             break
     disk_name = member_name or Path(game_file.file_name).stem
-    folder = sanitize_filename_stem(game.short_name.strip())
+    folder = sanitize_filename_stem(
+        (archive_short or game.short_name).strip()
+    )
     filename = f"{sanitize_filename_stem(disk_name)}.chd"
     return str(Path(folder) / filename)
 
@@ -128,8 +135,21 @@ def build_rename_plan(platform) -> dict:
     targets: dict[int, str] = {}
     target_counts: dict[str, int] = {}
     dat_index = DatIndex.for_platform(platform)
+    archive_names: dict[int, str] = {}
+
+    def archive_short_for(game) -> str:
+        from apps.dats.mame_source import is_mame_platform
+        from apps.library.arcade import arcade_archive_machine
+
+        if game is None or not is_mame_platform(game.platform):
+            return ""
+        if game.pk not in archive_names:
+            archive_names[game.pk] = arcade_archive_machine(game)
+        return archive_names[game.pk]
+
     for game_file in files:
         game = game_file.game
+        archive_short = archive_short_for(game)
         entry = dat_index.match_for_rename(
             crc=(game_file.crc32 or "").strip().upper(),
             variant_group=game.variant_group or "",
@@ -139,12 +159,15 @@ def build_rename_plan(platform) -> dict:
             game_title=game.title,
         )
         dat_stem = entry.stem if entry is not None else ""
-        disk_target = _arcade_disk_target(game_file)
+        disk_target = _arcade_disk_target(game_file, archive_short)
         if disk_target is not None:
             target = disk_target
         else:
             target = _target_relative_path(
-                game_file, target_file_name(game_file, dat_stem)
+                game_file,
+                target_file_name(
+                    game_file, dat_stem, arcade_archive=archive_short
+                ),
             )
         targets[game_file.pk] = target
         key = target.casefold()

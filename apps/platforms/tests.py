@@ -832,6 +832,7 @@ class PlatformMameUiTests(TestCase):
                 "set_layout": "merged",
                 "mame_dat_source": "url",
                 "mame_dat_url": "https://example.com/MAME.xml",
+                "mame_chd_deep_verify": "on",
                 "monitored": "on",
                 "regions_order": "usa",
             },
@@ -841,6 +842,7 @@ class PlatformMameUiTests(TestCase):
         self.assertEqual(self.platform.set_layout, "merged")
         self.assertEqual(self.platform.mame_dat_source, "url")
         self.assertEqual(self.platform.mame_dat_url, "https://example.com/MAME.xml")
+        self.assertTrue(self.platform.mame_chd_deep_verify)
         self.assertEqual(self.platform.mame_version, "0.288")
 
     def test_edit_custom_url_source_requires_a_url(self):

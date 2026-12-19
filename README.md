@@ -1135,7 +1135,7 @@ refreshes the same member rows, reports missing Arcade members and required
 CHD disks separately, adds MAME version/layout and member details to issues,
 and matches Arcade files by `short_name` rather than by descriptive title.
 
-Samples and software lists remain explicitly out of scope.
+Software lists remain explicitly out of scope.
 
 ### Import, search and duplicates for Arcade
 
@@ -1159,6 +1159,8 @@ Samples and software lists remain explicitly out of scope.
   `pacman.6e` or `disk1`) as well as the `short_name`/full set, choose either
   a missing member/disk or the whole set, and reject releases for members
   already present. Platform auto-search includes incomplete owned Arcade sets.
+- MAME sample ZIPs are detected and installed in `samples/<sampleof>.zip` by
+  direct/folder imports; renaming also moves them there.
 - **Preview renaming** renames an Arcade ZIP to `<short_name>.zip` (the parent
   short name in `merged` layout) without touching the archive bytes or its
   members, and moves CHD files to `<short_name>/<disk_name>.chd` without

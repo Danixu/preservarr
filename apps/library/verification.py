@@ -26,6 +26,7 @@ from apps.library.discimages import (
     chd_header_hashes,
     chd_payloads,
     cso_payloads,
+    verify_chd_integrity,
 )
 from apps.library.models import GameFile, GameFileMember
 from apps.library.streaming import (
@@ -554,12 +555,23 @@ class DatVerifier:
     """
 
     def __init__(
-        self, platform, *, by_crc=None, lazy=False, cache_size=256
+        self,
+        platform,
+        *,
+        by_crc=None,
+        lazy=False,
+        cache_size=256,
+        deep_chd_verify: bool | None = None,
     ):
         from apps.dats.mame_source import is_mame_platform
 
         self.platform = platform
         self._arcade = is_mame_platform(platform)
+        self.deep_chd_verify = (
+            bool(getattr(platform, "mame_chd_deep_verify", False))
+            if deep_chd_verify is None
+            else bool(deep_chd_verify)
+        )
         self._arcade_resolver_loaded = False
         self._arcade_resolver = None
         self._arcade_folded_names: dict[str, str] = {}
@@ -900,17 +912,30 @@ class DatVerifier:
             if expected_sha1 and expected_sha1 in actual_sha1_candidates
             else found_sha1
         )
-        if sha_ok and md5_ok:
+        deep_error = ""
+        if sha_ok and md5_ok and self.deep_chd_verify:
+            try:
+                verify_chd_integrity(path)
+            except DiscImageError as exc:
+                deep_error = str(exc)
+        if sha_ok and md5_ok and not deep_error:
             status = GameFileMember.Status.VALID
             detail = ""
             note = (
                 f"MAME disk matches {version_label} ({layout}); "
                 "CHD SHA1 verified."
             )
+            if self.deep_chd_verify:
+                note = (
+                    f"MAME disk matches {version_label} ({layout}); "
+                    "CHD SHA1 and full verify passed."
+                )
             validation = GameFile.Validation.VALID
         else:
             status = GameFileMember.Status.HASH_MISMATCH
             parts = []
+            if deep_error:
+                parts.append(f"CHD full verify failed: {deep_error}")
             if not sha_ok:
                 parts.append(
                     f"Expected SHA1 {expected_sha1}, found "
@@ -950,6 +975,175 @@ class DatVerifier:
             [],
         )
 
+    def _inspect_arcade_sample_source(
+        self,
+        path: Path,
+        *,
+        sample_set: str = "",
+        short_name: str = "",
+    ) -> tuple[VerificationResult, list[Payload]]:
+        from apps.dats.mame_sets import (
+            MameSetResolver,
+            normalize_set_layout,
+        )
+
+        sample_set = (sample_set or path.stem or "").strip()
+        machine_name = (short_name or sample_set or "").strip()
+        if self.dat_file is None or not machine_name:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note="No MAME DAT is available for samples.",
+                    arcade_set=True,
+                ),
+                [],
+            )
+        try:
+            layout = normalize_set_layout(
+                getattr(self.platform, "set_layout", "non-merged")
+            )
+        except ValueError:
+            layout = "non-merged"
+        try:
+            resolver = MameSetResolver.from_dat_file_machine(
+                self.dat_file, machine_name, layout=layout
+            )
+        except (KeyError, ValueError):
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note=(
+                        f"Unknown MAME sample machine '{machine_name}'."
+                    ),
+                    arcade_set=True,
+                    arcade_unknown_machine=True,
+                ),
+                [],
+            )
+        if short_name:
+            resolved_set, sample_names = resolver.sample_set(short_name)
+            sample_set = resolved_set or sample_set
+        else:
+            own_machine = resolver.machines.get(machine_name)
+            sample_names = tuple(
+                str(name).strip()
+                for name in (
+                    getattr(own_machine, "samples", None) or ()
+                )
+                if str(name).strip()
+            )
+            if not sample_names:
+                resolved_set, sample_names = resolver.sample_set(
+                    machine_name
+                )
+                sample_set = resolved_set or sample_set
+        if not sample_names:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note=(
+                        f"MAME machine '{machine_name}' has no sample set."
+                    ),
+                    arcade_set=True,
+                ),
+                [],
+            )
+        try:
+            payloads = _payloads_for(path, ".zip")
+        except (UnsupportedArchiveError, OSError) as exc:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=str(exc)[:255],
+                    dat_entry_name=sample_set,
+                    arcade_set=True,
+                ),
+                [],
+            )
+        actual_by_stem: dict[str, Payload] = {}
+        for payload in payloads:
+            stem = Path(payload.name).stem.casefold()
+            if stem:
+                actual_by_stem.setdefault(stem, payload)
+        members: list[MemberVerification] = []
+        for sample_name in sample_names:
+            actual = actual_by_stem.pop(sample_name.casefold(), None)
+            if actual is None:
+                members.append(
+                    MemberVerification(
+                        name=sample_name,
+                        status=GameFileMember.Status.MISSING,
+                        expected_state="sample",
+                        detail="Required sample is missing from the ZIP.",
+                    )
+                )
+            else:
+                members.append(
+                    MemberVerification(
+                        name=sample_name,
+                        status=GameFileMember.Status.VALID,
+                        expected_state="sample",
+                        actual_size=actual.size,
+                        actual_crc32=(actual.crc32 or "").upper(),
+                        detail=f"Found {actual.name}.",
+                    )
+                )
+        for actual in actual_by_stem.values():
+            members.append(
+                MemberVerification(
+                    name=Path(actual.name).stem,
+                    status=GameFileMember.Status.EXTRA,
+                    expected_state="sample",
+                    actual_size=actual.size,
+                    actual_crc32=(actual.crc32 or "").upper(),
+                    detail="Sample file is not part of the MAME sample set.",
+                )
+            )
+        counts = Counter(member.status for member in members)
+        missing = counts[GameFileMember.Status.MISSING]
+        extra = counts[GameFileMember.Status.EXTRA]
+        if missing or extra:
+            parts = []
+            if missing:
+                parts.append(f"{missing} missing")
+            if extra:
+                parts.append(f"{extra} extra")
+            note = (
+                f"MAME samples do not match {sample_set}.zip: "
+                + ", ".join(parts)
+                + "."
+            )
+            validation = GameFile.Validation.INVALID
+        else:
+            note = (
+                f"MAME samples match {sample_set}.zip; "
+                f"{counts[GameFileMember.Status.VALID]} sample(s) verified."
+            )
+            validation = GameFile.Validation.VALID
+        first = payloads[0] if payloads else None
+        return (
+            VerificationResult(
+                validation=validation,
+                crc32=first.crc32.lower() if first is not None else "",
+                note=note[:255],
+                dat_entry_name=sample_set,
+                members=tuple(members),
+                arcade_set=True,
+            ),
+            payloads,
+        )
+
+    def inspect_arcade_sample(
+        self,
+        path: Path,
+        *,
+        sample_set: str = "",
+        short_name: str = "",
+    ) -> VerificationResult:
+        return self._inspect_arcade_sample_source(
+            Path(path), sample_set=sample_set, short_name=short_name
+        )[0]
+
     def _inspect_arcade_source(
         self, source, extension: str, short_name: str = ""
     ) -> tuple[VerificationResult, list[Payload]] | None:
@@ -959,6 +1153,8 @@ class DatVerifier:
             return None
         if extension == ".chd":
             return self._inspect_arcade_chd_source(source, short_name=short_name)
+        if Path(source).parent.name.casefold() == "samples":
+            return self._inspect_arcade_sample_source(Path(source))
         resolver = self._arcade_resolver_instance()
         if resolver is None:
             return None

@@ -125,6 +125,7 @@ class PlatformForm(StyledModelForm):
             "set_layout",
             "mame_dat_source",
             "mame_dat_url",
+            "mame_chd_deep_verify",
         ]
         labels = {
             "folder_name": _("Subfolder"),
@@ -143,6 +144,7 @@ class PlatformForm(StyledModelForm):
             "set_layout": _("Set layout (Arcade)"),
             "mame_dat_source": _("MAME DAT source"),
             "mame_dat_url": _("Custom MAME DAT URL"),
+            "mame_chd_deep_verify": _("Deep CHD verification"),
         }
         help_texts = {
             "folder_name": _(
@@ -198,7 +200,12 @@ class PlatformForm(StyledModelForm):
         if "import_priority" in self.fields:
             self.fields["import_priority"].required = False
         if not is_mame_platform(self.instance):
-            for name in ("set_layout", "mame_dat_source", "mame_dat_url"):
+            for name in (
+                "set_layout",
+                "mame_dat_source",
+                "mame_dat_url",
+                "mame_chd_deep_verify",
+            ):
                 self.fields.pop(name, None)
         else:
             # Keep older add/edit forms working when they omit these optional
@@ -218,6 +225,11 @@ class PlatformForm(StyledModelForm):
             )
             self.fields["mame_dat_url"].help_text = _(
                 "Required when the MAME DAT source is a custom URL."
+            )
+            self.fields["mame_chd_deep_verify"].help_text = _(
+                "Optional slower full chdman verify pass for MAME CHD images. "
+                "Keep it disabled for large libraries and enable it when a "
+                "deep CHD integrity check is needed."
             )
         extensions = (
             self.data.get("extensions", "")

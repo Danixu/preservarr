@@ -137,6 +137,7 @@
       <div class="info-list">
         <div class="info-row"><span class="info-label">{% trans "Pinned version" %}</span><span class="info-value mono">{{ object.mame_version|default:"—" }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Set layout" %}</span><span class="info-value">{{ object.get_set_layout_display }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Deep CHD verification" %}</span><span class="info-value">{% if object.mame_chd_deep_verify %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</span></div>
         <div class="info-row"><span class="info-label">{% trans "MAME DAT source" %}</span><span class="info-value">{{ object.get_mame_dat_source_display }}</span></div>
         {% if object.mame_dat_source == "url" and object.mame_dat_url %}
         <div class="info-row"><span class="info-label">{% trans "Custom URL" %}</span><span class="info-value mono path-truncate" title="{{ object.mame_dat_url }}">{{ object.mame_dat_url }}</span></div>

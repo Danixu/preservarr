@@ -314,13 +314,6 @@ def _missing_issues(scan: IntegrityScan) -> None:
         ).first()
         if dat_file is None:
             continue
-        machines = set(
-            DatGame.objects.filter(dat=dat_file, is_disk=True)
-            .exclude(name="")
-            .values_list("name", flat=True)
-        )
-        if not machines:
-            continue
         try:
             layout = normalize_set_layout(
                 getattr(platform, "set_layout", "non-merged")
@@ -331,9 +324,9 @@ def _missing_issues(scan: IntegrityScan) -> None:
         arcade_games = (
             Game.objects.filter(
                 platform=platform,
-                short_name__in=machines,
                 files__isnull=False,
             )
+            .exclude(short_name="")
             .distinct()
             .only("pk", "short_name", "title", "platform_id")
         )
@@ -343,52 +336,112 @@ def _missing_issues(scan: IntegrityScan) -> None:
                     game.short_name, layout=layout
                 )
             except (KeyError, ValueError):
-                continue
-            required = [
-                disk for disk in definition.disks if disk.required
-            ]
-            if not required:
-                continue
-            valid_disks = set(
-                GameFileMember.objects.filter(
-                    game_file__game=game,
-                    game_file__ignored=False,
-                    status=GameFileMember.Status.VALID,
-                ).values_list("name", flat=True)
+                definition = None
+            required = (
+                [
+                    disk
+                    for disk in definition.disks
+                    if disk.required
+                ]
+                if definition is not None
+                else []
             )
-            missing = [
-                disk for disk in required if disk.name not in valid_disks
-            ]
-            if not missing:
-                continue
-            _record_issue(
-                pending,
-                scan=scan,
-                kind=IntegrityIssue.Kind.MISSING,
-                platform=platform,
-                game=game,
-                detail=(
-                    f"MAME set is missing {len(missing)} required CHD "
-                    "disk image(s)."
-                ),
-                metadata={
-                    "arcade": True,
-                    "mame_version": getattr(
-                        platform, "mame_version", ""
+            if required:
+                valid_disks = set(
+                    GameFileMember.objects.filter(
+                        game_file__game=game,
+                        game_file__ignored=False,
+                        status=GameFileMember.Status.VALID,
+                    ).values_list("name", flat=True)
+                )
+                missing = [
+                    disk
+                    for disk in required
+                    if disk.name not in valid_disks
+                ]
+                if missing:
+                    _record_issue(
+                        pending,
+                        scan=scan,
+                        kind=IntegrityIssue.Kind.MISSING,
+                        platform=platform,
+                        game=game,
+                        detail=(
+                            f"MAME set is missing {len(missing)} required "
+                            "CHD disk image(s)."
+                        ),
+                        metadata={
+                            "arcade": True,
+                            "mame_version": getattr(
+                                platform, "mame_version", ""
+                            )
+                            or "",
+                            "set_layout": layout,
+                            "missing": [
+                                {
+                                    "name": disk.name,
+                                    "rom_name": disk.name,
+                                    "file": f"{disk.name}.chd",
+                                    "sha1": disk.sha1,
+                                }
+                                for disk in missing
+                            ],
+                        },
                     )
-                    or "",
-                    "set_layout": layout,
-                    "missing": [
-                        {
-                            "name": disk.name,
-                            "rom_name": disk.name,
-                            "file": f"{disk.name}.chd",
-                            "sha1": disk.sha1,
-                        }
-                        for disk in missing
-                    ],
-                },
+            sample_set, sample_names = resolver.sample_set(
+                game.short_name
             )
+            if (
+                sample_names
+                and (not sample_set or sample_set == game.short_name)
+            ):
+                valid_samples = {
+                    name.casefold()
+                    for name in GameFileMember.objects.filter(
+                        game_file__game=game,
+                        game_file__ignored=False,
+                        expected_state="sample",
+                        status=GameFileMember.Status.VALID,
+                    ).values_list("name", flat=True)
+                }
+                missing_samples = [
+                    name
+                    for name in sample_names
+                    if name.casefold() not in valid_samples
+                ]
+                if missing_samples:
+                    _record_issue(
+                        pending,
+                        scan=scan,
+                        kind=IntegrityIssue.Kind.MISSING,
+                        platform=platform,
+                        game=game,
+                        detail=(
+                            f"MAME set is missing "
+                            f"{len(missing_samples)} required sample "
+                            "file(s)."
+                        ),
+                        metadata={
+                            "arcade": True,
+                            "samples": True,
+                            "sample_set": sample_set,
+                            "mame_version": getattr(
+                                platform, "mame_version", ""
+                            )
+                            or "",
+                            "set_layout": layout,
+                            "missing": [
+                                {
+                                    "name": name,
+                                    "rom_name": f"{name}.wav",
+                                    "file": (
+                                        f"samples/{sample_set}.zip"
+                                    ),
+                                }
+                                for name in missing_samples
+                            ],
+                        },
+                    )
     if pending:
         IntegrityIssue.objects.bulk_create(pending, batch_size=500)
 

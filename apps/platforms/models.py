@@ -189,6 +189,13 @@ class Platform(models.Model):
         blank=True,
         help_text="Custom ListXML/DAT URL when using the custom URL source.",
     )
+    mame_chd_deep_verify = models.BooleanField(
+        default=False,
+        help_text=(
+            "Run the slower full chdman verify pass on MAME CHD images instead "
+            "of only checking their header SHA1/MD5."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

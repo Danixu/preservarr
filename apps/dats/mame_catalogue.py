@@ -37,8 +37,10 @@ def arcade_set_definition(game):
         )
     except ValueError:
         layout = "non-merged"
-    resolver = MameSetResolver.from_dat_file(dat_file)
     try:
+        resolver = MameSetResolver.from_dat_file_machine(
+            dat_file, short_name, layout=layout
+        )
         return resolver.definition(short_name, layout=layout)
     except (KeyError, ValueError):
         return None
@@ -77,15 +79,19 @@ def arcade_dependency_context(game) -> dict | None:
             "optional_count": 0,
             "nodump_count": 0,
             "disk_count": 0,
+            "sample_set": "",
+            "sample_names": [],
             "dependencies": [],
             "known_states": [],
             "unknown_machine": True,
         }
-    resolver = MameSetResolver.from_dat_file(dat_file)
     layout = normalize_set_layout(getattr(platform, "set_layout", "non-merged"))
     try:
+        resolver = MameSetResolver.from_dat_file_machine(
+            dat_file, short_name, layout=layout
+        )
         definition = resolver.definition(short_name, layout=layout)
-    except KeyError:
+    except (KeyError, ValueError):
         return {
             "short_name": short_name,
             "zip_name": expected_zip_name(game),
@@ -99,6 +105,8 @@ def arcade_dependency_context(game) -> dict | None:
             "optional_count": 0,
             "nodump_count": 0,
             "disk_count": 0,
+            "sample_set": "",
+            "sample_names": [],
             "dependencies": [],
             "known_states": [],
             "unknown_machine": True,
@@ -183,6 +191,7 @@ def arcade_dependency_context(game) -> dict | None:
             }
         )
 
+    sample_set_name, sample_names = resolver.sample_set(short_name)
     return {
         "short_name": short_name,
         "zip_name": expected_zip_name(game),
@@ -192,6 +201,8 @@ def arcade_dependency_context(game) -> dict | None:
             if layout == "merged"
             else short_name
         ),
+        "sample_set": sample_set_name,
+        "sample_names": list(sample_names),
         "mame_version": normalize_mame_version(
             getattr(platform, "mame_version", "")
             or getattr(dat_file, "version", "")

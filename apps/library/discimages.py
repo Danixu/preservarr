@@ -30,6 +30,7 @@ CHD_BLOCK_BYTES = 16 * 1024 * 1024
 # A single chdman call should never block a library scan forever. The limit
 # is generous for a 16 MiB block and for reading the image metadata.
 CHDMAN_TIMEOUT = 300
+CHDMAN_VERIFY_TIMEOUT = 3600
 CSO_MAGIC = b"CISO"
 ZSO_MAGIC = b"ZISO"
 CD_FRAME_SIZE = 2448
@@ -284,6 +285,36 @@ def chd_header_hashes(path: Path) -> dict[str, str]:
     return hashes
 
 
+def verify_chd_integrity(path: Path) -> None:
+    """Run the full ``chdman verify`` pass over a CHD file.
+
+    This reads and validates all compressed hunks, so callers should only use
+    it when the optional deep CHD verification is explicitly enabled.
+    """
+    executable = chdman_path()
+    if not executable:
+        raise DiscImageError(
+            "chdman is not installed (install MAME tools to verify CHD)."
+        )
+    try:
+        result = subprocess.run(
+            [executable, "verify", "-i", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHDMAN_VERIFY_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise DiscImageError(
+            "chdman verify timed out while checking the image."
+        ) from exc
+    except OSError as exc:
+        raise DiscImageError(f"Could not run chdman: {exc}") from exc
+    if result.returncode != 0:
+        message = (result.stderr or result.stdout).strip()
+        raise DiscImageError(f"chdman verify failed: {message}")
+
+
 def _parse_chd_tracks(text: str) -> list[ChdTrack]:
     tracks: list[ChdTrack] = []
     offset = 0
@@ -486,4 +517,5 @@ __all__ = [
     "chd_payloads",
     "chdman_path",
     "cso_payloads",
+    "verify_chd_integrity",
 ]

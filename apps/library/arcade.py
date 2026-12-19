@@ -135,6 +135,80 @@ def _valid_member_names(files) -> set[str]:
     return valid
 
 
+def _arcade_resolver_for(game) -> tuple[object, str, str]:
+    platform = getattr(game, "platform", None)
+    short_name = arcade_short_name(game)
+    if not arcade_is_game(game):
+        return None, "", ""
+    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
+    from apps.dats.models import DatFile
+
+    dat_file = DatFile.objects.filter(
+        platform=platform, is_primary=True
+    ).first()
+    if dat_file is None:
+        return None, short_name, "non-merged"
+    try:
+        layout = normalize_set_layout(
+            getattr(platform, "set_layout", "non-merged")
+        )
+    except ValueError:
+        layout = "non-merged"
+    try:
+        resolver = MameSetResolver.from_dat_file_machine(
+            dat_file, short_name, layout=layout
+        )
+    except (KeyError, ValueError):
+        return None, short_name, layout
+    return resolver, short_name, layout
+
+
+def arcade_sample_set(game) -> tuple[str, tuple[str, ...]]:
+    resolver, short_name, _layout = _arcade_resolver_for(game)
+    if resolver is None:
+        return "", ()
+    return resolver.sample_set(short_name)
+
+
+def arcade_sample_owner_game(game):
+    sample_set, names = arcade_sample_set(game)
+    if not names:
+        return game
+    platform = getattr(game, "platform", None)
+    if not sample_set or sample_set == arcade_short_name(game):
+        return game
+    from apps.games.models import Game
+
+    owner = Game.objects.filter(
+        platform=platform, short_name=sample_set
+    ).first()
+    return owner or game
+
+
+def arcade_missing_sample_names(game, *, files=None) -> tuple[str, ...]:
+    sample_set, names = arcade_sample_set(game)
+    if not names:
+        return ()
+    owner = arcade_sample_owner_game(game)
+    if owner.pk != getattr(game, "pk", None):
+        files = list(owner.files.all())
+    elif files is None:
+        files = list(game.files.all())
+    else:
+        files = list(files)
+    valid: set[str] = set()
+    for game_file in files:
+        for member in game_file.members.all():
+            if (
+                member.expected_state == "sample"
+                and member.status == GameFileMember.Status.VALID
+            ):
+                valid.add(member.name.casefold())
+    return tuple(
+        name for name in names if name.casefold() not in valid
+    )
+
+
 def arcade_missing_disk_names(game, *, files=None) -> tuple[str, ...]:
     """Required CHD disk images not present as valid library files."""
     if not arcade_is_game(game):
@@ -251,6 +325,8 @@ def arcade_set_incomplete(game, *, files=None) -> bool:
         for game_file in files
     ):
         return True
+    if arcade_missing_sample_names(game, files=files):
+        return True
     return bool(arcade_missing_member_names(game, files=files))
 
 
@@ -362,7 +438,10 @@ __all__ = [
     "arcade_members",
     "arcade_missing_disk_names",
     "arcade_missing_member_names",
+    "arcade_missing_sample_names",
     "arcade_release_match",
+    "arcade_sample_owner_game",
+    "arcade_sample_set",
     "arcade_set_incomplete",
     "arcade_short_name",
     "release_supplies_missing_arcade",

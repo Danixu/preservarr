@@ -519,6 +519,8 @@ def _game_detail_context(game: Game) -> dict:
         arcade_disks,
         arcade_missing_disk_names,
         arcade_missing_member_names,
+        arcade_missing_sample_names,
+        arcade_sample_set,
     )
 
     files = list(
@@ -595,10 +597,15 @@ def _game_detail_context(game: Game) -> dict:
             arcade_missing_member_names(game, files=files)
         )
         disk_names = {disk.name for disk in arcade_disks(game)}
+        sample_set, sample_names = arcade_sample_set(game)
+        missing_samples = list(arcade_missing_sample_names(game))
         arcade["missing_disks"] = missing_disks
         arcade["missing_rom_members"] = [
             name for name in missing_names if name not in disk_names
         ]
+        arcade["sample_set"] = sample_set
+        arcade["sample_names"] = list(sample_names)
+        arcade["missing_samples"] = missing_samples
         valid_files = sum(
             1
             for game_file in files
@@ -610,7 +617,7 @@ def _game_detail_context(game: Game) -> dict:
                 _("No archive"),
                 "muted",
             )
-        elif missing_names:
+        elif missing_names or missing_samples:
             status, label, badge = (
                 "incomplete",
                 _("Incomplete set"),

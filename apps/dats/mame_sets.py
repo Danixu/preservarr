@@ -242,6 +242,121 @@ class MameSetResolver:
     def from_dat_file(cls, dat_file) -> "MameSetResolver":
         return cls(dat_file.machines.all(), dat_file.entries.all())
 
+    @classmethod
+    def from_dat_file_machine(
+        cls,
+        dat_file,
+        machine_name: str,
+        layout: str = SET_LAYOUT_NON_MERGED,
+    ) -> "MameSetResolver":
+        """Load only the machines/entries needed for one machine definition.
+
+        Avoids reading the full hundreds-of-thousands-entry MAME DAT just to
+        render one catalogue game or resolve its parent/clone/device graph.
+        """
+        from apps.dats.models import DatGame, DatMachine
+
+        layout = normalize_set_layout(layout)
+        machine_name = (machine_name or "").strip()
+        if not machine_name:
+            raise KeyError("Unknown MAME machine ''")
+        loaded: dict[str, object] = {}
+
+        def fetch(names) -> None:
+            wanted = [
+                name
+                for name in dict.fromkeys(names)
+                if name and name not in loaded
+            ]
+            if not wanted:
+                return
+            for machine in DatMachine.objects.filter(
+                dat=dat_file, name__in=wanted
+            ):
+                loaded[machine.name] = machine
+
+        fetch([machine_name])
+        if machine_name not in loaded:
+            raise KeyError(f"Unknown MAME machine {machine_name!r}")
+
+        if layout == SET_LAYOUT_MERGED:
+            parent_map = dict(
+                DatMachine.objects.filter(dat=dat_file).values_list(
+                    "name", "cloneof"
+                )
+            )
+            children: dict[str, list[str]] = {}
+            for name, parent in parent_map.items():
+                parent = (parent or "").strip()
+                if parent:
+                    children.setdefault(parent, []).append(name)
+            root = machine_name
+            seen: set[str] = set()
+            while root not in seen:
+                seen.add(root)
+                parent = (parent_map.get(root) or "").strip()
+                if not parent or parent in seen:
+                    break
+                fetch([parent])
+                parent_machine = loaded.get(parent)
+                if parent_machine is None:
+                    break
+                if getattr(parent_machine, "is_bios", False) or getattr(
+                    parent_machine, "is_device", False
+                ):
+                    break
+                root = parent
+            family_list = [root]
+            queue = [root]
+            while queue:
+                current = queue.pop(0)
+                for child in children.get(current, ()):
+                    if child not in family_list:
+                        family_list.append(child)
+                        queue.append(child)
+            fetch(family_list)
+
+        queue_names = [machine_name]
+        processed: set[str] = set()
+        while queue_names:
+            batch = [
+                name
+                for name in dict.fromkeys(queue_names)
+                if name and name not in processed
+            ]
+            fetch(batch)
+            next_names: list[str] = []
+            for name in batch:
+                if name in processed:
+                    continue
+                processed.add(name)
+                machine = loaded.get(name)
+                if machine is None:
+                    continue
+                refs: list[str] = []
+                for value in (
+                    getattr(machine, "romof", ""),
+                    getattr(machine, "cloneof", ""),
+                    getattr(machine, "sampleof", ""),
+                ):
+                    value = (value or "").strip()
+                    if value and value != name and value not in refs:
+                        refs.append(value)
+                for value in getattr(machine, "device_refs", None) or ():
+                    value = (value or "").strip()
+                    if value and value != name and value not in refs:
+                        refs.append(value)
+                for ref in refs:
+                    if ref not in processed and ref not in next_names:
+                        next_names.append(ref)
+            queue_names = next_names
+
+        needed = list(loaded.keys())
+        entries = list(
+            DatGame.objects.filter(dat=dat_file, name__in=needed)
+        )
+        return cls(loaded.values(), entries)
+
     def _references(self, machine_name: str) -> list[str]:
         machine = self.machines.get(machine_name)
         if machine is None:
@@ -346,6 +461,34 @@ class MameSetResolver:
                 family.append(child)
                 queue.append(child)
         return tuple(family)
+
+    def sample_set(self, machine_name: str) -> tuple[str, tuple[str, ...]]:
+        """Resolve the MAME sample pack name and required sample names."""
+        machine_name = (machine_name or "").strip()
+        machine = self.machines.get(machine_name)
+        if machine is None:
+            return "", ()
+        own = tuple(
+            str(name).strip()
+            for name in (getattr(machine, "samples", None) or ())
+            if str(name).strip()
+        )
+        sampleof = (getattr(machine, "sampleof", "") or "").strip()
+        if sampleof and sampleof != machine_name:
+            target = self.machines.get(sampleof)
+            names = (
+                tuple(
+                    str(name).strip()
+                    for name in (getattr(target, "samples", None) or ())
+                    if str(name).strip()
+                )
+                if target is not None
+                else ()
+            )
+            return sampleof, names or own
+        if own or sampleof == machine_name:
+            return sampleof or machine_name, own
+        return "", ()
 
     def definition(
         self, machine_name: str, layout: str = SET_LAYOUT_NON_MERGED

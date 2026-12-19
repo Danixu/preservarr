@@ -1207,6 +1207,49 @@ class ArcadeChdTests(TestCase):
         self.assertContains(response, "Disc images (CHD)")
         self.assertContains(response, "disk1.chd")
 
+    def test_deep_chd_verification_is_optional(self):
+        from unittest.mock import patch
+
+        from apps.library.discimages import DiscImageError
+        from apps.library.verification import DatVerifier
+
+        self._make_chd(self.root_path / "mslug" / "disk1.chd")
+        with patch(
+            "apps.library.verification.verify_chd_integrity"
+        ) as verify:
+            scan_root(self.root, fetch_covers=False)
+        verify.assert_not_called()
+        chd_file = GameFile.objects.get(relative_path="mslug/disk1.chd")
+        self.assertEqual(chd_file.validation, GameFile.Validation.VALID)
+
+        self.platform.mame_chd_deep_verify = True
+        self.platform.save(update_fields=["mame_chd_deep_verify"])
+        with patch(
+            "apps.library.verification.verify_chd_integrity"
+        ) as verify:
+            scan_root(self.root, full=True, fetch_covers=False)
+        verify.assert_called_once()
+        chd_file.refresh_from_db()
+        self.assertEqual(chd_file.validation, GameFile.Validation.VALID)
+        self.assertIn("full verify passed", chd_file.validation_note)
+
+        with patch(
+            "apps.library.verification.verify_chd_integrity",
+            side_effect=DiscImageError("bad hunks"),
+        ):
+            scan_root(self.root, full=True, fetch_covers=False)
+        chd_file.refresh_from_db()
+        self.assertEqual(
+            chd_file.validation, GameFile.Validation.INVALID
+        )
+        self.assertIn("full verify failed", chd_file.validation_note)
+        self.assertEqual(
+            chd_file.members.get().status,
+            GameFileMember.Status.HASH_MISMATCH,
+        )
+        verifier = DatVerifier(self.platform)
+        self.assertTrue(verifier.deep_chd_verify)
+
     def test_missing_chd_marks_set_incomplete_and_search_targets_disk(self):
         from apps.indexers.auto import choose_best_release, verify_release
         from apps.indexers.models import Indexer
@@ -1601,3 +1644,269 @@ class ArcadeMergedLayoutTests(TestCase):
             )
         game_file.refresh_from_db()
         self.assertEqual(game_file.relative_path, "puckman.zip")
+
+
+class ArcadeSampleTests(TestCase):
+    ROM = b"samplegame-main"
+    SAMPLES = {"credit": b"wav-credit-data", "boom": b"wav-boom-data"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_path = Path(self.tmp.name) / "library" / "arcade"
+        self.root_path.mkdir(parents=True)
+        self.incoming = Path(self.tmp.name) / "incoming"
+        self.incoming.mkdir()
+        override = override_settings(
+            DATA_DIR=self.tmp.name,
+            PRESERVARR_LIBRARY_PATH=str(Path(self.tmp.name) / "library"),
+            PRESERVARR_INTEGRITY_QUARANTINE_DIR=(
+                str(Path(self.tmp.name) / "quarantine")
+            ),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.289"
+        self.platform.mame_dat_source = "manual"
+        self.platform.set_layout = "non-merged"
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_version",
+                "mame_dat_source",
+                "set_layout",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+        xml_path = Path(self.tmp.name) / "mame-0289.xml"
+        xml_path.write_text(self._listxml(), encoding="utf-8")
+        import_dat_file(
+            self.platform, xml_path, source=DatFile.Source.MAME
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_path), platform=self.platform
+        )
+        self.game = Game.objects.get(
+            platform=self.platform, short_name="samplegame"
+        )
+
+    def _listxml(self) -> str:
+        crc = f"{zlib.crc32(self.ROM) & 0xFFFFFFFF:08X}"
+        sha1 = hashlib.sha1(self.ROM).hexdigest().upper()
+        return f"""<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="samplegame" runnable="yes" sampleof="samplegame">
+    <description>Sample Game</description>
+    <rom name="main.bin" size="{len(self.ROM)}" crc="{crc}" sha1="{sha1}"/>
+    <sample name="credit"/>
+    <sample name="boom"/>
+  </machine>
+</mame>
+"""
+
+    def _write_zip(self, path: Path, entries: dict) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in entries.items():
+                archive.writestr(name, data)
+        return path
+
+    def _write_rom(self) -> Path:
+        return self._write_zip(
+            self.root_path / "samplegame.zip", {"main.bin": self.ROM}
+        )
+
+    def _sample_entries(self):
+        return {
+            f"{name}.wav": data
+            for name, data in self.SAMPLES.items()
+        }
+
+    def test_scan_verifies_sample_pack_and_detail_shows_samples(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        from apps.dats.models import DatMachine
+        from apps.library.arcade import (
+            arcade_missing_sample_names,
+            arcade_sample_set,
+        )
+        from apps.library.parts import game_is_incomplete
+
+        machine = DatMachine.objects.get(
+            dat__platform=self.platform, name="samplegame"
+        )
+        self.assertEqual(machine.samples, ["credit", "boom"])
+        self.assertEqual(
+            arcade_sample_set(self.game), ("samplegame", ("credit", "boom"))
+        )
+        self._write_rom()
+        self._write_zip(
+            self.root_path / "samples" / "samplegame.zip",
+            self._sample_entries(),
+        )
+
+        scan_root(self.root, fetch_covers=False)
+
+        self.assertEqual(
+            arcade_missing_sample_names(self.game), ()
+        )
+        self.assertFalse(game_is_incomplete(self.game))
+        sample_file = GameFile.objects.get(
+            relative_path="samples/samplegame.zip"
+        )
+        self.assertEqual(sample_file.game_id, self.game.pk)
+        self.assertEqual(
+            sample_file.validation, GameFile.Validation.VALID
+        )
+        self.assertIn("MAME samples match", sample_file.validation_note)
+        members = {
+            member.name: member for member in sample_file.members.all()
+        }
+        self.assertEqual(set(members), {"credit", "boom"})
+        for member in members.values():
+            self.assertEqual(
+                member.expected_state, "sample"
+            )
+            self.assertEqual(member.status, GameFileMember.Status.VALID)
+
+        user = get_user_model().objects.create_user(
+            username="arcade-samples", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        response = client.get(
+            reverse("games:detail", args=[self.game.pk])
+        )
+        self.assertContains(response, "Complete set")
+        self.assertContains(response, "Audio samples")
+        self.assertContains(response, "samples/samplegame.zip")
+        self.assertContains(response, "All sample files present")
+
+    def test_missing_samples_mark_set_incomplete_and_integrity(self):
+        from apps.library.arcade import arcade_missing_sample_names
+
+        self._write_rom()
+        scan_root(self.root, fetch_covers=False)
+
+        self.assertEqual(
+            arcade_missing_sample_names(self.game), ("credit", "boom")
+        )
+        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
+        self.assertTrue(missing.metadata["samples"])
+        self.assertEqual(
+            [item["name"] for item in missing.metadata["missing"]],
+            ["credit", "boom"],
+        )
+        self.assertEqual(
+            missing.metadata["missing"][0]["file"],
+            "samples/samplegame.zip",
+        )
+
+    def test_direct_and_folder_import_samples_to_canonical_path(self):
+        from apps.library.folder_import import import_folder
+        from apps.library.importing import import_source
+
+        source = self._write_zip(
+            self.incoming / "download.zip", self._sample_entries()
+        )
+        result = import_source(source, self.game)
+
+        target = self.root_path / "samples" / "samplegame.zip"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(result.errors)
+        self.assertTrue(source.exists())
+        game_file = GameFile.objects.get(
+            relative_path="samples/samplegame.zip"
+        )
+        self.assertEqual(game_file.game_id, self.game.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+
+        folder = Path(self.tmp.name) / "folder"
+        self._write_zip(
+            folder / "samplegame.zip", self._sample_entries()
+        )
+        scanned = scan_root(self.root, fetch_covers=False)
+        self.assertEqual(scanned.status, "completed")
+
+        folder_result = import_folder(folder)
+
+        self.assertEqual(folder_result["failed"], 0, folder_result)
+        self.assertEqual(folder_result["unmatched"], 0, folder_result)
+        self.assertEqual(
+            GameFile.objects.filter(
+                relative_path="samples/samplegame.zip"
+            ).count(),
+            1,
+        )
+
+    def test_mame_detail_avoids_loading_the_full_dat(self):
+        from unittest.mock import patch
+
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        self._write_rom()
+        scan_root(self.root, fetch_covers=False)
+        user = get_user_model().objects.create_user(
+            username="arcade-fast-detail", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            response = client.get(
+                reverse("games:detail", args=[self.game.pk])
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sample Game")
+
+    def test_rename_sample_pack_to_canonical_layout(self):
+        from apps.library.renaming import (
+            apply_rename_plan,
+            build_rename_plan,
+        )
+
+        old_path = self._write_zip(
+            self.root_path / "samples" / "old-pack.zip",
+            self._sample_entries(),
+        )
+        before = old_path.read_bytes()
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=self.game,
+            relative_path="samples/old-pack.zip",
+            file_name="old-pack.zip",
+            extension=".zip",
+            size_bytes=len(before),
+        )
+        member = GameFileMember.objects.create(
+            game_file=game_file,
+            name="credit",
+            status=GameFileMember.Status.VALID,
+            expected_state="sample",
+        )
+
+        plan = build_rename_plan(self.platform)
+        self.assertEqual(
+            plan["items"][0]["target"], "samples/samplegame.zip"
+        )
+
+        result = apply_rename_plan(self.platform)
+
+        self.assertEqual(result["renamed"], 1)
+        target = self.root_path / "samples" / "samplegame.zip"
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_bytes(), before)
+        game_file.refresh_from_db()
+        self.assertEqual(
+            game_file.relative_path, "samples/samplegame.zip"
+        )
+        member.refresh_from_db()
+        self.assertEqual(member.name, "credit")

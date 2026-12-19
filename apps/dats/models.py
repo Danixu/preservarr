@@ -98,6 +98,7 @@ class DatMachine(models.Model):
     is_device = models.BooleanField(default=False)
     runnable = models.BooleanField(default=True)
     device_refs = models.JSONField(default=list, blank=True)
+    samples = models.JSONField(default=list, blank=True)
     sourcefile = models.CharField(max_length=255, blank=True)
 
     class Meta:

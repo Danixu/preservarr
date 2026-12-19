@@ -44,10 +44,11 @@ plataformas.
   dispositivos no se listan como juegos normales: se muestran como
   dependencias. `nodump`/`baddump` se muestran como estado conocido, no como
   fallo eterno de descarga.
-- **CHD, samples y software lists**: los discos CHD MAME son ficheros
-  separados del ZIP y se verifican/importan en `<short_name>/<disk>.chd`
-  (Fase 8). Samples y software lists quedan como recursos separados para una
-  fase posterior.
+- **CHD, samples y software lists**: los discos CHD MAME se verifican/
+  importan en `<short_name>/<disk>.chd` (Fase 8) y los samples MAME en
+  `samples/<sampleof>.zip` (Fase 10). La verificación profunda CHD es opcional
+  (Fase 11). Software lists quedan como recurso separado para una fase
+  posterior.
 - **Migración segura**: no reemplazar el catálogo Arcade actual de forma
   destructiva. Detectar la fuente Libretro antigua, previsualizar asociación
   por nombre de ZIP/CRC, conservar `Game` cuando sea inequívoco y dejar los no
@@ -55,18 +56,16 @@ plataformas.
 
 ### Fuera de alcance (fases posteriores)
 
-Estos recursos no forman parte de la gestión de sets de ROMs en ZIP y no se
-borran ni se marcan como fallo del set en estas fases:
+Los CHD MAME (`disk`) se verifican por SHA1/MD5 de cabecera con `chdman info`
+y se almacenan como `<short_name>/<disk>.chd` (Fase 8), con verificación
+profunda opcional (`chdman verify`, Fase 11). Los samples MAME (`sampleof` +
+`<sample>`) se verifican/importan en `samples/<sampleof>.zip` (Fase 10). El
+layout `merged` está soportado en la Fase 9.
 
-Los CHD MAME (`disk`) ya no están fuera de alcance: se verifican por SHA1/MD5
-de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
-(Fase 8). Siguen fuera de alcance:
+Sigue fuera de alcance:
 
-- **Samples**: los ficheros de sonido MAME (`sampleof`) no se descargan,
-  verifican ni asocian al set en esta fase.
 - **Software lists**: los catálogos MESS/software list no se importan ni se
   gestionan como sets Arcade aquí.
-- **Layout `merged`**: ya soportado en la Fase 9 (ver abajo).
 
 ### Fases de implementación
 
@@ -179,11 +178,27 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
   por carpetas, búsqueda, renombrado y CHD usan el nombre corto del padre;
   selector de layout, migración `platforms.0020`, vista previa y tests de
   resolución, verificación, importación, agrupación en carpetas y renombrado.
-  Samples y software lists siguen fuera de alcance.
+- [x] **Fase 10 — Samples MAME**: parser/persistencia de `<sample>` por
+  máquina, resolución de `sampleof` y nombres requeridos, verificación de
+  `samples/<sampleof>.zip` con miembros de estado `sample`, detección de
+  faltantes/extras, importación directa y por carpeta, renombrado canónico,
+  completitud/detalle de juego, issues de integridad y tests.
+- [x] **Fase 11 — Verificación profunda CHD opcional**: campo
+  `Platform.mame_chd_deep_verify` desactivado por defecto; cuando se activa,
+  `DatVerifier` ejecuta `chdman verify` además de la comprobación rápida de
+  cabecera SHA1/MD5. Incluye migración, UI/edición, información en detalle de
+  plataforma y tests de activado/desactivado/fallo.
+- [x] **Rendimiento de detalle MAME**: resolución dirigida por máquina
+  (`MameSetResolver.from_dat_file_machine`) para no cargar las 376k entradas
+  del DAT completo en cada vista de juego; el detalle de juego baja de cargar
+  todo el DAT varias veces a consultas indexadas por máquina/dependencias.
+  Software lists siguen fuera de alcance.
 
 ### Próximo paso
 
-- Ninguno: fases 1–9 completadas.
+- Ninguno: fases 1–11 completadas. Sigue fuera de alcance únicamente
+  **software lists** y queda como mejora futura el catálogo remoto del roadmap
+  general.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -218,7 +233,7 @@ de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
 
 ## Technical status
 
-- Test suite: 866 tests passing (`python manage.py test`).
+- Test suite: 872 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

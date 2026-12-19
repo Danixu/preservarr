@@ -77,6 +77,38 @@ def target_file_name(
     return f"{sanitize_filename_stem(stem)}{extension}"
 
 
+def _arcade_sample_target(game_file: GameFile) -> str | None:
+    """Canonical ``samples/<sample_set>.zip`` path for a MAME sample pack."""
+    from apps.dats.mame_source import is_mame_platform
+    from apps.library.arcade import arcade_sample_set
+
+    game = game_file.game
+    if (
+        game is None
+        or not is_mame_platform(game.platform)
+        or not (game.short_name or "").strip()
+    ):
+        return None
+    if (
+        game_file.extension or Path(game_file.file_name).suffix
+    ).lower() != ".zip":
+        return None
+    parts = {part.casefold() for part in Path(game_file.relative_path).parts}
+    is_sample = "samples" in parts or any(
+        member.expected_state == "sample"
+        for member in game_file.members.all()
+    )
+    if not is_sample:
+        return None
+    sample_set, sample_names = arcade_sample_set(game)
+    if not sample_set or not sample_names:
+        return None
+    return str(
+        Path("samples")
+        / f"{sanitize_filename_stem(sample_set)}.zip"
+    )
+
+
 def _arcade_disk_target(
     game_file: GameFile, archive_short: str = ""
 ) -> str | None:
@@ -159,8 +191,11 @@ def build_rename_plan(platform) -> dict:
             game_title=game.title,
         )
         dat_stem = entry.stem if entry is not None else ""
+        sample_target = _arcade_sample_target(game_file)
         disk_target = _arcade_disk_target(game_file, archive_short)
-        if disk_target is not None:
+        if sample_target is not None:
+            target = sample_target
+        elif disk_target is not None:
             target = disk_target
         else:
             target = _target_relative_path(

@@ -9,6 +9,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- MAME audio samples are now managed as part of Arcade sets: `<sample>`
+  entries and `sampleof` are parsed/persisted, `samples/<sampleof>.zip` packs
+  are verified by required sample names (missing/extra detection), imported
+  directly or from folders, renamed canonical and shown in the game detail and
+  integrity issues. A missing sample pack marks the set incomplete.
+- Optional **Deep CHD verification** (`Platform.mame_chd_deep_verify`, off by
+  default): when enabled, `chdman verify` runs in addition to the fast CHD
+  header SHA1/MD5 check, avoiding extra I/O during normal scans.
+- MAME game detail rendering now uses targeted per-machine DAT queries
+  instead of loading every entry of the full MAME DAT on each request, greatly
+  reducing database work and response time for large Arcade catalogues.
 - MAME `merged` sets are now supported alongside `non-merged` and `split`:
   parent and clone ROMs are combined in the parent archive, shared `merge`
   entries are stored once, and BIOS/device/`romof` archives remain external
@@ -22,8 +33,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   standard `<short_name>/<disk_name>.chd` layout. Missing or hash-mismatched
   CHD files mark the set incomplete/invalid, appear in the game detail and
   integrity issues, are targeted by interactive/automatic search, and are
-  handled by direct/folder imports and canonical renaming. Samples and
-  software lists remain out of scope.
+  handled by direct/folder imports and canonical renaming. Software lists
+  remain out of scope.
 - Arcade/MAME management is complete: the game detail page now shows an
   overall set completeness badge, pinned MAME version and layout, required/
   optional/`nodump`/disc member counts, visible missing/mismatched/extra/
@@ -32,7 +43,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   issues. The Spanish translation catalogue was fully updated and compiled for
   the new Arcade UI and messages, the README now documents the versioned MAME
   workflow, layouts, verification, imports/search/rename/duplicates and the
-  explicit out-of-scope resources (samples and software lists), and
+  explicit out-of-scope resources (software lists), and
   regression tests cover version changes without deleting
   library files, clones, incomplete/extra sets, migration, integrity metadata
   and translated UI labels.
@@ -58,8 +69,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   same member rows, report missing Arcade members separately, include set
   metadata in issues, and match Arcade files against `short_name` rather than
   the descriptive title. The game detail page shows set completeness, member
-  counts and each member's status/details. Samples and software lists remain
-  explicitly out of scope.
+  counts and each member's status/details. Software lists remain explicitly
+  out of scope.
 - Arcade now builds a MAME catalogue with one game per runnable machine,
   identified by `short_name` (`games.0012`, unique per platform) and displaying
   the MAME `description` as its title; the expected archive is

@@ -379,6 +379,38 @@ def import_folder(
                 matches = dat_matches(
                     _header_payloads(path, extension, payloads)
                 )
+            if not matches and extension == ".zip":
+                for platform in platforms:
+                    if not is_mame_platform(platform):
+                        continue
+                    verifier = import_cache.verifier(platform)
+                    sample_verification = verifier.inspect_arcade_sample(
+                        path
+                    )
+                    if (
+                        not getattr(
+                            sample_verification, "arcade_set", False
+                        )
+                        or sample_verification.validation
+                        != GameFile.Validation.VALID
+                    ):
+                        continue
+                    sample_set = (
+                        sample_verification.dat_entry_name or path.stem
+                    )
+                    entry = SimpleNamespace(
+                        name=sample_set,
+                        rom_name=sample_set,
+                        crc="",
+                        variant_group="",
+                    )
+                    payload = SimpleNamespace(
+                        name=f"{sample_set}.zip",
+                        crc32="",
+                        suffix=".zip",
+                    )
+                    matches = [(platform, entry, payload)]
+                    break
             if not matches:
                 result["unmatched"] += 1
                 emit(path, "unmatched", message="No DAT match")

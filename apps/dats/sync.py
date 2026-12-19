@@ -132,6 +132,7 @@ def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
                     is_device=machine.is_device,
                     runnable=machine.runnable,
                     device_refs=list(machine.device_refs),
+                    samples=list(getattr(machine, "samples", ()) or ()),
                     sourcefile=machine.sourcefile,
                 )
                 for machine in parsed.machines

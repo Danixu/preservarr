@@ -20,7 +20,7 @@ from django.utils.translation import gettext as _
 from apps.dats.index import DatEntry, DatIndex, match_payload_maps
 from apps.dats.mame_catalogue import arcade_set_definition
 from apps.dats.mame_source import is_mame_platform
-from apps.library.arcade import arcade_short_name
+from apps.library.arcade import arcade_sample_set, arcade_short_name
 from apps.library.discimages import CsoReader, DiscImageError
 from apps.library.matching import TargetedGameMatcher, build_game_index
 from apps.library.models import GameFile
@@ -1049,6 +1049,67 @@ def _install_arcade_chd(
     result.written.append(destination)
 
 
+def _install_arcade_sample_pack(
+    source: Path,
+    destination: Path,
+    verifier,
+    sample_set: str,
+    mode: str,
+    result: ImportResult,
+) -> None:
+    """Install a verified MAME sample ZIP at ``samples/<sample_set>.zip``."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        same_file = (
+            destination.exists()
+            and os.path.samefile(source, destination)
+        )
+    except OSError:
+        same_file = False
+    if same_file:
+        result.add_skipped(
+            destination, _("The destination file already exists.")
+        )
+        return
+    if destination.exists():
+        existing = verifier.inspect_arcade_sample(
+            destination, sample_set=sample_set
+        )
+        if existing.validation == GameFile.Validation.VALID:
+            result.add_skipped(
+                destination, _("The destination file already exists.")
+            )
+            return
+    temp = destination.with_name(f"{destination.name}.part")
+    try:
+        if mode == "move":
+            shutil.move(str(source), str(temp))
+        elif mode == "hardlink":
+            try:
+                os.link(source, temp)
+            except OSError as exc:
+                reason = (
+                    "different filesystem"
+                    if exc.errno == errno.EXDEV
+                    else str(exc)
+                )
+                shutil.copy2(source, temp)
+                result.warnings.append(
+                    _(
+                        "%(file)s: hardlink not possible (%(reason)s); "
+                        "copied instead."
+                    )
+                    % {"file": source.name, "reason": reason}
+                )
+        else:
+            shutil.copy2(source, temp)
+        os.replace(temp, destination)
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise
+    result.written.append(destination)
+
+
 def _import_arcade_member(
     payload,
     *,
@@ -1129,6 +1190,33 @@ def _import_arcade_source(
     destination = destination_dir / f"{archive_short}.zip"
     verifier = cache.verifier(platform)
     suffix = source.suffix.lower()
+    if suffix == ".zip" and selected_payload is None:
+        sample_set, sample_names = arcade_sample_set(game)
+        if sample_names:
+            sample_verification = verifier.inspect_arcade_sample(
+                source, sample_set=sample_set
+            )
+            if sample_verification.validation == GameFile.Validation.VALID:
+                sample_destination = (
+                    destination_dir / "samples" / f"{sample_set}.zip"
+                )
+                try:
+                    _install_arcade_sample_pack(
+                        source,
+                        sample_destination,
+                        verifier,
+                        sample_set,
+                        mode,
+                        result,
+                    )
+                except (
+                    PackingError,
+                    StreamingError,
+                    OSError,
+                    ValueError,
+                ) as exc:
+                    result.errors.append(f"{source.name}: {exc}")
+                return
     if suffix == ".chd":
         try:
             verification = verifier.verify(

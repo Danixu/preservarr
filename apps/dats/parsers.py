@@ -47,6 +47,7 @@ class ParsedMachine:
     is_device: bool = False
     runnable: bool = True
     device_refs: list[str] = field(default_factory=list)
+    samples: list[str] = field(default_factory=list)
     sourcefile: str = ""
 
 
@@ -119,6 +120,12 @@ def _parse_xml_machine(element, parsed: ParsedDat) -> None:
             child.attrib["name"]
             for child in element
             if _local_name(child.tag) == "device_ref"
+            and child.attrib.get("name")
+        ],
+        samples=[
+            child.attrib["name"]
+            for child in element
+            if _local_name(child.tag) == "sample"
             and child.attrib.get("name")
         ],
         sourcefile=attrs.get("sourcefile", ""),
@@ -272,6 +279,7 @@ def _parse_game_body(body: str, parsed: ParsedDat) -> None:
         is_bios=_to_bool(attrs.get("isbios"), False),
         is_device=_to_bool(attrs.get("isdevice"), False),
         runnable=_to_bool(attrs.get("runnable"), True),
+        samples=[],
         sourcefile=attrs.get("sourcefile", ""),
     )
     for match in re.finditer(r"(?mi)^\s*device_ref\s*\(", body):
@@ -285,6 +293,17 @@ def _parse_game_body(body: str, parsed: ParsedDat) -> None:
             ref_name = values[0] if values else ""
         if ref_name and ref_name not in machine.device_refs:
             machine.device_refs.append(ref_name)
+    for sample_match in re.finditer(r"(?mi)^\s*sample\s*\(", body):
+        block = _find_block(body, sample_match.end())
+        if not block:
+            continue
+        sample_attrs = _parse_attributes(block[0])
+        sample_name = sample_attrs.get("name", "")
+        if not sample_name:
+            values = list(sample_attrs.values())
+            sample_name = values[0] if values else ""
+        if sample_name and sample_name not in machine.samples:
+            machine.samples.append(sample_name)
     parsed.machines.append(machine)
     base = {
         "name": name,

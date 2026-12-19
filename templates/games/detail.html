@@ -168,6 +168,28 @@
           <p class="muted">{% trans "This machine has no external dependencies." %}</p>
           {% endif %}
         </div>
+        {% if arcade.sample_set %}
+        <div>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Audio samples" %}</div>
+          <div class="cell-sub">
+            {% blocktrans with sample_set=arcade.sample_set %}Expected sample pack: samples/{{ sample_set }}.zip{% endblocktrans %}
+          </div>
+          {% if arcade.missing_samples %}
+          <div class="mt-2">
+            <span class="badge badge-danger">{% trans "Missing samples" %}</span>
+            <span class="mono cell-sub">{% for name in arcade.missing_samples|slice:":20" %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if arcade.missing_samples|length > 20 %} …{% endif %}</span>
+          </div>
+          {% else %}
+          <div class="mt-2"><span class="badge badge-success">{% trans "All sample files present" %}</span></div>
+          {% endif %}
+          {% if arcade.sample_names %}
+          <details class="mt-2">
+            <summary>{% blocktrans count counter=arcade.sample_names|length %}{{ counter }} sample{% plural %}{{ counter }} samples{% endblocktrans %}</summary>
+            <span class="mono cell-sub">{{ arcade.sample_names|join:", " }}</span>
+          </details>
+          {% endif %}
+        </div>
+        {% endif %}
         <div>
           <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Known file states" %}</div>
           {% if arcade.known_states %}

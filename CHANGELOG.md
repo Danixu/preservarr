@@ -7,6 +7,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-19
+
+### Added
+
+- MAME version/layout preview and apply operations now run as resumable
+  background jobs instead of blocking the HTTP request (preventing 504
+  timeouts). The preview page shows a progress screen while the DAT package is
+  fetched/parsed and redirects to the impact report when ready; confirming the
+  update queues the apply job, returns immediately and sends a notification on
+  completion.
+
 ### Fixed
 
 - Large qBittorrent responses (for example torrent listings or file lists of
@@ -18,12 +29,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- MAME version/layout preview and apply operations now run as resumable
-  background jobs instead of blocking the HTTP request (preventing 504
-  timeouts). The preview page shows a progress screen while the DAT package is
-  fetched/parsed and redirects to the impact report when ready; confirming the
-  update queues the apply job, returns immediately and sends a notification on
-  completion.
 - MAME audio samples are now managed as part of Arcade sets: `<sample>`
   entries and `sampleof` are parsed/persisted, `samples/<sampleof>.zip` packs
   are verified by required sample names (missing/extra detection), imported

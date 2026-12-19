@@ -1,3 +1,3 @@
 """Preservarr - ROM and game library manager."""
 
-__version__ = "0.15.8"
+__version__ = "0.16.0"

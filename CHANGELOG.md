@@ -7,6 +7,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-19
+
 ### Added
 
 - MAME audio samples are now managed as part of Arcade sets: `<sample>`

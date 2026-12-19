@@ -9,9 +9,10 @@ buffered as a whole image.
 
 from __future__ import annotations
 
+import hashlib
 import zipfile
 import zlib
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +26,7 @@ from apps.library.discimages import (
     chd_payloads,
     cso_payloads,
 )
-from apps.library.models import GameFile
+from apps.library.models import GameFile, GameFileMember
 from apps.library.streaming import (
     SevenZipMemberPayload,
     StreamingError,
@@ -69,6 +70,25 @@ class Payload:
     crc32: str
 
 
+@dataclass(frozen=True, slots=True)
+class MemberVerification:
+    """Result for one expected or unexpected member of an Arcade ZIP set."""
+
+    name: str
+    status: str
+    optional: bool = False
+    expected_state: str = ""
+    expected_size: int | None = None
+    expected_crc32: str = ""
+    expected_md5: str = ""
+    expected_sha1: str = ""
+    actual_size: int | None = None
+    actual_crc32: str = ""
+    actual_md5: str = ""
+    actual_sha1: str = ""
+    detail: str = ""
+
+
 @dataclass(frozen=True)
 class VerificationResult:
     validation: str
@@ -77,6 +97,179 @@ class VerificationResult:
     note: str = ""
     dat_entry_name: str = ""
     dat_variant_group: str = ""
+    members: tuple[MemberVerification, ...] = ()
+    arcade_set: bool = False
+    arcade_unknown_machine: bool = False
+
+
+MEMBER_ISSUE_STATUSES = {
+    GameFileMember.Status.MISSING,
+    GameFileMember.Status.EXTRA,
+    GameFileMember.Status.HASH_MISMATCH,
+    GameFileMember.Status.SIZE_MISMATCH,
+    GameFileMember.Status.UNKNOWN,
+}
+
+
+def _zip_member_digests(
+    path: Path,
+    names,
+    *,
+    need_md5: bool = False,
+    need_sha1: bool = False,
+) -> dict[str, tuple[str, str]]:
+    """Compute MD5/SHA1 for selected ZIP members in one streaming pass."""
+    wanted = set(names)
+    if not wanted or not (need_md5 or need_sha1):
+        return {}
+    result: dict[str, tuple[str, str]] = {}
+    try:
+        with zipfile.ZipFile(path) as archive:
+            infos: dict[str, zipfile.ZipInfo] = {}
+            for info in archive.infolist():
+                if not info.is_dir() and info.filename in wanted:
+                    infos.setdefault(info.filename, info)
+            for name, info in infos.items():
+                md5 = hashlib.md5() if need_md5 else None
+                sha1 = hashlib.sha1() if need_sha1 else None
+                try:
+                    with archive.open(info) as reader:
+                        for chunk in iter(
+                            lambda: reader.read(1024 * 1024), b""
+                        ):
+                            if md5 is not None:
+                                md5.update(chunk)
+                            if sha1 is not None:
+                                sha1.update(chunk)
+                except (
+                    OSError,
+                    zipfile.BadZipFile,
+                    RuntimeError,
+                    NotImplementedError,
+                    zlib.error,
+                ):
+                    # The member is unreadable/corrupt: leaving its digest
+                    # empty makes the comparison flag that member only.
+                    continue
+                result[name] = (
+                    md5.hexdigest().upper() if md5 is not None else "",
+                    sha1.hexdigest().upper() if sha1 is not None else "",
+                )
+    except (OSError, zipfile.BadZipFile):
+        return {}
+    return result
+
+
+def _member_verification(
+    expected,
+    actual,
+    status: str,
+    *,
+    detail: str = "",
+    actual_md5: str = "",
+    actual_sha1: str = "",
+) -> MemberVerification:
+    if expected is None:
+        return MemberVerification(
+            name=actual.name,
+            status=status,
+            actual_size=actual.size,
+            actual_crc32=(actual.crc32 or "").upper(),
+            actual_md5=actual_md5.upper(),
+            actual_sha1=actual_sha1.upper(),
+            detail=detail[:255],
+        )
+    return MemberVerification(
+        name=expected.name,
+        status=status,
+        optional=bool(expected.optional),
+        expected_state=(expected.status or "").lower(),
+        expected_size=expected.size,
+        expected_crc32=(expected.crc or "").upper(),
+        expected_md5=(expected.md5 or "").upper(),
+        expected_sha1=(expected.sha1 or "").upper(),
+        actual_size=None if actual is None else actual.size,
+        actual_crc32=(
+            "" if actual is None else (actual.crc32 or "").upper()
+        ),
+        actual_md5=actual_md5.upper(),
+        actual_sha1=actual_sha1.upper(),
+        detail=detail[:255],
+    )
+
+
+def _compare_member(
+    expected,
+    actual,
+    *,
+    digest: tuple[str, str] = ("", ""),
+    duplicate_name: bool = False,
+) -> tuple[str, str]:
+    expected_size = expected.size
+    if expected_size is not None and actual.size != expected_size:
+        return (
+            GameFileMember.Status.SIZE_MISMATCH,
+            f"Expected {expected_size} bytes, found {actual.size}.",
+        )
+    actual_md5, actual_sha1 = digest
+    expected_crc = (expected.crc or "").upper()
+    actual_crc = (actual.crc32 or "").upper()
+    if expected_crc and actual_crc != expected_crc:
+        return (
+            GameFileMember.Status.HASH_MISMATCH,
+            f"Expected CRC32 {expected_crc}, found {actual_crc or '—'}.",
+        )
+    expected_sha1 = (expected.sha1 or "").upper()
+    if expected_sha1 and actual_sha1 != expected_sha1:
+        return (
+            GameFileMember.Status.HASH_MISMATCH,
+            f"Expected SHA1 {expected_sha1}, found {actual_sha1 or '—'}.",
+        )
+    expected_md5 = (expected.md5 or "").upper()
+    if expected_md5 and actual_md5 != expected_md5:
+        return (
+            GameFileMember.Status.HASH_MISMATCH,
+            f"Expected MD5 {expected_md5}, found {actual_md5 or '—'}.",
+        )
+    if duplicate_name:
+        return (
+            GameFileMember.Status.HASH_MISMATCH,
+            "Duplicate member name in the ZIP archive.",
+        )
+    return GameFileMember.Status.VALID, ""
+
+
+def sync_game_file_members(
+    game_file: GameFile, result: VerificationResult
+) -> None:
+    """Persist inspected member rows for one Arcade/MAME ZIP file."""
+    if not getattr(result, "arcade_set", False):
+        return
+    GameFileMember.objects.filter(game_file=game_file).delete()
+    unique: dict[str, MemberVerification] = {}
+    for member in result.members:
+        unique.setdefault(member.name, member)
+    rows = [
+        GameFileMember(
+            game_file=game_file,
+            name=member.name[:1024],
+            status=member.status,
+            optional=member.optional,
+            expected_state=member.expected_state[:20],
+            expected_size=member.expected_size,
+            expected_crc32=member.expected_crc32[:8],
+            expected_md5=member.expected_md5[:32],
+            expected_sha1=member.expected_sha1[:40],
+            actual_size=member.actual_size,
+            actual_crc32=member.actual_crc32[:8],
+            actual_md5=member.actual_md5[:32],
+            actual_sha1=member.actual_sha1[:40],
+            detail=member.detail[:255],
+        )
+        for member in unique.values()
+    ]
+    if rows:
+        GameFileMember.objects.bulk_create(rows, batch_size=500)
 
 
 def _crc32_file(path: Path) -> str:
@@ -362,6 +555,13 @@ class DatVerifier:
     def __init__(
         self, platform, *, by_crc=None, lazy=False, cache_size=256
     ):
+        from apps.dats.mame_source import is_mame_platform
+
+        self.platform = platform
+        self._arcade = is_mame_platform(platform)
+        self._arcade_resolver_loaded = False
+        self._arcade_resolver = None
+        self._arcade_folded_names: dict[str, str] = {}
         dat_files = list(platform.dat_files.all())
         self.dat_files = dat_files
         self.dat_file = next(
@@ -430,14 +630,14 @@ class DatVerifier:
         return entry.name, entry.variant_group
 
     def inspect(
-        self, path: Path, extension: str
+        self, path: Path, extension: str, *, short_name: str = ""
     ) -> tuple[VerificationResult, list[Payload]]:
         """Return the verification result and every readable payload.
 
         The integrity scanner needs all payload CRCs from archives to detect
         missing files. ``verify`` keeps the previous single-result API.
         """
-        return self._inspect_source(path, extension)
+        return self._inspect_source(path, extension, short_name=short_name)
 
     def verify_payload(self, payload, extension: str | None = None):
         """Verify an uncompressed streaming payload without a temporary file."""
@@ -445,12 +645,301 @@ class DatVerifier:
             payload, extension or getattr(payload, "suffix", "")
         )[0]
 
+    def _arcade_resolver_instance(self):
+        if not self._arcade:
+            return None
+        if self._arcade_resolver_loaded:
+            return self._arcade_resolver
+        self._arcade_resolver_loaded = True
+        if self.dat_file is None:
+            self._arcade_resolver = None
+            return None
+        from apps.dats.mame_sets import MameSetResolver
+
+        try:
+            resolver = MameSetResolver.from_dat_file(self.dat_file)
+        except Exception:  # noqa: BLE001 - inactive legacy/partial DAT
+            resolver = None
+        if resolver is not None and resolver.machines:
+            self._arcade_resolver = resolver
+            self._arcade_folded_names = {
+                name.casefold(): name for name in resolver.machines
+            }
+        else:
+            self._arcade_resolver = None
+        return self._arcade_resolver
+
+    def _inspect_arcade_source(
+        self, source, extension: str, short_name: str = ""
+    ) -> tuple[VerificationResult, list[Payload]] | None:
+        if not self._arcade or extension != ".zip":
+            return None
+        if isinstance(source, StreamPayload):
+            return None
+        resolver = self._arcade_resolver_instance()
+        if resolver is None:
+            return None
+        from apps.dats.mame_sets import normalize_set_layout
+        from apps.dats.mame_source import normalize_mame_version
+
+        version = normalize_mame_version(
+            getattr(self.platform, "mame_version", "")
+        )
+        try:
+            layout = normalize_set_layout(
+                getattr(self.platform, "set_layout", "non-merged")
+            )
+        except ValueError:
+            layout = "non-merged"
+        try:
+            payloads = _payloads_for_source(source, extension)
+        except DescriptorFileError as exc:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNVERIFIED,
+                    note=str(exc)[:255],
+                    arcade_set=True,
+                ),
+                [],
+            )
+        except (UnsupportedArchiveError, StreamingError) as exc:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=str(exc)[:255],
+                    arcade_set=True,
+                ),
+                [],
+            )
+        except OSError as exc:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=str(exc)[:255],
+                    arcade_set=True,
+                ),
+                [],
+            )
+
+        raw_name = (short_name or Path(source).stem or "").strip()
+        if raw_name.lower().endswith(".zip"):
+            raw_name = raw_name[:-4]
+        machine_name = raw_name if raw_name in resolver.machines else (
+            self._arcade_folded_names.get(raw_name.casefold(), "")
+        )
+        version_label = f"MAME {version}" if version else "the pinned MAME DAT"
+        if not machine_name:
+            reason = (
+                f"Unknown MAME machine '{raw_name}' for {version_label} "
+                f"({layout}); the archive may belong to another MAME version."
+            )
+            members = tuple(
+                _member_verification(
+                    None,
+                    payload,
+                    GameFileMember.Status.UNKNOWN,
+                    detail=(
+                        "Machine is not in the pinned MAME DAT; the archive "
+                        "may use another MAME version."
+                    ),
+                )
+                for payload in payloads
+            )
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    crc32=(
+                        payloads[0].crc32.lower() if payloads else ""
+                    ),
+                    archive_member=(payloads[0].name if payloads else ""),
+                    note=reason[:255],
+                    members=members,
+                    arcade_set=True,
+                    arcade_unknown_machine=True,
+                ),
+                payloads,
+            )
+
+        try:
+            definition = resolver.definition(machine_name, layout=layout)
+        except (KeyError, ValueError) as exc:
+            members = tuple(
+                _member_verification(
+                    None,
+                    payload,
+                    GameFileMember.Status.UNKNOWN,
+                    detail=(
+                        "The MAME set definition could not be resolved for "
+                        "this pinned version."
+                    ),
+                )
+                for payload in payloads
+            )
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    crc32=(
+                        payloads[0].crc32.lower() if payloads else ""
+                    ),
+                    archive_member=(payloads[0].name if payloads else ""),
+                    note=str(exc)[:255],
+                    members=members,
+                    arcade_set=True,
+                    arcade_unknown_machine=True,
+                ),
+                payloads,
+            )
+
+        actual_by_name: dict[str, Payload] = {}
+        for payload in payloads:
+            actual_by_name.setdefault(payload.name, payload)
+        actual_counts = Counter(payload.name for payload in payloads)
+        duplicate_names = {
+            name for name, count in actual_counts.items() if count > 1
+        }
+
+        need_digest_names: list[str] = []
+        need_md5 = False
+        need_sha1 = False
+        for expected in definition.members:
+            actual = actual_by_name.get(expected.name)
+            if actual is None:
+                continue
+            need_digest_names.append(expected.name)
+            need_md5 = need_md5 or bool(expected.md5)
+            need_sha1 = need_sha1 or bool(expected.sha1)
+        digests = _zip_member_digests(
+            Path(source),
+            need_digest_names,
+            need_md5=need_md5,
+            need_sha1=need_sha1,
+        )
+
+        members: list[MemberVerification] = []
+        expected_names: set[str] = set()
+        for expected in definition.members:
+            expected_names.add(expected.name)
+            actual = actual_by_name.get(expected.name)
+            if actual is None:
+                if expected.optional:
+                    status = GameFileMember.Status.OPTIONAL_MISSING
+                    detail = "Optional member is not present."
+                elif expected.known_missing:
+                    status = GameFileMember.Status.NODUMP
+                    detail = "Known missing dump (nodump)."
+                else:
+                    status = GameFileMember.Status.MISSING
+                    detail = "Required member is missing from the ZIP."
+                members.append(
+                    _member_verification(expected, None, status, detail=detail)
+                )
+                continue
+            digest = digests.get(expected.name, ("", ""))
+            status, detail = _compare_member(
+                expected,
+                actual,
+                digest=digest,
+                duplicate_name=expected.name in duplicate_names,
+            )
+            members.append(
+                _member_verification(
+                    expected,
+                    actual,
+                    status,
+                    detail=detail,
+                    actual_md5=digest[0],
+                    actual_sha1=digest[1],
+                )
+            )
+
+        for name in sorted(actual_by_name):
+            if name in expected_names:
+                continue
+            actual = actual_by_name[name]
+            detail = (
+                "Duplicate member name in the ZIP archive."
+                if name in duplicate_names
+                else "Member is not part of the MAME set definition."
+            )
+            members.append(
+                _member_verification(
+                    None,
+                    actual,
+                    GameFileMember.Status.EXTRA,
+                    detail=detail,
+                )
+            )
+
+        counts = Counter(member.status for member in members)
+        missing = counts[GameFileMember.Status.MISSING]
+        extra = counts[GameFileMember.Status.EXTRA]
+        mismatched = (
+            counts[GameFileMember.Status.HASH_MISMATCH]
+            + counts[GameFileMember.Status.SIZE_MISMATCH]
+        )
+        conflicts = len(definition.conflicts)
+        if missing or extra or mismatched or conflicts:
+            parts = []
+            if missing:
+                parts.append(f"{missing} missing")
+            if extra:
+                parts.append(f"{extra} extra")
+            if mismatched:
+                parts.append(f"{mismatched} mismatched")
+            if conflicts:
+                parts.append(f"{conflicts} conflicting definition(s)")
+            missing_names = [
+                member.name
+                for member in members
+                if member.status == GameFileMember.Status.MISSING
+            ][:3]
+            if missing_names:
+                parts.append(f"missing: {', '.join(missing_names)}")
+            note = (
+                f"MAME set does not match {version_label} ({layout}): "
+                + ", ".join(parts)
+                + "; it may be incomplete or from another MAME version."
+            )
+            validation = GameFile.Validation.INVALID
+        else:
+            verified = counts[GameFileMember.Status.VALID]
+            note = (
+                f"MAME set matches {version_label} ({layout}); "
+                f"{verified} member(s) verified"
+            )
+            known_nodump = counts[GameFileMember.Status.NODUMP]
+            optional_missing = counts[GameFileMember.Status.OPTIONAL_MISSING]
+            if known_nodump:
+                note += f", {known_nodump} known nodump"
+            if optional_missing:
+                note += f", {optional_missing} optional missing"
+            note += "."
+            validation = GameFile.Validation.VALID
+
+        first = payloads[0] if payloads else None
+        result = VerificationResult(
+            validation=validation,
+            crc32=first.crc32.lower() if first is not None else "",
+            archive_member=first.name if first is not None else "",
+            note=note[:255],
+            dat_entry_name=machine_name,
+            dat_variant_group="",
+            members=tuple(members),
+            arcade_set=True,
+        )
+        return result, payloads
+
     def _inspect_source(
-        self, source, extension: str
+        self, source, extension: str, *, short_name: str = ""
     ) -> tuple[VerificationResult, list[Payload]]:
         extension = (
             extension or getattr(source, "suffix", "")
         ).lower()
+        arcade_result = self._inspect_arcade_source(
+            source, extension, short_name=short_name
+        )
+        if arcade_result is not None:
+            return arcade_result
         try:
             payloads = _payloads_for_source(source, extension)
         except DescriptorFileError as exc:
@@ -555,5 +1044,7 @@ class DatVerifier:
             payloads,
         )
 
-    def verify(self, path: Path, extension: str) -> VerificationResult:
-        return self.inspect(path, extension)[0]
+    def verify(
+        self, path: Path, extension: str, *, short_name: str = ""
+    ) -> VerificationResult:
+        return self.inspect(path, extension, short_name=short_name)[0]

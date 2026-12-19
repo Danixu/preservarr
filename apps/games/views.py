@@ -511,10 +511,22 @@ class GameSearchView(SearchListView):
 def _game_detail_context(game: Game) -> dict:
     from apps.dats.mame_catalogue import arcade_dependency_context
 
-    files = list(game.files.select_related("root"))
+    files = list(
+        game.files.select_related("root").prefetch_related("members")
+    )
     has_missing_parts = bool(
         files and missing_part_markers(game, files=files)
     )
+    arcade = arcade_dependency_context(game)
+    if arcade is not None:
+        arcade["files"] = [
+            {
+                "file": game_file,
+                "counts": game_file.member_counts,
+                "members": list(game_file.members.all()),
+            }
+            for game_file in files
+        ]
     return {
         "files": files,
         "has_missing_parts": has_missing_parts,
@@ -522,7 +534,7 @@ def _game_detail_context(game: Game) -> dict:
         "related_games": catalogue_games(game.platform)
         .exclude(pk=game.pk)
         .select_related("platform")[:6],
-        "arcade": arcade_dependency_context(game),
+        "arcade": arcade,
     }
 
 

@@ -157,6 +157,34 @@ class GameFile(models.Model):
         return Path(self.root.path) / self.relative_path
 
     @property
+    def member_counts(self) -> dict:
+        """Aggregate inspected ZIP member states for this file."""
+        members = list(self.members.all())
+        counts = {
+            "total": len(members),
+            "valid": 0,
+            "missing": 0,
+            "extra": 0,
+            "hash_mismatch": 0,
+            "size_mismatch": 0,
+            "nodump": 0,
+            "optional_missing": 0,
+            "unknown": 0,
+        }
+        for member in members:
+            counts[member.status] = counts.get(member.status, 0) + 1
+        counts["mismatch"] = (
+            counts["hash_mismatch"] + counts["size_mismatch"]
+        )
+        counts["issues"] = (
+            counts["missing"]
+            + counts["extra"]
+            + counts["mismatch"]
+            + counts["unknown"]
+        )
+        return counts
+
+    @property
     def validation_reason(self) -> str:
         """Validation note translated at render time.
 
@@ -166,6 +194,63 @@ class GameFile(models.Model):
         """
         message = _VALIDATION_NOTE_MESSAGES.get(self.validation_note)
         return str(message) if message is not None else self.validation_note
+
+
+class GameFileMember(models.Model):
+    """One inspected archive member of an Arcade/MAME ZIP set.
+
+    Rows store the expected member from the pinned MAME DAT and the actual
+    archive entry, so the game detail and integrity screens can distinguish
+    missing, extra, size-mismatched and hash-mismatched ROMs without
+    re-reading the archive on every page load.
+    """
+
+    class Status(models.TextChoices):
+        VALID = "valid", _("Valid")
+        MISSING = "missing", _("Missing")
+        EXTRA = "extra", _("Extra")
+        HASH_MISMATCH = "hash_mismatch", _("Hash mismatch")
+        SIZE_MISMATCH = "size_mismatch", _("Size mismatch")
+        NODUMP = "nodump", _("Known nodump")
+        OPTIONAL_MISSING = "optional_missing", _("Optional missing")
+        UNKNOWN = "unknown", _("Unknown machine")
+
+    game_file = models.ForeignKey(
+        GameFile, on_delete=models.CASCADE, related_name="members"
+    )
+    name = models.CharField(max_length=1024)
+    status = models.CharField(
+        max_length=24, choices=Status.choices, default=Status.VALID
+    )
+    optional = models.BooleanField(default=False)
+    expected_state = models.CharField(max_length=20, blank=True)
+    expected_size = models.BigIntegerField(null=True, blank=True)
+    expected_crc32 = models.CharField(max_length=8, blank=True)
+    expected_md5 = models.CharField(max_length=32, blank=True)
+    expected_sha1 = models.CharField(max_length=40, blank=True)
+    actual_size = models.BigIntegerField(null=True, blank=True)
+    actual_crc32 = models.CharField(max_length=8, blank=True)
+    actual_md5 = models.CharField(max_length=32, blank=True)
+    actual_sha1 = models.CharField(max_length=40, blank=True)
+    detail = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "game file member"
+        verbose_name_plural = "game file members"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["game_file", "name"],
+                name="unique_member_per_game_file",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["game_file", "status"]),
+            models.Index(fields=["status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_status_display()})"
 
 
 class IgnoredDuplicate(models.Model):

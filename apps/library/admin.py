@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from apps.library.models import GameFile, LibraryScan, RootFolder
+from apps.library.models import (
+    GameFile,
+    GameFileMember,
+    LibraryScan,
+    RootFolder,
+)
 
 
 @admin.register(RootFolder)
@@ -23,3 +28,10 @@ class LibraryScanAdmin(admin.ModelAdmin):
     list_display = ("root", "status", "started_at", "finished_at", "files_found", "files_imported")
     list_filter = ("status", "root")
     search_fields = ("root__path", "message")
+
+
+@admin.register(GameFileMember)
+class GameFileMemberAdmin(admin.ModelAdmin):
+    list_display = ("name", "game_file", "status", "optional", "expected_size")
+    list_filter = ("status", "optional")
+    search_fields = ("name", "game_file__file_name", "game_file__game__title")

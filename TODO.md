@@ -51,6 +51,20 @@ plataformas.
   por nombre de ZIP/CRC, conservar `Game` cuando sea inequívoco y dejar los no
   asociados como «sin identificar» sin borrar ficheros.
 
+### Fuera de alcance (fases posteriores)
+
+Estos recursos no forman parte de la gestión de sets de ROMs en ZIP y no se
+borran ni se marcan como fallo del set en estas fases:
+
+- **CHD/discos**: los discos MAME se resuelven aparte (`is_disk`) y la
+  verificación/gestión de CHD queda fuera del alcance del ZIP.
+- **Samples**: los ficheros de sonido MAME (`sampleof`) no se descargan,
+  verifican ni asocian al set en esta fase.
+- **Software lists**: los catálogos MESS/software list no se importan ni se
+  gestionan como sets Arcade aquí.
+- **Layout `merged`**: sólo se soportan `non-merged` y `split`; `merged` se
+  rechaza explícitamente hasta una fase posterior.
+
 ### Fases de implementación
 
 - [x] **Fase 1 — Parser y persistencia MAME ListXML**: parser XML/texto de
@@ -103,11 +117,17 @@ plataformas.
   copias exactas del mismo set/fichero, nunca clones. Tests de catálogo,
   matching por `short_name`, migración preview/aplicación, dependencias y
   duplicados Arcade.
-- [ ] **Fase 5 — Verificación completa del ZIP**: identificar por nombre de
+- [x] **Fase 5 — Verificación completa del ZIP**: identificar por nombre de
   ZIP/short name, inspeccionar todos los miembros, comparar nombres, tamaños y
   CRC/SHA1, guardar miembros/estado (`GameFileMember` o equivalente), detectar
   faltantes, extras, hashes incorrectos y versión incompatible; actualizar
-  integridad y detalle de juego.
+  integridad y detalle de juego. Implementado con `GameFileMember` (migración
+  `library.0009`), verificación MAME multi-miembro contra `MameSetResolver`
+  (incluido `non-merged`/`split`, `nodump`/`baddump`/opcionales y conflictos),
+  estado de integridad/completitud en el detalle de juego, issues de
+  integridad para miembros faltantes y metadatos de set/versión, y tests de
+  set completo, faltantes, extras, CRC/SHA1/tamaño, máquina/versión
+  desconocida, `split`, integridad y UI.
 - [ ] **Fase 6 — Importación, descargas y renombrado**: importar sets completos
   o acumular ROMs sueltas hasta completar el ZIP; búsqueda de ROMs concretas
   faltantes; no aceptar fragmentos como juego completo; renombrar ZIP a

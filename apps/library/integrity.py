@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from collections import Counter
 from pathlib import Path
 
 from django.conf import settings
@@ -10,10 +11,11 @@ from django.db.models import Count
 from django.utils import timezone
 
 from apps.core.models import IntegrityIssue, IntegrityScan
+from apps.dats.mame_source import is_mame_platform
 from apps.dats.models import DatGame
 from apps.games.models import Game
-from apps.library.models import GameFile
-from apps.library.verification import DatVerifier
+from apps.library.models import GameFile, GameFileMember
+from apps.library.verification import DatVerifier, sync_game_file_members
 
 
 class IntegrityError(Exception):
@@ -64,6 +66,44 @@ def issue_counts(scan: IntegrityScan) -> dict:
     return counts
 
 
+def _arcade_issue_metadata(result, platform) -> dict:
+    counts = Counter(member.status for member in result.members)
+    data = {
+        "arcade": True,
+        "mame_version": getattr(platform, "mame_version", "") or "",
+        "set_layout": getattr(platform, "set_layout", "") or "",
+        "unknown_machine": bool(
+            getattr(result, "arcade_unknown_machine", False)
+        ),
+        "members": dict(counts),
+    }
+    member_keys = {
+        "missing": GameFileMember.Status.MISSING,
+        "extra": GameFileMember.Status.EXTRA,
+        "hash_mismatch": GameFileMember.Status.HASH_MISMATCH,
+        "size_mismatch": GameFileMember.Status.SIZE_MISMATCH,
+        "unknown": GameFileMember.Status.UNKNOWN,
+    }
+    for key, status in member_keys.items():
+        data[key] = [
+            {
+                "name": member.name,
+                "rom_name": member.name,
+                "status": member.status,
+                "detail": member.detail,
+                "expected_size": member.expected_size,
+                "actual_size": member.actual_size,
+                "crc": member.expected_crc32,
+                "sha1": member.expected_sha1,
+                "actual_crc": member.actual_crc32,
+                "actual_sha1": member.actual_sha1,
+            }
+            for member in result.members
+            if member.status == status
+        ]
+    return data
+
+
 def _checkpoint(scan, pending_issues, pending_updates, processed, last_id):
     if pending_issues:
         IntegrityIssue.objects.bulk_create(pending_issues, batch_size=500)
@@ -80,6 +120,10 @@ def _checkpoint(scan, pending_issues, pending_updates, processed, last_id):
             ],
             batch_size=500,
         )
+        for game_file in pending_updates:
+            result = getattr(game_file, "_member_result", None)
+            if result is not None:
+                sync_game_file_members(game_file, result)
         pending_updates.clear()
     scan.last_file_id = last_id
     scan.progress_current = processed
@@ -151,54 +195,109 @@ def _missing_issues(scan: IntegrityScan) -> None:
     ):
         if crc:
             actual.setdefault(game_id, set()).add(crc.upper())
-    if not actual:
-        return
     games = {
         game.pk: game
         for game in Game.objects.filter(pk__in=actual.keys()).select_related(
             "platform"
         )
     }
-    expected: dict[tuple[int, str], dict[str, list[str]]] = {}
-    platform_ids = {game.platform_id for game in games.values()}
-    titles = {game.title for game in games.values()}
-    rows = DatGame.objects.filter(
-        dat__platform_id__in=platform_ids, name__in=titles
-    ).values("dat__platform_id", "name", "crc", "rom_name")
-    for row in rows:
-        crc = (row["crc"] or "").upper()
-        if not crc:
-            continue
-        key = (row["dat__platform_id"], row["name"])
-        expected.setdefault(key, {}).setdefault(crc, []).append(
-            row["rom_name"]
-        )
+    # Arcade sets store every expected ROM inside one verified ZIP, so their
+    # missing members come from GameFileMember instead of the per-title CRC
+    # comparison used by multi-file flat ROM sets.
+    games = {
+        game_id: game
+        for game_id, game in games.items()
+        if not is_mame_platform(game.platform)
+    }
+    actual = {
+        game_id: crcs for game_id, crcs in actual.items() if game_id in games
+    }
     pending = []
-    for game_id, crcs in actual.items():
-        game = games.get(game_id)
-        if game is None:
-            continue
-        expected_rows = expected.get((game.platform_id, game.title), {})
-        missing = set(expected_rows) - crcs
-        if not missing:
+    if actual:
+        expected: dict[tuple[int, str], dict[str, list[str]]] = {}
+        platform_ids = {game.platform_id for game in games.values()}
+        titles = {game.title for game in games.values()}
+        rows = DatGame.objects.filter(
+            dat__platform_id__in=platform_ids, name__in=titles
+        ).values("dat__platform_id", "name", "crc", "rom_name")
+        for row in rows:
+            crc = (row["crc"] or "").upper()
+            if not crc:
+                continue
+            key = (row["dat__platform_id"], row["name"])
+            expected.setdefault(key, {}).setdefault(crc, []).append(
+                row["rom_name"]
+            )
+        for game_id, crcs in actual.items():
+            game = games.get(game_id)
+            if game is None:
+                continue
+            expected_rows = expected.get((game.platform_id, game.title), {})
+            missing = set(expected_rows) - crcs
+            if not missing:
+                continue
+            _record_issue(
+                pending,
+                scan=scan,
+                kind=IntegrityIssue.Kind.MISSING,
+                platform=game.platform,
+                game=game,
+                detail=(
+                    "The game is missing "
+                    f"{len(missing)} expected DAT file(s)."
+                ),
+                metadata={
+                    "missing": [
+                        {
+                            "crc": crc,
+                            "rom_name": (expected_rows[crc] or [""])[0],
+                        }
+                        for crc in sorted(missing)
+                    ]
+                },
+            )
+
+    grouped_members: dict[int, list[GameFileMember]] = {}
+    arcade_missing = (
+        GameFileMember.objects.filter(
+            status=GameFileMember.Status.MISSING,
+            game_file__ignored=False,
+            game_file__game__isnull=False,
+        )
+        .select_related(
+            "game_file__game__platform",
+            "game_file__root__platform",
+            "game_file__root",
+        )
+        .order_by("game_file_id", "name")
+    )
+    for member in arcade_missing.iterator(chunk_size=500):
+        grouped_members.setdefault(member.game_file_id, []).append(member)
+    for members in grouped_members.values():
+        game_file = members[0].game_file
+        platform = _platform_for(game_file)
+        if platform is None or not is_mame_platform(platform):
             continue
         _record_issue(
             pending,
             scan=scan,
             kind=IntegrityIssue.Kind.MISSING,
-            platform=game.platform,
-            game=game,
+            platform=platform,
+            game=game_file.game,
+            game_file=game_file,
+            path=game_file.relative_path,
             detail=(
-                "The game is missing "
-                f"{len(missing)} expected DAT file(s)."
+                f"MAME set is missing {len(members)} required member(s)."
             ),
             metadata={
                 "missing": [
                     {
-                        "crc": crc,
-                        "rom_name": (expected_rows[crc] or [""])[0],
+                        "name": member.name,
+                        "rom_name": member.name,
+                        "crc": member.expected_crc32,
+                        "sha1": member.expected_sha1,
                     }
-                    for crc in sorted(missing)
+                    for member in members
                 ]
             },
         )
@@ -291,8 +390,14 @@ def run_integrity_scan(scan_id: int, *, progress=None, cancel_check=None):
                 game_file.validation = result.validation
                 game_file.validation_note = result.note
                 game_file.validated_at = timezone.now()
+                game_file._member_result = result
                 pending_updates.append(game_file)
                 if result.validation == GameFile.Validation.INVALID:
+                    metadata = {"crc": result.crc32.upper()}
+                    if getattr(result, "arcade_set", False):
+                        metadata.update(
+                            _arcade_issue_metadata(result, platform)
+                        )
                     _record_issue(
                         pending_issues,
                         scan=scan,
@@ -302,7 +407,7 @@ def run_integrity_scan(scan_id: int, *, progress=None, cancel_check=None):
                         game_file=game_file,
                         path=game_file.relative_path,
                         detail=result.note,
-                        metadata={"crc": result.crc32.upper()},
+                        metadata=metadata,
                     )
                 elif (
                     result.validation == GameFile.Validation.VALID
@@ -326,7 +431,13 @@ def run_integrity_scan(scan_id: int, *, progress=None, cancel_check=None):
                     result.validation == GameFile.Validation.VALID
                     and game_file.game
                     and result.dat_entry_name
-                    and result.dat_entry_name != game_file.game.title
+                    and result.dat_entry_name
+                    != (
+                        game_file.game.short_name
+                        if is_mame_platform(platform)
+                        and game_file.game.short_name
+                        else game_file.game.title
+                    )
                 ):
                     _record_issue(
                         pending_issues,

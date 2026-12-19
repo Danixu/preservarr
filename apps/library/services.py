@@ -13,15 +13,40 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
+from apps.dats.mame_source import is_mame_platform
 from apps.games.models import Game
 from apps.games.titles import normalize_loose_title
 from apps.history.models import HistoryEvent
 from apps.library.matching import build_game_index
-from apps.library.models import GameFile, LibraryScan, RootFolder
-from apps.library.verification import DatVerifier
+from apps.library.models import (
+    GameFile,
+    GameFileMember,
+    LibraryScan,
+    RootFolder,
+)
+from apps.library.verification import DatVerifier, sync_game_file_members
 
 # Backwards-compatible alias used by the importer and indexer services.
 normalize_title = normalize_loose_title
+
+
+def _sync_member_result(game_file: GameFile, result) -> None:
+    if result is not None:
+        sync_game_file_members(game_file, result)
+
+
+def _needs_arcade_members_refresh(platform, file_path: Path, existing) -> bool:
+    """Backfill member rows for Arcade ZIPs indexed before full verification."""
+    if (
+        platform is None
+        or existing is None
+        or not is_mame_platform(platform)
+        or file_path.suffix.lower() != ".zip"
+    ):
+        return False
+    return not GameFileMember.objects.filter(
+        game_file_id=existing.pk
+    ).exists()
 
 
 def library_base_path() -> Path:
@@ -232,6 +257,12 @@ def scan_root(
                 and existing is not None
                 and existing.size_bytes == size_bytes
                 and (existing.validated_at is not None or not compute_hashes)
+                and not (
+                    compute_hashes
+                    and _needs_arcade_members_refresh(
+                        root.platform, file_path, existing
+                    )
+                )
             ):
                 # Already indexed and unchanged: keep its CRC, validation and
                 # game link. A full scan re-verifies these files on demand.
@@ -288,13 +319,13 @@ def scan_root(
 
             files_found += 1
             if existing is None:
-                new_files.append(
-                    GameFile(
-                        root=root,
-                        relative_path=str(relative),
-                        **defaults,
-                    )
+                new_file = GameFile(
+                    root=root,
+                    relative_path=str(relative),
+                    **defaults,
                 )
+                new_file._member_result = verification
+                new_files.append(new_file)
                 files_imported += 1
                 if game:
                     cover_game_ids.add(game.pk)
@@ -303,6 +334,7 @@ def scan_root(
             else:
                 for name, value in defaults.items():
                     setattr(existing, name, value)
+                existing._member_result = verification
                 updated_files.append(existing)
                 seen_ids.append(existing.pk)
                 search_file_ids.add(existing.pk)
@@ -316,10 +348,17 @@ def scan_root(
             for game_file in new_files:
                 seen_ids.append(game_file.pk)
                 search_file_ids.add(game_file.pk)
+                _sync_member_result(
+                    game_file, getattr(game_file, "_member_result", None)
+                )
         if updated_files:
             GameFile.objects.bulk_update(
                 updated_files, update_fields, batch_size=500
             )
+            for game_file in updated_files:
+                _sync_member_result(
+                    game_file, getattr(game_file, "_member_result", None)
+                )
 
         if search_token is not None:
             end_search_document_suspension(search_token)
@@ -552,6 +591,12 @@ def index_library_files(
                 and (
                     existing.validated_at is not None or not compute_hashes
                 )
+                and not (
+                    compute_hashes
+                    and _needs_arcade_members_refresh(
+                        root.platform, file_path, existing
+                    )
+                )
             ):
                 files_found += 1
                 if existing.game_id is None:
@@ -598,13 +643,13 @@ def index_library_files(
 
             files_found += 1
             if existing is None:
-                new_files.append(
-                    GameFile(
-                        root=root,
-                        relative_path=str(relative),
-                        **defaults,
-                    )
+                new_file = GameFile(
+                    root=root,
+                    relative_path=str(relative),
+                    **defaults,
                 )
+                new_file._member_result = verification
+                new_files.append(new_file)
                 if game:
                     cover_game_ids.add(game.pk)
                     if game.status != Game.Status.OWNED:
@@ -612,6 +657,7 @@ def index_library_files(
             else:
                 for name, value in defaults.items():
                     setattr(existing, name, value)
+                existing._member_result = verification
                 updated_files.append(existing)
                 search_file_ids.add(existing.pk)
                 if game and game.status != Game.Status.OWNED:
@@ -621,10 +667,17 @@ def index_library_files(
             GameFile.objects.bulk_create(new_files, batch_size=500)
             for game_file in new_files:
                 search_file_ids.add(game_file.pk)
+                _sync_member_result(
+                    game_file, getattr(game_file, "_member_result", None)
+                )
         if updated_files:
             GameFile.objects.bulk_update(
                 updated_files, update_fields, batch_size=500
             )
+            for game_file in updated_files:
+                _sync_member_result(
+                    game_file, getattr(game_file, "_member_result", None)
+                )
     finally:
         end_search_document_suspension(search_token)
 

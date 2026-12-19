@@ -9,6 +9,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Arcade ZIP sets are now verified as a whole against the pinned MAME DAT:
+  every member is inspected and compared by name, size, CRC32 and
+  MD5/SHA1 against `MameSetResolver` for the platform's `non-merged` or
+  `split` layout. Inspected members and their states (`GameFileMember`,
+  `library.0009`) are persisted for missing, extra, hash/size mismatch,
+  `nodump`, optional missing and unknown/incompatible-version machines,
+  keeping `nodump` and optional omissions valid. Integrity scans refresh the
+  same member rows, report missing Arcade members separately, include set
+  metadata in issues, and match Arcade files against `short_name` rather than
+  the descriptive title. The game detail page shows set completeness, member
+  counts and each member's status/details. CHD/discs, samples, software lists
+  and the `merged` layout remain explicitly out of scope.
 - Arcade now builds a MAME catalogue with one game per runnable machine,
   identified by `short_name` (`games.0012`, unique per platform) and displaying
   the MAME `description` as its title; the expected archive is

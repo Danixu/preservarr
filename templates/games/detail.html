@@ -166,6 +166,55 @@
           <p class="muted">{% trans "No known missing, bad or optional files." %}</p>
           {% endif %}
         </div>
+        <div>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Set integrity" %}</div>
+          {% if arcade.files %}
+          <div class="stack" style="gap:14px;">
+            {% for item in arcade.files %}
+            <div>
+              <div>
+                <code>{{ item.file.file_name }}</code>
+                <span class="badge badge-{{ item.file.validation|badge_class }}">{{ item.file.get_validation_display }}</span>
+              </div>
+              {% if item.file.validation_note %}<div class="cell-sub">{{ item.file.validation_reason }}</div>{% endif %}
+              {% if item.counts.total %}
+              <div class="cell-sub">
+                {% blocktrans with valid=item.counts.valid missing=item.counts.missing extra=item.counts.extra mismatch=item.counts.mismatch nodump=item.counts.nodump optional=item.counts.optional_missing unknown=item.counts.unknown %}{{ valid }} valid · {{ missing }} missing · {{ extra }} extra · {{ mismatch }} mismatched · {{ nodump }} nodump · {{ optional }} optional missing · {{ unknown }} unknown{% endblocktrans %}
+              </div>
+              <details class="mt-2">
+                <summary>{% blocktrans count counter=item.members|length %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktrans %}</summary>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead><tr><th>{% trans "Member" %}</th><th>{% trans "Status" %}</th><th>{% trans "Detail" %}</th><th>{% trans "Expected CRC32 / SHA1" %}</th><th>{% trans "Actual CRC32 / SHA1" %}</th></tr></thead>
+                    <tbody>
+                      {% for member in item.members %}
+                      <tr>
+                        <td class="mono">{{ member.name }}</td>
+                        <td>
+                          {% if member.status == "valid" %}<span class="badge badge-success">{{ member.get_status_display }}</span>
+                          {% elif member.status == "missing" or member.status == "hash_mismatch" or member.status == "size_mismatch" %}<span class="badge badge-danger">{{ member.get_status_display }}</span>
+                          {% elif member.status == "unknown" or member.status == "extra" %}<span class="badge badge-warning">{{ member.get_status_display }}</span>
+                          {% else %}<span class="badge badge-muted">{{ member.get_status_display }}</span>{% endif %}
+                          {% if member.optional %}<span class="badge badge-muted">{% trans "Optional" %}</span>{% endif %}
+                          {% if member.expected_state == "baddump" %}<span class="badge badge-warning">{% trans "baddump" %}</span>{% endif %}
+                        </td>
+                        <td class="cell-sub">{{ member.detail|default:"—" }}</td>
+                        <td class="mono cell-sub">{{ member.expected_crc32|default:"—" }}<br>{{ member.expected_sha1|default:"" }}</td>
+                        <td class="mono cell-sub">{{ member.actual_crc32|default:"—" }}<br>{{ member.actual_sha1|default:"" }}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="muted">{% trans "No ZIP archive linked to this game yet." %}</p>
+          {% endif %}
+        </div>
       </div>
     </section>
     {% endif %}
@@ -190,8 +239,13 @@
               <td><span class="path-truncate" title="{{ file.root.path }}">{{ file.root.path }}</span></td>
               <td class="nowrap">{{ file.size_bytes|human_bytes }}</td>
               <td>
-                <span class="badge badge-{{ file.validation|badge_class }}" title="{{ file.validation_note }}">{{ file.get_validation_display }}</span>
-                {% if file.validation_note %}<div class="cell-sub">{{ file.validation_note }}</div>{% endif %}
+                <span class="badge badge-{{ file.validation|badge_class }}" title="{{ file.validation_reason }}">{{ file.get_validation_display }}</span>
+                {% if file.validation_note %}<div class="cell-sub">{{ file.validation_reason }}</div>{% endif %}
+                {% with counts=file.member_counts %}
+                {% if counts.total %}
+                <div class="cell-sub">{{ counts.valid }}/{{ counts.total }} {% trans "members verified" %}{% if counts.issues %} · {{ counts.issues }} {% trans "issue(s)" %}{% endif %}</div>
+                {% endif %}
+                {% endwith %}
               </td>
               <td><code>{{ file.crc32|default:"—" }}</code></td>
               <td class="actions">

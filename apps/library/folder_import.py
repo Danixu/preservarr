@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+
+from django.db.models import Q
 
 from apps.core.db import close_old_connections
 from apps.dats.mame_source import is_mame_platform
@@ -114,9 +117,11 @@ def import_folder(
         result["error"] = "no_platforms"
         return result
 
-    if not DatGame.objects.filter(
-        dat__platform__managed=True
-    ).exclude(crc="").exists():
+    if not (
+        DatGame.objects.filter(dat__platform__managed=True)
+        .filter(~Q(crc="") | Q(is_disk=True, sha1__gt=""))
+        .exists()
+    ):
         result["error"] = "no_dat"
         return result
 
@@ -255,45 +260,116 @@ def import_folder(
             result["skipped"] += 1
             continue
         extension = path.suffix.lower()
-        try:
-            payloads = _payloads_for(path, extension)
-        except (
-            DescriptorFileError,
-            UnsupportedArchiveError,
-            OSError,
-        ) as exc:
-            result["failed"] += 1
-            emit(path, "failed", message=str(exc))
-            continue
-
-        def dat_matches(candidates):
-            by_crc: dict[str, list[DatGame]] = {}
-            for entry in (
-                DatGame.objects.filter(
-                    crc__in=[
-                        payload.crc32.upper() for payload in candidates
-                    ],
-                    dat__platform__managed=True,
+        matches = None
+        chd_handled = False
+        if extension == ".chd":
+            for platform in platforms:
+                if not is_mame_platform(platform):
+                    continue
+                verifier = import_cache.verifier(platform)
+                verification, _payloads = verifier.inspect(path, ".chd")
+                if not getattr(verification, "arcade_set", False):
+                    continue
+                chd_handled = True
+                if verification.validation != GameFile.Validation.VALID:
+                    result["failed"] += 1
+                    emit(
+                        path,
+                        "failed",
+                        platform=platform,
+                        message=(
+                            verification.note
+                            or "CHD does not match the DAT"
+                        ),
+                    )
+                    break
+                member = (
+                    verification.members[0]
+                    if verification.members
+                    else None
                 )
-                .exclude(crc="")
-                .select_related("dat__platform")
-            ):
-                by_crc.setdefault(entry.crc.upper(), []).append(entry)
-            found = []
-            for payload in candidates:
-                for entry in by_crc.get(payload.crc32.upper(), []):
-                    found.append((entry.dat.platform, entry, payload))
-            return found
+                disk_name = (
+                    (member.name if member is not None else "").strip()
+                    or path.stem
+                )
+                entry = (
+                    DatGame.objects.filter(
+                        dat__platform=platform,
+                        name=verification.dat_entry_name,
+                        rom_name=disk_name,
+                        is_disk=True,
+                    )
+                    .select_related("dat__platform")
+                    .first()
+                )
+                if entry is None:
+                    entry = (
+                        DatGame.objects.filter(
+                            dat__platform=platform,
+                            name=verification.dat_entry_name,
+                            is_disk=True,
+                        )
+                        .select_related("dat__platform")
+                        .first()
+                    )
+                if entry is None:
+                    result["unmatched"] += 1
+                    emit(
+                        path,
+                        "unmatched",
+                        platform=platform,
+                        message="No matching Arcade disk in the DAT",
+                    )
+                    break
+                payload = SimpleNamespace(
+                    name=f"{disk_name}.chd",
+                    crc32="",
+                    suffix=".chd",
+                )
+                matches = [(platform, entry, payload)]
+                break
+            if chd_handled and matches is None:
+                continue
+        if matches is None:
+            try:
+                payloads = _payloads_for(path, extension)
+            except (
+                DescriptorFileError,
+                UnsupportedArchiveError,
+                OSError,
+            ) as exc:
+                result["failed"] += 1
+                emit(path, "failed", message=str(exc))
+                continue
 
-        matches = dat_matches(payloads)
-        if not matches:
-            matches = dat_matches(
-                _header_payloads(path, extension, payloads)
-            )
-        if not matches:
-            result["unmatched"] += 1
-            emit(path, "unmatched", message="No DAT match")
-            continue
+            def dat_matches(candidates):
+                by_crc: dict[str, list[DatGame]] = {}
+                for entry in (
+                    DatGame.objects.filter(
+                        crc__in=[
+                            payload.crc32.upper() for payload in candidates
+                        ],
+                        dat__platform__managed=True,
+                    )
+                    .exclude(crc="")
+                    .select_related("dat__platform")
+                ):
+                    by_crc.setdefault(entry.crc.upper(), []).append(entry)
+                found = []
+                for payload in candidates:
+                    for entry in by_crc.get(payload.crc32.upper(), []):
+                        found.append((entry.dat.platform, entry, payload))
+                return found
+
+            matches = dat_matches(payloads)
+            if not matches:
+                matches = dat_matches(
+                    _header_payloads(path, extension, payloads)
+                )
+            if not matches:
+                result["unmatched"] += 1
+                emit(path, "unmatched", message="No DAT match")
+                continue
 
         grouped: dict[tuple[int, str], list] = {}
         arcade_group_games = {}

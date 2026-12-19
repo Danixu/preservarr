@@ -985,6 +985,70 @@ def _arcade_member_for_payload(
     return member_name, entry, expected
 
 
+def _install_arcade_chd(
+    source: Path,
+    destination: Path,
+    verifier,
+    short_name: str,
+    mode: str,
+    result: ImportResult,
+) -> None:
+    """Install one verified MAME CHD at ``<short_name>/<disk>.chd``."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        same_file = (
+            destination.exists()
+            and os.path.samefile(source, destination)
+        )
+    except OSError:
+        same_file = False
+    if same_file:
+        result.add_skipped(
+            destination, _("The destination file already exists.")
+        )
+        return
+    if destination.exists():
+        try:
+            existing = verifier.verify(
+                destination, ".chd", short_name=short_name
+            )
+        except TypeError:
+            existing = verifier.verify(destination, ".chd")
+        if existing.validation == GameFile.Validation.VALID:
+            result.add_skipped(
+                destination, _("The destination file already exists.")
+            )
+            return
+    temp = destination.with_name(f"{destination.name}.part")
+    try:
+        if mode == "move":
+            shutil.move(str(source), str(temp))
+        elif mode == "hardlink":
+            try:
+                os.link(source, temp)
+            except OSError as exc:
+                reason = (
+                    "different filesystem"
+                    if exc.errno == errno.EXDEV
+                    else str(exc)
+                )
+                shutil.copy2(source, temp)
+                result.warnings.append(
+                    _(
+                        "%(file)s: hardlink not possible (%(reason)s); "
+                        "copied instead."
+                    )
+                    % {"file": source.name, "reason": reason}
+                )
+        else:
+            shutil.copy2(source, temp)
+        os.replace(temp, destination)
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise
+    result.written.append(destination)
+
+
 def _import_arcade_member(
     payload,
     *,
@@ -1057,6 +1121,53 @@ def _import_arcade_source(
         )
         return
     destination = destination_dir / f"{short_name}.zip"
+    verifier = cache.verifier(platform)
+    suffix = source.suffix.lower()
+    if suffix == ".chd":
+        try:
+            verification = verifier.verify(
+                source, ".chd", short_name=short_name
+            )
+            if not getattr(verification, "arcade_set", False):
+                result.errors.append(
+                    f"{source.name}: no MAME disk definition was found."
+                )
+                return
+            if verification.validation != GameFile.Validation.VALID:
+                result.errors.append(
+                    f"{source.name}: "
+                    f"{verification.note or 'CHD does not match the pinned MAME DAT.'}"
+                )
+                return
+            member = (
+                verification.members[0]
+                if verification.members
+                else None
+            )
+            disk_name = (
+                (member.name if member is not None else "").strip()
+                or source.stem
+            )
+            disk_destination = (
+                destination_dir / short_name / f"{disk_name}.chd"
+            )
+            _install_arcade_chd(
+                source,
+                disk_destination,
+                verifier,
+                short_name,
+                mode,
+                result,
+            )
+        except (
+            PackingError,
+            DiscImageError,
+            StreamingError,
+            OSError,
+            ValueError,
+        ) as exc:
+            result.errors.append(f"{source.name}: {exc}")
+        return
     expected_members = _arcade_expected_members(game)
     if not expected_members:
         result.errors.append(
@@ -1064,9 +1175,7 @@ def _import_arcade_source(
             f"{short_name}."
         )
         return
-    verifier = cache.verifier(platform)
     lookup = None if resolved_entry is not None else cache.for_platform(platform)
-    suffix = source.suffix.lower()
     try:
         if selected_payload is not None:
             target_name = getattr(selected_payload, "name", "")

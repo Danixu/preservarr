@@ -1123,34 +1123,38 @@ mark the set invalid; `nodump` and optional omissions do not.
 The game detail page shows an overall set badge (**Complete set**,
 **Incomplete set**, **Partial set**, **Unverified set** or **No archive**),
 the pinned MAME version/layout, expected archive, required/optional/`nodump`
-counts, dependencies, known file states, member totals and the list of
-missing/mismatched/extra members. The integrity scan refreshes the same member
-rows, reports missing Arcade members separately, adds MAME version/layout and
-member details to issues, and matches Arcade files by `short_name` rather than
-by descriptive title.
+and CHD counts, dependencies, known file states, member totals and the list of
+missing/mismatched/extra members and missing CHD images. The integrity scan
+refreshes the same member rows, reports missing Arcade members and required
+CHD disks separately, adds MAME version/layout and member details to issues,
+and matches Arcade files by `short_name` rather than by descriptive title.
 
-CHD/discs, samples, software lists and the `merged` layout are explicitly out of
-scope for the ZIP ROM-set workflow; MAME `disk` entries are shown as known
-states/counts but are not verified or deleted here.
+Samples, software lists and the `merged` layout remain explicitly out of scope.
 
 ### Import, search and duplicates for Arcade
 
 - A complete ZIP is verified as a set and installed unchanged as
   `<short_name>.zip`; its members are never recompressed or rewritten.
+- MAME CHD images are verified on import and installed in the standard layout
+  `<short_name>/<disk_name>.chd`; both direct downloads and the folder
+  **Importer** recognise `.chd` files by their CHD hashes (or the unique disk
+  name), even when the download file name differs.
 - Loose ROM files (including BIOS/device ROMs of `non-merged` sets) are
   accumulated member by member into the canonical ZIP until the set is
   complete. Partial ZIPs accumulate their valid members too. A fragment is
   never accepted as a complete game: it stays invalid with its missing members
-  listed, and can be completed later.
-- Both direct downloads and the folder **Importer** recognise Arcade sets and
-  loose members, including MAME extension names such as `.6e`.
+  listed, and can be completed later. A ZIP with all ROMs is still incomplete
+  until every required CHD disk is present and valid.
+- Both direct downloads and the folder **Importer** recognise Arcade sets,
+  CHD disks and loose members, including MAME extension names such as `.6e`.
 - Automatic and interactive searches are enabled for incomplete owned sets.
-  They query the specific missing ROM names (for example `pacman.6e`) as well
-  as the `short_name`/full set, choose either a missing member or the whole set,
-  and reject releases for members already present. Platform auto-search
-  includes incomplete owned Arcade sets.
+  They query the specific missing ROM or CHD disk names (for example
+  `pacman.6e` or `disk1`) as well as the `short_name`/full set, choose either
+  a missing member/disk or the whole set, and reject releases for members
+  already present. Platform auto-search includes incomplete owned Arcade sets.
 - **Preview renaming** renames an Arcade ZIP to `<short_name>.zip` without
-  touching the archive bytes or its members.
+  touching the archive bytes or its members, and moves CHD files to
+  `<short_name>/<disk_name>.chd` without touching their bytes.
 - Arcade duplicate cleanup only proposes exact copies of the same set (same ZIP
   member names, sizes and CRCs, or identical non-ZIP bytes) and never proposes
   deleting clones or different sets.

@@ -191,10 +191,11 @@ def _allowed_extensions(game) -> set[str]:
     if is_mame_platform(game.platform):
         definition = arcade_set_definition(game)
         if definition is not None:
-            for member in definition.members:
+            for member in (*definition.members, *definition.disks):
                 suffix = Path(member.name).suffix.lower()
                 if suffix:
                     extensions.add(suffix)
+            extensions.add(".chd")
     # Platforms without configured extensions fall back to archives.
     return extensions or {".zip", ".7z"}
 

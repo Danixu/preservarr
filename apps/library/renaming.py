@@ -74,6 +74,33 @@ def target_file_name(
     return f"{sanitize_filename_stem(stem)}{extension}"
 
 
+def _arcade_disk_target(game_file: GameFile) -> str | None:
+    """Canonical ``<short_name>/<disk>.chd`` path for an Arcade CHD file."""
+    from apps.dats.mame_source import is_mame_platform
+
+    game = game_file.game
+    if (
+        game is None
+        or not is_mame_platform(game.platform)
+        or not (game.short_name or "").strip()
+    ):
+        return None
+    extension = (
+        game_file.extension or Path(game_file.file_name).suffix
+    ).lower()
+    if extension != ".chd":
+        return None
+    member_name = ""
+    for member in game_file.members.all():
+        if member.name:
+            member_name = member.name
+            break
+    disk_name = member_name or Path(game_file.file_name).stem
+    folder = sanitize_filename_stem(game.short_name.strip())
+    filename = f"{sanitize_filename_stem(disk_name)}.chd"
+    return str(Path(folder) / filename)
+
+
 def _target_relative_path(game_file: GameFile, name: str) -> str:
     parent = Path(game_file.relative_path).parent
     if str(parent) in {"", "."}:
@@ -94,6 +121,7 @@ def build_rename_plan(platform) -> dict:
     files = list(
         GameFile.objects.filter(root__platform=platform, game__isnull=False)
         .select_related("game", "root")
+        .prefetch_related("members")
         .order_by("relative_path")
     )
 
@@ -111,9 +139,13 @@ def build_rename_plan(platform) -> dict:
             game_title=game.title,
         )
         dat_stem = entry.stem if entry is not None else ""
-        target = _target_relative_path(
-            game_file, target_file_name(game_file, dat_stem)
-        )
+        disk_target = _arcade_disk_target(game_file)
+        if disk_target is not None:
+            target = disk_target
+        else:
+            target = _target_relative_path(
+                game_file, target_file_name(game_file, dat_stem)
+            )
         targets[game_file.pk] = target
         key = target.casefold()
         target_counts[key] = target_counts.get(key, 0) + 1
@@ -192,6 +224,7 @@ def apply_rename_plan(platform) -> dict:
                 raise FileNotFoundError("The source file is no longer on disk.")
             if target.exists() and not _same_file(source, target):
                 raise FileExistsError("The target file already exists.")
+            target.parent.mkdir(parents=True, exist_ok=True)
             source.rename(target)
         except OSError as exc:
             failed += 1

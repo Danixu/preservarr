@@ -206,10 +206,16 @@ class MameSetResolver:
     def __init__(self, machines=(), entries=()):
         self.machines = {machine.name: machine for machine in machines}
         self.entries_by_machine: dict[str, list] = {}
+        self.disk_entries_by_name: dict[str, list] = {}
         for entry in entries:
-            if not (entry.rom_name or "").strip():
+            rom_name = (entry.rom_name or "").strip()
+            if not rom_name:
                 continue
             self.entries_by_machine.setdefault(entry.name, []).append(entry)
+            if getattr(entry, "is_disk", False):
+                self.disk_entries_by_name.setdefault(
+                    rom_name.casefold(), []
+                ).append(entry)
 
     @classmethod
     def from_parsed_dat(cls, parsed) -> "MameSetResolver":

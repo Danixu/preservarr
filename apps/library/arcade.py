@@ -32,6 +32,44 @@ def arcade_member_names(game) -> tuple[str, ...]:
     return tuple(member.name for member in arcade_members(game))
 
 
+def arcade_disks(game):
+    definition = arcade_set_definition(game)
+    return definition.disks if definition is not None else ()
+
+
+def _valid_member_names(files) -> set[str]:
+    valid: set[str] = set()
+    for game_file in files:
+        for member in game_file.members.all():
+            if member.status in {
+                GameFileMember.Status.VALID,
+                GameFileMember.Status.NODUMP,
+            }:
+                valid.add(member.name)
+        if (
+            game_file.validation == game_file.Validation.VALID
+            and (game_file.extension or "").lower() == ".chd"
+        ):
+            valid.add(Path(game_file.file_name or game_file.relative_path).stem)
+    return valid
+
+
+def arcade_missing_disk_names(game, *, files=None) -> tuple[str, ...]:
+    """Required CHD disk images not present as valid library files."""
+    if not arcade_is_game(game):
+        return ()
+    files = list(game.files.all()) if files is None else list(files)
+    valid = _valid_member_names(files)
+    missing: list[str] = []
+    for disk in arcade_disks(game):
+        if not disk.required:
+            continue
+        if disk.name in valid or disk.name in missing:
+            continue
+        missing.append(disk.name)
+    return tuple(missing)
+
+
 def arcade_game_for_member(platform, *, rom_name: str = "", crc: str = ""):
     """Unique catalogue game whose set definition contains this member."""
     if not is_mame_platform(platform):
@@ -107,6 +145,18 @@ def arcade_missing_member_names(
             if member.name not in seen:
                 seen.add(member.name)
                 missing.append(member.name)
+    valid = _valid_member_names(files)
+    for member in arcade_members(game):
+        if not member.required:
+            continue
+        if member.name in valid or member.name in seen:
+            continue
+        seen.add(member.name)
+        missing.append(member.name)
+    for name in arcade_missing_disk_names(game, files=files):
+        if name not in seen:
+            seen.add(name)
+            missing.append(name)
     return tuple(missing)
 
 
@@ -141,7 +191,7 @@ def _release_identifiers(release) -> set[str]:
             continue
         current = base.casefold()
         identifiers.add(current)
-        while current.endswith((".zip", ".7z")):
+        while current.endswith((".zip", ".7z", ".chd")):
             current = current[:-4]
             if current:
                 identifiers.add(current)
@@ -177,10 +227,14 @@ def arcade_release_match(game, release) -> tuple[str, str]:
     if short_norm and short_norm in normalized:
         return "full", ""
 
-    members = arcade_members(game)
+    members = (*arcade_members(game), *arcade_disks(game))
     for member in members:
         name = member.name.casefold()
-        if name in identifiers or f"{name}.zip" in identifiers:
+        if (
+            name in identifiers
+            or f"{name}.zip" in identifiers
+            or f"{name}.chd" in identifiers
+        ):
             return "member", member.name
     for member in members:
         target = normalize_loose_title(member.name)
@@ -210,10 +264,12 @@ def release_supplies_missing_arcade(
 
 
 __all__ = [
+    "arcade_disks",
     "arcade_game_for_member",
     "arcade_is_game",
     "arcade_member_names",
     "arcade_members",
+    "arcade_missing_disk_names",
     "arcade_missing_member_names",
     "arcade_release_match",
     "arcade_set_incomplete",

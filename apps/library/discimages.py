@@ -261,6 +261,29 @@ def _chd_info(path: Path) -> tuple[str, dict[str, int]]:
     return text, details
 
 
+def chd_header_hashes(path: Path) -> dict[str, str]:
+    """Hashes stored in the CHD header (fast, without extracting data).
+
+    ``sha1`` is the overall CHD header hash, ``data_sha1`` the hash of the
+    extracted logical data and ``md5`` the optional header checksum. MAME
+    DAT disk entries normally publish ``data_sha1``; both SHA1 values are
+    returned so callers can accept either representation.
+    """
+    text, _details = _chd_info(path)
+    hashes: dict[str, str] = {}
+    for key, label in (
+        ("sha1", "SHA1"),
+        ("data_sha1", "Data SHA1"),
+        ("md5", "MD5"),
+    ):
+        match = re.search(
+            rf"(?mi)^\s*{re.escape(label)}:\s*([0-9A-Fa-f]+)", text
+        )
+        if match:
+            hashes[key] = match.group(1).upper()
+    return hashes
+
+
 def _parse_chd_tracks(text: str) -> list[ChdTrack]:
     tracks: list[ChdTrack] = []
     offset = 0
@@ -459,6 +482,7 @@ __all__ = [
     "CsoReader",
     "DiscImageError",
     "DiscPayload",
+    "chd_header_hashes",
     "chd_payloads",
     "chdman_path",
     "cso_payloads",

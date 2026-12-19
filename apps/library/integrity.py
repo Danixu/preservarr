@@ -301,6 +301,94 @@ def _missing_issues(scan: IntegrityScan) -> None:
                 ]
             },
         )
+
+    # A missing Arcade CHD is not represented by any GameFile row, so check
+    # required disks for every linked Arcade game that already has files.
+    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
+    from apps.dats.models import DatFile
+    from apps.platforms.models import Platform
+
+    for platform in Platform.objects.filter(slug="arcade"):
+        dat_file = DatFile.objects.filter(
+            platform=platform, is_primary=True
+        ).first()
+        if dat_file is None:
+            continue
+        machines = set(
+            DatGame.objects.filter(dat=dat_file, is_disk=True)
+            .exclude(name="")
+            .values_list("name", flat=True)
+        )
+        if not machines:
+            continue
+        try:
+            layout = normalize_set_layout(
+                getattr(platform, "set_layout", "non-merged")
+            )
+        except ValueError:
+            layout = "non-merged"
+        resolver = MameSetResolver.from_dat_file(dat_file)
+        arcade_games = (
+            Game.objects.filter(
+                platform=platform,
+                short_name__in=machines,
+                files__isnull=False,
+            )
+            .distinct()
+            .only("pk", "short_name", "title", "platform_id")
+        )
+        for game in arcade_games:
+            try:
+                definition = resolver.definition(
+                    game.short_name, layout=layout
+                )
+            except (KeyError, ValueError):
+                continue
+            required = [
+                disk for disk in definition.disks if disk.required
+            ]
+            if not required:
+                continue
+            valid_disks = set(
+                GameFileMember.objects.filter(
+                    game_file__game=game,
+                    game_file__ignored=False,
+                    status=GameFileMember.Status.VALID,
+                ).values_list("name", flat=True)
+            )
+            missing = [
+                disk for disk in required if disk.name not in valid_disks
+            ]
+            if not missing:
+                continue
+            _record_issue(
+                pending,
+                scan=scan,
+                kind=IntegrityIssue.Kind.MISSING,
+                platform=platform,
+                game=game,
+                detail=(
+                    f"MAME set is missing {len(missing)} required CHD "
+                    "disk image(s)."
+                ),
+                metadata={
+                    "arcade": True,
+                    "mame_version": getattr(
+                        platform, "mame_version", ""
+                    )
+                    or "",
+                    "set_layout": layout,
+                    "missing": [
+                        {
+                            "name": disk.name,
+                            "rom_name": disk.name,
+                            "file": f"{disk.name}.chd",
+                            "sha1": disk.sha1,
+                        }
+                        for disk in missing
+                    ],
+                },
+            )
     if pending:
         IntegrityIssue.objects.bulk_create(pending, batch_size=500)
 

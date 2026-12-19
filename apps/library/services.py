@@ -41,7 +41,7 @@ def _needs_arcade_members_refresh(platform, file_path: Path, existing) -> bool:
         platform is None
         or existing is None
         or not is_mame_platform(platform)
-        or file_path.suffix.lower() != ".zip"
+        or file_path.suffix.lower() not in {".zip", ".chd"}
     ):
         return False
     return not GameFileMember.objects.filter(

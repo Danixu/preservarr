@@ -138,7 +138,7 @@
           <div class="meta-item"><div class="label">{% trans "Known nodump members" %}</div><div class="value mono">{{ arcade.nodump_count }}</div></div>
           {% endif %}
           {% if arcade.disk_count %}
-          <div class="meta-item"><div class="label">{% trans "Disc images (out of ZIP scope)" %}</div><div class="value mono">{{ arcade.disk_count }}</div></div>
+          <div class="meta-item"><div class="label">{% trans "Disc images (CHD)" %}</div><div class="value mono">{{ arcade.disk_count }}</div></div>
           {% endif %}
         </div>
         <div>
@@ -187,6 +187,18 @@
         </div>
         <div>
           <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Set integrity" %}</div>
+          {% if arcade.missing_rom_members %}
+          <div class="mt-2">
+            <span class="badge badge-danger">{% trans "Missing required ROM members" %}</span>
+            <span class="mono cell-sub">{% for name in arcade.missing_rom_members|slice:":20" %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if arcade.missing_rom_members|length > 20 %} …{% endif %}</span>
+          </div>
+          {% endif %}
+          {% if arcade.missing_disks %}
+          <div class="mt-2">
+            <span class="badge badge-danger">{% trans "Missing disc images (CHD)" %}</span>
+            <span class="mono cell-sub">{% for disk in arcade.missing_disks|slice:":20" %}{{ disk }}.chd{% if not forloop.last %}, {% endif %}{% endfor %}{% if arcade.missing_disks|length > 20 %} …{% endif %}</span>
+          </div>
+          {% endif %}
           {% if arcade.files %}
           <div class="stack" style="gap:14px;">
             {% for item in arcade.files %}

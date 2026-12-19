@@ -1,5 +1,8 @@
 import hashlib
+import shutil
+import subprocess
 import tempfile
+import unittest
 import zipfile
 import zlib
 from pathlib import Path
@@ -1070,3 +1073,297 @@ class ArcadeImportSearchTests(TestCase):
         second_path.write_bytes(b"aaaa")
         plan = build_duplicate_plan(self.platform)
         self.assertEqual(plan["counts"]["files"], 1)
+
+
+@unittest.skipUnless(shutil.which("chdman"), "chdman is not installed")
+class ArcadeChdTests(TestCase):
+    ROM = b"mslug-main-program"
+    DISK = b"disk-data-" * 512
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root_path = Path(self.tmp.name) / "library" / "arcade"
+        self.root_path.mkdir(parents=True)
+        self.incoming = Path(self.tmp.name) / "incoming"
+        self.incoming.mkdir()
+        self.disk_sha1 = hashlib.sha1(self.DISK).hexdigest().upper()
+        override = override_settings(
+            DATA_DIR=self.tmp.name,
+            PRESERVARR_LIBRARY_PATH=str(Path(self.tmp.name) / "library"),
+            PRESERVARR_INTEGRITY_QUARANTINE_DIR=(
+                str(Path(self.tmp.name) / "quarantine")
+            ),
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+        self.platform = Platform.objects.get(slug="arcade")
+        self.platform.managed = True
+        self.platform.mame_version = "0.289"
+        self.platform.mame_dat_source = "manual"
+        self.platform.set_layout = "non-merged"
+        self.platform.save(
+            update_fields=[
+                "managed",
+                "mame_version",
+                "mame_dat_source",
+                "set_layout",
+            ]
+        )
+        Game.objects.filter(platform=self.platform).delete()
+        DatFile.objects.filter(platform=self.platform).delete()
+        xml_path = Path(self.tmp.name) / "mame-0289.xml"
+        xml_path.write_text(self._listxml(), encoding="utf-8")
+        import_dat_file(
+            self.platform, xml_path, source=DatFile.Source.MAME
+        )
+        self.root = RootFolder.objects.create(
+            path=str(self.root_path), platform=self.platform
+        )
+        self.mslug = Game.objects.get(
+            platform=self.platform, short_name="mslug"
+        )
+
+    def _listxml(self) -> str:
+        crc = f"{zlib.crc32(self.ROM) & 0xFFFFFFFF:08X}"
+        sha1 = hashlib.sha1(self.ROM).hexdigest().upper()
+        return f"""<?xml version="1.0"?>
+<mame build="0.289">
+  <machine name="mslug" runnable="yes">
+    <description>Metal Slug - Super Vehicle-001</description>
+    <year>1996</year>
+    <manufacturer>Nazca</manufacturer>
+    <rom name="201-p1.bin" size="{len(self.ROM)}" crc="{crc}" sha1="{sha1}"/>
+    <disk name="disk1" sha1="{self.disk_sha1}" status="good" region="ide"/>
+  </machine>
+</mame>
+"""
+
+    def _make_chd(self, path: Path, data: bytes = DISK) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        raw = Path(self.tmp.name) / f"{path.name}.raw"
+        raw.write_bytes(data)
+        result = subprocess.run(
+            [
+                "chdman",
+                "createraw",
+                "-i",
+                str(raw),
+                "-o",
+                str(path),
+                "-us",
+                "512",
+                "-hs",
+                "512",
+                "-f",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        raw.unlink(missing_ok=True)
+        if result.returncode != 0:
+            self.fail(f"chdman failed: {result.stderr or result.stdout}")
+        return path
+
+    def _write_zip(self, path: Path) -> Path:
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("201-p1.bin", self.ROM)
+        return path
+
+    def test_scan_verifies_nested_chd_and_complete_set(self):
+        from django.contrib.auth import get_user_model
+        from django.test import Client
+
+        self._write_zip(self.root_path / "mslug.zip")
+        chd_path = self._make_chd(self.root_path / "mslug" / "disk1.chd")
+
+        scan_root(self.root, fetch_covers=False)
+
+        self.assertEqual(GameFile.objects.count(), 2)
+        chd_file = GameFile.objects.get(relative_path="mslug/disk1.chd")
+        self.assertEqual(chd_file.game_id, self.mslug.pk)
+        self.assertEqual(
+            chd_file.validation, GameFile.Validation.VALID
+        )
+        self.assertIn("MAME disk matches MAME 0.289", chd_file.validation_note)
+        member = chd_file.members.get()
+        self.assertEqual(member.name, "disk1")
+        self.assertEqual(member.status, GameFileMember.Status.VALID)
+        self.assertEqual(member.expected_sha1, self.disk_sha1)
+        self.assertEqual(member.actual_sha1, self.disk_sha1)
+        self.assertEqual(chd_file.size_bytes, chd_path.stat().st_size)
+
+        user = get_user_model().objects.create_user(
+            username="arcade-chd", password="secret"
+        )
+        client = Client()
+        client.force_login(user)
+        response = client.get(
+            reverse("games:detail", args=[self.mslug.pk])
+        )
+        self.assertContains(response, "Complete set")
+        self.assertContains(response, "Disc images (CHD)")
+        self.assertContains(response, "disk1.chd")
+
+    def test_missing_chd_marks_set_incomplete_and_search_targets_disk(self):
+        from apps.indexers.auto import choose_best_release, verify_release
+        from apps.indexers.models import Indexer
+        from apps.indexers.services import Release
+        from apps.library.arcade import (
+            arcade_missing_disk_names,
+            arcade_missing_member_names,
+            release_supplies_missing_arcade,
+        )
+        from apps.library.parts import game_is_incomplete
+
+        self._write_zip(self.root_path / "mslug.zip")
+        scan_root(self.root, fetch_covers=False)
+
+        self.assertEqual(
+            arcade_missing_disk_names(self.mslug), ("disk1",)
+        )
+        self.assertIn("disk1", arcade_missing_member_names(self.mslug))
+        self.assertTrue(game_is_incomplete(self.mslug))
+
+        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
+        self.assertTrue(missing.metadata["arcade"])
+        self.assertEqual(missing.metadata["missing"][0]["name"], "disk1")
+        self.assertEqual(
+            missing.metadata["missing"][0]["file"], "disk1.chd"
+        )
+
+        disk_release = Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title="disk1.chd",
+            url="https://example.com/disk1.chd",
+            filename="disk1.chd",
+            protocol=Indexer.Protocol.DIRECT,
+        )
+        rom_release = Release(
+            indexer_id=1,
+            indexer_name="Test",
+            title="mslug.zip",
+            url="https://example.com/mslug.zip",
+            filename="mslug.zip",
+            protocol=Indexer.Protocol.DIRECT,
+        )
+        self.assertTrue(
+            release_supplies_missing_arcade(self.mslug, disk_release)
+        )
+        self.assertEqual(
+            choose_best_release(self.mslug, [rom_release, disk_release]),
+            disk_release,
+        )
+        self.assertEqual(
+            verify_release(self.mslug, disk_release).status, "direct"
+        )
+        Indexer.objects.create(
+            name="CHD archive",
+            protocol=Indexer.Protocol.DIRECT,
+            implementation=Indexer.Implementation.ARCHIVE_ORG,
+            base_url="https://archive.org/",
+        )
+        self.assertTrue(Indexer.objects.exists())
+
+    def test_chd_hash_mismatch_is_invalid(self):
+        chd_path = self._make_chd(
+            self.root_path / "mslug" / "disk1.chd", b"wrong-" * 512
+        )
+        self.assertTrue(chd_path.exists())
+
+        scan_root(self.root, fetch_covers=False)
+
+        chd_file = GameFile.objects.get(relative_path="mslug/disk1.chd")
+        self.assertEqual(chd_file.game_id, self.mslug.pk)
+        self.assertEqual(
+            chd_file.validation, GameFile.Validation.INVALID
+        )
+        self.assertIn("does not match", chd_file.validation_note)
+        self.assertIn("Expected SHA1", chd_file.validation_note)
+        member = chd_file.members.get()
+        self.assertEqual(
+            member.status, GameFileMember.Status.HASH_MISMATCH
+        )
+        self.assertIn("Expected SHA1", member.detail)
+
+    def test_direct_import_installs_chd_in_machine_folder(self):
+        from apps.library.importing import import_source
+
+        source = self._make_chd(self.incoming / "download.chd")
+
+        result = import_source(source, self.mslug)
+
+        target = self.root_path / "mslug" / "disk1.chd"
+        self.assertEqual(result.written, [target])
+        self.assertFalse(result.errors)
+        self.assertTrue(source.exists())
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+        game_file = GameFile.objects.get(relative_path="mslug/disk1.chd")
+        self.assertEqual(game_file.game_id, self.mslug.pk)
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(
+            game_file.members.get().name, "disk1"
+        )
+
+    def test_folder_import_handles_zip_and_chd_for_same_game(self):
+        from apps.library.folder_import import import_folder
+
+        self._write_zip(self.incoming / "mslug.zip")
+        self._make_chd(self.incoming / "disk1.chd")
+
+        result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 2, result)
+        self.assertEqual(result["failed"], 0, result)
+        self.assertEqual(result["unmatched"], 0, result)
+        self.assertTrue((self.root_path / "mslug.zip").exists())
+        self.assertTrue((self.root_path / "mslug" / "disk1.chd").exists())
+        self.assertEqual(GameFile.objects.count(), 2)
+        self.assertFalse(
+            GameFile.objects.exclude(
+                validation=GameFile.Validation.VALID
+            ).exists()
+        )
+
+    def test_rename_chd_to_machine_disk_layout_without_touching_file(self):
+        from apps.library.renaming import (
+            apply_rename_plan,
+            build_rename_plan,
+        )
+
+        old_path = self._make_chd(self.root_path / "old-disk.chd")
+        before = old_path.read_bytes()
+        game_file = GameFile.objects.create(
+            root=self.root,
+            game=self.mslug,
+            relative_path=old_path.name,
+            file_name=old_path.name,
+            extension=".chd",
+            size_bytes=len(before),
+        )
+        member = GameFileMember.objects.create(
+            game_file=game_file,
+            name="disk1",
+            status=GameFileMember.Status.VALID,
+        )
+
+        plan = build_rename_plan(self.platform)
+        self.assertEqual(plan["counts"]["rename"], 1)
+        self.assertEqual(plan["items"][0]["target"], "mslug/disk1.chd")
+
+        result = apply_rename_plan(self.platform)
+
+        self.assertEqual(result["renamed"], 1)
+        target = self.root_path / "mslug" / "disk1.chd"
+        self.assertFalse(old_path.exists())
+        self.assertTrue(target.is_file())
+        self.assertEqual(target.read_bytes(), before)
+        game_file.refresh_from_db()
+        self.assertEqual(game_file.relative_path, "mslug/disk1.chd")
+        self.assertEqual(game_file.file_name, "disk1.chd")
+        member.refresh_from_db()
+        self.assertEqual(member.name, "disk1")

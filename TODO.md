@@ -43,9 +43,10 @@ plataformas.
   dispositivos no se listan como juegos normales: se muestran como
   dependencias. `nodump`/`baddump` se muestran como estado conocido, no como
   fallo eterno de descarga.
-- **CHD, samples y software lists**: fuera del ZIP de ROMs; se gestionan
-  como recursos separados en una fase posterior. El primer alcance completo
-  es ROMs en ZIP.
+- **CHD, samples y software lists**: los discos CHD MAME son ficheros
+  separados del ZIP y se verifican/importan en `<short_name>/<disk>.chd`
+  (Fase 8). Samples y software lists quedan como recursos separados para una
+  fase posterior.
 - **Migración segura**: no reemplazar el catálogo Arcade actual de forma
   destructiva. Detectar la fuente Libretro antigua, previsualizar asociación
   por nombre de ZIP/CRC, conservar `Game` cuando sea inequívoco y dejar los no
@@ -56,8 +57,10 @@ plataformas.
 Estos recursos no forman parte de la gestión de sets de ROMs en ZIP y no se
 borran ni se marcan como fallo del set en estas fases:
 
-- **CHD/discos**: los discos MAME se resuelven aparte (`is_disk`) y la
-  verificación/gestión de CHD queda fuera del alcance del ZIP.
+Los CHD MAME (`disk`) ya no están fuera de alcance: se verifican por SHA1/MD5
+de cabecera con `chdman info` y se almacenan como `<short_name>/<disk>.chd`
+(Fase 8). Siguen fuera de alcance:
+
 - **Samples**: los ficheros de sonido MAME (`sampleof`) no se descargan,
   verifican ni asocian al set en esta fase.
 - **Software lists**: los catálogos MESS/software list no se importan ni se
@@ -159,9 +162,19 @@ borran ni se marcan como fallo del set en estas fases:
   tests de regresión de UI/traducciones, metadatos de integridad, cambio de
   versión sin borrar archivos, clones, sets incompletos/extras y migración.
 
+- [x] **Fase 8 — CHD/discos MAME**: verificar e importar los discos MAME como
+  parte del set. Verificación de CHD por SHA1/MD5 de cabecera con `chdman info`
+  sin extraer la imagen (`Data SHA1` o `SHA1`), miembro `GameFileMember` para
+  cada disco, detección de faltantes/hash incorrecto, completitud de juego
+  teniendo en cuenta el ZIP y los CHD, issues de integridad para discos
+  faltantes, importación directa y por carpeta a `<short_name>/<disk>.chd`,
+  búsqueda de discos concretos faltantes, renombrado a layout canónico y tests
+  con `chdman`. Samples, software lists y layout `merged` siguen fuera de
+  alcance.
+
 ### Próximo paso
 
-- Ninguno: fases 1–7 completadas.
+- Ninguno: fases 1–8 completadas.
 
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
@@ -196,7 +209,7 @@ borran ni se marcan como fallo del set en estas fases:
 
 ## Technical status
 
-- Test suite: 853 tests passing (`python manage.py test`).
+- Test suite: 859 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

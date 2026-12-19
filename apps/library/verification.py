@@ -23,6 +23,7 @@ except ImportError:  # pragma: no cover - exercised only on broken installs
 
 from apps.library.discimages import (
     DiscImageError,
+    chd_header_hashes,
     chd_payloads,
     cso_payloads,
 )
@@ -669,13 +670,290 @@ class DatVerifier:
             self._arcade_resolver = None
         return self._arcade_resolver
 
+    def _arcade_disk_hash_match(self, expected, hashes: dict[str, str]) -> bool:
+        expected_sha1 = (expected.sha1 or "").strip().upper()
+        actual_sha1 = {
+            value
+            for value in (
+                hashes.get("sha1", ""),
+                hashes.get("data_sha1", ""),
+            )
+            if value
+        }
+        if expected_sha1 and expected_sha1 not in actual_sha1:
+            return False
+        expected_md5 = (expected.md5 or "").strip().upper()
+        if expected_md5 and expected_md5 != hashes.get("md5", ""):
+            return False
+        return True
+
+    def _inspect_arcade_chd_source(
+        self, source, short_name: str = ""
+    ) -> tuple[VerificationResult, list[Payload]] | None:
+        if isinstance(source, StreamPayload):
+            return None
+        resolver = self._arcade_resolver_instance()
+        if resolver is None:
+            return None
+        from apps.dats.mame_sets import normalize_set_layout
+        from apps.dats.mame_source import normalize_mame_version
+
+        path = Path(source)
+        version = normalize_mame_version(
+            getattr(self.platform, "mame_version", "")
+        )
+        try:
+            layout = normalize_set_layout(
+                getattr(self.platform, "set_layout", "non-merged")
+            )
+        except ValueError:
+            layout = "non-merged"
+        version_label = f"MAME {version}" if version else "the pinned MAME DAT"
+        hashes: dict[str, str] = {}
+        hash_error: DiscImageError | None = None
+        try:
+            hashes = chd_header_hashes(path)
+        except DiscImageError as exc:
+            hash_error = exc
+
+        machine_name = ""
+        candidates = [
+            (short_name or "").strip(),
+            path.parent.name,
+            path.stem,
+        ]
+        for candidate in candidates:
+            if not candidate:
+                continue
+            if candidate in resolver.machines:
+                machine_name = candidate
+                break
+            folded = self._arcade_folded_names.get(candidate.casefold(), "")
+            if folded:
+                machine_name = folded
+                break
+        if not machine_name:
+            disk_entries = resolver.disk_entries_by_name.get(
+                path.stem.casefold(), ()
+            )
+            if disk_entries:
+                if hashes:
+                    actual_sha1 = {
+                        value
+                        for value in (
+                            hashes.get("sha1", ""),
+                            hashes.get("data_sha1", ""),
+                        )
+                        if value
+                    }
+                    actual_md5 = hashes.get("md5", "")
+                    matched_names = {
+                        entry.name
+                        for entry in disk_entries
+                        if (
+                            not (entry.sha1 or "").strip()
+                            or entry.sha1.strip().upper() in actual_sha1
+                        )
+                        and (
+                            not (entry.md5 or "").strip()
+                            or entry.md5.strip().upper() == actual_md5
+                        )
+                    }
+                    if len(matched_names) == 1:
+                        machine_name = next(iter(matched_names))
+                if not machine_name:
+                    names = {entry.name for entry in disk_entries}
+                    if len(names) == 1:
+                        machine_name = next(iter(names))
+        if not machine_name:
+            raw_name = (short_name or path.stem or "").strip()
+            reason = (
+                f"Unknown MAME machine '{raw_name}' for {version_label} "
+                f"({layout}); the image may belong to another MAME version."
+            )
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note=reason[:255],
+                    members=(
+                        _member_verification(
+                            None,
+                            Payload(path.stem, path.stat().st_size, ""),
+                            GameFileMember.Status.UNKNOWN,
+                            detail=(
+                                "Machine is not in the pinned MAME DAT; the "
+                                "image may use another MAME version."
+                            ),
+                        ),
+                    ),
+                    arcade_set=True,
+                    arcade_unknown_machine=True,
+                ),
+                [],
+            )
+
+        try:
+            definition = resolver.definition(machine_name, layout=layout)
+        except (KeyError, ValueError) as exc:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note=str(exc)[:255],
+                    dat_entry_name=machine_name,
+                    arcade_set=True,
+                ),
+                [],
+            )
+
+        disks = [member for member in definition.disks if member.is_disk]
+        disk_by_stem = next(
+            (
+                member
+                for member in disks
+                if member.name.casefold() == path.stem.casefold()
+            ),
+            None,
+        )
+        expected = disk_by_stem
+        if expected is None and hashes:
+            matches = [
+                member
+                for member in disks
+                if self._arcade_disk_hash_match(member, hashes)
+            ]
+            if len(matches) == 1:
+                expected = matches[0]
+        if expected is None and len(disks) == 1:
+            expected = disks[0]
+        if expected is None:
+            reason = (
+                f"Unknown MAME disk '{path.stem}' for machine "
+                f"{machine_name} in {version_label} ({layout})."
+            )
+            member = MemberVerification(
+                name=path.stem,
+                status=GameFileMember.Status.UNKNOWN,
+                expected_state="",
+                actual_size=path.stat().st_size,
+                actual_sha1=(
+                    hashes.get("data_sha1") or hashes.get("sha1") or ""
+                ),
+                actual_md5=hashes.get("md5", ""),
+                detail=reason[:255],
+            )
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.INVALID,
+                    note=reason[:255],
+                    dat_entry_name=machine_name,
+                    members=(member,),
+                    arcade_set=True,
+                ),
+                [],
+            )
+
+        if hash_error is not None:
+            detail = str(hash_error)
+            member = MemberVerification(
+                name=expected.name,
+                status=GameFileMember.Status.UNKNOWN,
+                expected_state=(expected.status or "").lower(),
+                expected_size=expected.size,
+                expected_crc32=(expected.crc or "").upper(),
+                expected_md5=(expected.md5 or "").upper(),
+                expected_sha1=(expected.sha1 or "").upper(),
+                actual_size=path.stat().st_size,
+                detail=detail[:255],
+            )
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.UNSUPPORTED,
+                    note=detail[:255],
+                    dat_entry_name=machine_name,
+                    members=(member,),
+                    arcade_set=True,
+                ),
+                [],
+            )
+
+        expected_sha1 = (expected.sha1 or "").strip().upper()
+        expected_md5 = (expected.md5 or "").strip().upper()
+        actual_sha1_candidates = {
+            value
+            for value in (
+                hashes.get("sha1", ""),
+                hashes.get("data_sha1", ""),
+            )
+            if value
+        }
+        actual_md5 = hashes.get("md5", "")
+        sha_ok = not expected_sha1 or expected_sha1 in actual_sha1_candidates
+        md5_ok = not expected_md5 or expected_md5 == actual_md5
+        found_sha1 = hashes.get("data_sha1") or hashes.get("sha1") or ""
+        matched_sha1 = (
+            expected_sha1
+            if expected_sha1 and expected_sha1 in actual_sha1_candidates
+            else found_sha1
+        )
+        if sha_ok and md5_ok:
+            status = GameFileMember.Status.VALID
+            detail = ""
+            note = (
+                f"MAME disk matches {version_label} ({layout}); "
+                "CHD SHA1 verified."
+            )
+            validation = GameFile.Validation.VALID
+        else:
+            status = GameFileMember.Status.HASH_MISMATCH
+            parts = []
+            if not sha_ok:
+                parts.append(
+                    f"Expected SHA1 {expected_sha1}, found "
+                    f"{found_sha1 or '—'}."
+                )
+            if not md5_ok:
+                parts.append(
+                    f"Expected MD5 {expected_md5}, found "
+                    f"{actual_md5 or '—'}."
+                )
+            detail = " ".join(parts)
+            note = (
+                f"MAME disk does not match {version_label} ({layout}) "
+                f"for {machine_name}: "
+                + detail[:190]
+            )
+            validation = GameFile.Validation.INVALID
+        actual_payload = Payload(
+            expected.name, path.stat().st_size, ""
+        )
+        member = _member_verification(
+            expected,
+            actual_payload,
+            status,
+            detail=detail,
+            actual_md5=actual_md5,
+            actual_sha1=matched_sha1,
+        )
+        return (
+            VerificationResult(
+                validation=validation,
+                note=note[:255],
+                dat_entry_name=machine_name,
+                members=(member,),
+                arcade_set=True,
+            ),
+            [],
+        )
+
     def _inspect_arcade_source(
         self, source, extension: str, short_name: str = ""
     ) -> tuple[VerificationResult, list[Payload]] | None:
-        if not self._arcade or extension != ".zip":
+        if not self._arcade or extension not in {".zip", ".chd"}:
             return None
         if isinstance(source, StreamPayload):
             return None
+        if extension == ".chd":
+            return self._inspect_arcade_chd_source(source, short_name=short_name)
         resolver = self._arcade_resolver_instance()
         if resolver is None:
             return None

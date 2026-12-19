@@ -513,6 +513,11 @@ class GameSearchView(SearchListView):
 
 def _game_detail_context(game: Game) -> dict:
     from apps.dats.mame_catalogue import arcade_dependency_context
+    from apps.library.arcade import (
+        arcade_disks,
+        arcade_missing_disk_names,
+        arcade_missing_member_names,
+    )
 
     files = list(
         game.files.select_related("root").prefetch_related("members")
@@ -573,6 +578,17 @@ def _game_detail_context(game: Game) -> dict:
                 }
             )
         arcade["files"] = arcade_files
+        missing_disks = list(
+            arcade_missing_disk_names(game, files=files)
+        )
+        missing_names = list(
+            arcade_missing_member_names(game, files=files)
+        )
+        disk_names = {disk.name for disk in arcade_disks(game)}
+        arcade["missing_disks"] = missing_disks
+        arcade["missing_rom_members"] = [
+            name for name in missing_names if name not in disk_names
+        ]
         valid_files = sum(
             1
             for game_file in files
@@ -583,6 +599,12 @@ def _game_detail_context(game: Game) -> dict:
                 "empty",
                 _("No archive"),
                 "muted",
+            )
+        elif missing_names:
+            status, label, badge = (
+                "incomplete",
+                _("Incomplete set"),
+                "danger",
             )
         elif valid_files == len(files):
             status, label, badge = (

@@ -24,6 +24,30 @@ class ParsedEntry:
     cloneof: str = ""
     romof: str = ""
     variant_group: str = ""
+    description: str = ""
+    merge: str = ""
+    optional: bool = False
+    status: str = ""
+    is_disk: bool = False
+    rom_region: str = ""
+
+
+@dataclass(slots=True)
+class ParsedMachine:
+    """Machine-level metadata from MAME ListXML or clrmamepro DATs."""
+
+    name: str
+    description: str = ""
+    year: str = ""
+    manufacturer: str = ""
+    cloneof: str = ""
+    romof: str = ""
+    sampleof: str = ""
+    is_bios: bool = False
+    is_device: bool = False
+    runnable: bool = True
+    device_refs: list[str] = field(default_factory=list)
+    sourcefile: str = ""
 
 
 @dataclass(slots=True)
@@ -31,6 +55,8 @@ class ParsedDat:
     name: str = ""
     version: str = ""
     entries: list[ParsedEntry] = field(default_factory=list)
+    machines: list[ParsedMachine] = field(default_factory=list)
+    is_mame: bool = False
 
 
 def normalize_name(value: str) -> str:
@@ -53,12 +79,86 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower()
 
 
+def _to_bool(value, default: bool = False) -> bool:
+    if value is None or value == "":
+        return default
+    normalized = str(value).strip().casefold()
+    if normalized in {"1", "true", "yes", "y"}:
+        return True
+    if normalized in {"0", "false", "no", "n"}:
+        return False
+    return default
+
+
 def _first_text(element, names) -> str:
     wanted = {name.lower() for name in names}
     for child in element:
         if _local_name(child.tag) in wanted and child.text:
             return child.text.strip()
     return ""
+
+
+def _parse_xml_machine(element, parsed: ParsedDat) -> None:
+    attrs = element.attrib
+    description = _first_text(element, ("description",))
+    name = attrs.get("name") or description
+    if not name:
+        return
+    machine = ParsedMachine(
+        name=name,
+        description=description,
+        year=_first_text(element, ("year",)),
+        manufacturer=_first_text(element, ("manufacturer",)),
+        cloneof=attrs.get("cloneof", ""),
+        romof=attrs.get("romof", ""),
+        sampleof=attrs.get("sampleof", ""),
+        is_bios=_to_bool(attrs.get("isbios"), False),
+        is_device=_to_bool(attrs.get("isdevice"), False),
+        runnable=_to_bool(attrs.get("runnable"), True),
+        device_refs=[
+            child.attrib["name"]
+            for child in element
+            if _local_name(child.tag) == "device_ref"
+            and child.attrib.get("name")
+        ],
+        sourcefile=attrs.get("sourcefile", ""),
+    )
+    parsed.machines.append(machine)
+    serial = attrs.get("serial", "")
+    base = {
+        "name": name,
+        "region": attrs.get("region", ""),
+        "cloneof": machine.cloneof,
+        "romof": machine.romof,
+        "description": machine.description,
+    }
+    files = [
+        child
+        for child in element
+        if _local_name(child.tag) in {"rom", "disk"} and child.attrib
+    ]
+    if not files:
+        parsed.entries.append(ParsedEntry(**base, serial=serial))
+        return
+    for child in files:
+        is_disk = _local_name(child.tag) == "disk"
+        file_attrs = child.attrib
+        parsed.entries.append(
+            ParsedEntry(
+                **base,
+                rom_name=file_attrs.get("name", ""),
+                size=_to_int(file_attrs.get("size")),
+                crc=file_attrs.get("crc", "").upper(),
+                md5=file_attrs.get("md5", "").upper(),
+                sha1=file_attrs.get("sha1", "").upper(),
+                serial=file_attrs.get("serial") or serial,
+                merge=file_attrs.get("merge", "").strip(),
+                optional=_to_bool(file_attrs.get("optional"), False),
+                status=file_attrs.get("status", "").strip(),
+                is_disk=is_disk,
+                rom_region=file_attrs.get("region", "").strip(),
+            )
+        )
 
 
 def _parse_xml_source(source) -> ParsedDat:
@@ -70,6 +170,13 @@ def _parse_xml_source(source) -> ParsedDat:
         for event, element in context:
             if root is None and event == "start":
                 root = element
+                root_tag = _local_name(root.tag)
+                if root_tag == "mame":
+                    parsed.is_mame = True
+                    build = root.attrib.get("build", "").strip()
+                    if build:
+                        parsed.version = build
+                        parsed.name = parsed.name or "MAME"
             if event != "end":
                 continue
             tag = _local_name(element.tag)
@@ -83,40 +190,7 @@ def _parse_xml_source(source) -> ParsedDat:
                 continue
             if tag not in {"game", "machine"}:
                 continue
-            name = element.attrib.get("name") or _first_text(
-                element, ("description",)
-            )
-            if not name:
-                element.clear()
-                continue
-            serial = element.attrib.get("serial", "")
-            base = {
-                "name": name,
-                "region": element.attrib.get("region", ""),
-                "cloneof": element.attrib.get("cloneof", ""),
-                "romof": element.attrib.get("romof", ""),
-            }
-            roms = [
-                child
-                for child in element
-                if _local_name(child.tag) in {"rom", "disk"}
-                and child.attrib
-            ]
-            if not roms:
-                parsed.entries.append(ParsedEntry(**base, serial=serial))
-            else:
-                for rom in roms:
-                    parsed.entries.append(
-                        ParsedEntry(
-                            **base,
-                            rom_name=rom.attrib.get("name", ""),
-                            size=_to_int(rom.attrib.get("size")),
-                            crc=rom.attrib.get("crc", "").upper(),
-                            md5=rom.attrib.get("md5", "").upper(),
-                            sha1=rom.attrib.get("sha1", "").upper(),
-                            serial=rom.attrib.get("serial") or serial,
-                        )
-                    )
+            _parse_xml_machine(element, parsed)
             element.clear()
     finally:
         context.close()
@@ -171,33 +245,64 @@ def _parse_attributes(block: str) -> dict[str, str]:
 
 def _parse_game_body(body: str, parsed: ParsedDat) -> None:
     # Game-level attributes are the lines before the first nested element.
-    first_rom = re.search(r"(?mi)^\s*(?:rom|disk|sample|archive)\s*\(", body)
+    first_rom = re.search(
+        r"(?mi)^\s*(?:device_ref|rom|disk|sample|archive)\s*\(", body
+    )
     head = body[: first_rom.start()] if first_rom else body
     attrs = _parse_attributes(head)
     name = attrs.get("name", "")
     if not name:
         return
     serial = attrs.get("serial", "")
+    description = attrs.get("description", "")
+    machine = ParsedMachine(
+        name=name,
+        description=description,
+        year=attrs.get("year", ""),
+        manufacturer=attrs.get("manufacturer", ""),
+        cloneof=attrs.get("cloneof", ""),
+        romof=attrs.get("romof", ""),
+        sampleof=attrs.get("sampleof", ""),
+        is_bios=_to_bool(attrs.get("isbios"), False),
+        is_device=_to_bool(attrs.get("isdevice"), False),
+        runnable=_to_bool(attrs.get("runnable"), True),
+        sourcefile=attrs.get("sourcefile", ""),
+    )
+    for match in re.finditer(r"(?mi)^\s*device_ref\s*\(", body):
+        block = _find_block(body, match.end())
+        if not block:
+            continue
+        ref_attrs = _parse_attributes(block[0])
+        ref_name = ref_attrs.get("name", "")
+        if not ref_name:
+            values = list(ref_attrs.values())
+            ref_name = values[0] if values else ""
+        if ref_name and ref_name not in machine.device_refs:
+            machine.device_refs.append(ref_name)
+    parsed.machines.append(machine)
     base = {
         "name": name,
         "region": attrs.get("region", ""),
-        "cloneof": attrs.get("cloneof", ""),
-        "romof": attrs.get("romof", ""),
+        "cloneof": machine.cloneof,
+        "romof": machine.romof,
+        "description": description,
     }
 
-    roms = []
-    for rom_match in re.finditer(r"(?mi)^\s*(?:rom|disk)\s*\(", body):
+    roms: list[tuple[bool, dict[str, str]]] = []
+    for rom_match in re.finditer(r"(?mi)^\s*(rom|disk)\s*\(", body):
         rom_block = _find_block(body, rom_match.end())
         if not rom_block:
             continue
         rom_attrs = _parse_attributes(rom_block[0])
         if rom_attrs:
-            roms.append(rom_attrs)
+            roms.append(
+                (rom_match.group(1).casefold() == "disk", rom_attrs)
+            )
 
     if not roms:
         parsed.entries.append(ParsedEntry(**base, serial=serial))
         return
-    for rom_attrs in roms:
+    for is_disk, rom_attrs in roms:
         parsed.entries.append(
             ParsedEntry(
                 **base,
@@ -207,6 +312,11 @@ def _parse_game_body(body: str, parsed: ParsedDat) -> None:
                 md5=rom_attrs.get("md5", "").upper(),
                 sha1=rom_attrs.get("sha1", "").upper(),
                 serial=rom_attrs.get("serial") or serial,
+                merge=rom_attrs.get("merge", "").strip(),
+                optional=_to_bool(rom_attrs.get("optional"), False),
+                status=rom_attrs.get("status", "").strip(),
+                is_disk=is_disk,
+                rom_region=rom_attrs.get("region", "").strip(),
             )
         )
 
@@ -258,6 +368,8 @@ def _parse_text_lines(lines) -> ParsedDat:
                 attrs = _parse_attributes(body)
                 parsed.name = attrs.get("name", "")
                 parsed.version = attrs.get("version", "")
+                if block_type == "mame":
+                    parsed.is_mame = True
             else:
                 _parse_game_body(body, parsed)
         buffer = []

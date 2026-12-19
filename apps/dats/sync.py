@@ -16,7 +16,7 @@ from django.utils import timezone
 from apps.core.outbound import open_url, read_limited
 from apps.dats.game_sync import sync_games_from_dat
 from apps.dats.index import invalidate_dat_index
-from apps.dats.models import DatFile, DatGame
+from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
     ParsedDat,
     apply_variant_groups,
@@ -92,24 +92,62 @@ def _copy_file(source: Path, path: Path) -> None:
 
 
 def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
+    store_machines = bool(
+        parsed.is_mame or dat_file.source == DatFile.Source.MAME
+    )
+    dat_file.entries.all().delete()
+    dat_file.machines.all().delete()
+    machine_map: dict[str, DatMachine] = {}
+    if store_machines and parsed.machines:
+        DatMachine.objects.bulk_create(
+            [
+                DatMachine(
+                    dat=dat_file,
+                    name=machine.name,
+                    description=machine.description,
+                    year=machine.year,
+                    manufacturer=machine.manufacturer,
+                    cloneof=machine.cloneof,
+                    romof=machine.romof,
+                    sampleof=machine.sampleof,
+                    is_bios=machine.is_bios,
+                    is_device=machine.is_device,
+                    runnable=machine.runnable,
+                    device_refs=list(machine.device_refs),
+                    sourcefile=machine.sourcefile,
+                )
+                for machine in parsed.machines
+            ],
+            batch_size=1000,
+        )
+        machine_map = {
+            machine.name: machine
+            for machine in dat_file.machines.all()
+        }
     entries = [
         DatGame(
             dat=dat_file,
+            machine=machine_map.get(entry.name),
             name=entry.name,
             rom_name=entry.rom_name,
+            description=entry.description,
             size=entry.size,
             crc=entry.crc,
             md5=entry.md5,
             sha1=entry.sha1,
             region=entry.region,
+            rom_region=entry.rom_region,
             serial=entry.serial,
             cloneof=entry.cloneof,
             romof=entry.romof,
             variant_group=entry.variant_group,
+            merge=entry.merge,
+            optional=entry.optional,
+            status=entry.status,
+            is_disk=entry.is_disk,
         )
         for entry in parsed.entries
     ]
-    dat_file.entries.all().delete()
     DatGame.objects.bulk_create(entries, batch_size=1000)
     invalidate_dat_index(dat_file.platform_id)
 

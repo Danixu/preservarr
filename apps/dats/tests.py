@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.dats.game_sync import sync_games_from_dat
-from apps.dats.models import DatFile, DatGame
+from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
     apply_variant_groups,
     normalize_clone_title,
@@ -88,6 +88,221 @@ CLONE_LIST = json.dumps(
         ],
     }
 )
+
+
+MAME_LISTXML = """<?xml version="1.0"?>
+<mame build="0.289 (mame0289)" debug="no">
+  <machine name="neogeo" sourcefile="neogeo.cpp" isbios="yes" runnable="no">
+    <description>Neo-Geo</description>
+    <year>1990</year>
+    <manufacturer>SNK</manufacturer>
+    <rom name="sp-s2.sp1" size="131072" crc="9036d879" sha1="1111111111111111111111111111111111111111" region="mainbios" offset="0"/>
+  </machine>
+  <machine name="mslug" sourcefile="neogeo.cpp" cloneof="neogeo" romof="neogeo" sampleof="neogeo">
+    <description>Metal Slug - Super Vehicle-001</description>
+    <year>1996</year>
+    <manufacturer>Nazca</manufacturer>
+    <device_ref name="z80"/>
+    <device_ref name="ym2610"/>
+    <rom name="201-p1.bin" size="1048576" crc="08c1033e" sha1="2222222222222222222222222222222222222222" region="maincpu" offset="0"/>
+    <rom name="sp-s2.sp1" merge="sp-s2.sp1" size="131072" crc="9036d879" sha1="1111111111111111111111111111111111111111" region="mainbios" offset="0" optional="yes"/>
+    <rom name="201-s1.bin" size="131072" crc="33333333" region="fixed" status="nodump"/>
+    <disk name="mslug" sha1="4444444444444444444444444444444444444444" merge="mslug" region="ide" index="0" status="good"/>
+  </machine>
+</mame>
+"""
+
+
+MAME_TEXT_DAT = """mame (
+    name "MAME"
+    version "0.289"
+)
+
+game (
+    name "pacman"
+    description "Pac-Man (Midway)"
+    year "1980"
+    manufacturer "Namco (Midway license)"
+    rom ( name "pacman.6e" size 4096 crc C1E6AB10 sha1 5555555555555555555555555555555555555555 region maincpu offset 0 )
+)
+
+game (
+    name "puckman"
+    description "PuckMan (Japan)"
+    cloneof "pacman"
+    romof "pacman"
+    sampleof "pacman"
+    rom ( name "puckman.6e" size 4096 crc AAAAAAAA region maincpu merge "pacman.6e" optional yes )
+    disk ( name "puckman" sha1 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB region ide )
+)
+"""
+
+
+class MameParserMetadataTests(TestCase):
+    def test_parse_mame_listxml_machine_and_file_metadata(self):
+        parsed = parse_dat(MAME_LISTXML)
+
+        self.assertTrue(parsed.is_mame)
+        self.assertEqual(parsed.version, "0.289 (mame0289)")
+        self.assertEqual(parsed.name, "MAME")
+        self.assertEqual(
+            [machine.name for machine in parsed.machines],
+            ["neogeo", "mslug"],
+        )
+        bios, game = parsed.machines
+        self.assertTrue(bios.is_bios)
+        self.assertEqual(bios.description, "Neo-Geo")
+        self.assertEqual(bios.year, "1990")
+        self.assertEqual(bios.manufacturer, "SNK")
+        self.assertFalse(bios.runnable)
+        self.assertEqual((bios.cloneof, bios.romof, bios.sampleof), ("", "", ""))
+
+        self.assertEqual(game.description, "Metal Slug - Super Vehicle-001")
+        self.assertEqual(game.year, "1996")
+        self.assertEqual(game.manufacturer, "Nazca")
+        self.assertEqual(game.cloneof, "neogeo")
+        self.assertEqual(game.romof, "neogeo")
+        self.assertEqual(game.sampleof, "neogeo")
+        self.assertEqual(game.device_refs, ["z80", "ym2610"])
+        self.assertEqual(game.sourcefile, "neogeo.cpp")
+        self.assertTrue(game.runnable)
+        self.assertFalse(game.is_bios)
+        self.assertFalse(game.is_device)
+
+        entries = [
+            entry for entry in parsed.entries if entry.name == "mslug"
+        ]
+        by_name = {entry.rom_name: entry for entry in entries}
+        self.assertEqual(len(entries), 4)
+        rom = by_name["201-p1.bin"]
+        self.assertEqual(rom.name, "mslug")
+        self.assertEqual(rom.description, game.description)
+        self.assertEqual(rom.rom_region, "maincpu")
+        self.assertFalse(rom.is_disk)
+        self.assertFalse(rom.optional)
+        self.assertEqual(rom.status, "")
+        self.assertEqual(rom.crc, "08C1033E")
+        self.assertEqual(rom.cloneof, "neogeo")
+
+        declared_optional = by_name["sp-s2.sp1"]
+        self.assertEqual(declared_optional.merge, "sp-s2.sp1")
+        self.assertTrue(declared_optional.optional)
+        self.assertEqual(declared_optional.rom_region, "mainbios")
+
+        nodump = by_name["201-s1.bin"]
+        self.assertEqual(nodump.status, "nodump")
+
+        disk = by_name["mslug"]
+        self.assertTrue(disk.is_disk)
+        self.assertEqual(disk.merge, "mslug")
+        self.assertEqual(disk.status, "good")
+        self.assertEqual(disk.rom_region, "ide")
+        self.assertEqual(disk.sha1, "4444444444444444444444444444444444444444")
+        self.assertEqual(disk.crc, "")
+
+    def test_parse_mame_text_dat_machine_and_file_metadata(self):
+        parsed = parse_dat(MAME_TEXT_DAT)
+
+        self.assertTrue(parsed.is_mame)
+        self.assertEqual(parsed.version, "0.289")
+        self.assertEqual(
+            [machine.name for machine in parsed.machines],
+            ["pacman", "puckman"],
+        )
+        pacman, puckman = parsed.machines
+        self.assertEqual(pacman.description, "Pac-Man (Midway)")
+        self.assertEqual(pacman.year, "1980")
+        self.assertEqual(pacman.manufacturer, "Namco (Midway license)")
+        self.assertEqual(puckman.cloneof, "pacman")
+        self.assertEqual(puckman.romof, "pacman")
+        self.assertEqual(puckman.sampleof, "pacman")
+
+        rom = parsed.entries[0]
+        self.assertEqual(rom.rom_region, "maincpu")
+        self.assertEqual(rom.crc, "C1E6AB10")
+        self.assertFalse(rom.is_disk)
+
+        clone_rom = parsed.entries[1]
+        self.assertEqual(clone_rom.merge, "pacman.6e")
+        self.assertTrue(clone_rom.optional)
+        self.assertEqual(clone_rom.rom_region, "maincpu")
+        disk = parsed.entries[2]
+        self.assertTrue(disk.is_disk)
+        self.assertEqual(disk.name, "puckman")
+        self.assertEqual(disk.rom_region, "ide")
+        self.assertEqual(disk.sha1, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB")
+
+    def test_mame_import_persists_machine_and_file_metadata(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(DATA_DIR=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        platform = Platform.objects.get(slug="arcade")
+        Game.objects.filter(platform=platform).delete()
+        DatFile.objects.filter(platform=platform).delete()
+        dat_path = Path(tmp.name) / "mame.xml"
+        dat_path.write_text(MAME_LISTXML, encoding="utf-8")
+
+        import_dat_file(
+            platform, dat_path, source=DatFile.Source.MAME
+        )
+
+        dat_file = DatFile.objects.get(platform=platform, is_primary=True)
+        self.assertEqual(dat_file.source, DatFile.Source.MAME)
+        self.assertEqual(dat_file.version, "0.289 (mame0289)")
+        machines = {
+            machine.name: machine
+            for machine in DatMachine.objects.filter(dat=dat_file)
+        }
+        self.assertEqual(set(machines), {"neogeo", "mslug"})
+        mslug = machines["mslug"]
+        self.assertTrue(mslug.is_bios is False)
+        self.assertTrue(mslug.runnable)
+        self.assertEqual(mslug.description, "Metal Slug - Super Vehicle-001")
+        self.assertEqual(mslug.device_refs, ["z80", "ym2610"])
+        self.assertEqual(mslug.sourcefile, "neogeo.cpp")
+        self.assertEqual(mslug.cloneof, "neogeo")
+        self.assertEqual(mslug.romof, "neogeo")
+
+        entries = DatGame.objects.filter(dat=dat_file)
+        self.assertEqual(entries.count(), 5)
+        disk = entries.get(name="mslug", is_disk=True)
+        self.assertEqual(disk.machine_id, mslug.pk)
+        self.assertEqual(disk.rom_name, "mslug")
+        self.assertEqual(disk.merge, "mslug")
+        self.assertEqual(disk.status, "good")
+        self.assertEqual(disk.rom_region, "ide")
+        optional = entries.get(name="mslug", rom_name="sp-s2.sp1")
+        self.assertEqual(optional.machine_id, mslug.pk)
+        self.assertTrue(optional.optional)
+        self.assertEqual(optional.merge, "sp-s2.sp1")
+        nodump = entries.get(name="mslug", rom_name="201-s1.bin")
+        self.assertEqual(nodump.status, "nodump")
+        neogeo = entries.get(name="neogeo")
+        self.assertEqual(neogeo.machine_id, machines["neogeo"].pk)
+        self.assertEqual(neogeo.description, "Neo-Geo")
+
+    def test_non_mame_import_does_not_create_machine_rows(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(DATA_DIR=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        platform = Platform.objects.get(slug="zxs")
+        Game.objects.filter(platform=platform).delete()
+        DatFile.objects.filter(platform=platform).delete()
+        dat_path = Path(tmp.name) / "tosec.dat"
+        dat_path.write_text(TOSEC_DAT, encoding="utf-8")
+        import_dat_file(platform, dat_path, source="tosec")
+
+        dat_file = DatFile.objects.get(platform=platform, is_primary=True)
+        self.assertFalse(DatMachine.objects.filter(dat=dat_file).exists())
+        self.assertFalse(
+            DatGame.objects.filter(dat=dat_file, machine__isnull=False).exists()
+        )
 
 
 class DatParserTests(TestCase):

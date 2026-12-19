@@ -6,6 +6,94 @@ to the changelog.
 > Context: personal/self-hosted use. Prioritize pragmatic improvements; avoid
 > enterprise-only requirements (e.g. mandatory 2FA/SSO).
 
+## Gestión de ROMs Arcade / MAME (2026-12-19)
+
+Objetivo: dejar de usar el `MAME.dat` consolidado de Libretro como si fuera
+una definición completa de sets y gestionar cada máquina MAME como un set
+completo de ROMs, con versión de MAME seleccionable y sin romper el resto de
+plataformas.
+
+### Decisiones acordadas
+
+- **Modelo de datos**: una máquina MAME es la unidad de catálogo; sus ROMs
+  y discos son ficheros requeridos dentro del set. Guardar `short_name`,
+  `description`, `year`, `manufacturer`, `cloneof`, `romof`, `sampleof`,
+  `isbios`, `isdevice`, `runnable`, `device_refs`, `sourcefile` y, por fichero,
+  `merge`, `optional`, `status`, `is_disk`, `rom_region`, CRC/MD5/SHA1/tamaño.
+- **Fuente de datos**: usar ListXML/DAT oficial de MAME versionado (fuente
+  principal progetto-SNAPS `https://www.progettosnaps.net/dats/MAME/`, con
+  versiones históricas; alternativa oficial
+  `https://mamedev.org/release.html`, mirror
+  `https://github.com/AntoPISA/MAME_Dats` y XML local generado con
+  `mame -listxml`). No descargar ni ejecutar el binario de MAME en el servidor
+  como método normal; permitir subida de XML/DAT o URL propia como alternativa.
+- **Versión por plataforma**: selector de versión MAME fijada (no
+  autoactualizar en silencio), aviso de nueva versión, caché por versión,
+  cambio con preview de impacto y sin borrado automático. Mostrar versión,
+  fuente, fecha y checksum.
+- **Diseño de set**: soportar `non-merged` (recomendado por defecto: cada
+  ZIP es autónomo con ROMs de padre/BIOS/dispositivo) y `split` (estándar
+  MAME; padre/BIOS como dependencias separadas). `merged` queda para una fase
+  posterior salvo necesidad explícita.
+- **Identidad arcade**: un `Game` por máquina con `short_name` como
+  identidad y `description` como título visible; el ZIP esperado se llama
+  `<short_name>.zip`. En Arcade no aplicar 1G1R, agrupación de variantes
+  regionales ni agrupación de revisiones; `cloneof` es relación de dependencia
+  y visualización, no motivo para fusionar o borrar juegos. BIOS y
+  dispositivos no se listan como juegos normales: se muestran como
+  dependencias. `nodump`/`baddump` se muestran como estado conocido, no como
+  fallo eterno de descarga.
+- **CHD, samples y software lists**: fuera del ZIP de ROMs; se gestionan
+  como recursos separados en una fase posterior. El primer alcance completo
+  es ROMs en ZIP.
+- **Migración segura**: no reemplazar el catálogo Arcade actual de forma
+  destructiva. Detectar la fuente Libretro antigua, previsualizar asociación
+  por nombre de ZIP/CRC, conservar `Game` cuando sea inequívoco y dejar los no
+  asociados como «sin identificar» sin borrar ficheros.
+
+### Fases de implementación
+
+- [x] **Fase 1 — Parser y persistencia MAME ListXML**: parser XML/texto de
+  máquinas y ficheros MAME (`rom`, `disk`, `merge`, `optional`, `status`,
+  `rom_region`, BIOS/dispositivo/runnable, `device_ref`, descripción, año,
+  fabricante, `sampleof`, `sourcefile`), modelos `DatMachine`/campos nuevos de
+  `DatGame`, migración y sync/import guardando metadatos. Tests de parser y
+  persistencia. Sin cambiar aún el catálogo ni el escaneo.
+- [ ] **Fase 2 — Cálculo de sets**: helper compartido para resolver
+  `non-merged`/`split` (ROMs requeridos, opcionales, BIOS/dispositivos,
+  `cloneof`/`romof`, `merge`, `nodump`) y expectativas exactas de miembros del
+  ZIP. Tests con XML reales de varias versiones.
+- [ ] **Fase 3 — Fuente versionada y selector**: sincronización/caché de DATs
+  MAME por versión, extracción del paquete progetto-SNAPS, checksum, subida
+  manual/URL, campos de plataforma (`mame_version`, `set_layout`, fuente),
+  comando de importación de XML local y UI de selección/actualización.
+- [ ] **Fase 4 — Catálogo Arcade**: identidad por `short_name`, títulos
+  `description`, sin 1G1R/version grouping en Arcade, BIOS/dispositivos como
+  dependencias, migración con preview desde Libretro y exclusión segura de
+  duplicados de clones.
+- [ ] **Fase 5 — Verificación completa del ZIP**: identificar por nombre de
+  ZIP/short name, inspeccionar todos los miembros, comparar nombres, tamaños y
+  CRC/SHA1, guardar miembros/estado (`GameFileMember` o equivalente), detectar
+  faltantes, extras, hashes incorrectos y versión incompatible; actualizar
+  integridad y detalle de juego.
+- [ ] **Fase 6 — Importación, descargas y renombrado**: importar sets completos
+  o acumular ROMs sueltas hasta completar el ZIP; búsqueda de ROMs concretas
+  faltantes; no aceptar fragmentos como juego completo; renombrar ZIP a
+  `<short_name>.zip` sin tocar miembros; duplicados sólo de copias exactas del
+  mismo set.
+- [ ] **Fase 7 — Cierre**: UI de completitud/dependencias, traducciones,
+  README/CHANGELOG, tests de regresión (clones, cambio de versión sin borrado,
+  sets incompletos/extras, migración) y validación completa (`ruff`,
+  `manage.py check`, `makemigrations --check`, suite).
+
+### Primer paso en curso
+
+- [x] **Fase 1**: ampliar `apps/dats/parsers.py` y el modelo de datos para
+  conservar toda la información de MAME ListXML y persistirla al sincronizar o
+  importar un DAT. Completado con `ParsedMachine`, campos nuevos de
+  `ParsedEntry`/`DatGame`, modelo `DatMachine`, migración
+  `dats.0004_mame_machine_metadata` y tests de parser/persistencia.
+
 ## Unificación de identidad y acceso a DAT (2026-12-17)
 
 - [x] **Índice/resolver común de DAT**: `apps/dats/index.py` (`DatIndex`,
@@ -39,7 +127,7 @@ to the changelog.
 
 ## Technical status
 
-- Test suite: 786 tests passing (`python manage.py test`).
+- Test suite: 790 tests passing (`python manage.py test`).
 - `python manage.py check` passes; no pending migrations (`makemigrations --check`).
 - `ruff check apps preservarr manage.py` passes.
 - No unresolved `TODO` or `FIXME` markers in the application code.

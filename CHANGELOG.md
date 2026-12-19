@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- MAME ListXML/DAT machine metadata is now parsed and persisted separately
+  from individual files: machine description, year, manufacturer, clone/parent
+  links, BIOS/device flags, runnable state, device references and source file,
+  plus per-file `merge`, `optional`, `status`, disk flag and MAME region. This
+  is the first step towards complete Arcade set management; existing catalogue,
+  scanning and duplicate flows are unchanged.
+
 ## [0.15.8] - 2026-12-17
 
 ### Added

@@ -466,6 +466,7 @@ class BackgroundJob(models.Model):
         BACKUP = "backup", _("Instance backup")
         HEALTH = "health", _("Health checks")
         INTEGRITY = "integrity", _("Library integrity")
+        MAME_UPDATE = "mame_update", _("MAME update")
 
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")

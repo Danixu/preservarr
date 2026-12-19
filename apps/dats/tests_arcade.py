@@ -606,10 +606,24 @@ class ArcadeMigrationTests(TestCase):
             reverse("platforms:detail", args=[self.platform.pk])
         )
         self.assertContains(detail, "Legacy Libretro catalogue")
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_mame_update
+
         response = client.get(
             reverse("platforms:mame_preview", args=[self.platform.pk]),
             {"version": "0.289", "set_layout": "non-merged"},
         )
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.MAME_UPDATE
+        )
+        status_url = reverse(
+            "platforms:mame_preview_job",
+            args=[self.platform.pk, job.pk],
+        )
+        self.assertRedirects(response, status_url)
+        _run_mame_update(job.pk)
+        response = client.get(status_url)
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Legacy Libretro migration preview")
         self.assertContains(response, "Pac-Man")
         self.assertContains(response, "pacman.zip")

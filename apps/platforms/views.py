@@ -20,7 +20,11 @@ from apps.core.mixins import (
     PreservarrUpdateView,
     SearchListView,
 )
-from apps.core.models import AppSetting
+from apps.core.models import AppSetting, BackgroundJob
+from apps.core.tasks import (
+    start_mame_update_apply,
+    start_mame_update_preview,
+)
 from apps.dats.arcade_migration import legacy_libretro_dat
 from apps.dats.coverage import (
     coverage_summary,
@@ -42,12 +46,7 @@ from apps.dats.mame_source import (
 )
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
-from apps.dats.sync import (
-    apply_mame_version,
-    import_dat_file,
-    import_dat_from_url,
-    preview_mame_update,
-)
+from apps.dats.sync import import_dat_file, import_dat_from_url
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -638,8 +637,22 @@ class PlatformMamePreviewView(View):
             return None
         return version, layout
 
-    def _render_preview(self, platform, preview):
+    def _render_preview(
+        self,
+        platform,
+        preview,
+        *,
+        added_preview=None,
+        removed_preview=None,
+        migration=None,
+    ):
         latest = latest_mame_version()
+        if added_preview is None:
+            added_preview = list(preview.get("added_machines") or [])[:50]
+        if removed_preview is None:
+            removed_preview = list(preview.get("removed_machines") or [])[:50]
+        if migration is None:
+            migration = preview.get("migration")
         return render(
             self.request,
             self.template_name,
@@ -649,27 +662,29 @@ class PlatformMamePreviewView(View):
                 "page_subtitle": platform.name,
                 "platform": platform,
                 "preview": preview,
-                "added_preview": preview["added_machines"][:50],
-                "removed_preview": preview["removed_machines"][:50],
+                "added_preview": added_preview,
+                "removed_preview": removed_preview,
                 "latest_mame_version": latest,
                 "mame_versions": cached_mame_versions(),
-                "migration": preview.get("migration"),
+                "migration": migration,
             },
         )
 
-    def _preview(self, platform, version, layout):
-        try:
-            return preview_mame_update(platform, version, layout)
-        except Exception as exc:
-            logger.exception(
-                "Could not prepare MAME update for platform %s", platform.pk
-            )
-            messages.error(
+    def _start_preview(self, platform, version, layout):
+        job, started = start_mame_update_preview(
+            platform, self.request.user, version, layout
+        )
+        if not started:
+            messages.info(
                 self.request,
-                _("Could not prepare the MAME update: %(error)s")
-                % {"error": exc},
+                _("A MAME preview/update is already queued or running."),
             )
-            return None
+        return redirect(
+            reverse(
+                "platforms:mame_preview_job",
+                args=[platform.pk, job.pk],
+            )
+        )
 
     def get(self, request, pk):
         platform = get_object_or_404(
@@ -682,13 +697,7 @@ class PlatformMamePreviewView(View):
                 + "#mame-catalogue"
             )
         version, layout = target
-        preview = self._preview(platform, version, layout)
-        if preview is None:
-            return redirect(
-                reverse("platforms:detail", args=[platform.pk])
-                + "#mame-catalogue"
-            )
-        return self._render_preview(platform, preview)
+        return self._start_preview(platform, version, layout)
 
     def post(self, request, pk):
         platform = get_object_or_404(
@@ -702,44 +711,98 @@ class PlatformMamePreviewView(View):
             )
         version, layout = target
         if request.POST.get("confirm") != "1":
-            preview = self._preview(platform, version, layout)
-            if preview is None:
-                return redirect(
-                    reverse("platforms:detail", args=[platform.pk])
-                    + "#mame-catalogue"
-                )
-            return self._render_preview(platform, preview)
-        try:
-            result = apply_mame_version(platform, version, layout)
-        except Exception as exc:
-            logger.exception(
-                "Could not apply MAME update for platform %s", platform.pk
-            )
-            messages.error(
-                request,
-                _("Could not apply the MAME update: %(error)s")
-                % {"error": exc},
-            )
-            return redirect(
-                reverse("platforms:detail", args=[platform.pk])
-                + "#mame-catalogue"
-            )
-        messages.success(
-            request,
-            _(
-                "Arcade is now pinned to MAME %(version)s (%(layout)s) with "
-                "%(entries)s DAT entries. Existing library files were not "
-                "modified or deleted."
-            )
-            % {
-                "version": version,
-                "layout": layout,
-                "entries": result.get("entries", 0),
-            },
+            return self._start_preview(platform, version, layout)
+        job, started = start_mame_update_apply(
+            platform, request.user, version, layout
         )
+        if started:
+            messages.success(
+                request,
+                _(
+                    "MAME update queued for %(platform)s (%(version)s, "
+                    "%(layout)s). You can continue using Preservarr and "
+                    "will be notified when it finishes."
+                )
+                % {
+                    "platform": platform.name,
+                    "version": version,
+                    "layout": layout,
+                },
+            )
+        else:
+            messages.info(
+                request,
+                _("A MAME preview/update is already queued or running."),
+            )
         return redirect(
             reverse("platforms:detail", args=[platform.pk])
             + "#mame-catalogue"
+        )
+
+
+class PlatformMamePreviewJobView(View):
+    """Show progress and the finished result of a background MAME job."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, pk, job_id):
+        platform = get_object_or_404(
+            Platform, pk=pk, managed=True, slug="arcade"
+        )
+        job = get_object_or_404(
+            BackgroundJob,
+            pk=job_id,
+            platform=platform,
+            kind=BackgroundJob.Kind.MAME_UPDATE,
+        )
+        data = job.data or {}
+        detail_url = (
+            reverse("platforms:detail", args=[platform.pk])
+            + "#mame-catalogue"
+        )
+        if data.get("apply"):
+            return redirect(detail_url)
+        if job.status in {
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        }:
+            return render(
+                request,
+                "platforms/mame_update_status.html",
+                {
+                    "nav": "platforms",
+                    "page_title": _("Preparing MAME update preview"),
+                    "page_subtitle": platform.name,
+                    "platform": platform,
+                    "job": job,
+                },
+            )
+        if job.status != BackgroundJob.Status.SUCCESS:
+            messages.error(
+                request,
+                job.message
+                or _("Could not prepare the MAME update preview."),
+            )
+            return redirect(detail_url)
+        payload = data.get("preview") or {}
+        if not payload:
+            messages.error(
+                request, _("Could not prepare the MAME update preview.")
+            )
+            return redirect(detail_url)
+        preview = {
+            key: value
+            for key, value in payload.items()
+            if key not in {"added_preview", "removed_preview", "migration"}
+        }
+        preview_view = PlatformMamePreviewView()
+        preview_view.request = request
+        return preview_view._render_preview(
+            platform,
+            preview,
+            added_preview=payload.get("added_preview") or [],
+            removed_preview=payload.get("removed_preview") or [],
+            migration=payload.get("migration"),
         )
 
 

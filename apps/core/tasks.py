@@ -463,6 +463,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         BackgroundJob.Kind.BACKUP: "Instance backup",
         BackgroundJob.Kind.HEALTH: "Health checks",
         BackgroundJob.Kind.INTEGRITY: "Library integrity",
+        BackgroundJob.Kind.MAME_UPDATE: "MAME update",
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
@@ -488,6 +489,7 @@ HEAVY_JOB_KINDS = frozenset(
         BackgroundJob.Kind.ROMM_SYNC,
         BackgroundJob.Kind.BACKUP,
         BackgroundJob.Kind.INTEGRITY,
+        BackgroundJob.Kind.MAME_UPDATE,
     }
 )
 
@@ -785,6 +787,8 @@ def _run_job(job_id: int) -> None:
                 _run_health_check(job_id)
             elif job.kind == BackgroundJob.Kind.INTEGRITY:
                 _run_integrity_scan(job_id)
+            elif job.kind == BackgroundJob.Kind.MAME_UPDATE:
+                _run_mame_update(job_id)
             else:
                 _run_cover_update(job_id)
     finally:
@@ -3969,6 +3973,299 @@ def _run_catalogue_reset(job_id: int) -> None:
             logger.exception("Could not record failed reset %s", job_id)
     finally:
         close_old_connections()
+
+
+def _serialize_mame_preview(preview: dict) -> dict:
+    keys = (
+        "version",
+        "layout",
+        "current_version",
+        "current_layout",
+        "current_entries",
+        "target_entries",
+        "current_machines",
+        "target_machines",
+        "added_count",
+        "removed_count",
+        "unchanged_count",
+        "library_files",
+        "catalogue_games",
+        "source_url",
+        "date",
+        "dat_checksum",
+        "cache_path",
+        "version_changed",
+        "layout_changed",
+    )
+    data = {key: preview.get(key) for key in keys}
+    data["added_preview"] = list(preview.get("added_machines") or [])[:50]
+    data["removed_preview"] = list(preview.get("removed_machines") or [])[:50]
+    migration = preview.get("migration")
+    if isinstance(migration, dict):
+        data["migration"] = {
+            "legacy": migration.get("legacy"),
+            "source_name": migration.get("source_name"),
+            "counts": migration.get("counts") or {},
+            "matched": [
+                {
+                    **item,
+                    "files": list(item.get("files") or [])[:50],
+                }
+                for item in list(migration.get("matched") or [])[:50]
+            ],
+            "unmatched_games": list(
+                migration.get("unmatched_games") or []
+            )[:30],
+            "ambiguous_games": list(
+                migration.get("ambiguous_games") or []
+            )[:30],
+            "unmatched_files": list(
+                migration.get("unmatched_files") or []
+            )[:30],
+        }
+    else:
+        data["migration"] = None
+    return data
+
+
+def _run_mame_update(job_id: int) -> None:
+    """Run a MAME version/layout preview or apply in the background."""
+    close_old_connections()
+    try:
+        from apps.platforms.models import Platform
+
+        job = BackgroundJob.objects.select_related("user").get(pk=job_id)
+        data = dict(job.data or {})
+        platform = (
+            Platform.objects.filter(pk=data.get("platform_id")).first()
+        )
+        version = str(data.get("version") or "")
+        layout = str(data.get("layout") or "")
+        apply = bool(data.get("apply"))
+        if platform is None:
+            job.status = BackgroundJob.Status.ERROR
+            job.message = _("The platform no longer exists.")
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            return
+        if apply:
+            from apps.dats.sync import apply_mame_version
+
+            _mark_job_running(
+                job,
+                _(
+                    "Applying MAME %(version)s (%(layout)s) to "
+                    "%(platform)s…"
+                )
+                % {
+                    "version": version,
+                    "layout": layout,
+                    "platform": platform.name,
+                },
+                extra_fields=("progress_total",),
+            )
+            job.progress_total = 2
+            job.save(update_fields=["progress_total"])
+            result = apply_mame_version(platform, version, layout)
+            entries = result.get("entries", 0)
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _(
+                "Arcade is now pinned to MAME %(version)s (%(layout)s) "
+                "with %(entries)s DAT entries. Existing library files "
+                "were not modified or deleted."
+            ) % {
+                "version": version,
+                "layout": layout,
+                "entries": entries,
+            }
+            job.data = {
+                **data,
+                "entries": entries,
+                "version": version,
+                "layout": layout,
+            }
+            job.progress_current = 2
+            job.progress_total = 2
+            job.finished_at = timezone.now()
+            job.save(
+                update_fields=[
+                    "status",
+                    "message",
+                    "data",
+                    "progress_current",
+                    "progress_total",
+                    "finished_at",
+                ]
+            )
+            notify(
+                job.user,
+                _("MAME update finished"),
+                job.message,
+                level=Notification.Level.SUCCESS,
+                url=reverse("platforms:detail", args=[platform.pk])
+                + "#mame-catalogue",
+            )
+            return
+
+        from apps.dats.sync import preview_mame_update
+
+        _mark_job_running(
+            job,
+            _(
+                "Preparing MAME %(version)s (%(layout)s) preview for "
+                "%(platform)s…"
+            )
+            % {
+                "version": version,
+                "layout": layout,
+                "platform": platform.name,
+            },
+        )
+        job.progress_current = 1
+        job.progress_total = 2
+        job.save(update_fields=["progress_current", "progress_total"])
+        preview = preview_mame_update(platform, version, layout)
+        serialized = _serialize_mame_preview(preview)
+        job.status = BackgroundJob.Status.SUCCESS
+        job.message = _(
+            "MAME %(version)s (%(layout)s) preview ready: "
+            "%(added)s machine(s) added, %(removed)s removed."
+        ) % {
+            "version": version,
+            "layout": layout,
+            "added": serialized.get("added_count", 0),
+            "removed": serialized.get("removed_count", 0),
+        }
+        job.data = {
+            **data,
+            "preview": serialized,
+            "version": version,
+            "layout": layout,
+        }
+        job.progress_current = 2
+        job.progress_total = 2
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "status",
+                "message",
+                "data",
+                "progress_current",
+                "progress_total",
+                "finished_at",
+            ]
+        )
+        notify(
+            job.user,
+            _("MAME update preview ready"),
+            job.message,
+            level=Notification.Level.SUCCESS,
+            url=reverse(
+                "platforms:mame_preview_job",
+                args=[platform.pk, job.pk],
+            ),
+        )
+    except Exception as exc:  # pragma: no cover - defensive worker guard
+        logger.exception("MAME update job %s failed", job_id)
+        try:
+            job = BackgroundJob.objects.get(pk=job_id)
+            data = dict(job.data or {})
+            action = "apply" if data.get("apply") else "prepare"
+            job.status = BackgroundJob.Status.ERROR
+            job.message = (
+                _(
+                    "Could not apply the MAME update: %(error)s"
+                    if action == "apply"
+                    else "Could not prepare the MAME update: %(error)s"
+                )
+                % {"error": exc}
+            )
+            job.finished_at = timezone.now()
+            job.save(update_fields=["status", "message", "finished_at"])
+            notify(
+                job.user,
+                _(
+                    "MAME update failed"
+                    if action == "apply"
+                    else "MAME preview failed"
+                ),
+                job.message,
+                level=Notification.Level.ERROR,
+                url=(
+                    reverse("platforms:detail", args=[job.platform_id])
+                    + "#mame-catalogue"
+                    if job.platform_id
+                    else ""
+                ),
+            )
+        except Exception:
+            logger.exception("Could not record failed MAME job %s", job_id)
+    finally:
+        close_old_connections()
+
+
+def start_mame_update(
+    platform,
+    user,
+    version: str,
+    layout: str,
+    *,
+    apply: bool = False,
+) -> tuple[BackgroundJob, bool]:
+    """Queue a MAME preview or apply operation in the background."""
+    from apps.dats.mame_sets import normalize_set_layout
+    from apps.dats.mame_source import normalize_mame_version
+
+    version = normalize_mame_version(version)
+    layout = normalize_set_layout(layout)
+    _expire_stale_jobs(platform, BackgroundJob.Kind.MAME_UPDATE)
+    active = active_job(platform, BackgroundJob.Kind.MAME_UPDATE)
+    if active is not None:
+        return active, False
+    message = (
+        _("Waiting to apply MAME %(version)s (%(layout)s) to %(platform)s…")
+        if apply
+        else _(
+            "Waiting to prepare MAME %(version)s (%(layout)s) preview "
+            "for %(platform)s…"
+        )
+    ) % {
+        "version": version,
+        "layout": layout,
+        "platform": platform.name,
+    }
+    job = BackgroundJob.objects.create(
+        kind=BackgroundJob.Kind.MAME_UPDATE,
+        platform=platform,
+        user=user,
+        status=BackgroundJob.Status.QUEUED,
+        message=message,
+        data={
+            "platform_id": platform.pk,
+            "version": version,
+            "layout": layout,
+            "apply": bool(apply),
+            "mame_source": platform.mame_dat_source,
+        },
+        progress_total=2,
+    )
+    ensure_cover_worker()
+    _worker_wakeup.set()
+    return job, True
+
+
+def start_mame_update_preview(
+    platform, user, version: str, layout: str
+) -> tuple[BackgroundJob, bool]:
+    return start_mame_update(
+        platform, user, version, layout, apply=False
+    )
+
+
+def start_mame_update_apply(
+    platform, user, version: str, layout: str
+) -> tuple[BackgroundJob, bool]:
+    return start_mame_update(platform, user, version, layout, apply=True)
 
 
 def start_catalogue_reset(user) -> tuple[BackgroundJob, bool]:

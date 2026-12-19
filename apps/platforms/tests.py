@@ -884,36 +884,89 @@ class PlatformMameUiTests(TestCase):
         self.assertContains(response, "MAME versions refreshed")
         self.assertContains(response, "latest 0.289")
 
-    @patch("apps.platforms.views.apply_mame_version")
-    @patch("apps.platforms.views.preview_mame_update")
-    def test_preview_and_confirm_flow(self, preview, apply):
+    @patch("apps.dats.sync.apply_mame_version")
+    @patch("apps.dats.sync.preview_mame_update")
+    def test_preview_and_confirm_flow_runs_in_background(self, preview, apply):
+        from apps.core.models import BackgroundJob, Notification
+        from apps.core.tasks import _run_mame_update
+
         preview.return_value = self._preview_data()
         url = reverse("platforms:mame_preview", args=[self.platform.pk])
         response = self.client.get(
             url, {"version": "0.290", "set_layout": "split"}
         )
-        self.assertEqual(response.status_code, 200)
-        preview.assert_called_once()
-        self.assertContains(response, "Preview MAME update")
-        self.assertContains(response, "galaga")
-        self.assertContains(response, "Library files preserved")
-        self.assertContains(response, "Confirm and apply")
-        self.assertContains(response, "Library ROM files are not modified")
+        preview_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.MAME_UPDATE
+        )
+        self.assertFalse(preview_job.data["apply"])
+        self.assertRedirects(
+            response,
+            reverse(
+                "platforms:mame_preview_job",
+                args=[self.platform.pk, preview_job.pk],
+            ),
+        )
+        status_url = reverse(
+            "platforms:mame_preview_job",
+            args=[self.platform.pk, preview_job.pk],
+        )
+        pending = self.client.get(status_url)
+        self.assertEqual(pending.status_code, 200)
+        self.assertContains(pending, "Preparing MAME update preview")
+        preview.assert_not_called()
 
-        apply.return_value = {"entries": 12, "version": "0.290", "layout": "split"}
+        _run_mame_update(preview_job.pk)
+        preview_job.refresh_from_db()
+        self.assertEqual(preview_job.status, BackgroundJob.Status.SUCCESS)
+        preview.assert_called_once()
+        result = self.client.get(status_url)
+        self.assertEqual(result.status_code, 200)
+        self.assertContains(result, "Preview MAME update")
+        self.assertContains(result, "galaga")
+        self.assertContains(result, "Library files preserved")
+        self.assertContains(result, "Confirm and apply")
+        self.assertContains(result, "Library ROM files are not modified")
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.user,
+                title="MAME update preview ready",
+            ).exists()
+        )
+
+        apply.return_value = {
+            "entries": 12,
+            "version": "0.290",
+            "layout": "split",
+        }
         response = self.client.post(
             url,
             {"version": "0.290", "set_layout": "split", "confirm": "1"},
             follow=True,
         )
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "MAME update queued")
+        apply_job = BackgroundJob.objects.exclude(pk=preview_job.pk).get(
+            kind=BackgroundJob.Kind.MAME_UPDATE
+        )
+        self.assertTrue(apply_job.data["apply"])
+        apply.assert_not_called()
+
+        _run_mame_update(apply_job.pk)
+        apply_job.refresh_from_db()
+        self.assertEqual(apply_job.status, BackgroundJob.Status.SUCCESS)
         self.assertEqual(apply.call_count, 1)
         args = apply.call_args.args
         self.assertEqual(args[0].pk, self.platform.pk)
         self.assertEqual(args[1:], ("0.290", "split"))
-        self.assertContains(response, "Arcade is now pinned to MAME 0.290")
-        self.assertContains(
-            response, "Existing library files were not modified or deleted"
+        self.assertIn(
+            "Arcade is now pinned to MAME 0.290", apply_job.message
+        )
+        self.assertIn("Existing library files were not modified", apply_job.message)
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.user,
+                title="MAME update finished",
+            ).exists()
         )
 
     def test_preview_rejects_invalid_layout(self):

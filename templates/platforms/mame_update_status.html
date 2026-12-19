@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_actions %}
+  <a class="btn btn-ghost" href="{% url 'platforms:detail' platform.pk %}#mame-catalogue">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platform" %}</a>
+{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{% trans "Preparing MAME update preview" %}</h2>
+      <span class="badge badge-info">{{ job.get_status_display }}</span>
+    </div>
+    <div class="panel-body stack">
+      <p class="muted">{{ job.message }}</p>
+      <div class="metric-bar" style="height:8px;"><span style="width: {{ job.percent }}%"></span></div>
+      <p class="muted" style="font-size:11.5px;">{% blocktrans %}The preview is running in the background. This page refreshes automatically; you can also continue using Preservarr and return from the notification.{% endblocktrans %}</p>
+    </div>
+  </section>
+</div>
+<script>
+  setTimeout(function () { window.location.reload(); }, 3000);
+</script>
+{% endblock %}

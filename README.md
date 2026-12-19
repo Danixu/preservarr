@@ -1085,11 +1085,15 @@ On the Arcade platform page, **MAME catalogue** shows the pinned MAME version,
 the set layout, the DAT source, the latest available progetto-SNAPS version,
 the cached package and checksum. Nothing changes automatically: **Check
 available versions** refreshes the version list, and **Preview update**
-downloads/caches the selected version when needed and opens an impact preview
-(machines added/removed, DAT counts, layout change and preserved library files)
-before you confirm. Switching versions or layouts never modifies or deletes
-files in the library; files whose machine disappeared from the new DAT remain
-indexed as unmatched on disk, and previous cached versions are kept.
+queues a background job that downloads/caches the selected version when needed
+and opens an impact preview (machines added/removed, DAT counts, layout change
+and preserved library files) from a progress page before you confirm.
+Confirming queues a second background job and returns immediately; the
+notification panel shows progress and notifies you when the change finishes,
+avoiding HTTP timeouts during large DAT processing. Switching versions or
+layouts never modifies or deletes files in the library; files whose machine
+disappeared from the new DAT remain indexed as unmatched on disk, and previous
+cached versions are kept.
 
 Supported set layouts are:
 

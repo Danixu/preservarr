@@ -49,6 +49,11 @@ urlpatterns = [
         name="mame_preview",
     ),
     path(
+        "<int:pk>/mame/preview/<int:job_id>/",
+        views.PlatformMamePreviewJobView.as_view(),
+        name="mame_preview_job",
+    ),
+    path(
         "<int:pk>/add/",
         views.PlatformAddView.as_view(),
         name="add_confirm",

@@ -194,9 +194,16 @@ Sigue fuera de alcance:
   todo el DAT varias veces a consultas indexadas por máquina/dependencias.
   Software lists siguen fuera de alcance.
 
+- [x] **Fase 12 — MAME update en segundo plano**: vista previa y aplicación
+  de cambios de versión/layout MAME se ejecutan como `BackgroundJob`
+  (`mame_update`) en lugar de bloquear la petición HTTP; pantalla de progreso
+  con refresco automático, notificación al terminar, migración de choices y
+  tests de flujo completo. Evita timeouts 504 al descargar/parsear/importar el
+  DAT MAME.
+
 ### Próximo paso
 
-- Ninguno: fases 1–11 completadas. Sigue fuera de alcance únicamente
+- Ninguno: fases 1–12 completadas. Sigue fuera de alcance únicamente
   **software lists** y queda como mejora futura el catálogo remoto del roadmap
   general.
 

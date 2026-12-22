@@ -7,6 +7,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-22
+
+### Fixed
+
+- Download queue items marked as skipped now show the reason in the queue
+  (for example, the destination file already exists or the ROM member already
+  exists in the set) instead of leaving the detail blank.
+
+### Changed
+
+- Updated dependencies: djangorestframework 3.18.3, lz4 4.4.5,
+  python-dotenv 1.2.4, beautifulsoup4 4.15.0 and, for development,
+  ruff 0.17.8.
+
 ## [0.17.0] - 2026-12-22
 
 ### Added

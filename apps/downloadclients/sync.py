@@ -34,6 +34,23 @@ COMPLETED_STATES = {
 }
 ERROR_STATES = {"error", "missingFiles"}
 
+_PERMANENT_TORRENT_ERROR_HINTS = (
+    "does not contain",
+    "login failed",
+    "rejected the password",
+    "invalid torrent",
+    "not a valid torrent",
+    "unsafe",
+)
+
+
+def is_retryable_torrent_error(exc) -> bool:
+    """Whether a client error may resolve on a later poll."""
+    message = str(exc).casefold()
+    return not any(
+        hint in message for hint in _PERMANENT_TORRENT_ERROR_HINTS
+    )
+
 logger = logging.getLogger(__name__)
 
 _TORRENT_HASH = re.compile(r"^[a-fA-F0-9]{40}$")
@@ -266,12 +283,15 @@ def import_completed(
             "path mapping on the download client."
         )
     from apps.core.import_history import record_import_result
-    from apps.library.importing import import_source
+    from apps.library.importing import ImportFailed, import_source
 
     result = import_source(source, item.game)
     if not result.written and not result.skipped:
         detail = "; ".join(result.errors) or "no importable ROM files were found"
-        raise ValueError(detail)
+        raise ImportFailed(
+            detail,
+            retryable=bool(getattr(result, "retryable", False)),
+        )
     record_import_result(source=source, game=item.game, result=result)
     return result
 
@@ -311,9 +331,7 @@ def _prepare_pending_item(item, torrent: dict, torrent_client=None) -> bool:
             item.target_file = selected[:1024]
     except QBittorrentError as exc:
         if "does not contain" in str(exc):
-            item.status = DownloadItem.Status.FAILED
-            item.error = str(exc)[:255]
-            item.schedule_retry()
+            item.record_failure(exc, retryable=False)
             item.save(
                 update_fields=[
                     "status",
@@ -368,10 +386,10 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
     now = timezone.now()
     for item in items:
         if item.status == DownloadItem.Status.FAILED:
-            if item.next_retry_at and item.next_retry_at > now:
+            # A missing schedule means the failure was permanent or all
+            # automatic retries were used. Only manual Retry re-queues it.
+            if not item.next_retry_at or item.next_retry_at > now:
                 continue
-            # The delay has elapsed (or this is an old failed item without a
-            # schedule): give it another chance.
             item.status = DownloadItem.Status.QUEUED
             item.error = ""
             item.next_retry_at = None
@@ -409,9 +427,11 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                 except QBittorrentError as exc:
                     message = str(exc).casefold()
                     if "conflict" not in message and "409" not in message:
-                        item.status = DownloadItem.Status.FAILED
-                        item.error = str(exc)[:255]
-                        item.schedule_retry(now)
+                        item.record_failure(
+                            exc,
+                            retryable=is_retryable_torrent_error(exc),
+                            now=now,
+                        )
                         item.save(
                             update_fields=[
                                 "status",
@@ -466,9 +486,9 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
         torrent_progress = float(torrent.get("progress") or 0)
         item.progress = min(100, max(0, round(torrent_progress * 100)))
         if state in ERROR_STATES:
-            item.status = DownloadItem.Status.FAILED
-            item.error = f"qBittorrent state: {state}"
-            item.schedule_retry(now)
+            item.record_failure(
+                f"qBittorrent state: {state}", now=now
+            )
         elif (
             state in COMPLETED_STATES
             and torrent_progress >= 1.0
@@ -481,9 +501,11 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                         item, torrent, filesystem_indexes
                     )
                 except Exception as exc:  # noqa: BLE001 - record import failure
-                    item.status = DownloadItem.Status.FAILED
-                    item.error = str(exc)[:255]
-                    item.schedule_retry(now)
+                    item.record_failure(
+                        exc,
+                        retryable=getattr(exc, "retryable", True),
+                        now=now,
+                    )
                     failed += 1
                 else:
                     item.imported_at = now
@@ -636,6 +658,7 @@ def sync_all(*, force: bool = False) -> dict:
 __all__ = [
     "fetch_torrents",
     "import_completed",
+    "is_retryable_torrent_error",
     "sync_all",
     "sync_client",
 ]

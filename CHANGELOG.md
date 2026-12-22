@@ -7,6 +7,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added `python manage.py migrate_sqlite_to_postgres --source <db.sqlite3>`
+  to copy an existing SQLite installation into PostgreSQL, preserving users,
+  settings, catalogue, history and IDs while rebuilding full-text search and
+  resetting sequences. The README documents the Docker and host workflow.
+
+### Changed
+
+- Download queue automatic retries now stop after five attempts and only apply
+  to transient failures. Permanent failures (DAT/CRC mismatches, files not in
+  the expected set, unsupported sources or missing tools) and already-existing
+  destinations are no longer retried automatically; missing or damaged files
+  and client/network errors continue to be retried with progressive backoff.
+
 ## [0.16.2] - 2026-12-19
 
 ### Changed

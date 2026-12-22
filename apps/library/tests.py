@@ -930,7 +930,23 @@ class ImportFormatTests(TestCase):
         target = self.library / "snes" / "Super Mario World (USA).zip"
         self.assertEqual(result.written, [])
         self.assertTrue(result.errors)
+        self.assertFalse(result.retryable)
         self.assertFalse(target.exists())
+
+    def test_damaged_archive_error_is_retryable(self):
+        from apps.library.importing import import_source
+
+        source = self.base / "damaged.zip"
+        source.write_bytes(b"not a zip")
+
+        with patch(
+            "apps.library.importing.ensure_platform_root"
+        ), patch("apps.library.importing.index_library_files"):
+            result = import_source(source, self.game)
+
+        self.assertEqual(result.written, [])
+        self.assertTrue(result.errors)
+        self.assertTrue(result.retryable)
 
     def test_zip_import_uses_dat_name_and_platform_folder(self):
         import zipfile

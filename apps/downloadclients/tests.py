@@ -731,6 +731,160 @@ class DownloadSyncTests(TestCase):
         self.assertTrue(DownloadItem.objects.filter(pk=self.item.pk).exists())
 
     @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_failed_item_without_retry_schedule_is_not_retried(
+        self, torrents
+    ):
+        self.item.record_failure("Permanent failure", retryable=False)
+        self.item.save(
+            update_fields=["status", "error", "next_retry_at"]
+        )
+        torrents.return_value = []
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertEqual(self.item.error, "Permanent failure")
+        self.assertEqual(self.item.retry_count, 0)
+        self.assertIsNone(self.item.next_retry_at)
+
+    def test_retry_schedule_stops_after_the_configured_limit(self):
+        self.item.retry_count = self.item.MAX_RETRIES
+
+        self.assertIsNone(self.item.schedule_retry())
+        self.assertEqual(self.item.retry_count, self.item.MAX_RETRIES)
+        self.assertIsNone(self.item.next_retry_at)
+
+    @patch("apps.downloadclients.sync.import_completed")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_permanent_import_failure_is_not_retried(
+        self, torrents, import_completed
+    ):
+        from apps.library.importing import ImportFailed
+
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+        (self.downloads / "file.zip").write_bytes(b"x")
+        import_completed.side_effect = ImportFailed(
+            "Bad ROM: CRC does not match any DAT entry.",
+            retryable=False,
+        )
+
+        sync_client(self.client)
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertEqual(self.item.retry_count, 0)
+        self.assertIsNone(self.item.next_retry_at)
+        self.assertIn("CRC does not match", self.item.error)
+        import_completed.assert_called_once()
+
+    @patch("apps.downloadclients.sync.import_completed")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_missing_file_schedules_an_automatic_retry(
+        self, torrents, import_completed
+    ):
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+        (self.downloads / "file.zip").write_bytes(b"x")
+        import_completed.side_effect = FileNotFoundError(
+            "Path /downloads/file.zip is not visible to Preservarr."
+        )
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertEqual(self.item.retry_count, 1)
+        self.assertIsNotNone(self.item.next_retry_at)
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_damaged_archive_retries_until_limit(self, torrents):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        (self.downloads / "file.zip").write_bytes(b"not a zip")
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "stoppedUP",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+
+        for attempt in range(1, self.item.MAX_RETRIES + 2):
+            if attempt > 1:
+                DownloadItem.objects.filter(pk=self.item.pk).update(
+                    next_retry_at=timezone.now() - timedelta(seconds=1)
+                )
+            sync_client(self.client)
+            self.item.refresh_from_db()
+            self.assertEqual(
+                self.item.status, DownloadItem.Status.FAILED
+            )
+            self.assertEqual(
+                self.item.retry_count,
+                min(attempt, self.item.MAX_RETRIES),
+            )
+            if attempt <= self.item.MAX_RETRIES:
+                self.assertIsNotNone(self.item.next_retry_at)
+            else:
+                self.assertIsNone(self.item.next_retry_at)
+
+        sync_client(self.client)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.retry_count, self.item.MAX_RETRIES)
+        self.assertIsNone(self.item.next_retry_at)
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.select_file_now")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_missing_target_file_in_torrent_is_not_retried(
+        self, torrents, select_file_now
+    ):
+        self.item.external_id = "a" * 40
+        self.item.target_file = "Missing.sfc"
+        self.item.prepared = False
+        self.item.save(
+            update_fields=["external_id", "target_file", "prepared"]
+        )
+        torrents.return_value = [
+            {
+                "hash": "a" * 40,
+                "state": "downloading",
+                "progress": 0.1,
+                "size": 3,
+            }
+        ]
+        select_file_now.side_effect = QBittorrentError(
+            "The torrent does not contain Missing.sfc."
+        )
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
+        self.assertEqual(self.item.retry_count, 0)
+        self.assertIsNone(self.item.next_retry_at)
+
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
     def test_failed_item_due_for_retry_is_processed(self, torrents):
         from datetime import timedelta
 

@@ -59,14 +59,28 @@ ARCHIVES = {".zip", ".7z"}
 DISC_SOURCE = {".cso", ".zso", ".chd"}
 
 
+class ImportFailed(ValueError):
+    """An import attempt produced no usable output."""
+
+    def __init__(self, message: str, *, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = bool(retryable)
+
+
 class ImportResult:
     def __init__(self):
         self.written: list[Path] = []
         self.skipped: list[Path] = []
         self.skipped_reasons: dict[Path, str] = {}
         self.errors: list[str] = []
+        self.retryable = False
         self.warnings: list[str] = []
         self.playlists: list[Path] = []
+
+    def add_error(self, message: str, *, retryable: bool = False) -> None:
+        self.errors.append(message)
+        if retryable:
+            self.retryable = True
 
     def add_skipped(self, target: Path, reason: str = "") -> None:
         self.skipped.append(target)
@@ -87,6 +101,39 @@ class ImportResult:
 
 
 _DatLookupEntry = DatEntry
+
+# Errors caused by configuration, limits or a file that is simply the wrong
+# content will not heal on a later attempt. Everything else (missing files,
+# truncated/corrupt archives, I/O errors) is treated as retryable.
+_PERMANENT_IMPORT_ERROR_HINTS = (
+    "exceeds the configured import size limit",
+    "contains too many files for the import limit",
+    "expands beyond the configured import size limit",
+    "unsafe file path",
+    "is not installed",
+    "unsupported import format",
+    "requires iso or cue sources",
+    "supports iso and cue sources only",
+    "unknown chd compression codec",
+    "only work with cue",
+    "31-bit offset limit",
+    "not a cso/zso image",
+    "requires the lz4 package",
+    "has no track metadata",
+)
+
+
+def is_retryable_import_error(exc) -> bool:
+    message = str(exc).casefold()
+    return not any(
+        hint in message for hint in _PERMANENT_IMPORT_ERROR_HINTS
+    )
+
+
+def _record_import_error(result: ImportResult, message: str, exc) -> None:
+    result.add_error(
+        message, retryable=is_retryable_import_error(exc)
+    )
 
 
 def _dat_lookup(platform):
@@ -1125,7 +1172,7 @@ def _import_arcade_member(
 ) -> None:
     verification = _verify_payload(verifier, payload, payload.suffix)
     if verification.validation == GameFile.Validation.INVALID:
-        result.errors.append(
+        result.add_error(
             f"{payload.name}: "
             f"{verification.note or 'CRC does not match the DAT.'}"
         )
@@ -1139,7 +1186,7 @@ def _import_arcade_member(
         resolved_entry=resolved_entry,
     )
     if resolved is None:
-        result.errors.append(
+        result.add_error(
             f"{payload.name}: the ROM is not part of the {game.short_name} "
             "set definition."
         )
@@ -1177,7 +1224,7 @@ def _import_arcade_source(
     destination_dir.mkdir(parents=True, exist_ok=True)
     short_name = arcade_short_name(game)
     if not short_name:
-        result.errors.append(
+        result.add_error(
             f"{source.name}: the Arcade game has no short name."
         )
         return
@@ -1215,7 +1262,9 @@ def _import_arcade_source(
                     OSError,
                     ValueError,
                 ) as exc:
-                    result.errors.append(f"{source.name}: {exc}")
+                    _record_import_error(
+                        result, f"{source.name}: {exc}", exc
+                    )
                 return
     if suffix == ".chd":
         try:
@@ -1223,12 +1272,12 @@ def _import_arcade_source(
                 source, ".chd", short_name=short_name
             )
             if not getattr(verification, "arcade_set", False):
-                result.errors.append(
+                result.add_error(
                     f"{source.name}: no MAME disk definition was found."
                 )
                 return
             if verification.validation != GameFile.Validation.VALID:
-                result.errors.append(
+                result.add_error(
                     f"{source.name}: "
                     f"{verification.note or 'CHD does not match the pinned MAME DAT.'}"
                 )
@@ -1260,11 +1309,11 @@ def _import_arcade_source(
             OSError,
             ValueError,
         ) as exc:
-            result.errors.append(f"{source.name}: {exc}")
+            _record_import_error(result, f"{source.name}: {exc}", exc)
         return
     expected_members = _arcade_expected_members(game)
     if not expected_members:
-        result.errors.append(
+        result.add_error(
             f"{source.name}: no MAME set definition is available for "
             f"{archive_short}."
         )
@@ -1337,7 +1386,7 @@ def _import_arcade_source(
                 if mode == "move" and source != destination:
                     source.unlink(missing_ok=True)
             else:
-                result.errors.append(
+                result.add_error(
                     f"{source.name}: "
                     f"{verification.note or 'No valid MAME set members found.'}"
                 )
@@ -1356,7 +1405,7 @@ def _import_arcade_source(
                 result=result,
             )
             return
-        result.errors.append(
+        result.add_error(
             f"{source.name}: Arcade sets must be imported from a ZIP "
             "archive or loose ROM files."
         )
@@ -1368,7 +1417,7 @@ def _import_arcade_source(
         ValueError,
         zipfile.BadZipFile,
     ) as exc:
-        result.errors.append(f"{source.name}: {exc}")
+        _record_import_error(result, f"{source.name}: {exc}", exc)
 
 
 def import_source(
@@ -1449,7 +1498,7 @@ def import_source(
                             verifier, payload, payload.suffix
                         )
                         if verification.validation == GameFile.Validation.INVALID:
-                            result.errors.append(
+                            result.add_error(
                                 f"{payload.name}: "
                                 f"{verification.note or 'CRC does not match the DAT.'}"
                             )
@@ -1483,7 +1532,9 @@ def import_source(
                         OSError,
                         ValueError,
                     ) as exc:
-                        result.errors.append(f"{payload.name}: {exc}")
+                        _record_import_error(
+                            result, f"{payload.name}: {exc}", exc
+                        )
             except (
                 PackingError,
                 DiscImageError,
@@ -1491,7 +1542,9 @@ def import_source(
                 OSError,
                 ValueError,
             ) as exc:
-                result.errors.append(f"{source.name}: {exc}")
+                _record_import_error(
+                    result, f"{source.name}: {exc}", exc
+                )
     finally:
         if workspace is not None:
             shutil.rmtree(workspace, ignore_errors=True)
@@ -1519,4 +1572,10 @@ def import_source(
     return result
 
 
-__all__ = ["ImportCache", "ImportResult", "import_source"]
+__all__ = [
+    "ImportCache",
+    "ImportFailed",
+    "ImportResult",
+    "import_source",
+    "is_retryable_import_error",
+]

@@ -516,6 +516,14 @@ If you use PostgreSQL, use its own maintenance tools instead; `VACUUM` and
 
 ### PostgreSQL
 
+PostgreSQL generally performs better and scales further than SQLite. SQLite
+uses a single-writer model and serialises writes from web requests and
+background jobs; as the library grows or workers run concurrently, lock
+waits and slower request/scan times become noticeable. PostgreSQL handles
+that workload more efficiently and is the recommended backend for large
+libraries, busy instances or multiple concurrent users. For a small personal
+instance SQLite is still a perfectly adequate default.
+
 For a multiuser or busier instance, set `PRESERVARR_DATABASE_URL` to a
 PostgreSQL URL:
 
@@ -543,9 +551,50 @@ services:
       retries: 10
 ```
 
-Run migrations once after switching the URL. Existing SQLite data is not
-migrated automatically; export/import the database or start from a fresh
-catalogue and rescan the library.
+Run migrations once after switching the URL. Changing the URL does not copy
+existing SQLite data automatically; use the migration command below to keep
+your users, settings, catalogue and history. Starting from a fresh database
+and rescanning the library is also possible.
+
+#### Migrating an existing SQLite database
+
+The `migrate_sqlite_to_postgres` command copies an existing SQLite database
+into the configured PostgreSQL database, including users, API keys, settings,
+platforms, games, DAT catalogues, history and backup metadata. Files on disk
+(ROMs, covers, DAT files) are not moved; they stay in the same data directory.
+
+1. Stop Preservarr and create a backup (or copy `data/db.sqlite3` somewhere
+   safe). The original SQLite file is opened read-only and is not modified.
+2. Make sure the SQLite database has been migrated by the current Preservarr
+   version (start the current release once with the SQLite backend).
+3. Set `PRESERVARR_DATABASE_URL` to the PostgreSQL connection URL.
+4. Run the migration:
+
+   ```bash
+   python manage.py migrate_sqlite_to_postgres \
+     --source /path/to/data/db.sqlite3
+   ```
+
+   With Docker Compose:
+
+   ```bash
+   docker compose stop preservarr
+   docker compose run --rm --entrypoint python preservarr \
+     manage.py migrate_sqlite_to_postgres --source /data/db.sqlite3
+   docker compose start preservarr
+   ```
+
+The command applies pending PostgreSQL migrations, verifies that the SQLite
+schema matches the current version, copies all tables in foreign-key order
+inside one transaction, rebuilds the full-text search index and advances
+PostgreSQL sequences. It prompts before replacing data already in PostgreSQL;
+pass `--force` for non-interactive runs. The target database must be dedicated
+to this migration, and all Preservarr processes should be stopped while it
+runs.
+
+After verifying the PostgreSQL instance, update any backup workflow to use
+PostgreSQL backups: a SQLite backup archive cannot be restored onto
+PostgreSQL (and vice versa).
 
 ### Scaling and database choice
 
@@ -553,7 +602,9 @@ SQLite is the right default for a personal instance. Consider PostgreSQL when
 the library reaches tens of thousands of games, several background workers run
 continuously against the same tables, or the application receives frequent
 concurrent writes from the web UI and the scheduler. PostgreSQL handles those
-write conflicts better than SQLite's single-writer model.
+write conflicts better than SQLite's single-writer model and is in general the
+faster, more scalable choice for a large or heavily used instance; migrating
+existing SQLite data is supported as described above.
 
 Workers can be tuned independently:
 
@@ -1031,9 +1082,15 @@ as a single entry (`Game download: <platform>`), with aggregated progress.
 
 In the queue, items in the **Failed** state have an individual **Retry** button
 and the **Retry failed (N)** button retries all failed items at once, without
-having to search for them again. Failures are also retried automatically with
-progressive backoff (1 min, 5 min, 15 min, 1 h and then every 6 h), so a
-temporary client or network error does not leave a download blocked forever.
+having to search for them again. Transient failures (a missing or not yet
+written file, a damaged or incomplete archive, or a client/network error) are
+retried automatically with progressive backoff (1 min, 5 min, 15 min, 1 h and
+6 h), up to five automatic retries. Permanent failures, such as a ROM whose CRC
+does not match the DAT, a file that is not part of the expected set, or an
+unsupported source, stay **Failed** without an automatic retry schedule. If the
+file already exists in the library the queue item ends as **Skipped** instead.
+Items that exhaust their automatic retries also stay **Failed** until you press
+**Retry**, which resets the retry counter.
 
 You can also force a synchronisation with:
 

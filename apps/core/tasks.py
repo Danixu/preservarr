@@ -1727,9 +1727,11 @@ def _prepare_torrent_item(
             raise
         return False
     except QBittorrentError as exc:
-        item.status = DownloadItem.Status.FAILED
-        item.error = str(exc)[:255]
-        item.schedule_retry()
+        from apps.downloadclients.sync import is_retryable_torrent_error
+
+        item.record_failure(
+            exc, retryable=is_retryable_torrent_error(exc)
+        )
         item.save(
             update_fields=[
                 "status",
@@ -2128,9 +2130,7 @@ def _run_download_batch(job_id: int) -> None:
                             continue
                         except QBittorrentError as exc:
                             if "does not contain" in str(exc):
-                                item.status = DownloadItem.Status.FAILED
-                                item.error = str(exc)[:255]
-                                item.schedule_retry()
+                                item.record_failure(exc, retryable=False)
                                 item.save(
                                     update_fields=[
                                         "status",

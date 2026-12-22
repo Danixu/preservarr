@@ -141,6 +141,7 @@ class DownloadItem(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     RETRY_DELAYS = (60, 300, 900, 3600, 21600)
+    MAX_RETRIES = len(RETRY_DELAYS)
 
     class Meta:
         ordering = ["-added_at"]
@@ -156,13 +157,33 @@ class DownloadItem(models.Model):
         return self.title
 
     def schedule_retry(self, now=None):
-        """Schedule the next automatic retry with exponential backoff."""
+        """Schedule the next automatic retry with progressive backoff.
+
+        Returns ``None`` once the automatic retry limit has been reached.
+        """
+        if self.retry_count >= self.MAX_RETRIES:
+            self.next_retry_at = None
+            return None
         now = now or timezone.now()
         self.retry_count += 1
         delay = self.RETRY_DELAYS[
             min(self.retry_count - 1, len(self.RETRY_DELAYS) - 1)
         ]
         self.next_retry_at = now + timedelta(seconds=delay)
+        return self.next_retry_at
+
+    def record_failure(self, error, *, retryable=True, now=None):
+        """Mark the item failed and schedule a retry only when appropriate.
+
+        Permanent failures and exhausted retries keep ``next_retry_at`` empty
+        so the sync loop leaves them failed until the user retries manually.
+        """
+        self.status = self.Status.FAILED
+        self.error = str(error)[:255]
+        if retryable:
+            self.schedule_retry(now)
+        else:
+            self.next_retry_at = None
         return self.next_retry_at
 
     def reset_retry(self) -> None:

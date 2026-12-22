@@ -1341,6 +1341,7 @@ class DownloadSyncTests(TestCase):
         import_source.return_value = SimpleNamespace(
             written=[],
             skipped=[self.library / "Super Mario World (USA).zip"],
+            skip_reason=lambda path: "The destination file already exists.",
             errors=[],
         )
 
@@ -1350,8 +1351,51 @@ class DownloadSyncTests(TestCase):
         self.assertEqual(result["imported"], 1)
         self.assertEqual(result["failed"], 0)
         self.assertEqual(self.item.status, DownloadItem.Status.SKIPPED)
+        self.assertEqual(
+            self.item.error, "The destination file already exists."
+        )
         self.assertIsNotNone(self.item.imported_at)
         rescan_platforms.assert_called_once_with({self.platform.pk})
+
+    @patch("apps.downloadclients.sync._rescan_platforms")
+    @patch("apps.library.importing.import_source")
+    @patch("apps.downloadclients.sync.QBittorrentClient.torrents")
+    def test_skipped_destination_keeps_each_unique_reason(
+        self, torrents, import_source, rescan_platforms
+    ):
+        from types import SimpleNamespace
+
+        (self.downloads / "file.zip").write_bytes(b"x")
+        torrents.return_value = [
+            {
+                "hash": "abc123",
+                "state": "uploading",
+                "progress": 1.0,
+                "size": 3,
+                "content_path": "/downloads/file.zip",
+            }
+        ]
+        first = self.library / "Super Mario World (USA).zip"
+        second = self.library / "Super Mario World (USA).sfc"
+        reasons = {
+            first: "The destination file already exists.",
+            second: "The ROM member already exists in the set.",
+        }
+        import_source.return_value = SimpleNamespace(
+            written=[],
+            skipped=[first, second],
+            skip_reason=lambda path: reasons[path],
+            errors=[],
+        )
+
+        sync_client(self.client)
+
+        self.item.refresh_from_db()
+        self.assertEqual(
+            self.item.error,
+            "The destination file already exists.; "
+            "The ROM member already exists in the set.",
+        )
 
 
 class SyncDownloadsCommandTests(TestCase):

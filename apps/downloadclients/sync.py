@@ -51,6 +51,18 @@ def is_retryable_torrent_error(exc) -> bool:
         hint in message for hint in _PERMANENT_TORRENT_ERROR_HINTS
     )
 
+
+def _skip_reason(result) -> str:
+    """Summarize why an import skipped its file(s), for the download queue."""
+    reasons = []
+    get_reason = getattr(result, "skip_reason", None)
+    if callable(get_reason):
+        for path in getattr(result, "skipped", None) or []:
+            reason = str(get_reason(path) or "").strip()
+            if reason and reason not in reasons:
+                reasons.append(reason)
+    return "; ".join(reasons)[:255]
+
 logger = logging.getLogger(__name__)
 
 _TORRENT_HASH = re.compile(r"^[a-fA-F0-9]{40}$")
@@ -514,6 +526,7 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                     item.next_retry_at = None
                     if not result.written and result.skipped:
                         item.status = DownloadItem.Status.SKIPPED
+                        item.error = _skip_reason(result)
                         if item.game is not None:
                             rescan_platforms.add(item.game.platform_id)
                     else:

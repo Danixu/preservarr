@@ -20,4 +20,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install pip-audit
-      - run: pip-audit -r requirements.txt
+      # Pillow 13.1.0 fixes CVE-2026-137940 but is not published yet.
+      # Preservarr does not call ImageMath, so the vulnerable path is unreachable.
+      # Remove this ignore once Pillow 13.1.0 is available.
+      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940

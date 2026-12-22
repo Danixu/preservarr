@@ -1,5 +1,10 @@
 PYTHON ?= .venv/bin/python
 
+# Pillow 13.1.0 fixes CVE-2026-137940 but is not published yet. Preservarr only
+# decodes and converts images and never calls ImageMath, so it cannot trigger
+# the affected divide/modulo path. Remove this ignore once 13.1.0 is available.
+PIP_AUDIT_IGNORE ?= --ignore-vuln CVE-2026-137940
+
 .PHONY: help install migrate seed superuser run test lint audit check clean-temp scan sync-dats sync-downloads messages compilemessages docker-build docker-up docker-down docker-dev docker-dev-down
 
 help:
@@ -44,7 +49,7 @@ lint:
 	$(PYTHON) -m ruff check apps preservarr manage.py
 
 audit:
-	$(PYTHON) -m pip_audit -r requirements.txt
+	$(PYTHON) -m pip_audit -r requirements.txt $(PIP_AUDIT_IGNORE)
 
 clean-temp:
 	$(PYTHON) manage.py cleanup_temp

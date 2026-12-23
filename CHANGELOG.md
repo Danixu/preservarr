@@ -7,6 +7,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Folder imports now have their own configurable timeout,
+  `PRESERVARR_IMPORT_TIMEOUT_HOURS` (default `24`), while other background
+  jobs keep `PRESERVARR_STALE_JOB_HOURS` (default `6`).
+
+### Fixed
+
+- The importer page now shows the reason a folder import failed or was
+  stopped, both in the progress panel and in the import history, and
+  notifications for import jobs open that import instead of the indexers
+  list.
+
 ## [0.17.1] - 2026-12-22
 
 ### Fixed

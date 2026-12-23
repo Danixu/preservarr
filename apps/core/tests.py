@@ -684,14 +684,77 @@ class BackgroundJobRecoveryTests(TestCase):
             status=BackgroundJob.Status.QUEUED,
         )
         BackgroundJob.objects.filter(pk=job.pk).update(
-            created_at=timezone.now() - timezone.timedelta(hours=8)
+            created_at=timezone.now() - timezone.timedelta(hours=25)
         )
 
         recover_orphaned_jobs()
 
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.ERROR)
-        self.assertIn("interrupted", job.message)
+        self.assertIn("timed out after 24 hours", job.message)
+
+    def test_import_job_gets_the_longer_default_timeout(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import recover_orphaned_jobs
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+        )
+        BackgroundJob.objects.filter(pk=job.pk).update(
+            created_at=timezone.now() - timezone.timedelta(hours=8)
+        )
+
+        self.assertEqual(recover_orphaned_jobs(), 0)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+
+    @override_settings(PRESERVARR_IMPORT_TIMEOUT_HOURS=48)
+    def test_import_timeout_is_configurable(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import recover_orphaned_jobs
+
+        kept = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+        )
+        expired = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+        )
+        BackgroundJob.objects.filter(pk=kept.pk).update(
+            created_at=timezone.now() - timezone.timedelta(hours=30)
+        )
+        BackgroundJob.objects.filter(pk=expired.pk).update(
+            created_at=timezone.now() - timezone.timedelta(hours=49)
+        )
+
+        recover_orphaned_jobs()
+
+        kept.refresh_from_db()
+        expired.refresh_from_db()
+        self.assertEqual(kept.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(expired.status, BackgroundJob.Status.ERROR)
+        self.assertIn("timed out after 48 hours", expired.message)
+
+    def test_non_import_jobs_keep_the_general_stale_limit(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import recover_orphaned_jobs
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.SCAN,
+            status=BackgroundJob.Status.QUEUED,
+        )
+        BackgroundJob.objects.filter(pk=job.pk).update(
+            created_at=timezone.now() - timezone.timedelta(hours=7)
+        )
+
+        recover_orphaned_jobs()
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.ERROR)
+        self.assertIn("timed out after 6 hours", job.message)
 
     @patch("apps.dats.sync.sync_platform_dat")
     def test_dat_sync_resumes_processed_platforms(self, sync_platform):

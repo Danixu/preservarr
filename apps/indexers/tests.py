@@ -158,6 +158,30 @@ class FolderImportViewTests(TestCase):
 
         self.assertContains(response, "Import progress")
 
+    def test_failed_import_reason_is_visible_in_history_and_progress(self):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.ERROR,
+            message="The job timed out after 24 hours without finishing.",
+            data={},
+        )
+
+        history = self.client.get(reverse("importer:index"))
+        self.assertContains(
+            history, "The job timed out after 24 hours without finishing."
+        )
+
+        detail = self.client.get(
+            reverse("importer:index"), {"job": job.pk}
+        )
+        self.assertContains(detail, "data-import-error")
+        self.assertContains(
+            detail, "The job timed out after 24 hours without finishing."
+        )
+
     def test_active_import_progress_is_shown_without_a_job_link(self):
         from apps.core.models import BackgroundJob
 

@@ -238,6 +238,15 @@ PRESERVARR_SEARCH_WORKERS = max(
 PRESERVARR_WORKER_HEARTBEAT_SECONDS = max(
     5, int(os.environ.get("PRESERVARR_WORKER_HEARTBEAT_SECONDS", "30"))
 )
+# Jobs queued or running longer than these limits are closed as timed out so
+# they do not block the queue forever. Folder imports process whole ROM
+# collections, so they get a longer, configurable limit.
+PRESERVARR_STALE_JOB_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_STALE_JOB_HOURS", "6"))
+)
+PRESERVARR_IMPORT_TIMEOUT_HOURS = max(
+    1, int(os.environ.get("PRESERVARR_IMPORT_TIMEOUT_HOURS", "24"))
+)
 PRESERVARR_DAT_SYNC = env_bool("PRESERVARR_DAT_SYNC", True)
 PRESERVARR_DAT_SYNC_INTERVAL_HOURS = int(
     os.environ.get("PRESERVARR_DAT_SYNC_INTERVAL_HOURS", "24")

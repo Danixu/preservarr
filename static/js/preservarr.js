@@ -2877,6 +2877,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const rows = root.querySelector("[data-import-rows]");
   const bar = root.querySelector("[data-import-bar]");
   const message = root.querySelector("[data-import-message]");
+  const errorBox = root.querySelector("[data-import-error]");
+  const errorText = root.querySelector("[data-import-error-text]");
   const count = root.querySelector("[data-import-count]");
   const status = root.querySelector("[data-import-status]");
   const submit = document.querySelector("[data-import-submit]");
@@ -2970,8 +2972,16 @@ window.PreservarrReleaseSearchView = function (root, config) {
   function render(data) {
     currentPage = Number(data.item_page || 1);
     const percent = Number(data.percent || 0);
+    const failed = data.status === "error" || data.status === "cancelled";
     if (bar) bar.style.width = percent + "%";
-    if (message) message.textContent = data.message || "";
+    if (message) {
+      message.textContent = data.message || "";
+      message.hidden = failed;
+    }
+    if (errorBox) errorBox.hidden = !failed;
+    if (errorText) {
+      errorText.textContent = failed ? (data.message || "—") : "";
+    }
     if (count) {
       count.textContent = data.total
         ? data.current + " / " + data.total

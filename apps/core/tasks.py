@@ -45,6 +45,50 @@ logger = logging.getLogger(__name__)
 STALE_JOB_HOURS = 6
 IMPORT_ITEM_FLUSH_SIZE = 100
 IMPORT_ITEM_FLUSH_SECONDS = 1.0
+
+
+def _stale_job_hours(kind=None) -> int:
+    if kind == BackgroundJob.Kind.IMPORT:
+        return max(
+            1,
+            int(
+                getattr(
+                    settings,
+                    "PRESERVARR_IMPORT_TIMEOUT_HOURS",
+                    24,
+                )
+            ),
+        )
+    return max(
+        1,
+        int(getattr(settings, "PRESERVARR_STALE_JOB_HOURS", STALE_JOB_HOURS)),
+    )
+
+
+def _stale_job_cutoff(kind=None):
+    return timezone.now() - timedelta(hours=_stale_job_hours(kind))
+
+
+def _stale_job_message(kind=None) -> str:
+    return _(
+        "The job timed out after %(hours)s hours without finishing."
+    ) % {"hours": _stale_job_hours(kind)}
+
+
+def _within_stale_limit(now=None) -> Q:
+    """Match active jobs whose kind-specific stale limit is not exceeded."""
+    now = now or timezone.now()
+    general_cutoff = now - timedelta(hours=_stale_job_hours())
+    import_cutoff = now - timedelta(
+        hours=_stale_job_hours(BackgroundJob.Kind.IMPORT)
+    )
+    return Q(
+        kind=BackgroundJob.Kind.IMPORT,
+        created_at__gte=import_cutoff,
+    ) | (
+        ~Q(kind=BackgroundJob.Kind.IMPORT)
+        & Q(created_at__gte=general_cutoff)
+    )
 _worker_lock = threading.Lock()
 _worker_threads: list[threading.Thread] = []
 _download_sync_thread: threading.Thread | None = None
@@ -318,7 +362,7 @@ def _run_cover_update(job_id: int) -> None:
 
 def active_job(platform, kind) -> BackgroundJob | None:
     """Return a queued/running job of ``kind`` for a platform."""
-    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
+    cutoff = _stale_job_cutoff(kind)
     return BackgroundJob.objects.filter(
         kind=kind,
         platform=platform,
@@ -340,15 +384,14 @@ running_cover_job = active_cover_job
 
 def active_jobs():
     """All queued or running jobs, oldest first."""
-    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     return (
         BackgroundJob.objects.filter(
             status__in=[
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
             ],
-            created_at__gte=cutoff,
         )
+        .filter(_within_stale_limit())
         .select_related("platform")
         .order_by("created_at")
     )
@@ -438,7 +481,7 @@ def active_job_groups() -> list[ActiveJobGroup]:
 
 
 def _expire_stale_jobs(platform, kind) -> None:
-    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
+    cutoff = _stale_job_cutoff(kind)
     stale = BackgroundJob.objects.filter(
         kind=kind,
         platform=platform,
@@ -467,7 +510,7 @@ def _expire_stale_jobs(platform, kind) -> None:
     }.get(kind, "Background task")
     for job in stale:
         job.status = BackgroundJob.Status.ERROR
-        job.message = _("The job was interrupted or timed out.")
+        job.message = _stale_job_message(job.kind)
         job.finished_at = timezone.now()
         job.save(update_fields=["status", "message", "finished_at"])
         notify(
@@ -637,32 +680,39 @@ def _release_slot_lock(descriptor) -> None:
 def recover_orphaned_jobs() -> int:
     """Requeue jobs whose worker stopped sending heartbeats.
 
-    Jobs older than ``STALE_JOB_HOURS`` are never claimed by the queue, so an
-    interrupted one would stay "active" forever and block new work (for
+    Jobs older than their kind's stale limit are never claimed by the queue,
+    so an interrupted one would stay "active" forever and block new work (for
     example a folder import). Close those instead of requeueing them.
     """
     now = timezone.now()
     timeout = max(
         30, int(getattr(settings, "PRESERVARR_WORKER_HEARTBEAT_SECONDS", 30))
     )
-    stale_cutoff = now - timedelta(hours=STALE_JOB_HOURS)
-    BackgroundJob.objects.filter(
-        status__in=[
-            BackgroundJob.Status.QUEUED,
-            BackgroundJob.Status.RUNNING,
-        ],
-        created_at__lt=stale_cutoff,
-    ).update(
+    active_statuses = [
+        BackgroundJob.Status.QUEUED,
+        BackgroundJob.Status.RUNNING,
+    ]
+    stale = BackgroundJob.objects.filter(
+        status__in=active_statuses,
+    ).filter(~_within_stale_limit(now))
+    queued_stale = stale.filter(kind=BackgroundJob.Kind.IMPORT)
+    queued_stale.update(
         status=BackgroundJob.Status.ERROR,
-        message=_("The job was interrupted or timed out."),
+        message=_stale_job_message(BackgroundJob.Kind.IMPORT),
+        finished_at=now,
+        heartbeat_at=None,
+    )
+    others = stale.exclude(kind=BackgroundJob.Kind.IMPORT)
+    others.update(
+        status=BackgroundJob.Status.ERROR,
+        message=_stale_job_message(),
         finished_at=now,
         heartbeat_at=None,
     )
     cutoff = now - timedelta(seconds=timeout * 2)
     orphaned = BackgroundJob.objects.filter(
         status=BackgroundJob.Status.RUNNING,
-        created_at__gte=stale_cutoff,
-    ).filter(
+    ).filter(_within_stale_limit(now)).filter(
         Q(heartbeat_at__isnull=True)
         | Q(heartbeat_at__lt=cutoff)
     )
@@ -671,19 +721,17 @@ def recover_orphaned_jobs() -> int:
         orphaned.update(
             status=BackgroundJob.Status.QUEUED,
             heartbeat_at=None,
-            message="Resuming the interrupted task…",
+            message=_("Resuming the interrupted task…"),
         )
         logger.warning("Requeued %s interrupted background job(s)", count)
     return count
 
 
 def _claim_next_job() -> int | None:
-    cutoff = timezone.now() - timedelta(hours=STALE_JOB_HOURS)
     while True:
         queryset = BackgroundJob.objects.filter(
             status=BackgroundJob.Status.QUEUED,
-            created_at__gte=cutoff,
-        )
+        ).filter(_within_stale_limit())
         # Keep IO-heavy work below its own limit so it cannot occupy every
         # worker and starve quick jobs (covers, metadata, searches).
         heavy_limit = _heavy_job_limit()
@@ -1604,7 +1652,7 @@ def _run_folder_import(job_id: int) -> None:
                 if result.get("failed") or result.get("error")
                 else Notification.Level.SUCCESS
             ),
-            url=reverse("indexers:list"),
+            url=f"{reverse('importer:index')}?job={job.pk}",
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Folder import job %s failed", job_id)
@@ -1625,6 +1673,7 @@ def _run_folder_import(job_id: int) -> None:
                 _("Folder import failed"),
                 job.message,
                 level=Notification.Level.ERROR,
+                url=f"{reverse('importer:index')}?job={job.pk}",
             )
         except Exception:
             logger.exception("Could not record failed import %s", job_id)
@@ -2334,7 +2383,7 @@ def start_game_download(game, release, user) -> tuple[BackgroundJob, bool]:
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
             ],
-            created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+            created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.DOWNLOAD),
             data__game_id=game.pk,
         )
         .order_by("created_at")
@@ -2681,7 +2730,7 @@ def start_indexer_search(
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
             ],
-            created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+            created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.SEARCH),
             data__game_id=game.pk,
             data__auto=auto,
         )
@@ -3586,7 +3635,7 @@ def start_integrity_scan(user) -> tuple[BackgroundJob, bool]:
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
         ],
-        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+        created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.INTEGRITY),
     ).first()
     if active is not None:
         return active, False
@@ -3626,7 +3675,7 @@ def start_health_check(user) -> tuple[BackgroundJob, bool]:
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
         ],
-        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+        created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.HEALTH),
     ).first()
     if active is not None:
         return active, False
@@ -3649,7 +3698,7 @@ def start_backup(user) -> tuple[BackgroundJob, bool]:
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
         ],
-        created_at__gte=timezone.now() - timedelta(hours=STALE_JOB_HOURS),
+        created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.BACKUP),
     ).first()
     if active is not None:
         return active, False

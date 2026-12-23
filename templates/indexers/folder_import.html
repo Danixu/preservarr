@@ -62,7 +62,18 @@
     </div>
     <div class="panel-body">
       <div class="progress"><span data-import-bar style="width: {{ import_job.percent }}%"></span></div>
-      <p class="muted" data-import-message>{{ import_job.message }}</p>
+      {% if import_job.status == "error" or import_job.status == "cancelled" %}
+      <div class="import-error" data-import-error role="alert">
+        <strong>{% trans "Reason:" %}</strong>
+        <span data-import-error-text>{{ import_job.message|default:"—" }}</span>
+      </div>
+      {% else %}
+      <div class="import-error" data-import-error role="alert" hidden>
+        <strong>{% trans "Reason:" %}</strong>
+        <span data-import-error-text></span>
+      </div>
+      {% endif %}
+      <p class="muted" data-import-message{% if import_job.status == "error" or import_job.status == "cancelled" %} hidden{% endif %}>{{ import_job.message }}</p>
       <p class="muted" data-import-count>
         {% if import_job.progress_total %}{{ import_job.progress_current }} / {{ import_job.progress_total }}{% endif %}
       </p>
@@ -140,6 +151,7 @@
             <th>{% trans "Started" %}</th>
             <th>{% trans "Folder" %}</th>
             <th>{% trans "Status" %}</th>
+            <th>{% trans "Message" %}</th>
             <th>{% trans "Imported" %}</th>
             <th>{% trans "Skipped" %}</th>
             <th>{% trans "Unmatched" %}</th>
@@ -153,6 +165,7 @@
             <td class="nowrap">{{ entry.created_at|date:"M j, Y H:i" }}</td>
             <td>{{ entry.data.path|default:"—" }}</td>
             <td><span class="badge badge-{{ entry.status|badge_class }}">{{ entry.get_status_display }}</span></td>
+            <td>{{ entry.message|default:"—" }}</td>
             <td>{{ entry.data.imported|default:0 }}</td>
             <td>{{ entry.data.skipped|default:0 }}</td>
             <td>{{ entry.data.unmatched|default:0 }}</td>

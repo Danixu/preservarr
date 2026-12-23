@@ -24,53 +24,117 @@ def _normalize_words(value: str) -> str:
 
 
 _PART_TAG_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")
-_PART_TAG_PREFIX_RE = re.compile(
-    r"^(?:disc|disk|cd|side|part|tape)\b", re.IGNORECASE
-)
 _PART_TAG_WORDS = {"of", "side", "part", "disc", "disk", "cd", "tape"}
+_ROMAN_RE = re.compile(r"^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$")
+_PART_WORD_RE = re.compile(
+    r"\b(?:disc|disk|cd|side|tape|part)\b", re.IGNORECASE
+)
 _PART_KEYWORDS = r"(?:disc|disk|cd|side|part|tape)"
+_PART_VALUE = r"(?:[a-z]?\d+|\d*[a-z](?:/[a-z])*|ii|iii|iv|vi|vii|viii|ix)"
 _PART_SPEC = (
-    rf"{_PART_KEYWORDS}\s+(?:[a-z]?\d+|[a-z](?:/[a-z])*)"
+    rf"{_PART_KEYWORDS}\s+{_PART_VALUE}"
     r"(?:\s+of\s+\d+)?(?:\s+side\s+[a-z0-9]+)?"
 )
 _PLAIN_PART_RE = re.compile(
-    rf"(?i)(?:^|[\s\-–—_]+){_PART_SPEC}(?=$|[\s\-–—_\(\[])"
+    rf"(?i)(?:^|[\s]*[-–—_]+[\s]*){_PART_SPEC}(?=$|[\s\-–—_\(\[])"
 )
+_PART_KEYWORDS_SET = {"disc", "disk", "cd", "side", "part", "tape"}
+
+
+def _is_part_token(token: str) -> bool:
+    if token in _PART_TAG_WORDS or token.isdigit():
+        return True
+    if len(token) == 1 and token.isalpha():
+        return True
+    return bool(_ROMAN_RE.match(token))
+
+
+def _normalize_part_phrase(value: str) -> str:
+    lowered = value.casefold().strip()
+    # ``Disc-B`` / ``Disk-1`` are hyphenated part values; ``CD-i`` is a
+    # platform format, so ``cd`` is deliberately not split on the hyphen.
+    lowered = re.sub(
+        r"(?i)\b(disc|disk|side|part|tape)[-_]+(?=[a-z0-9])",
+        r"\1 ",
+        lowered,
+    )
+    lowered = re.sub(
+        r"(?i)\b(disc|disk|cd|side|part|tape)(?=\d)",
+        r"\1 ",
+        lowered,
+    )
+    return lowered
+
+
+def _part_phrase_marker(value: str) -> str:
+    """Parse a phrase that starts with a part keyword and return its marker."""
+    tokens = [token for token in re.split(r"[\s,/]+", value) if token]
+    if not tokens or tokens[0] not in _PART_KEYWORDS_SET:
+        return ""
+    keyword = tokens[0]
+    rest = [token for token in tokens[1:] if token != "-"]
+    if not rest:
+        if keyword in {"disc", "disk"}:
+            return "disc"
+        if keyword == "cd":
+            return ""
+        return keyword
+    for token in rest:
+        if not _is_part_token(token):
+            return ""
+    normalized = ["disc" if token in {"disk", "cd"} else token for token in rest]
+    if keyword in {"disk", "cd"}:
+        keyword = "disc"
+    return re.sub(r"[^a-z0-9]+", "", keyword + "".join(normalized))
 
 
 def _part_marker_inner(inner: str) -> str:
-    inner = inner.strip()
-    if not inner or not _PART_TAG_PREFIX_RE.match(inner):
+    raw = inner.strip()
+    if not raw:
         return ""
-    tokens = [
-        token for token in re.split(r"[\s,/]+", inner.casefold()) if token
-    ]
-    for token in tokens[1:]:
-        if token in _PART_TAG_WORDS or token.isdigit():
+    lowered = _normalize_part_phrase(raw)
+    marker = _part_phrase_marker(lowered)
+    if marker:
+        return marker
+    # Content labels can contain a part word in the middle, for example
+    # ``(Bonus Disc Part 1/2)``. Bare trailing label words such as
+    # ``(Evolution Disc)`` or ``(Arcade Disc)`` are not part identities.
+    for match in re.finditer(
+        r"\b(?:disc|disk|cd|side|part|tape)\b", lowered
+    ):
+        candidate = lowered[match.start() :].strip()
+        if match.start() > 0 and candidate == match.group(0):
             continue
-        if len(token) == 1 and token.isalpha():
-            continue
-        return ""
-    return re.sub(r"[^a-z0-9]+", "", inner.casefold())
+        marker = _part_phrase_marker(candidate)
+        if marker:
+            return marker
+    return ""
 
 
 def release_part_marker(value: str) -> str:
     """Return a stable marker for a disc/side/part suffix or tag.
 
     Handles both parenthesised tags (``(Side A)``, ``(Tape 1 of 2 Side B)``)
-    and plain TOSEC-style suffixes (``Game - Side A``). Titles such as
-    ``Side Arms`` are not mistaken for part markers.
+    and plain TOSEC-style suffixes (``Game - Side A``). ``Disk`` and ``Disc``
+    spellings share one canonical marker and multiple tags are sorted so
+    equivalent compound markers compare equal. Titles such as ``Side Arms``
+    are not mistaken for part markers.
     """
-    markers = []
+    markers = set()
     for match in _PART_TAG_RE.finditer(value or ""):
         marker = _part_marker_inner(match.group(1))
         if marker:
-            markers.append(marker)
+            markers.add(marker)
     if markers:
-        return "-".join(markers)
+        return "-".join(sorted(markers))
     match = _PLAIN_PART_RE.search(value or "")
     if match:
-        return re.sub(r"[^a-z0-9]+", "", match.group(0).casefold())
+        phrase = _normalize_part_phrase(match.group(0))
+        tokens = re.findall(r"[a-z0-9]+", phrase)
+        if tokens:
+            tokens = ["disc" if token == "disk" else token for token in tokens]
+            marker = "".join(tokens)
+            return "disc" if marker == "disk" else marker
     return ""
 
 
@@ -292,10 +356,22 @@ _TECHNICAL_TAG_RE = re.compile(
 )
 
 
+def is_part_tag(value: str) -> bool:
+    """Whether a tag describes a media part (disc, side, tape…)."""
+    part = value.strip().casefold()
+    return bool(part) and bool(_PART_WORD_RE.search(part))
+
+
 def is_technical_tag(value: str) -> bool:
     """Whether a tag describes a dump format or media split, not a release."""
     part = value.strip().casefold()
-    return bool(part) and bool(_TECHNICAL_TAG_RE.match(part))
+    if not part:
+        return False
+    if _TECHNICAL_TAG_RE.match(part):
+        return True
+    # Content labels attached to discs such as ``(Evolution Disc)`` or
+    # ``(Bonus Disc)`` describe a part of the release, not a different game.
+    return is_part_tag(part)
 
 
 def _strip_tag(match: re.Match, predicate) -> str:
@@ -355,25 +431,50 @@ def normalize_dat_title(value: str) -> str:
 
 
 def normalize_clone_title(value: str) -> str:
-    """Normalise a title for clone-list lookup without dropping part tags.
+    """Normalise a title for clone-list lookup with canonical part markers.
 
     Region, language and revision tags are ignored so ``(USA)`` and
     ``(Europe)`` releases share a lookup key. Media/part markers such as
-    ``(Disc 1)``, ``(Side A)`` and edition qualifiers stay in the key so a
-    clone list never overwrites one disc/side group with another.
+    ``(Disc 1)``, ``(Disk 1)``, ``(Side A)`` or ``- Side A`` stay in the key
+    in canonical form (spelling and tag order do not matter), so a clone list
+    matches the right disc/side without merging different parts. Content
+    labels such as ``(Evolution Disc)`` are technical tags and are ignored.
     """
     folded = _fold_title(value)
+    markers: list[str] = []
 
     def replace(match: re.Match) -> str:
         if match.group(0).startswith("["):
             return " "
         inner = match.group(0)[1:-1]
+        part_marker = _part_marker_inner(inner)
+        if part_marker:
+            markers.append(re.sub(r"of\d+", "", part_marker))
+            return " "
         parts = inner.split(",")
-        if parts and all(is_variant_flag(part) for part in parts):
+        if parts and all(
+            is_variant_flag(part) or is_technical_tag(part)
+            for part in parts
+        ):
             return " "
         return f" {inner} "
 
     folded = TAG_RE.sub(replace, folded)
+    plain = _PLAIN_PART_RE.search(folded)
+    if plain:
+        phrase = _normalize_part_phrase(plain.group(0))
+        tokens = re.findall(r"[a-z0-9]+", phrase)
+        if tokens:
+            tokens = [
+                "disc" if token == "disk" else token for token in tokens
+            ]
+            marker = "".join(tokens)
+            markers.append(re.sub(r"of\d+", "", marker))
+            folded = (
+                folded[: plain.start()] + " " + folded[plain.end() :]
+            )
+    if markers:
+        folded = f"{folded} {' '.join(sorted(set(markers)))} "
     return _normalize_words(folded)
 
 
@@ -470,6 +571,8 @@ def is_version_tag(value: str) -> bool:
         return True
     if _VERSION_RE.match(part):
         return True
+    if re.search(r"\bversion\b", part):
+        return True
     if re.match(r"^v\d+[a-z0-9.]*$", part):
         return True
     return bool(re.match(r"^\d{4}-\d{2}-\d{2}$", part))
@@ -559,19 +662,35 @@ def version_group_key(title: str) -> str:
     return normalize_build_title(title) or title.casefold()
 
 
-def release_group_key(variant_group: str, title: str) -> str:
-    """Group key used to store one catalogue game per title.
+def clean_variant_group(variant_group: str) -> str:
+    """Human-readable clone family with part markers removed.
 
-    A Retool clone list already names the family, so it wins; otherwise the
-    release title is normalised. Keeping the same key in the DAT import and
-    the catalogue match makes every variant resolve to the stored game.
+    ``Final Fantasy VII (Disc 1)`` and ``Rival Schools ... (Disc 2)
+    (Evolution Disc)`` become their base family name so every disc/side of
+    one logical release shares a single stored ``variant_group``.
+    """
+    if not variant_group:
+        return ""
+    cleaned = clean_title(variant_group)
+    return cleaned or variant_group.strip()
+
+
+def release_group_key(variant_group: str, title: str) -> str:
+    """Group key used to store one catalogue game per logical release.
+
+    A Retool clone list names the family, so it wins; part markers in that
+    group are removed so every disc/side/tapes belongs to the same family.
+    Otherwise the release title is normalised (region, revision and media
+    tags removed, edition qualifiers kept).
     """
     if variant_group:
-        return variant_group
+        normalized = normalize_release_title(variant_group)
+        if normalized:
+            return normalized
     normalized = normalize_release_title(title)
     if normalized:
-        return f"title:{normalized}"
-    return f"name:{title}"
+        return normalized
+    return (variant_group or title).casefold()
 
 
 _KIND_PATTERNS = (
@@ -614,6 +733,59 @@ def _tag_numbers(text: str) -> tuple[int, ...]:
     )
 
 
+def _build_info(title: str) -> tuple[int, tuple[int, ...]]:
+    """The kind and version number selected by a title's build tags."""
+    tags = [match.group(0)[1:-1] for match in TAG_RE.finditer(title)]
+    kind = 0
+    numbers: tuple[int, ...] = ()
+    for tag in tags:
+        for part in tag.split(","):
+            part_kind, part_numbers = _version_info(part)
+            if part_kind > kind or (
+                part_kind == kind and part_numbers > numbers
+            ):
+                kind = part_kind
+                if part_numbers:
+                    numbers = part_numbers
+    return kind, numbers
+
+
+def version_build_info(title: str) -> tuple[int, tuple[int, ...]]:
+    """Build kind and version numbers, ignoring dump quality."""
+    return _build_info(title)
+
+
+def version_build_key(title: str) -> tuple[int, tuple[int, ...]]:
+    """Sortable build identity where higher revisions rank first."""
+    kind, numbers = _build_info(title)
+    return kind, tuple(-number for number in numbers)
+
+
+def format_signature(title: str) -> tuple[str, ...]:
+    """Sorted technical format tags that identify one release variant.
+
+    Dump flags (``[!]``, ``[h Hack]``) and part markers are excluded: dumps
+    compete inside a part selection while formats (``(+3)``, ``(128K)``)
+    identify separate releases of the same game.
+    """
+    tags = set()
+    for match in TAG_RE.finditer(title or ""):
+        if match.group(0).startswith("["):
+            continue
+        inner = match.group(0)[1:-1].strip()
+        parts = [part.strip() for part in inner.split(",") if part.strip()]
+        if not parts:
+            continue
+        if all(
+            is_technical_tag(part)
+            and not is_part_tag(part)
+            and not is_version_tag(part)
+            for part in parts
+        ):
+            tags.add(inner.casefold())
+    return tuple(sorted(tags))
+
+
 def _version_info(tag: str) -> tuple[int, tuple[int, ...]]:
     """The build kind and number a single tag describes.
 
@@ -631,6 +803,9 @@ def _version_info(tag: str) -> tuple[int, tuple[int, ...]]:
     version = re.match(r"^v\s*([\d.]+)", lowered)
     if version:
         return 1, _tag_numbers(version.group(1))
+    version_word = re.search(r"\bversion\b(.*)", lowered)
+    if version_word:
+        return 1, _tag_numbers(version_word.group(1))
     if re.match(r"^\d+(?:\.\d+)+$", lowered):
         return 1, _tag_numbers(lowered)
     return 0, ()
@@ -658,18 +833,7 @@ def version_rank(title: str) -> tuple[int, tuple[int, ...], int, str]:
     version wins, so ``v1.10`` beats ``v1.9``, ``Rev 3`` beats ``Rev 1`` and
     ``Proto 3`` beats ``Proto 1``. Clean dumps beat damaged or modified ones.
     """
-    tags = [match.group(0)[1:-1] for match in TAG_RE.finditer(title)]
-    kind = 0
-    numbers: tuple[int, ...] = ()
-    for tag in tags:
-        for part in tag.split(","):
-            part_kind, part_numbers = _version_info(part)
-            if part_kind > kind or (
-                part_kind == kind and part_numbers > numbers
-            ):
-                kind = part_kind
-                if part_numbers:
-                    numbers = part_numbers
+    kind, numbers = _build_info(title)
     # The kind and dump quality decide first, so a clean retail release beats
     # a hacked or translated build even when that build is tagged for a more
     # preferred region. The caller adds the region rank next.
@@ -685,26 +849,32 @@ def variant_group_key(variant_group: str, title: str) -> str:
     """Group key used by 1G1R for regional variants of the same release.
 
     Retool's group already represents a known clone family, so it is used as
-    is. Entries outside a clone list still group regional revisions by their
-    title, while edition qualifiers such as ``(Retro-Bit Generations)`` keep
-    the release separate.
+    is (minus part markers). Entries outside a clone list still group regional
+    revisions by their title, while edition qualifiers such as
+    ``(Retro-Bit Generations)`` keep the release separate.
     """
     if variant_group:
-        return variant_group
+        normalized = normalize_variant_title(variant_group)
+        if normalized:
+            return normalized
     regional = normalize_regional_title(title)
     if regional:
-        return f"title:{regional}"
-    return f"name:{title}"
+        return regional
+    return (variant_group or title).casefold()
 
 
 __all__ = [
     "TAG_RE",
     "clean_title",
+    "clean_variant_group",
+    "format_signature",
     "game_sort_title",
     "is_build_tag",
     "is_flag_tag",
+    "is_part_tag",
     "is_region_language_tag",
     "is_release_tag",
+    "is_technical_tag",
     "is_variant_flag",
     "is_version_tag",
     "normalize_build_title",
@@ -719,6 +889,8 @@ __all__ = [
     "release_part_marker",
     "release_part_sort_key",
     "variant_group_key",
+    "version_build_info",
+    "version_build_key",
     "version_group_key",
     "version_rank",
 ]

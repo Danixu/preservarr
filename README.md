@@ -631,8 +631,8 @@ database is stored in the native format of the configured engine:
 
 - **SQLite** uses the online backup API and stores a complete `.sqlite3` file.
 - **PostgreSQL** uses `pg_dump --format=custom` and restores with `pg_restore`.
-  The Docker image includes the PostgreSQL client tools; on a host install the
-  matching `postgresql-client` package.
+  The Docker image includes the PostgreSQL 18 client tools; on a host install a
+  matching `postgresql-client` package, for example `postgresql-client-18`.
 
 Restoring replaces the live database and files. The archive is validated before
 anything changes, a safety backup is created first, and a backup can only be

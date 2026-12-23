@@ -24,22 +24,22 @@ from django.utils.translation import ngettext
 
 from apps.dats.index import DatIndex
 from apps.dats.mame_source import is_mame_platform
+from apps.games.catalogue import (
+    CatalogueRules,
+    entry_sort_key,
+    family_key,
+    release_region,
+    variant_key,
+    variant_rank,
+)
 from apps.games.models import Game
 from apps.games.regions import (
     REGION_LABELS,
-    effective_region_priority,
-    one_game_one_rom_enabled,
-    region_code,
-    region_from_title,
 )
 from apps.games.titles import (
     normalize_exact_title,
     normalize_loose_title,
-    normalize_release_title,
-    release_group_key,
     release_part_marker,
-    variant_group_key,
-    version_group_key,
     version_rank,
 )
 from apps.history.models import HistoryEvent
@@ -62,14 +62,13 @@ def _region_rank(priority: list[str], code: str) -> int:
     return priority.index(code) if code in priority else len(priority)
 
 
-def _family_key(meta: dict, *, regions: bool, versions: bool) -> str | None:
-    if regions and versions:
-        return release_group_key(meta["variant_group"], meta["name"])
-    if regions:
-        return variant_group_key(meta["variant_group"], meta["name"])
-    if versions:
-        return version_group_key(meta["name"])
-    return None
+def _region_for_meta(name: str, entry_region: str, fallback: str) -> str:
+    region = release_region(name, entry_region or "")
+    if region and region != "world":
+        return region
+    if fallback and fallback != Game.Region.WORLD:
+        return fallback
+    return region or "world"
 
 
 def _remove_file(game_file: GameFile) -> None:
@@ -92,9 +91,7 @@ def _file_payload(game_file: GameFile) -> dict:
     }
 
 
-def _build_candidates(
-    platform, *, regions: bool, versions: bool, priority: list[str]
-) -> list[dict]:
+def _build_candidates(platform, rules: CatalogueRules) -> list[dict]:
     files = list(
         GameFile.objects.filter(game__platform=platform)
         .exclude(game__isnull=True)
@@ -124,8 +121,8 @@ def _build_candidates(
             variant_group = (
                 entry.variant_group or game.variant_group or ""
             )
-            region = region_from_title(name) or region_code(
-                entry.region, game.region or Game.Region.OTHER
+            region = _region_for_meta(
+                name, entry.region or "", game.region or ""
             )
             name_mismatch = 0 if (
                 normalize_loose_title(file_title)
@@ -141,9 +138,7 @@ def _build_candidates(
         else:
             name = file_title
             variant_group = game.variant_group or ""
-            region = region_from_title(file_title) or region_code(
-                game.region or Game.Region.OTHER
-            )
+            region = _region_for_meta(name, "", game.region or "")
             name_mismatch = 0
             entry_key = None
         rank = version_rank(name)
@@ -153,16 +148,18 @@ def _build_candidates(
             "name": name,
             "variant_group": variant_group,
             "region": region,
-            "region_rank": _region_rank(priority, region),
+            "region_rank": _region_rank(rules.priority, region),
             "version_rank": rank,
+            "variant_rank": variant_rank(name, region, rules),
+            "entry_sort": entry_sort_key(name, region, rules),
             "name_mismatch": name_mismatch,
             "format": file_format,
             "entry_key": entry_key,
         }
-        meta["family_key"] = _family_key(
-            meta, regions=regions, versions=versions
+        meta["family_key"] = family_key(
+            name, variant_group, rules
         )
-        meta["candidate_key"] = _candidate_key(meta, versions=versions)
+        meta["candidate_key"] = _candidate_key(meta, rules)
         metas.append(meta)
     return metas
 
@@ -175,16 +172,10 @@ def _meta_part_marker(meta: dict) -> str:
     )
 
 
-def _candidate_key(meta: dict, *, versions: bool) -> tuple:
-    """Identity of one release; all files of the same release stay together."""
-    rank = meta["version_rank"]
-    return (
-        "release",
-        normalize_release_title(meta["name"]),
-        meta["region"],
-        rank[0],
-        rank[1],
-        rank[2],
+def _candidate_key(meta: dict, rules: CatalogueRules) -> tuple:
+    """Identity of one release; all parts of the same release stay together."""
+    return ("release",) + variant_key(
+        meta["name"], meta["region"], rules
     )
 
 
@@ -204,7 +195,7 @@ def _meta_file_role(meta: dict) -> tuple:
     )
 
 
-def _duplicate_part_copies(member: list[dict], *, versions: bool) -> list[dict]:
+def _duplicate_part_copies(member: list[dict]) -> list[dict]:
     """Extra files that repeat the same part/file inside one release."""
     groups: dict[tuple, list[dict]] = {}
     for meta in member:
@@ -214,19 +205,19 @@ def _duplicate_part_copies(member: list[dict], *, versions: bool) -> list[dict]:
     for group in groups.values():
         if len(group) < 2:
             continue
-        keeper = min(group, key=lambda meta: _pick_key(meta, versions=versions))
+        keeper = min(group, key=_pick_key)
         extras.extend(meta for meta in group if meta is not keeper)
     return extras
 
 
-def _duplicate_item(keeper_meta: dict, member: list[dict], *, versions: bool) -> dict:
+def _duplicate_item(keeper_meta: dict, member: list[dict]) -> dict:
     files = sorted(
         (meta["file"] for meta in member),
         key=lambda game_file: (game_file.relative_path, game_file.pk),
     )
     total = sum(int(game_file.size_bytes or 0) for game_file in files)
     representative = min(
-        member, key=lambda meta: _pick_key(meta, versions=versions)
+        member, key=_pick_key
     )
     duplicate_game = representative["game"]
     keeper_game = keeper_meta["game"]
@@ -247,18 +238,15 @@ def _duplicate_item(keeper_meta: dict, member: list[dict], *, versions: bool) ->
     }
 
 
-def _pick_key(meta: dict, *, versions: bool) -> tuple:
+def _pick_key(meta: dict) -> tuple:
     """Sort key for candidate releases (lower is better).
 
-    Region priority always comes first, matching 1G1R. Version quality is the
-    next tie-breaker inside the preferred region.
+    Mirrors the shared catalogue order: region priority, preferred build
+    (final > revision > prototype and highest revision), dump quality, then
+    deterministic filename/name tie-breakers.
     """
-    rank = meta["version_rank"]
     return (
-        meta["region_rank"],
-        rank[0],
-        rank[1],
-        rank[2],
+        *meta["entry_sort"][:4],
         meta["name_mismatch"],
         meta["name"].casefold(),
         meta["file"].file_name.casefold(),
@@ -433,13 +421,7 @@ def _finish_duplicate_plan(platform, items: list[dict]) -> dict:
 
 def build_duplicate_plan(platform) -> dict:
     """Return the duplicate files/games that would be removed for a platform."""
-    priority = effective_region_priority(platform)
-    regions = (
-        bool(getattr(platform, "group_variants", True))
-        and one_game_one_rom_enabled()
-        and bool(priority)
-    )
-    versions = bool(getattr(platform, "group_game_versions", False))
+    rules = CatalogueRules.for_platform(platform)
     empty = {
         "platform": platform.name,
         "counts": {"games": 0, "files": 0, "bytes": 0},
@@ -449,12 +431,10 @@ def build_duplicate_plan(platform) -> dict:
         return _finish_duplicate_plan(
             platform, _arcade_duplicate_items(platform)
         )
-    if not regions and not versions:
+    if not rules.active:
         return empty
 
-    metas = _build_candidates(
-        platform, regions=regions, versions=versions, priority=priority
-    )
+    metas = _build_candidates(platform, rules)
     if not metas:
         return empty
 
@@ -493,7 +473,12 @@ def build_duplicate_plan(platform) -> dict:
         # A stale catalogue link must not merge two explicitly different
         # clone families; only fall back to the Game row when the DAT has no
         # clone group to distinguish them.
-        if not (first_group and other_group and first_group != other_group):
+        if not (
+            first_group
+            and other_group
+            and family_key(first_group, "", rules)
+            != family_key(other_group, "", rules)
+        ):
             union(index, game_index)
 
     families: dict[int, list[dict]] = {}
@@ -507,24 +492,18 @@ def build_duplicate_plan(platform) -> dict:
             candidates.setdefault(meta["candidate_key"], []).append(meta)
         ordered = sorted(
             candidates.values(),
-            key=lambda member: min(
-                _pick_key(meta, versions=versions) for meta in member
-            ),
+            key=lambda member: min(_pick_key(meta) for meta in member),
         )
         keeper_member = ordered[0]
         keeper_meta = min(
             keeper_member,
-            key=lambda meta: _pick_key(meta, versions=versions),
+            key=_pick_key,
         )
         for member in ordered[1:]:
-            items.append(
-                _duplicate_item(keeper_meta, member, versions=versions)
-            )
-        copies = _duplicate_part_copies(keeper_member, versions=versions)
+            items.append(_duplicate_item(keeper_meta, member))
+        copies = _duplicate_part_copies(keeper_member)
         if copies:
-            items.append(
-                _duplicate_item(keeper_meta, copies, versions=versions)
-            )
+            items.append(_duplicate_item(keeper_meta, copies))
 
     return _finish_duplicate_plan(platform, items)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from apps.dats.mame_source import is_mame_platform
+from apps.games.catalogue import CatalogueRules, family_key
 from apps.games.models import Game
 from apps.games.regions import filtered_game_ids
 from apps.games.titles import (
@@ -27,26 +28,26 @@ class GameRef:
 
 def _resolve_dat_entry(
     lookup_exact,
-    lookup_variant,
-    lookup_variant_titles,
-    lookup_release_titles,
+    lookup_family,
+    lookup_release,
     name: str,
     variant_group: str,
+    rules: CatalogueRules,
 ):
-    """Shared DAT-entry -> catalogue-game precedence."""
+    """Shared DAT-entry -> catalogue-game precedence.
+
+    Exact title wins for ungrouped catalogues; grouped entries resolve to
+    their logical family so every disc/side/tape maps to the same Game row.
+    """
     game = lookup_exact(name)
-    if game is None and variant_group:
-        candidate = lookup_variant(variant_group)
-        if candidate is not None and normalize_loose_title(
-            candidate.title
-        ) == normalize_loose_title(name):
-            game = candidate
     if game is None:
-        candidates = lookup_variant_titles(normalize_variant_title(name))
-        if len(candidates) == 1:
+        candidates = lookup_family(
+            family_key(name, variant_group, rules)
+        )
+        if candidates:
             game = candidates[0]
     if game is None:
-        candidates = lookup_release_titles(normalize_release_title(name))
+        candidates = lookup_release(normalize_release_title(name))
         if len(candidates) == 1:
             game = candidates[0]
     return game
@@ -71,6 +72,12 @@ class GameIndex:
     variants: dict[str, GameRef]
     loose: dict[str, list[GameRef]]
     short_names: dict[str, GameRef] | None = None
+    rules: CatalogueRules = CatalogueRules()
+    families: dict[str, list[GameRef]] = None  # type: ignore[assignment]
+
+    def __post_init__(self):
+        if self.families is None:
+            self.families = {}
 
     def match_dat_entry(
         self, name: str, variant_group: str = ""
@@ -82,11 +89,11 @@ class GameIndex:
                 return game
         return _resolve_dat_entry(
             self.exact.get,
-            self.variants.get,
-            lambda key: self.normalized.get(key, []),
+            lambda key: self.families.get(key, []),
             lambda key: self.releases.get(key, []),
             name,
             variant_group,
+            self.rules,
         )
 
     def match_loose_title(self, stem: str) -> GameRef | None:
@@ -108,6 +115,12 @@ class GameIndex:
             game = self.exact.get(title)
             if game is not None:
                 return game
+        for title in titles:
+            candidates = self.families.get(
+                family_key(title, "", self.rules), []
+            )
+            if len(candidates) == 1:
+                return candidates[0]
         for mapping, normalize in (
             (self.releases, normalize_release_title),
             (self.loose, normalize_loose_title),
@@ -130,6 +143,12 @@ def build_game_index(platform) -> GameIndex:
     variants: dict[str, GameRef] = {}
     loose: dict[str, list[GameRef]] = {}
     short_names: dict[str, GameRef] = {}
+    families: dict[str, list[GameRef]] = {}
+    rules = (
+        CatalogueRules.for_platform(platform)
+        if platform is not None
+        else CatalogueRules()
+    )
     if platform is not None:
         rows = (
             Game.objects.filter(platform=platform)
@@ -151,6 +170,9 @@ def build_game_index(platform) -> GameIndex:
             normalized.setdefault(
                 normalize_variant_title(title), []
             ).append(game)
+            families.setdefault(
+                family_key(title, variant_group or "", rules), []
+            ).append(game)
             releases.setdefault(
                 normalize_release_title(title), []
             ).append(game)
@@ -160,7 +182,14 @@ def build_game_index(platform) -> GameIndex:
             if short_name:
                 short_names.setdefault(short_name, game)
     return GameIndex(
-        exact, normalized, releases, variants, loose, short_names
+        exact,
+        normalized,
+        releases,
+        variants,
+        loose,
+        short_names,
+        rules=rules,
+        families=families,
     )
 
 
@@ -170,7 +199,7 @@ class TargetedGameMatcher:
     Folder imports match files by CRC first, so they already know the DAT
     entry and only need the one catalogue row it belongs to. This matcher
     applies the same precedence as :class:`GameIndex` using the stored
-    normalized title columns, keeping memory bounded to the current file.
+    normalised family/title columns, keeping memory bounded to each file.
     """
 
     __slots__ = ("platform",)
@@ -189,20 +218,21 @@ class TargetedGameMatcher:
             short_match = queryset.filter(short_name=name).first()
             if short_match is not None:
                 return short_match
-        return _resolve_dat_entry(
-            lambda value: queryset.filter(title=value).first(),
-            lambda value: queryset.filter(
-                variant_group=value
-            ).first(),
-            lambda key: list(
-                queryset.filter(match_variant_title=key)[:2]
-            ),
-            lambda key: list(
-                queryset.filter(match_release_title=key)[:2]
-            ),
-            name,
-            variant_group,
+        rules = CatalogueRules.for_platform(self.platform)
+        game = queryset.filter(title=name).first()
+        if game is not None:
+            return game
+        family = family_key(name, variant_group, rules)
+        candidates = list(queryset.filter(match_variant_title=family)[:2])
+        if candidates:
+            return candidates[0]
+        key = normalize_release_title(name)
+        candidates = list(
+            queryset.filter(match_release_title=key)[:2]
         )
+        if len(candidates) == 1:
+            return candidates[0]
+        return None
 
     def match_loose_title(self, stem: str) -> Game | None:
         queryset = self._queryset()

@@ -1846,6 +1846,74 @@ class MultiDiscSetTests(TestCase):
 
         self.assertEqual(_expected_discs(self.game), 2)
 
+    def test_disk_and_disc_spelling_share_every_marker(self):
+        from apps.games.titles import (
+            normalize_clone_title,
+            normalize_release_title,
+            release_part_marker,
+        )
+
+        self.assertEqual(
+            release_part_marker("Game (Disk 2)"),
+            release_part_marker("Game (Disc 2)"),
+        )
+        self.assertEqual(release_part_marker("Game (Disk 2)"), "disc2")
+        self.assertEqual(
+            release_part_marker("Game (Disk 1)[Disk 0]"),
+            release_part_marker("Game (Disc 1) (Disc 0)"),
+        )
+        self.assertEqual(
+            release_part_marker("Game (Disk 1 of 2 Side A)"),
+            "disc1of2sidea",
+        )
+        self.assertEqual(
+            release_part_marker("Game (Tape 1 of 2)"), "tape1of2"
+        )
+        self.assertEqual(
+            release_part_marker("Game (Part I)"), "parti"
+        )
+        self.assertNotEqual(
+            release_part_marker("Game (Bonus Disc Part 1/2)"),
+            release_part_marker("Game (Bonus Disc Part 2/2)"),
+        )
+        self.assertEqual(
+            release_part_marker("Game (Evolution Disc)"), ""
+        )
+        self.assertEqual(
+            normalize_release_title(
+                "Rival Schools (Disc 2) (Evolution Disc)"
+            ),
+            normalize_release_title(
+                "Rival Schools (Disc 1) (Arcade Disc)"
+            ),
+        )
+        self.assertEqual(
+            normalize_clone_title("Game (USA) (Disk 1)"),
+            normalize_clone_title("Game (Europe) (Disc 1)"),
+        )
+
+    def test_folder_import_accepts_disk_spelling_but_not_other_revision(self):
+        from types import SimpleNamespace
+
+        from apps.library.folder_import import _is_additional_disc
+
+        disc_two = SimpleNamespace(
+            name="Great Game (USA) (Disk 2)", region="USA"
+        )
+        self.assertTrue(
+            _is_additional_disc(
+                disc_two, ["Great Game (USA) (Disc 1).chd"]
+            )
+        )
+        proto = SimpleNamespace(
+            name="Great Game (USA) (Proto 1) (Disc 2)", region="USA"
+        )
+        self.assertFalse(
+            _is_additional_disc(
+                proto, ["Great Game (USA) (Disc 1).chd"]
+            )
+        )
+
     def test_disc_marker_recognizes_compound_and_side_tags(self):
         from apps.games.titles import release_part_marker
 

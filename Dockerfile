@@ -14,8 +14,9 @@ COPY requirements.txt ./
 # build-essential is only needed while compiling pyppmd/py7zr for CPython and
 # is removed in the same layer.
 # PostgreSQL client tools are used by the backup and restore feature. Install
-# the latest client from the PGDG repository so pg_dump/pg_restore can talk to
-# newer PostgreSQL servers than the base distribution ships.
+# PostgreSQL 18 clients from the PGDG repository so pg_dump/pg_restore match
+# PostgreSQL 18 servers and can talk to newer servers than the base
+# distribution ships.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl mame-tools build-essential gettext nginx \
     && install -d /usr/share/postgresql-common/pgdg \
@@ -24,7 +25,7 @@ RUN apt-get update \
     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
     && pip install --no-cache-dir -r requirements.txt \
     && apt-get purge -y --auto-remove build-essential \
     && rm -rf /var/lib/apt/lists/*

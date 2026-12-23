@@ -30,13 +30,12 @@ def expected_part_markers(game, *, index=None) -> set[str]:
         index = DatIndex.for_platform(game.platform)
     markers = set()
     short_name = getattr(game, "short_name", "") or ""
-    entries = (
-        index.entries_for_game(
-            game.title, getattr(game, "variant_group", "") or "",
-            short_name=short_name,
-        )
-        if short_name
-        else index.entries_for_title(game.title)
+    entries = index.entries_for_game(
+        game.title,
+        getattr(game, "variant_group", "") or "",
+        short_name=short_name,
+        region=getattr(game, "region", "") or "",
+        selected=True,
     )
     for entry in entries:
         marker = release_part_marker(entry.name)

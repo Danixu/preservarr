@@ -5,6 +5,28 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.18.1] - 2026-12-23
+
+### Fixed
+
+- Docker images now include the PostgreSQL 18 client tools (`pg_dump` and
+  `pg_restore`) so PostgreSQL backups work against PostgreSQL 18 servers.
+- DAT catalogues no longer delete and recreate the same games on every update
+  when multi-disc releases, edition titles, or titles containing words such as
+  "Part 2" are present.
+- Multi-part releases now use one grouping and filtering flow everywhere:
+  discs, disks, sides, tapes and parts belong to one logical game, but each
+  part is a separate required piece, so the game is only complete when all are
+  present. Regional variants and revisions still compete and the highest
+  revision wins. Part markers such as `Disk`/`Disc`, compound tags and content
+  labels are recognised consistently by catalogue sync, imports, duplicates and
+  downloads.
+
+### Changed
+
+- DAT update notifications now report added and removed game counts per
+  platform, as well as the platform error details when a sync fails.
+
 ## [0.18.0] - 2026-12-23
 
 ### Added

@@ -223,79 +223,34 @@ def version_group_ids(
         return None
     if not getattr(platform, "group_game_versions", False):
         return None
+    from apps.games.catalogue import CatalogueRules, selected_game_ids
 
-    from django.db.models import Count
-
-    from apps.games.models import Game
-    from apps.games.titles import (
-        release_group_key,
-        version_group_key,
-        version_rank,
-    )
-
-    queryset = Game.objects.filter(platform=platform)
-    if allowed_ids is not None:
-        queryset = queryset.filter(pk__in=allowed_ids)
-    rows = queryset.annotate(file_count=Count("files")).values(
-        "id",
-        "variant_group",
-        "title",
-        "sort_title",
-        "region",
-        "file_count",
-    )
-    priority = (
-        normalize_region_priority(effective_region_priority(platform))
-        if across_regions
-        else []
-    )
-    best_by_group: dict[str, tuple] = {}
-    for row in rows:
-        if across_regions:
-            # 1G1R already chose one regional release per revision, but two
-            # revisions can still come from different regions. Version
-            # grouping must collapse them by base title as well.
-            group = release_group_key(row["variant_group"], row["title"])
-        else:
-            group = version_group_key(row["title"])
-        region = (row["region"] or "").lower()
-        region_rank = (
-            priority.index(region) if region in priority else len(priority)
+    if across_regions:
+        rules = CatalogueRules.for_platform(platform)
+        if not rules.priority:
+            rules = CatalogueRules(
+                group_variants=True,
+                group_versions=True,
+                priority=tuple(effective_region_priority(platform)),
+            )
+    else:
+        rules = CatalogueRules(
+            group_variants=False,
+            group_versions=True,
+            priority=(),
         )
-        # A version that already has files on disk must be the representative:
-        # deleting it would orphan the ROM even when a "better" build exists.
-        key = (
-            0 if row["file_count"] else 1,
-            region_rank,
-            version_rank(row["title"]),
-            row["sort_title"] or row["title"],
-            row["id"],
-        )
-        current = best_by_group.get(group)
-        if current is None or key < current[0]:
-            best_by_group[group] = (key, row["id"])
-    return [value[1] for value in best_by_group.values()]
+    return selected_game_ids(platform, rules, allowed_ids=allowed_ids)
 
 
 def filtered_game_ids(platform) -> list[int] | None:
-    """Apply the enabled 1G1R and version filters together."""
+    """Apply the platform's catalogue filters through the unified flow."""
     if _is_mame_platform(platform):
         # Every MAME machine is its own catalogue entry; never collapse
         # clones/regional variants or revisions.
         return None
-    regional = (
-        one_game_one_rom_ids(
-            platform, effective_region_priority(platform)
-        )
-        if one_game_one_rom_enabled()
-        else None
-    )
-    versions = version_group_ids(
-        platform,
-        allowed_ids=regional,
-        across_regions=regional is not None,
-    )
-    return versions if versions is not None else regional
+    from apps.games.catalogue import CatalogueRules, selected_game_ids
+
+    return selected_game_ids(platform, CatalogueRules.for_platform(platform))
 
 
 def catalogue_games(platform, *, queryset=None, ids=None):
@@ -333,47 +288,13 @@ def one_game_one_rom_ids(platform, priority) -> list[int] | None:
     priority = normalize_region_priority(priority)
     if not priority:
         return None
+    from apps.games.catalogue import CatalogueRules, selected_game_ids
 
-    from django.db.models import Count
-
-    from apps.games.models import Game
-    from apps.games.titles import variant_group_key
-
-    rows = (
-        Game.objects.filter(platform=platform)
-        .annotate(file_count=Count("files"))
-        .values(
-            "id",
-            "variant_group",
-            "region",
-            "sort_title",
-            "title",
-            "status",
-            "file_count",
-        )
+    rules = CatalogueRules(
+        group_variants=True,
+        group_versions=bool(
+            getattr(platform, "group_game_versions", True)
+        ),
+        priority=tuple(priority),
     )
-    best_by_group: dict[str, tuple] = {}
-    for row in rows:
-        region = (row["region"] or "").lower()
-        if region not in priority:
-            # 1G1R is a hard filter, even when version grouping is enabled:
-            # games from regions outside the list are not part of the
-            # catalogue.
-            continue
-        rank = priority.index(region)
-        group = variant_group_key(row["variant_group"], row["title"])
-        # A regional variant that already has files on disk must remain the
-        # representative of its group: choosing a missing release from a
-        # higher-priority region would leave the owned game hidden and let
-        # imports add a second copy of the same game.
-        key = (
-            0 if row["file_count"] else 1,
-            rank,
-            STATUS_ORDER.get(row["status"], 9),
-            row["sort_title"] or row["title"],
-            row["id"],
-        )
-        current = best_by_group.get(group)
-        if current is None or key < current[0]:
-            best_by_group[group] = (key, row["id"])
-    return [value[1] for value in best_by_group.values()]
+    return selected_game_ids(platform, rules)

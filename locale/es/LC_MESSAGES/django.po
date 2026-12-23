@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 09:07+0100\n"
+"POT-Creation-Date: 2026-12-23 08:58+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1086,7 +1086,7 @@ msgid "No missing or broken covers were found."
 msgstr "No se encontraron carátulas ausentes ni rotas."
 
 #: apps/core/tasks.py:246 apps/core/tasks.py:1103 apps/core/tasks.py:1259
-#: apps/core/tasks.py:2794 apps/core/tasks.py:4096
+#: apps/core/tasks.py:2794 apps/core/tasks.py:4154
 msgid "The platform no longer exists."
 msgstr "La plataforma ya no existe."
 
@@ -1582,292 +1582,312 @@ msgstr "Actualizando catálogos DAT…"
 msgid "Updating DATs: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Actualizando DATs: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:3167 apps/core/tasks.py:3832
+#: apps/core/tasks.py:3189 apps/core/tasks.py:3890
 msgid "No managed platforms to update."
 msgstr "No hay plataformas gestionadas que actualizar."
 
-#: apps/core/tasks.py:3172
+#: apps/core/tasks.py:3194
 #, python-format
 msgid "DAT sync finished with %(errors)s error(s): %(updated)s updated, %(unchanged)s unchanged."
 msgstr "Sincronización DAT finalizada con %(errors)s error(es): %(updated)s actualizados, %(unchanged)s sin cambios."
 
-#: apps/core/tasks.py:3183
+#: apps/core/tasks.py:3205
 #, python-format
 msgid "DAT sync finished: %(updated)s updated, %(unchanged)s unchanged, %(unsupported)s without source."
 msgstr "Sincronización DAT finalizada: %(updated)s actualizados, %(unchanged)s sin cambios, %(unsupported)s sin fuente."
 
-#: apps/core/tasks.py:3193
+#: apps/core/tasks.py:3215
 #, python-format
 msgid "%(count)s new game added."
 msgid_plural "%(count)s new games added."
 msgstr[0] "Se añadió %(count)s juego nuevo."
 msgstr[1] "Se añadieron %(count)s juegos nuevos."
 
-#: apps/core/tasks.py:3199
+#: apps/core/tasks.py:3221
 #, python-format
 msgid "%(count)s game removed."
 msgid_plural "%(count)s games removed."
 msgstr[0] "Se eliminó %(count)s juego."
 msgstr[1] "Se eliminaron %(count)s juegos."
 
-#: apps/core/tasks.py:3216
+#: apps/core/tasks.py:3234
+#, python-format
+msgid "%(platform)s: %(added)s added, %(removed)s removed"
+msgstr "%(platform)s: %(added)s añadidos, %(removed)s eliminados"
+
+#: apps/core/tasks.py:3244
+#, python-format
+msgid "Catalogue changes by platform: %(details)s."
+msgstr "Cambios en el catálogo por plataforma: %(details)s."
+
+#: apps/core/tasks.py:3251
+#, python-format
+msgid "%(platform)s: %(error)s"
+msgstr "%(platform)s: %(error)s"
+
+#: apps/core/tasks.py:3259
+#, python-format
+msgid "Errors by platform: %(details)s."
+msgstr "Errores por plataforma: %(details)s."
+
+#: apps/core/tasks.py:3274
 msgid "DAT update finished"
 msgstr "Actualización de DAT finalizada"
 
-#: apps/core/tasks.py:3226
+#: apps/core/tasks.py:3284
 #, python-format
 msgid "DAT update failed: %(error)s"
 msgstr "Error al actualizar DAT: %(error)s"
 
-#: apps/core/tasks.py:3231
+#: apps/core/tasks.py:3289
 msgid "DAT update failed"
 msgstr "Error al actualizar DAT"
 
-#: apps/core/tasks.py:3251
+#: apps/core/tasks.py:3309
 msgid "Synchronising with RomM…"
 msgstr "Sincronizando con RomM…"
 
-#: apps/core/tasks.py:3329 apps/platforms/views.py:492
+#: apps/core/tasks.py:3387 apps/platforms/views.py:492
 msgid "Set the RomM URL and API key in Settings before syncing."
 msgstr "Configura la URL y la clave API de RomM en Ajustes antes de sincronizar."
 
-#: apps/core/tasks.py:3335
+#: apps/core/tasks.py:3393
 #, python-format
 msgid "RomM sync finished with errors: %(errors)s platforms failed."
 msgstr "Sincronización con RomM finalizada con errores: %(errors)s plataformas fallidas."
 
-#: apps/core/tasks.py:3342
+#: apps/core/tasks.py:3400
 #, python-format
 msgid "RomM dry run: %(platforms)s platforms, %(created)s games would be created, %(files)s files found locally."
 msgstr "Simulación de RomM: %(platforms)s plataformas, %(created)s juegos que se crearían, %(files)s archivos encontrados localmente."
 
-#: apps/core/tasks.py:3352
+#: apps/core/tasks.py:3410
 #, python-format
 msgid "RomM sync finished: %(platforms)s platforms, %(created)s games created, %(updated)s updated, %(files)s files linked."
 msgstr "Sincronización con RomM finalizada: %(platforms)s plataformas, %(created)s juegos creados, %(updated)s actualizados, %(files)s archivos enlazados."
 
-#: apps/core/tasks.py:3378
+#: apps/core/tasks.py:3436
 msgid "RomM dry run finished"
 msgstr "Simulación de RomM finalizada"
 
-#: apps/core/tasks.py:3380
+#: apps/core/tasks.py:3438
 msgid "RomM sync finished"
 msgstr "Sincronización con RomM finalizada"
 
-#: apps/core/tasks.py:3394
+#: apps/core/tasks.py:3452
 #, python-format
 msgid "RomM sync failed: %(error)s"
 msgstr "Sincronización con RomM fallida: %(error)s"
 
-#: apps/core/tasks.py:3399
+#: apps/core/tasks.py:3457
 msgid "RomM sync failed"
 msgstr "Sincronización con RomM fallida"
 
-#: apps/core/tasks.py:3422
+#: apps/core/tasks.py:3480
 msgid "Waiting to synchronise with RomM…"
 msgstr "Esperando para sincronizar con RomM…"
 
-#: apps/core/tasks.py:3435
+#: apps/core/tasks.py:3493
 msgid "Creating a full instance backup…"
 msgstr "Creando una copia de seguridad completa de la instancia…"
 
-#: apps/core/tasks.py:3443
+#: apps/core/tasks.py:3501
 #, python-format
 msgid "Backup created: %(name)s (%(size)s)."
 msgstr "Copia de seguridad creada: %(name)s (%(size)s)."
 
-#: apps/core/tasks.py:3449
+#: apps/core/tasks.py:3507
 #, python-format
 msgid "%(count)s old backup removed."
 msgid_plural "%(count)s old backups removed."
 msgstr[0] "Se eliminó %(count)s copia de seguridad antigua."
 msgstr[1] "Se eliminaron %(count)s copias de seguridad antiguas."
 
-#: apps/core/tasks.py:3469
+#: apps/core/tasks.py:3527
 msgid "Instance backup finished"
 msgstr "Copia de seguridad de la instancia finalizada"
 
-#: apps/core/tasks.py:3479
+#: apps/core/tasks.py:3537
 #, python-format
 msgid "Backup failed: %(error)s"
 msgstr "Error en la copia de seguridad: %(error)s"
 
-#: apps/core/tasks.py:3484
+#: apps/core/tasks.py:3542
 msgid "Instance backup failed"
 msgstr "Error en la copia de seguridad de la instancia"
 
-#: apps/core/tasks.py:3500
+#: apps/core/tasks.py:3558
 msgid "Running system health checks…"
 msgstr "Ejecutando comprobaciones de salud del sistema…"
 
-#: apps/core/tasks.py:3511
+#: apps/core/tasks.py:3569
 #, python-format
 msgid "Health checks completed: %(warnings)s warning(s), %(errors)s error(s)."
 msgstr "Comprobaciones de salud completadas: %(warnings)s aviso(s), %(errors)s error(es)."
 
-#: apps/core/tasks.py:3533
+#: apps/core/tasks.py:3591
 #, python-format
 msgid "Health checks failed: %(error)s"
 msgstr "Error en las comprobaciones de salud: %(error)s"
 
-#: apps/core/tasks.py:3556
+#: apps/core/tasks.py:3614
 msgid "The integrity scan no longer exists."
 msgstr "El análisis de integridad ya no existe."
 
-#: apps/core/tasks.py:3560
+#: apps/core/tasks.py:3618
 msgid "Verifying library integrity…"
 msgstr "Verificando la integridad de la biblioteca…"
 
-#: apps/core/tasks.py:3578
+#: apps/core/tasks.py:3636
 #, python-format
 msgid "Integrity scan finished: %(files)s files checked, %(issues)s issue(s) found."
 msgstr "Análisis de integridad finalizado: %(files)s archivos comprobados, %(issues)s problema(s) encontrados."
 
-#: apps/core/tasks.py:3601
+#: apps/core/tasks.py:3659
 msgid "Library integrity scan finished"
 msgstr "Análisis de integridad de la biblioteca finalizado"
 
-#: apps/core/tasks.py:3619
+#: apps/core/tasks.py:3677
 #, python-format
 msgid "Integrity scan failed: %(error)s"
 msgstr "Error en el análisis de integridad: %(error)s"
 
-#: apps/core/tasks.py:3662
+#: apps/core/tasks.py:3720
 msgid "Waiting to verify library integrity…"
 msgstr "Esperando para verificar la integridad de la biblioteca…"
 
-#: apps/core/tasks.py:3686
+#: apps/core/tasks.py:3744
 msgid "Waiting to run system health checks…"
 msgstr "Esperando para ejecutar las comprobaciones de salud del sistema…"
 
-#: apps/core/tasks.py:3709
+#: apps/core/tasks.py:3767
 msgid "Waiting to create an instance backup…"
 msgstr "Esperando para crear una copia de seguridad de la instancia…"
 
-#: apps/core/tasks.py:3727
+#: apps/core/tasks.py:3785
 #, python-format
 msgid "Waiting to download the DAT catalogue for %(platform)s…"
 msgstr "Esperando para descargar el catálogo DAT de %(platform)s…"
 
-#: apps/core/tasks.py:3730
+#: apps/core/tasks.py:3788
 msgid "Waiting to update DAT catalogues…"
 msgstr "Esperando para actualizar los catálogos DAT…"
 
-#: apps/core/tasks.py:3750
+#: apps/core/tasks.py:3808
 #, python-format
 msgid "Waiting to update catalogue filters for %(platform)s…"
 msgstr "Esperando para actualizar los filtros de catálogo de %(platform)s…"
 
-#: apps/core/tasks.py:3753
+#: apps/core/tasks.py:3811
 msgid "Waiting to update catalogue filters…"
 msgstr "Esperando para actualizar los filtros de catálogo…"
 
-#: apps/core/tasks.py:3790
+#: apps/core/tasks.py:3848
 msgid "Updating catalogue filters…"
 msgstr "Actualizando los filtros de catálogo…"
 
-#: apps/core/tasks.py:3800
+#: apps/core/tasks.py:3858
 #, python-format
 msgid "Updating catalogue filters: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Actualizando filtros de catálogo: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:3824
+#: apps/core/tasks.py:3882
 #, python-format
 msgid "Catalogue filters updated: %(created)s games created, %(removed)s removed."
 msgstr "Filtros de catálogo actualizados: %(created)s juegos creados, %(removed)s eliminados."
 
-#: apps/core/tasks.py:3847
+#: apps/core/tasks.py:3905
 msgid "Catalogue filters updated"
 msgstr "Filtros de catálogo actualizados"
 
-#: apps/core/tasks.py:3861
+#: apps/core/tasks.py:3919
 #, python-format
 msgid "Catalogue filters failed: %(error)s"
 msgstr "Error en los filtros de catálogo: %(error)s"
 
-#: apps/core/tasks.py:3868
+#: apps/core/tasks.py:3926
 msgid "Catalogue filters failed"
 msgstr "Error en los filtros de catálogo"
 
-#: apps/core/tasks.py:3883
+#: apps/core/tasks.py:3941
 msgid "Resetting the game catalogue…"
 msgstr "Reiniciando el catálogo de juegos…"
 
-#: apps/core/tasks.py:3927
+#: apps/core/tasks.py:3985
 #, python-format
 msgid "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
 msgstr "Reconstruyendo catálogo: %(platform)s (%(current)s/%(total)s)…"
 
-#: apps/core/tasks.py:3978
+#: apps/core/tasks.py:4036
 msgid "No managed platforms to reset."
 msgstr "No hay plataformas gestionadas que reiniciar."
 
-#: apps/core/tasks.py:3983
+#: apps/core/tasks.py:4041
 #, python-format
 msgid "Catalogue reset finished: %(platforms)s platforms, %(games)s games."
 msgstr "Reinicio del catálogo finalizado: %(platforms)s plataformas, %(games)s juegos."
 
-#: apps/core/tasks.py:4000
+#: apps/core/tasks.py:4058
 msgid "Catalogue reset finished"
 msgstr "Reinicio del catálogo finalizado"
 
-#: apps/core/tasks.py:4010
+#: apps/core/tasks.py:4068
 #, python-format
 msgid "Catalogue reset failed: %(error)s"
 msgstr "Error al reiniciar el catálogo: %(error)s"
 
-#: apps/core/tasks.py:4017
+#: apps/core/tasks.py:4075
 msgid "Catalogue reset failed"
 msgstr "Error al reiniciar el catálogo"
 
-#: apps/core/tasks.py:4106
+#: apps/core/tasks.py:4164
 #, python-format
 msgid "Applying MAME %(version)s (%(layout)s) to %(platform)s…"
 msgstr "Aplicando MAME %(version)s (%(layout)s) a %(platform)s…"
 
-#: apps/core/tasks.py:4122
+#: apps/core/tasks.py:4180
 #, python-format
 msgid "Arcade is now pinned to MAME %(version)s (%(layout)s) with %(entries)s DAT entries. Existing library files were not modified or deleted."
 msgstr "Arcade está ahora fijado a MAME %(version)s (%(layout)s) con %(entries)s entradas de DAT. Los archivos existentes de la biblioteca no se modificaron ni eliminaron."
 
-#: apps/core/tasks.py:4151
+#: apps/core/tasks.py:4209
 msgid "MAME update finished"
 msgstr "Actualización de MAME finalizada"
 
-#: apps/core/tasks.py:4164
+#: apps/core/tasks.py:4222
 #, python-format
 msgid "Preparing MAME %(version)s (%(layout)s) preview for %(platform)s…"
 msgstr "Preparando vista previa de MAME %(version)s (%(layout)s) para %(platform)s…"
 
-#: apps/core/tasks.py:4180
+#: apps/core/tasks.py:4238
 #, python-format
 msgid "MAME %(version)s (%(layout)s) preview ready: %(added)s machine(s) added, %(removed)s removed."
 msgstr "Vista previa de MAME %(version)s (%(layout)s) lista: %(added)s máquina(s) añadida(s), %(removed)s eliminada(s)."
 
-#: apps/core/tasks.py:4209
+#: apps/core/tasks.py:4267
 msgid "MAME update preview ready"
 msgstr "Vista previa de actualización de MAME lista"
 
-#: apps/core/tasks.py:4226
+#: apps/core/tasks.py:4284
 #, python-format
 msgid "Could not apply the MAME update: %(error)s"
 msgstr "No se pudo aplicar la actualización de MAME: %(error)s"
 
-#: apps/core/tasks.py:4237
+#: apps/core/tasks.py:4295
 msgid "MAME update failed"
 msgstr "Error al actualizar MAME"
 
-#: apps/core/tasks.py:4275
+#: apps/core/tasks.py:4333
 #, python-format
 msgid "Waiting to apply MAME %(version)s (%(layout)s) to %(platform)s…"
 msgstr "Esperando para aplicar MAME %(version)s (%(layout)s) a %(platform)s…"
 
-#: apps/core/tasks.py:4278
+#: apps/core/tasks.py:4336
 #, python-format
 msgid "Waiting to prepare MAME %(version)s (%(layout)s) preview for %(platform)s…"
 msgstr "Esperando para preparar la vista previa de MAME %(version)s (%(layout)s) para %(platform)s…"
 
-#: apps/core/tasks.py:4329
+#: apps/core/tasks.py:4387
 msgid "Waiting to reset the game catalogue…"
 msgstr "Esperando para reiniciar el catálogo de juegos…"
 

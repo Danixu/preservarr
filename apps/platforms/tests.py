@@ -392,11 +392,51 @@ class PlatformCatalogTests(TestCase):
         self.assertIn("1 updated", job.message)
         self.assertIn("3 new games added", job.message)
         self.assertIn("1 game removed", job.message)
+        self.assertIn(
+            f"Catalogue changes by platform: {platform.name}: "
+            "3 added, 1 removed.",
+            job.message,
+        )
         self.assertEqual(job.progress_current, job.progress_total)
+        self.assertEqual(
+            job.data["platforms"][0]["games_created"], 3
+        )
         self.assertTrue(
             Notification.objects.filter(
                 user=self.user, title__contains="DAT update finished"
             ).exists()
+        )
+
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_dat_sync_report_includes_platform_errors(self, sync_platform):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_dat_sync
+
+        platform = Platform.objects.get(slug="nes")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+        sync_platform.return_value = {
+            "platform": platform.name,
+            "slug": platform.slug,
+            "status": "error",
+            "entries": 0,
+            "games_created": 0,
+            "games_removed": 0,
+            "error": "upstream unavailable",
+        }
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DAT_SYNC,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+        )
+
+        _run_dat_sync(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.ERROR)
+        self.assertIn(
+            f"Errors by platform: {platform.name}: upstream unavailable.",
+            job.message,
         )
 
     def test_platform_list_has_reset_catalogue_modal(self):

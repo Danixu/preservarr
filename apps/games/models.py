@@ -167,17 +167,33 @@ class Game(models.Model):
 
         self.sort_title = game_sort_title(self.title)
         update_fields = kwargs.get("update_fields")
-        if not update_fields or "title" in update_fields:
+        recompute_match = not update_fields or bool(
+            {
+                "title",
+                "variant_group",
+                "platform",
+                "platform_id",
+            }
+            & set(update_fields)
+        )
+        if recompute_match:
+            from apps.games.catalogue import CatalogueRules, family_key
             from apps.games.titles import (
                 normalize_loose_title,
                 normalize_release_title,
-                normalize_variant_title,
             )
 
-            self.match_variant_title = normalize_variant_title(self.title)
+            rules = (
+                CatalogueRules.for_platform(self.platform)
+                if self.platform_id
+                else CatalogueRules()
+            )
+            self.match_variant_title = family_key(
+                self.title, self.variant_group or "", rules
+            )
             self.match_release_title = normalize_release_title(self.title)
             self.match_loose_title = normalize_loose_title(self.title)
-            if update_fields and "title" in update_fields:
+            if update_fields:
                 kwargs["update_fields"] = set(update_fields) | {
                     "match_variant_title",
                     "match_release_title",

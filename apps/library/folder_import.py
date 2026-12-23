@@ -10,6 +10,7 @@ from django.db.models import Q
 from apps.core.db import close_old_connections
 from apps.dats.mame_source import is_mame_platform
 from apps.dats.models import DatGame
+from apps.games.catalogue import release_region, variant_key
 from apps.games.regions import filtered_game_ids
 from apps.games.titles import (
     normalize_loose_title,
@@ -47,12 +48,33 @@ EXTRA_EXTENSIONS = {
 }
 
 
+def _same_release_variant(
+    first_name: str,
+    first_region: str,
+    second_name: str,
+    second_region: str,
+) -> bool:
+    """Whether two titles describe the same regional build (ignoring parts)."""
+    first = variant_key(
+        first_name, release_region(first_name, first_region)
+    )
+    second = variant_key(
+        second_name, release_region(second_name, second_region)
+    )
+    if first[1:] != second[1:]:
+        return False
+    if first[0] != "world" and second[0] != "world":
+        return first[0] == second[0]
+    return True
+
+
 def _is_additional_disc(entry, existing_names: list[str]) -> bool:
-    """Whether an entry is another disc of a set already in the library."""
+    """Whether an entry is another part of the release already in the library."""
     marker = release_part_marker(entry.name)
     if not marker:
         return False
     release = normalize_release_title(entry.name)
+    entry_region = getattr(entry, "region", "") or ""
     markers = set()
     for name in existing_names:
         stem = Path(name).stem
@@ -60,6 +82,9 @@ def _is_additional_disc(entry, existing_names: list[str]) -> bool:
         if (
             existing_marker
             and normalize_release_title(stem) == release
+            and _same_release_variant(
+                entry.name, entry_region, stem, ""
+            )
         ):
             markers.add(existing_marker)
     return bool(markers) and marker not in markers
@@ -202,7 +227,14 @@ def import_folder(
     def existing_names_for(game) -> list[str]:
         names = game_file_names.get(game.pk)
         if names is None:
-            names = list(game.files.values_list("file_name", flat=True))
+            names = []
+            for file_name, archive_member in game.files.values_list(
+                "file_name", "archive_member"
+            ):
+                if file_name:
+                    names.append(file_name)
+                if archive_member and archive_member not in names:
+                    names.append(archive_member)
             game_file_names[game.pk] = names
         return names
 

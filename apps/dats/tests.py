@@ -1752,6 +1752,307 @@ game (
         self.assertEqual(Game.objects.filter(platform=self.platform).count(), 3)
 
 
+class DatCatalogueStabilityTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.platform = Platform.objects.get(slug="psx")
+        override = override_settings(DATA_DIR=self.tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, name, content):
+        path = Path(self.tmp.name) / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_multidisc_catalogue_sync_is_idempotent(self):
+        dat = """clrmamepro (
+    name "Sony - PlayStation"
+    version "1"
+)
+
+game (
+    name "Final Fantasy VII (USA) (Disc 1)"
+    region "USA"
+    rom ( name "Final Fantasy VII (USA) (Disc 1).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Final Fantasy VII (USA) (Disc 2)"
+    region "USA"
+    rom ( name "Final Fantasy VII (USA) (Disc 2).bin" size 1 crc 22222222 )
+)
+"""
+        clone_list = json.dumps(
+            {
+                "variants": [
+                    {
+                        "group": "Final Fantasy VII (Disc 1)",
+                        "titles": [
+                            {
+                                "searchTerm": (
+                                    "Final Fantasy VII (USA) (Disc 1)"
+                                )
+                            }
+                        ],
+                    },
+                    {
+                        "group": "Final Fantasy VII (Disc 2)",
+                        "titles": [
+                            {
+                                "searchTerm": (
+                                    "Final Fantasy VII (USA) (Disc 2)"
+                                )
+                            }
+                        ],
+                    },
+                ]
+            }
+        )
+        result = import_dat_file(
+            self.platform,
+            self._write("disc.dat", dat),
+            clone_list_path=self._write("discs.json", clone_list),
+        )
+        # Both discs share one logical catalogue game.
+        self.assertEqual(result["games_created"], 1)
+        self.assertEqual(result["games_removed"], 0)
+
+        first = sync_games_from_dat(self.platform)
+        self.assertEqual(first["created"], 0)
+        self.assertEqual(first["removed"], 0)
+
+        # A stored title from an older DAT normalization still pairs with its
+        # clone-list disc group instead of being deleted and recreated.
+        game = Game.objects.get(platform=self.platform)
+        game.title = "Final Fantasy VII (USA) (Disc 1)"
+        game.save(update_fields=["title"])
+
+        second = sync_games_from_dat(self.platform)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(second["removed"], 0)
+        game.refresh_from_db()
+        self.assertEqual(game.title, "Final Fantasy VII")
+        self.assertEqual(game.variant_group, "Final Fantasy VII")
+        self.assertEqual(
+            Game.objects.filter(platform=self.platform).count(), 1
+        )
+
+    def test_revision_and_disc_selection_uses_the_unified_flow(self):
+        dat = """clrmamepro (
+    name "Sony - PlayStation"
+    version "1"
+)
+
+game (
+    name "Flow Game (USA) (Rev 1) (Disc 1)"
+    region "USA"
+    rom ( name "Flow Game (USA) (Rev 1) (Disc 1).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Flow Game (USA) (Rev 1) (Disc 2)"
+    region "USA"
+    rom ( name "Flow Game (USA) (Rev 1) (Disc 2).bin" size 1 crc 22222222 )
+)
+
+game (
+    name "Flow Game (USA) (Rev 3) (Disc 1)"
+    region "USA"
+    rom ( name "Flow Game (USA) (Rev 3) (Disc 1).bin" size 1 crc 33333333 )
+)
+
+game (
+    name "Flow Game (USA) (Rev 3) (Disc 2)"
+    region "USA"
+    rom ( name "Flow Game (USA) (Rev 3) (Disc 2).bin" size 1 crc 44444444 )
+)
+"""
+        import_dat_file(self.platform, self._write("rev.dat", dat))
+
+        game = Game.objects.get(platform=self.platform)
+        self.assertEqual(game.title, "Flow Game")
+        from apps.dats.index import DatIndex
+        from apps.library.parts import expected_part_markers
+
+        index = DatIndex.for_platform(self.platform)
+        selected = index.entries_for_game(
+            game.title,
+            game.variant_group,
+            region=game.region,
+            selected=True,
+        )
+        self.assertEqual(
+            {entry.name for entry in selected},
+            {
+                "Flow Game (USA) (Rev 3) (Disc 1)",
+                "Flow Game (USA) (Rev 3) (Disc 2)",
+            },
+        )
+        self.assertEqual(
+            expected_part_markers(game, index=index), {"disc1", "disc2"}
+        )
+
+    def test_disc_content_labels_keep_every_part(self):
+        dat = """clrmamepro (
+    name "Sony - PlayStation"
+    version "1"
+)
+
+game (
+    name "Rival Schools (USA) (Disc 2) (Evolution Disc)"
+    region "USA"
+    rom ( name "Rival Schools (USA) (Disc 2).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Rival Schools (USA) (Disc 1) (Arcade Disc)"
+    region "USA"
+    rom ( name "Rival Schools (USA) (Disc 1).bin" size 1 crc 22222222 )
+)
+
+game (
+    name "Rival Schools (USA) (Proto 1) (Disc 1)"
+    region "USA"
+    rom ( name "Rival Schools (USA) (Proto 1) (Disc 1).bin" size 1 crc 33333333 )
+)
+"""
+        import_dat_file(self.platform, self._write("rival.dat", dat))
+
+        game = Game.objects.get(platform=self.platform)
+        self.assertEqual(game.title, "Rival Schools")
+        from apps.dats.index import DatIndex
+        from apps.library.parts import expected_part_markers
+
+        index = DatIndex.for_platform(self.platform)
+        selected = index.entries_for_game(
+            game.title,
+            game.variant_group,
+            region=game.region,
+            selected=True,
+        )
+        self.assertEqual(
+            {entry.name for entry in selected},
+            {
+                "Rival Schools (USA) (Disc 2) (Evolution Disc)",
+                "Rival Schools (USA) (Disc 1) (Arcade Disc)",
+            },
+        )
+        self.assertEqual(
+            expected_part_markers(game, index=index), {"disc1", "disc2"}
+        )
+
+    def test_missing_part_remains_required_from_another_region(self):
+        dat = """clrmamepro (
+    name "Sony - PlayStation"
+    version "1"
+)
+
+game (
+    name "Fallback Game (USA) (Disc 1)"
+    region "USA"
+    rom ( name "Fallback Game (USA) (Disc 1).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Fallback Game (Europe) (Disc 2)"
+    region "Europe"
+    rom ( name "Fallback Game (Europe) (Disc 2).bin" size 1 crc 22222222 )
+)
+"""
+        import_dat_file(self.platform, self._write("fallback.dat", dat))
+
+        game = Game.objects.get(platform=self.platform)
+        self.assertEqual(game.title, "Fallback Game")
+        self.assertEqual(game.region, Game.Region.USA)
+        from apps.library.parts import expected_part_markers
+
+        self.assertEqual(
+            expected_part_markers(game), {"disc1", "disc2"}
+        )
+
+    def test_legacy_per_part_games_merge_without_losing_files(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.models import GameFile, RootFolder
+
+        dat_file = DatFile.objects.create(
+            platform=self.platform,
+            name="Legacy Multidisc",
+            is_primary=True,
+        )
+        for disc, crc in (("1", "11111111"), ("2", "22222222")):
+            DatGame.objects.create(
+                dat=dat_file,
+                name=f"Legacy Game (USA) (Disc {disc})",
+                rom_name=f"Legacy Game (USA) (Disc {disc}).bin",
+                region="USA",
+                crc=crc,
+                variant_group=f"Legacy Game (Disc {disc})",
+            )
+        root = RootFolder.objects.create(
+            path=self.tmp.name, platform=self.platform
+        )
+        games = []
+        for disc in ("1", "2"):
+            game = Game.objects.create(
+                title=f"Legacy Game (USA) (Disc {disc})",
+                platform=self.platform,
+                region=Game.Region.USA,
+                variant_group=f"Legacy Game (Disc {disc})",
+            )
+            GameFile.objects.create(
+                root=root,
+                game=game,
+                relative_path=f"Legacy Game (USA) (Disc {disc}).bin",
+                file_name=f"Legacy Game (USA) (Disc {disc}).bin",
+            )
+            games.append(game)
+
+        result = sync_games_from_dat(self.platform, dat_file)
+
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["removed"], 1)
+        merged = Game.objects.get(platform=self.platform)
+        self.assertEqual(merged.title, "Legacy Game")
+        self.assertEqual(merged.variant_group, "Legacy Game")
+        self.assertEqual(merged.files.count(), 2)
+
+    def test_bubble_bobble_part_two_stays_a_separate_game(self):
+        dat = """clrmamepro (
+    name "Sony - PlayStation"
+    version "1"
+)
+
+game (
+    name "Bubble Bobble (USA)"
+    region "USA"
+    rom ( name "Bubble Bobble (USA).bin" size 1 crc 11111111 )
+)
+
+game (
+    name "Bubble Bobble Part 2 (USA)"
+    region "USA"
+    rom ( name "Bubble Bobble Part 2 (USA).bin" size 1 crc 22222222 )
+)
+"""
+        import_dat_file(self.platform, self._write("bubble.dat", dat))
+
+        self.assertEqual(
+            set(
+                Game.objects.filter(platform=self.platform).values_list(
+                    "title", flat=True
+                )
+            ),
+            {"Bubble Bobble", "Bubble Bobble Part 2"},
+        )
+        result = sync_games_from_dat(self.platform)
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["removed"], 0)
+
+
 class DatSyncTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -2132,6 +2433,22 @@ class TOSECTitleGroupingTests(TestCase):
         self.assertEqual(
             clean_title("Game (Europe) (Proto 2)", keep_region=True),
             "Game (Europe)",
+        )
+
+    def test_plain_part_title_is_not_treated_as_a_disc_suffix(self):
+        from apps.games.titles import normalize_release_title
+
+        self.assertEqual(
+            clean_title("Bubble Bobble Part 2 (USA)"),
+            "Bubble Bobble Part 2",
+        )
+        self.assertNotEqual(
+            normalize_release_title("Bubble Bobble Part 2 (USA)"),
+            normalize_release_title("Bubble Bobble (USA)"),
+        )
+        self.assertEqual(
+            normalize_release_title("Insert Coins 2 - Side A (USA)"),
+            normalize_release_title("Insert Coins 2 (USA)"),
         )
 
     def test_version_ranking_prefers_newest_build(self):

@@ -11,26 +11,31 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from django.db.models import Count
+
 from apps.core.utils import unique_slug_from
 from apps.dats.mame_source import is_mame_platform
+from apps.games.catalogue import (
+    CatalogueRules,
+    family_key,
+    game_family_key,
+    release_clean_title,
+    release_region,
+    representative_entry,
+    selected_entry_families,
+    stored_variant_group,
+)
 from apps.games.models import Game
 from apps.games.regions import (
+    STATUS_ORDER,
     apply_game_filters,
-    effective_region_priority,
     map_region,
-    one_game_one_rom_enabled,
 )
 from apps.games.titles import (
-    clean_title,
     game_sort_title,
-    normalize_dat_title,
     normalize_loose_title,
     normalize_release_title,
     normalize_variant_title,
-    release_group_key,
-    variant_group_key,
-    version_group_key,
-    version_rank,
 )
 
 
@@ -44,51 +49,19 @@ class _DatEntry:
 
 
 def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[str]:
-    """Entry names that win 1G1R for their variant group.
+    """Compatibility wrapper returning names kept by the unified flow."""
+    from apps.games.catalogue import CatalogueRules, selected_entry_names
 
-    Entries are grouped by Retool's ``variant_group`` plus the normalised
-    title, or by the normalised title alone when there is no clone list.
-    Region, language and revision tags are ignored by that key; edition
-    qualifiers are kept, so ``(USA)`` and ``(Europe)`` collapse but
-    ``(Retro-Bit Generations)`` stays separate.
-
-    With ``group_versions`` the key also ignores prototypes, hacks, demos and
-    dump formats, so one entry remains per game. The retained entry is the
-    best region, then the best build: a final release, then the highest
-    revision, then the highest prototype.
-    """
-    best: dict[str, tuple] = {}
-    for entry in entries:
-        region = map_region(entry.region)
-        if region not in priority:
-            # 1G1R is a hard filter: a game released only outside the chosen
-            # regions is not part of the catalogue.
-            continue
-        region_rank = priority.index(region)
-        group = (
-            release_group_key(entry.variant_group, entry.name)
-            if group_versions
-            else variant_group_key(entry.variant_group, entry.name)
-        )
-        if group_versions:
-            rank = version_rank(entry.name)
-            key = (
-                region_rank,
-                rank[0],
-                rank[1],
-                rank[2],
-                game_sort_title(entry.name),
-                entry.name,
-            )
-        else:
-            key = (region_rank, game_sort_title(entry.name), entry.name)
-        current = best.get(group)
-        if current is None or key < current[0]:
-            best[group] = (key, entry.name)
-    return {value[1] for value in best.values()}
+    priority = tuple(priority or ())
+    rules = CatalogueRules(
+        group_variants=True,
+        group_versions=bool(group_versions),
+        priority=priority,
+    )
+    return selected_entry_names(entries, rules)
 
 
-def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
+def _prune_games_not_in_dat(platform, dat_keys: set[str], rules) -> int:
     """Delete games whose title is no longer present in the DAT.
 
     The DAT is the catalogue source of truth, except for games imported from
@@ -100,13 +73,17 @@ def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
     if not dat_keys:
         return 0
     from apps.games.covers import delete_cover_file
+    from apps.games.models import Game
 
     stale = [
         (game_id, cover_path)
-        for game_id, title, cover_path, romm_id in Game.objects.filter(
+        for game_id, title, variant_group, cover_path, romm_id in Game.objects.filter(
             platform=platform
-        ).values_list("id", "title", "cover_path", "romm_id")
-        if key(title) not in dat_keys and romm_id is None
+        ).values_list(
+            "id", "title", "variant_group", "cover_path", "romm_id"
+        )
+        if family_key(title or "", variant_group or "", rules) not in dat_keys
+        and romm_id is None
     ]
     if not stale:
         return 0
@@ -121,20 +98,6 @@ def _prune_games_not_in_dat(platform, dat_keys: set[str], key) -> int:
         if cover_path:
             delete_cover_file(cover_path)
     return removed
-
-
-def _selected_version_entry_names(entries, allowed_names) -> set[str]:
-    """Keep one entry per prototype/revision family."""
-    best: dict[str, tuple] = {}
-    for entry in entries:
-        if entry.name not in allowed_names:
-            continue
-        group = version_group_key(entry.name)
-        key = (version_rank(entry.name), game_sort_title(entry.name), entry.name)
-        current = best.get(group)
-        if current is None or key < current[0]:
-            best[group] = (key, entry.name)
-    return {value[1] for value in best.values()}
 
 
 def _arcade_year(value: str) -> int | None:
@@ -416,16 +379,13 @@ def _sync_arcade_games(platform, dat_file, extra_dat_files=None) -> dict:
 def sync_games_from_dat(
     platform, dat_file=None, extra_dat_files=None
 ) -> dict:
-    """Create missing Game rows for the platform's DAT entries.
+    """Create/update one logical Game per DAT family through the shared flow.
 
-    With **Group game versions** enabled (the default) every release that
-    shares a base title becomes one Game with a clean display title, and the
-    best build is chosen by region priority, release kind (final, revision,
-    prototype, hack) and version number. With it disabled every distinct DAT
-    release is kept as its own game.
-
-    With the hard 1G1R filter enabled and regional grouping active, the best
-    region represents each game, and games that stopped matching are removed.
+    With grouping enabled, all discs/sides/tapes/revisions of the preferred
+    regional release resolve to one Game. The preferred region and build are
+    chosen once by :mod:`apps.games.catalogue`, parts have equal weight and
+    are all retained. With grouping disabled every DAT release stays its own
+    game under its original title.
     """
     if dat_file is None:
         dat_file = getattr(platform, "dat_file", None)
@@ -446,13 +406,7 @@ def sync_games_from_dat(
             platform, dat_file, extra_dat_files
         )
 
-    group_versions = getattr(platform, "group_game_versions", False)
-    group_variants = getattr(platform, "group_variants", True)
-    priority = (
-        effective_region_priority(platform)
-        if one_game_one_rom_enabled() and group_variants
-        else []
-    )
+    rules = CatalogueRules.for_platform(platform)
     entries = []
     seen_names: set[str] = set()
     for source_dat in [dat_file, *extra_dat_files]:
@@ -465,174 +419,233 @@ def sync_games_from_dat(
                 continue
             seen_names.add(name)
             entries.append(_DatEntry(name, region, variant_group))
-    if priority:
-        selected_names = _selected_dat_entry_names(
-            entries, priority, group_versions
-        )
-    elif group_versions:
-        selected_names = _selected_version_entry_names(
-            entries, {entry.name for entry in entries}
-        )
-    else:
-        selected_names = None
-    # A grouped catalogue stores a clean display title. The region can be
-    # dropped only when 1G1R already picked the preferred one.
-    use_clean_title = group_versions and selected_names is not None
-    keep_region = not priority
 
-    existing_by_title: dict[str, list[Game]] = {}
-    existing_by_key: dict[tuple[str, str], list[Game]] = {}
-    existing_by_release: dict[str, list[Game]] = {}
-    for game in Game.objects.filter(platform=platform).only(
-        "id",
-        "title",
-        "sort_title",
-        "region",
-        "variant_group",
-    ):
-        existing_by_title.setdefault(game.title, []).append(game)
-        key = (normalize_dat_title(game.title), game.region)
-        existing_by_key.setdefault(key, []).append(game)
-        if use_clean_title:
-            existing_by_release.setdefault(
-                normalize_release_title(game.title), []
-            ).append(game)
+    from apps.games.models import Game, GameRommLink
+    from apps.library.models import GameFile
+
     used_slugs = set(
         Game.objects.values_list("slug", flat=True).iterator()
     )
+    to_create: list[Game] = []
+    to_update: list[Game] = []
+    removed = 0
 
-    # Pair selected entries first so an out-of-priority regional variant does
-    # not consume the stored game that the filter wants to keep.
-    if selected_names is not None:
-        entries = [
-            entry for entry in entries if entry.name in selected_names
-        ] + [entry for entry in entries if entry.name not in selected_names]
+    if rules.active:
+        keep_region = not rules.priority
+        existing = list(
+            Game.objects.filter(platform=platform)
+            .annotate(file_count=Count("files"))
+            .order_by("pk")
+        )
+        existing_by_family: dict[str, list[Game]] = {}
+        owned_regions: dict[str, set[str]] = {}
+        for game in existing:
+            key = game_family_key(game, rules)
+            existing_by_family.setdefault(key, []).append(game)
+            if game.file_count:
+                region = (game.region or "").strip().lower()
+                if region:
+                    owned_regions.setdefault(key, set()).add(region)
+        families = selected_entry_families(
+            entries, rules, owned_regions=owned_regions
+        )
 
-    # Count how many distinct releases share a normalised title and region.
-    # The fallback match is only unambiguous when both sides have exactly one.
-    key_counts: dict[tuple[str, str], int] = {}
-    unique_entries = {}
-    for entry in entries:
-        unique_entries.setdefault(entry.name, entry)
-    for entry in unique_entries.values():
-        key = (normalize_dat_title(entry.name), map_region(entry.region))
-        key_counts[key] = key_counts.get(key, 0) + 1
-
-    used_games: set[int] = set()
-
-    def take_game(candidates) -> Game | None:
-        while candidates:
-            game = candidates.pop(0)
-            if game.pk not in used_games:
-                used_games.add(game.pk)
-                return game
-        return None
-
-    seen: set[str] = set()
-    to_create = []
-    to_update = []
-    for entry in entries:
-        if entry.name in seen:
-            continue
-        seen.add(entry.name)
-        # Prefer an exact title match so revisions and editions keep their own
-        # game. Only reuse a region/title match when it is unambiguous.
-        game = take_game(existing_by_title.get(entry.name, []))
-        if game is None and use_clean_title:
-            candidates = existing_by_release.get(
-                normalize_release_title(entry.name), []
+        for family, selected_entries in families.items():
+            selected_entries = list(selected_entries)
+            rep = representative_entry(selected_entries, rules)
+            title = release_clean_title(
+                rep, rules, keep_region=keep_region
             )
-            if len(candidates) == 1:
-                game = take_game(candidates)
-        if game is None:
-            key = (normalize_dat_title(entry.name), map_region(entry.region))
-            candidates = existing_by_key.get(key, [])
-            if key_counts.get(key) == 1 and len(candidates) == 1:
-                game = take_game(candidates)
-        if game is not None:
-            # Pair the DAT entry with an existing game (for example a demo
-            # game or one imported before the DAT was available) instead of
-            # creating a duplicate.
+            region = release_region(
+                rep.name, getattr(rep, "region", "") or ""
+            )
+            variant_group = stored_variant_group(rep)
+            candidates = existing_by_family.pop(family, [])
+            keeper = None
+            extras: list[Game] = []
+            if candidates:
+                keeper = min(
+                    candidates,
+                    key=lambda game: (
+                        0 if game.file_count else 1,
+                        0 if (game.region or "").lower() == region else 1,
+                        STATUS_ORDER.get(game.status, 9),
+                        game.pk,
+                    ),
+                )
+                extras = [game for game in candidates if game.pk != keeper.pk]
+            if keeper is None:
+                slug = unique_slug_from(
+                    title,
+                    used_slugs.__contains__,
+                    max_length=255,
+                    fallback="game",
+                )
+                used_slugs.add(slug)
+                to_create.append(
+                    Game(
+                        title=title,
+                        sort_title=game_sort_title(title),
+                        match_variant_title=family,
+                        match_release_title=normalize_release_title(title),
+                        match_loose_title=normalize_loose_title(title),
+                        slug=slug,
+                        platform=platform,
+                        region=region,
+                        monitored=platform.monitored,
+                        status=Game.Status.MISSING,
+                        variant_group=variant_group,
+                    )
+                )
+                continue
+            if extras:
+                extra_ids = [game.pk for game in extras]
+                GameFile.objects.filter(game_id__in=extra_ids).update(
+                    game_id=keeper.pk
+                )
+                GameRommLink.objects.filter(game_id__in=extra_ids).update(
+                    game_id=keeper.pk
+                )
+                for extra in extras:
+                    if keeper.romm_id is None and extra.romm_id is not None:
+                        keeper.romm_id = extra.romm_id
+                        extra.romm_id = None
+                    if extra.cover_path:
+                        from apps.games.covers import delete_cover_file
+
+                        delete_cover_file(extra.cover_path)
+                removed += len(extras)
+                Game.objects.filter(pk__in=extra_ids).delete()
             changed = False
-            if entry.variant_group and game.variant_group != entry.variant_group:
-                game.variant_group = entry.variant_group
+            if keeper.title != title:
+                keeper.title = title
+                keeper.sort_title = game_sort_title(title)
                 changed = True
-            if use_clean_title:
-                title = clean_title(entry.name, keep_region=keep_region)
-                if game.title != title:
-                    game.title = title
-                    game.sort_title = game_sort_title(title)
-                    changed = True
-                region = map_region(entry.region)
-                if game.region != region:
-                    game.region = region
-                    changed = True
+            if keeper.region != region:
+                keeper.region = region
+                changed = True
+            if keeper.variant_group != variant_group:
+                keeper.variant_group = variant_group
+                changed = True
             if changed:
-                to_update.append(game)
-            continue
-        if selected_names is not None and entry.name not in selected_names:
-            continue
-        title = (
-            clean_title(entry.name, keep_region=keep_region)
-            if use_clean_title
-            else entry.name
-        )
-        slug = unique_slug_from(
-            title,
-            used_slugs.__contains__,
-            max_length=255,
-            fallback="game",
-        )
-        used_slugs.add(slug)
-        to_create.append(
-            Game(
-                title=title,
-                sort_title=game_sort_title(title),
-                match_variant_title=normalize_variant_title(title),
-                match_release_title=normalize_release_title(title),
-                match_loose_title=normalize_loose_title(title),
-                slug=slug,
-                platform=platform,
-                region=map_region(entry.region),
-                monitored=platform.monitored,
-                status=Game.Status.MISSING,
-                variant_group=entry.variant_group,
+                keeper.match_variant_title = family
+                keeper.match_release_title = normalize_release_title(
+                    keeper.title
+                )
+                keeper.match_loose_title = normalize_loose_title(
+                    keeper.title
+                )
+                to_update.append(keeper)
+
+        if to_create:
+            Game.objects.bulk_create(to_create, batch_size=1000)
+        if to_update:
+            Game.objects.bulk_update(
+                to_update,
+                [
+                    "title",
+                    "sort_title",
+                    "match_variant_title",
+                    "match_release_title",
+                    "match_loose_title",
+                    "region",
+                    "variant_group",
+                    "romm_id",
+                ],
+                batch_size=1000,
             )
-        )
 
-    if to_create:
-        Game.objects.bulk_create(to_create, batch_size=1000)
-    if to_update:
-        for game in to_update:
-            game.match_variant_title = normalize_variant_title(game.title)
-            game.match_release_title = normalize_release_title(game.title)
-            game.match_loose_title = normalize_loose_title(game.title)
-        Game.objects.bulk_update(
-            to_update,
-            [
-                "title",
-                "sort_title",
-                "match_variant_title",
-                "match_release_title",
-                "match_loose_title",
-                "region",
-                "variant_group",
-            ],
-            batch_size=1000,
-        )
-
-    removed = (
-        apply_game_filters(platform) if selected_names is not None else 0
-    )
-    if selected_names is not None:
-        dat_keys = {normalize_release_title(entry.name) for entry in entries}
-        removed += _prune_games_not_in_dat(
-            platform, dat_keys, normalize_release_title
-        )
+        dat_keys = {
+            family_key(
+                entry.name,
+                getattr(entry, "variant_group", "") or "",
+                rules,
+            )
+            for entry in entries
+        }
+        removed += _prune_games_not_in_dat(platform, dat_keys, rules)
+        removed += apply_game_filters(platform)
     else:
-        removed += _prune_games_not_in_dat(
-            platform, {entry.name for entry in entries}, lambda title: title
-        )
+        existing_by_title: dict[str, list[Game]] = {}
+        for game in Game.objects.filter(platform=platform).order_by("pk"):
+            existing_by_title.setdefault(game.title, []).append(game)
+        used_games: set[int] = set()
+        seen: set[str] = set()
+        for entry in entries:
+            if entry.name in seen:
+                continue
+            seen.add(entry.name)
+            candidates = existing_by_title.get(entry.name, [])
+            game = next(
+                (
+                    candidate
+                    for candidate in candidates
+                    if candidate.pk not in used_games
+                ),
+                None,
+            )
+            if game is not None:
+                used_games.add(game.pk)
+                if (
+                    entry.variant_group
+                    and game.variant_group != entry.variant_group
+                ):
+                    game.variant_group = entry.variant_group
+                    to_update.append(game)
+                continue
+            slug = unique_slug_from(
+                entry.name,
+                used_slugs.__contains__,
+                max_length=255,
+                fallback="game",
+            )
+            used_slugs.add(slug)
+            to_create.append(
+                Game(
+                    title=entry.name,
+                    sort_title=game_sort_title(entry.name),
+                    match_variant_title=family_key(
+                        entry.name, entry.variant_group, rules
+                    ),
+                    match_release_title=normalize_release_title(
+                        entry.name
+                    ),
+                    match_loose_title=normalize_loose_title(entry.name),
+                    slug=slug,
+                    platform=platform,
+                    region=release_region(
+                        entry.name, getattr(entry, "region", "") or ""
+                    ),
+                    monitored=platform.monitored,
+                    status=Game.Status.MISSING,
+                    variant_group=entry.variant_group,
+                )
+            )
+        if to_create:
+            Game.objects.bulk_create(to_create, batch_size=1000)
+        if to_update:
+            for game in to_update:
+                game.match_variant_title = game_family_key(game, rules)
+                game.match_release_title = normalize_release_title(
+                    game.title
+                )
+                game.match_loose_title = normalize_loose_title(game.title)
+            Game.objects.bulk_update(
+                to_update,
+                [
+                    "variant_group",
+                    "match_variant_title",
+                    "match_release_title",
+                    "match_loose_title",
+                ],
+                batch_size=1000,
+            )
+        dat_keys = {
+            family_key(entry.name, entry.variant_group, rules)
+            for entry in entries
+        }
+        removed += _prune_games_not_in_dat(platform, dat_keys, rules)
+
     from apps.core.search import reindex_platform
     from apps.games.cache import invalidate_catalogue_cache
 
@@ -641,7 +654,7 @@ def sync_games_from_dat(
     invalidate_catalogue_cache()
     return {
         "created": len(to_create),
-        "dat_entries": len(seen),
+        "dat_entries": len(entries),
         "removed": removed,
     }
 

@@ -3149,9 +3149,31 @@ def _run_dat_sync(job_id: int) -> None:
             counts["games_removed"] += int(
                 result.get("games_removed") or 0
             )
+            report = [
+                item
+                for item in (data.get("platforms") or [])
+                if item.get("id") != platform.pk
+            ]
+            report.append(
+                {
+                    "id": platform.pk,
+                    "platform": platform.name,
+                    "slug": platform.slug,
+                    "status": status,
+                    "entries": int(result.get("entries") or 0),
+                    "games_created": int(
+                        result.get("games_created") or 0
+                    ),
+                    "games_removed": int(
+                        result.get("games_removed") or 0
+                    ),
+                    "error": result.get("error") or "",
+                }
+            )
             done.add(platform.pk)
             data["done_ids"] = sorted(done)
             data["counts"] = counts
+            data["platforms"] = report
             job.data = data
             job.progress_current = min(len(platforms), index)
             job.save(update_fields=["data", "progress_current"])
@@ -3200,6 +3222,42 @@ def _run_dat_sync(job_id: int) -> None:
                 "%(count)s games removed.",
                 counts["games_removed"],
             ) % {"count": counts["games_removed"]}
+        report = data.get("platforms") or []
+        changed = [
+            item
+            for item in report
+            if item.get("games_created") or item.get("games_removed")
+        ]
+        if changed:
+            details = "; ".join(
+                _(
+                    "%(platform)s: %(added)s added, %(removed)s removed"
+                )
+                % {
+                    "platform": item["platform"],
+                    "added": item["games_created"],
+                    "removed": item["games_removed"],
+                }
+                for item in changed
+            )
+            job.message += " " + _(
+                "Catalogue changes by platform: %(details)s."
+            ) % {"details": details}
+        failed = [
+            item for item in report if item.get("status") == "error"
+        ]
+        if failed:
+            details = "; ".join(
+                _("%(platform)s: %(error)s")
+                % {
+                    "platform": item["platform"],
+                    "error": item.get("error") or "—",
+                }
+                for item in failed
+            )
+            job.message += " " + _(
+                "Errors by platform: %(details)s."
+            ) % {"details": details}
         job.finished_at = timezone.now()
         job.save(
             update_fields=[

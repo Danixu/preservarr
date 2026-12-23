@@ -209,11 +209,14 @@ def expected_size(game, *, index=None) -> int | None:
     """
     if index is None:
         index = DatIndex.for_platform(game.platform)
-    if is_mame_platform(game.platform) and game.short_name:
-        entries = index.entries_for_game(
-            game.title, short_name=game.short_name
-        )
-    else:
+    entries = index.entries_for_game(
+        game.title,
+        getattr(game, "variant_group", "") or "",
+        short_name=getattr(game, "short_name", "") or "",
+        region=getattr(game, "region", "") or "",
+        selected=True,
+    )
+    if not entries and not is_mame_platform(game.platform):
         entries = index.entries_for_title(game.title)
     sizes = [entry.size for entry in entries if entry.size]
     if not sizes:

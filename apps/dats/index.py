@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from apps.games.catalogue import (
+    CatalogueRules,
+    family_key,
+    selected_family_entries,
+)
 from apps.games.titles import (
     normalize_dat_title,
     normalize_exact_title,
@@ -84,9 +89,12 @@ def _add(mapping: dict[str, list[DatEntry]], key: str, entry: DatEntry) -> None:
 class DatIndex:
     """In-memory lookups over all DAT entries of a platform."""
 
-    def __init__(self, entries=(), dat_files=()):
+    def __init__(self, entries=(), dat_files=(), rules=None):
         self.entries = list(entries)
         self.dat_files = list(dat_files)
+        self.rules = rules or CatalogueRules(
+            group_variants=True, group_versions=True, priority=()
+        )
         self.by_crc: dict[str, list[DatEntry]] = {}
         self.by_name: dict[str, list[DatEntry]] = {}
         self.by_exact_stem: dict[str, list[DatEntry]] = {}
@@ -94,6 +102,7 @@ class DatIndex:
         self.by_loose: dict[str, list[DatEntry]] = {}
         self.by_release_title: dict[str, list[DatEntry]] = {}
         self.by_variant_group: dict[str, list[DatEntry]] = {}
+        self.by_family: dict[str, list[DatEntry]] = {}
         for entry in self.entries:
             self._index(entry)
 
@@ -113,6 +122,11 @@ class DatIndex:
             entry,
         )
         _add(self.by_variant_group, entry.variant_group, entry)
+        _add(
+            self.by_family,
+            family_key(entry.name, entry.variant_group, self.rules),
+            entry,
+        )
 
     @classmethod
     def for_platform(cls, platform, *, include_clones: bool = True):
@@ -196,7 +210,11 @@ class DatIndex:
             )
             for item in raw
         ]
-        index = cls(entries, dat_files)
+        index = cls(
+            entries,
+            dat_files,
+            rules=CatalogueRules.for_platform(platform),
+        )
         _INDEX_CACHE[platform.pk] = (signature, index)
         return index
 
@@ -228,31 +246,47 @@ class DatIndex:
         variant_group: str = "",
         *,
         short_name: str = "",
+        region: str = "",
+        selected: bool = False,
     ):
-        """DAT entries that belong to one catalogue game."""
+        """DAT entries that belong to one logical catalogue game.
+
+        All parts (disc/side/tape) and regional variants of the release family
+        are returned so matching can resolve every file of the family. With
+        ``selected=True`` only the entries of the chosen release variant are
+        returned, which is what part-completeness and size checks need.
+        """
         if short_name:
             exact_short = self.by_name.get(short_name, [])
             if exact_short:
                 return list(exact_short)
         if not game_title and not variant_group:
             return []
-        exact = self.by_name.get(game_title, []) if game_title else []
-        if exact:
-            return list(exact)
-        group = (
-            self.by_variant_group.get(variant_group, [])
-            if variant_group
-            else []
-        )
-        if group:
-            return list(group)
-        if game_title:
-            return list(
+        family = family_key(game_title, variant_group, self.rules)
+        candidates = list(self.by_family.get(family, []))
+        if not candidates and variant_group:
+            # Legacy rows may store a raw clone group instead of the clean
+            # family label, so resolve both sides through the family key.
+            candidates = list(
+                self.by_family.get(
+                    family_key("", variant_group, self.rules), []
+                )
+            )
+        if not candidates and game_title:
+            candidates = list(
                 self.by_release_title.get(
                     normalize_release_title(game_title), []
                 )
             )
-        return []
+        if not candidates and game_title:
+            candidates = list(self.by_name.get(game_title, []))
+        if selected and candidates:
+            candidates = selected_family_entries(
+                candidates,
+                self.rules,
+                preferred_region=region or "",
+            )
+        return candidates
 
     def match_file(
         self,
@@ -384,6 +418,10 @@ class DatIndex:
         return result
 
     def entries_for_title(self, title: str) -> list[DatEntry]:
+        family = family_key(title, "", self.rules)
+        entries = list(self.by_family.get(family, []))
+        if entries:
+            return entries
         target = normalize_release_title(title)
         if not target:
             return []

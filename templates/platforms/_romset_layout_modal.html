@@ -1,0 +1,33 @@
+{% load i18n %}
+<div class="modal" data-romset-modal hidden>
+  <div class="modal-backdrop" data-romset-close></div>
+  <div class="modal-dialog modal-narrow" role="dialog" aria-modal="true" aria-labelledby="romset-layout-title">
+    <form method="post" action="" data-romset-modal-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <header class="modal-header">
+        <div>
+          <h2 id="romset-layout-title">{% trans "Change set layout" %}</h2>
+          <p class="modal-subtitle" data-romset-platform></p>
+        </div>
+        <button class="modal-close" type="button" data-romset-close aria-label="{% trans "Close" %}">&times;</button>
+      </header>
+      <div class="modal-body stack" style="gap:12px;">
+        <p class="muted">{% trans "Current layout" %}: <span class="mono" data-romset-current-layout></span> · MAME <span class="mono" data-romset-current-version></span></p>
+        <div class="field">
+          <label for="romset-layout-select">{% trans "Set layout" %}</label>
+          <select id="romset-layout-select" name="set_layout">
+            {% for value, label in mame_layout_choices %}
+            <option value="{{ value }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <p class="help">{% trans "Changing the layout changes what Preservarr expects inside each MAME ZIP. Existing library files are not modified or deleted." %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-primary" type="submit">{% trans "Save layout" %}</button>
+        <button class="btn btn-ghost" type="button" data-romset-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>

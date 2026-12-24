@@ -98,6 +98,9 @@
     <div class="progress">
       <span data-game-progress style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
     </div>
+    {% if is_mame %}
+    <div class="collection-romset">{% include "platforms/_romset_badge.html" with platform=platform %}</div>
+    {% endif %}
   </div>
 
   <div class="filter-bar">
@@ -498,4 +501,5 @@
     </footer>
   </div>
 </div>
+{% if is_mame %}{% include "platforms/_romset_layout_modal.html" %}{% endif %}
 {% endblock %}

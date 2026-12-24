@@ -102,6 +102,7 @@ class PlatformListView(SearchListView):
                 "available_count": Platform.objects.filter(managed=False).count(),
                 "sort": self.get_sort(),
                 "sort_choices": PLATFORM_SORT_CHOICES,
+                "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
             }
         )
         return context
@@ -608,6 +609,54 @@ class PlatformMameVersionsView(View):
             )
         detail = reverse("platforms:detail", args=[platform.pk])
         return redirect(detail + "#mame-catalogue")
+
+
+class PlatformMameLayoutView(View):
+    """Change the expected MAME ZIP layout from the platform romset badge."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        platform = get_object_or_404(
+            Platform, pk=pk, managed=True, slug="arcade"
+        )
+        try:
+            layout = normalize_set_layout(request.POST.get("set_layout"))
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            previous = platform.set_layout
+            if previous == layout:
+                messages.info(
+                    request,
+                    _("Set layout is already %(layout)s.") % {"layout": layout},
+                )
+            else:
+                platform.set_layout = layout
+                platform.save(update_fields=["set_layout"])
+                messages.success(
+                    request,
+                    _(
+                        "Set layout for %(platform)s changed from %(old)s to "
+                        "%(new)s. Library ROM files were not modified."
+                    )
+                    % {
+                        "platform": platform.name,
+                        "old": previous,
+                        "new": layout,
+                    },
+                )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect(
+            reverse("platforms:detail", args=[platform.pk])
+            + "#mame-catalogue"
+        )
 
 
 class PlatformMamePreviewView(View):

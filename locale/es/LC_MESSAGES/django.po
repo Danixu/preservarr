@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Preservarr\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 08:58+0000\n"
+"POT-Creation-Date: 2026-12-24 10:45+0100\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -126,7 +126,7 @@ msgid "The passwords do not match."
 msgstr "Las contraseñas no coinciden."
 
 #: apps/core/forms.py:392 apps/core/views.py:1408
-#: templates/platforms/detail.html:212
+#: templates/platforms/detail.html:213
 msgid "Name"
 msgstr "Nombre"
 
@@ -335,7 +335,7 @@ msgstr "No hay nada aquí todavía."
 msgid "All"
 msgstr "Todos"
 
-#: apps/core/mixins.py:227 apps/platforms/views.py:302
+#: apps/core/mixins.py:227 apps/platforms/views.py:303
 #: templates/crud/list.html:89
 msgid "Save"
 msgstr "Guardar"
@@ -1647,7 +1647,7 @@ msgstr "Error al actualizar DAT"
 msgid "Synchronising with RomM…"
 msgstr "Sincronizando con RomM…"
 
-#: apps/core/tasks.py:3387 apps/platforms/views.py:492
+#: apps/core/tasks.py:3387 apps/platforms/views.py:493
 msgid "Set the RomM URL and API key in Settings before syncing."
 msgstr "Configura la URL y la clave API de RomM en Ajustes antes de sincronizar."
 
@@ -2037,15 +2037,15 @@ msgstr "Panel"
 msgid "Your game preservation library at a glance"
 msgstr "Tu biblioteca de preservación de juegos de un vistazo"
 
-#: apps/core/views.py:600 apps/games/models.py:227 templates/dashboard.html:23
-#: templates/platforms/detail.html:29
+#: apps/core/views.py:600 apps/games/models.py:243 templates/dashboard.html:23
+#: templates/platforms/detail.html:30
 msgid "Monitored"
 msgstr "Monitorizado"
 
 #: apps/core/views.py:605 apps/games/models.py:15 apps/library/models.py:210
 #: templates/core/integrity.html:122 templates/core/metrics.html:153
 #: templates/core/metrics.html:179 templates/games/platform_games.html:110
-#: templates/platforms/dat_coverage.html:24 templates/platforms/detail.html:112
+#: templates/platforms/dat_coverage.html:24 templates/platforms/detail.html:113
 msgid "Missing"
 msgstr "Faltante"
 
@@ -2487,7 +2487,7 @@ msgstr "Prioridad"
 
 #: apps/downloadclients/views.py:52 apps/indexers/views.py:48
 #: templates/core/metrics.html:139 templates/core/profile.html:50
-#: templates/platforms/detail.html:140 templates/settings.html:202
+#: templates/platforms/detail.html:141 templates/settings.html:202
 msgid "Enabled"
 msgstr "Activado"
 
@@ -2550,8 +2550,8 @@ msgstr "Lanzamiento"
 #: templates/indexers/folder_import.html:91
 #: templates/indexers/folder_import.html:112
 #: templates/indexers/folder_import.html:153
-#: templates/platforms/dat_coverage.html:33 templates/platforms/detail.html:44
-#: templates/platforms/detail.html:109
+#: templates/platforms/dat_coverage.html:33 templates/platforms/detail.html:45
+#: templates/platforms/detail.html:110
 msgid "Status"
 msgstr "Estado"
 
@@ -2686,31 +2686,31 @@ msgstr "Australia"
 msgid "Other"
 msgstr "Otro"
 
-#: apps/games/models.py:279 templates/games/platform_games.html:211
+#: apps/games/models.py:295 templates/games/platform_games.html:211
 msgid "Verified"
 msgstr "Verificado"
 
-#: apps/games/models.py:280 apps/library/models.py:91
+#: apps/games/models.py:296 apps/library/models.py:91
 #: templates/core/backups.html:58
 msgid "Invalid"
 msgstr "Inválido"
 
-#: apps/games/models.py:281
+#: apps/games/models.py:297
 msgid "Partial"
 msgstr "Parcial"
 
-#: apps/games/models.py:282 apps/library/models.py:92
+#: apps/games/models.py:298 apps/library/models.py:92
 #: templates/games/platform_games.html:112
 msgid "Unverified"
 msgstr "Sin verificar"
 
-#: apps/games/models.py:283 apps/library/models.py:93
+#: apps/games/models.py:299 apps/library/models.py:93
 msgid "Can't verify"
 msgstr "No verificable"
 
 #: apps/games/views.py:90 templates/base.html:29 templates/core/metrics.html:16
 #: templates/core/metrics.html:66 templates/dashboard.html:13
-#: templates/platforms/detail.html:40 templates/platforms/list.html:68
+#: templates/platforms/detail.html:41 templates/platforms/list.html:69
 msgid "Games"
 msgstr "Juegos"
 
@@ -2740,17 +2740,17 @@ msgstr "Busca un juego por título, plataforma, desarrollador o editor."
 
 #: apps/games/views.py:482 apps/history/views.py:19 apps/library/views.py:121
 #: templates/core/integrity.html:86 templates/games/platform_games.html:191
-#: templates/indexers/folder_import.html:110 templates/platforms/detail.html:44
+#: templates/indexers/folder_import.html:110 templates/platforms/detail.html:45
 msgid "Game"
 msgstr "Juego"
 
 #: apps/games/views.py:483 templates/games/detail.html:106
-#: templates/games/platform_games.html:196 templates/platforms/detail.html:44
+#: templates/games/platform_games.html:196 templates/platforms/detail.html:45
 msgid "Region"
 msgstr "Región"
 
 #: apps/games/views.py:484 templates/games/platform_games.html:201
-#: templates/platforms/detail.html:44
+#: templates/platforms/detail.html:45
 msgid "Year"
 msgstr "Año"
 
@@ -2758,7 +2758,7 @@ msgstr "Año"
 #: templates/core/backups.html:48 templates/core/integrity.html:218
 #: templates/core/metrics.html:21 templates/core/metrics.html:64
 #: templates/core/metrics.html:114 templates/core/metrics.html:204
-#: templates/games/platform_games.html:216 templates/platforms/detail.html:44
+#: templates/games/platform_games.html:216 templates/platforms/detail.html:45
 #: templates/platforms/mame_update_preview.html:85
 msgid "Files"
 msgstr "Archivos"
@@ -3088,7 +3088,7 @@ msgid "Event"
 msgstr "Evento"
 
 #: apps/history/views.py:20 apps/history/views.py:52
-#: templates/platforms/dat_coverage.html:32 templates/platforms/detail.html:211
+#: templates/platforms/dat_coverage.html:32 templates/platforms/detail.html:212
 msgid "Source"
 msgstr "Origen"
 
@@ -3249,7 +3249,7 @@ msgstr "Eliminar indexador"
 msgid "Indexer deleted."
 msgstr "Indexador eliminado."
 
-#: apps/library/duplicates.py:670
+#: apps/library/duplicates.py:649
 #, python-format
 msgid "Removed %(releases)s duplicate release and %(files)s file on %(platform)s."
 msgid_plural "Removed %(releases)s duplicate releases and %(files)s files on %(platform)s."
@@ -3548,7 +3548,7 @@ msgstr "Huffman"
 msgid "DAT file"
 msgstr "Archivo DAT"
 
-#: apps/platforms/forms.py:30 templates/platforms/detail.html:246
+#: apps/platforms/forms.py:30 templates/platforms/detail.html:247
 msgid "Clone list (optional)"
 msgstr "Lista de clones (opcional)"
 
@@ -3589,7 +3589,7 @@ msgstr "Lista de clones"
 msgid "DAT URL"
 msgstr "URL del DAT"
 
-#: apps/platforms/forms.py:131 templates/platforms/detail.html:101
+#: apps/platforms/forms.py:131 templates/platforms/detail.html:102
 msgid "Subfolder"
 msgstr "Subcarpeta"
 
@@ -3601,7 +3601,7 @@ msgstr "Extensiones de ROM"
 msgid "Import priority"
 msgstr "Prioridad de importación"
 
-#: apps/platforms/forms.py:134 templates/platforms/detail.html:81
+#: apps/platforms/forms.py:134 templates/platforms/detail.html:82
 msgid "ROM import format"
 msgstr "Formato de importación de ROM"
 
@@ -3609,16 +3609,16 @@ msgstr "Formato de importación de ROM"
 msgid "Compression level"
 msgstr "Nivel de compresión"
 
-#: apps/platforms/forms.py:136 templates/platforms/detail.html:83
+#: apps/platforms/forms.py:136 templates/platforms/detail.html:84
 msgid "Disc image format"
 msgstr "Formato de imagen de disco"
 
-#: apps/platforms/forms.py:137 templates/platforms/detail.html:84
+#: apps/platforms/forms.py:137 templates/platforms/detail.html:85
 msgid "Disc compression level"
 msgstr "Nivel de compresión de discos"
 
-#: apps/platforms/forms.py:138 templates/platforms/detail.html:30
-#: templates/platforms/detail.html:87
+#: apps/platforms/forms.py:138 templates/platforms/detail.html:31
+#: templates/platforms/detail.html:88
 msgid "BIOS required"
 msgstr "BIOS necesaria"
 
@@ -3646,7 +3646,7 @@ msgstr "Usar regiones globales 1G1R"
 msgid "Set layout (Arcade)"
 msgstr "Diseño de sets (Arcade)"
 
-#: apps/platforms/forms.py:145 templates/platforms/detail.html:141
+#: apps/platforms/forms.py:145 templates/platforms/detail.html:142
 msgid "MAME DAT source"
 msgstr "Fuente del DAT de MAME"
 
@@ -3654,7 +3654,7 @@ msgstr "Fuente del DAT de MAME"
 msgid "Custom MAME DAT URL"
 msgstr "URL personalizada del DAT de MAME"
 
-#: apps/platforms/forms.py:147 templates/platforms/detail.html:140
+#: apps/platforms/forms.py:147 templates/platforms/detail.html:141
 msgid "Deep CHD verification"
 msgstr "Verificación profunda de CHD"
 
@@ -3735,7 +3735,7 @@ msgstr "Usa cada códec de compresión CHD solo una vez."
 msgid "Unknown CHD compression codec."
 msgstr "Códec de compresión CHD desconocido."
 
-#: apps/platforms/sorting.py:12 templates/platforms/detail.html:76
+#: apps/platforms/sorting.py:12 templates/platforms/detail.html:77
 msgid "Manufacturer"
 msgstr "Fabricante"
 
@@ -3763,176 +3763,186 @@ msgstr "Consolas y sistemas gestionados por la biblioteca"
 msgid "You are not managing any platform yet."
 msgstr "Todavía no gestionas ninguna plataforma."
 
-#: apps/platforms/views.py:117 templates/platforms/list.html:24
+#: apps/platforms/views.py:118 templates/platforms/list.html:24
 msgid "Platform catalog"
 msgstr "Catálogo de plataformas"
 
-#: apps/platforms/views.py:118
+#: apps/platforms/views.py:119
 msgid "Every platform supported by RomM — add the ones you want to manage"
 msgstr "Todas las plataformas compatibles con RomM: añade las que quieras gestionar"
 
-#: apps/platforms/views.py:172 templates/core/metrics.html:173
+#: apps/platforms/views.py:173 templates/core/metrics.html:173
 #: templates/platforms/dat_coverage.html:17 templates/platforms/list.html:20
 msgid "DAT coverage"
 msgstr "Cobertura de DAT"
 
-#: apps/platforms/views.py:174
+#: apps/platforms/views.py:175
 msgid "Catalogue sources and freshness for managed platforms"
 msgstr "Fuentes de catálogo y actualización de las plataformas gestionadas"
 
-#: apps/platforms/views.py:239
+#: apps/platforms/views.py:240
 msgid "Platform details"
 msgstr "Detalles de la plataforma"
 
-#: apps/platforms/views.py:301
+#: apps/platforms/views.py:302
 msgid "Platform settings"
 msgstr "Ajustes de la plataforma"
 
-#: apps/platforms/views.py:369 apps/platforms/views.py:371
+#: apps/platforms/views.py:370 apps/platforms/views.py:372
 msgid "Edit platform"
 msgstr "Editar plataforma"
 
-#: apps/platforms/views.py:389
+#: apps/platforms/views.py:390
 #, python-format
 msgid "Catalogue filters are being updated for %(platform)s in the background."
 msgstr "Los filtros de catálogo de %(platform)s se están actualizando en segundo plano."
 
-#: apps/platforms/views.py:398
+#: apps/platforms/views.py:399
 #, python-format
 msgid "A catalogue filter update is already running for %(platform)s."
 msgstr "Ya hay una actualización de filtros de catálogo en curso para %(platform)s."
 
-#: apps/platforms/views.py:427
+#: apps/platforms/views.py:428
 msgid "Updating DAT catalogues in the background. You will be notified when it finishes."
 msgstr "Actualizando los catálogos DAT en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:434
+#: apps/platforms/views.py:435
 msgid "A DAT update is already running."
 msgstr "Ya hay una actualización de DAT en curso."
 
-#: apps/platforms/views.py:450 templates/platforms/detail.html:11
+#: apps/platforms/views.py:451 templates/platforms/detail.html:11
 #: templates/platforms/list.html:10
 msgid "Sync from RomM"
 msgstr "Sincronizar desde RomM"
 
-#: apps/platforms/views.py:452
+#: apps/platforms/views.py:453
 msgid "Import games and link files from your RomM instance"
 msgstr "Importar juegos y enlazar archivos desde tu instancia de RomM"
 
-#: apps/platforms/views.py:512
+#: apps/platforms/views.py:513
 msgid "RomM synchronisation queued. You will be notified when it finishes."
 msgstr "Sincronización con RomM en cola. Se te notificará al terminar."
 
-#: apps/platforms/views.py:519
+#: apps/platforms/views.py:520
 msgid "A RomM synchronisation is already running."
 msgstr "Ya hay una sincronización con RomM en curso."
 
-#: apps/platforms/views.py:565
+#: apps/platforms/views.py:566
 #, python-format
 msgid "The DAT could not be imported: %(error)s"
 msgstr "No se pudo importar el DAT: %(error)s"
 
-#: apps/platforms/views.py:570 apps/platforms/views.py:835
+#: apps/platforms/views.py:571 apps/platforms/views.py:884
 #, python-format
 msgid "Imported %(count)s entries from %(name)s."
 msgstr "Se importaron %(count)s entradas de %(name)s."
 
-#: apps/platforms/views.py:596
+#: apps/platforms/views.py:597
 #, python-format
 msgid "Could not check available MAME versions: %(error)s"
 msgstr "No se pudieron comprobar las versiones de MAME disponibles: %(error)s"
 
-#: apps/platforms/views.py:603
+#: apps/platforms/views.py:604
 #, python-format
 msgid "MAME versions refreshed: %(count)s available, latest %(latest)s."
 msgstr "Versiones de MAME actualizadas: %(count)s disponibles, última %(latest)s."
 
-#: apps/platforms/views.py:621
+#: apps/platforms/views.py:632
+#, python-format
+msgid "Set layout is already %(layout)s."
+msgstr "El diseño de sets ya es %(layout)s."
+
+#: apps/platforms/views.py:640
+#, python-format
+msgid "Set layout for %(platform)s changed from %(old)s to %(new)s. Library ROM files were not modified."
+msgstr "El diseño de sets de %(platform)s cambió de %(old)s a %(new)s. Los archivos ROM de la biblioteca no se modificaron."
+
+#: apps/platforms/views.py:670
 msgid "Select a MAME version first."
 msgstr "Selecciona primero una versión de MAME."
 
-#: apps/platforms/views.py:632
+#: apps/platforms/views.py:681
 msgid "Version updates use the progetto-SNAPS source. Change the MAME DAT source in the platform settings or import a custom URL/manual DAT instead."
 msgstr "Las actualizaciones de versión usan la fuente progetto-SNAPS. Cambia la fuente del DAT de MAME en los ajustes de la plataforma o importa una URL personalizada/DAT manual en su lugar."
 
-#: apps/platforms/views.py:661 templates/platforms/mame_update_preview.html:12
+#: apps/platforms/views.py:710 templates/platforms/mame_update_preview.html:12
 msgid "Preview MAME update"
 msgstr "Previsualizar actualización de MAME"
 
-#: apps/platforms/views.py:680 apps/platforms/views.py:735
+#: apps/platforms/views.py:729 apps/platforms/views.py:784
 msgid "A MAME preview/update is already queued or running."
 msgstr "Ya hay una vista previa/actualización de MAME en cola o en ejecución."
 
-#: apps/platforms/views.py:722
+#: apps/platforms/views.py:771
 #, python-format
 msgid "MAME update queued for %(platform)s (%(version)s, %(layout)s). You can continue using Preservarr and will be notified when it finishes."
 msgstr "Actualización de MAME en cola para %(platform)s (%(version)s, %(layout)s). Puedes seguir usando Preservarr y se te notificará al terminar."
 
-#: apps/platforms/views.py:774 templates/platforms/mame_update_status.html:12
+#: apps/platforms/views.py:823 templates/platforms/mame_update_status.html:12
 msgid "Preparing MAME update preview"
 msgstr "Preparando vista previa de actualización de MAME"
 
-#: apps/platforms/views.py:784 apps/platforms/views.py:790
+#: apps/platforms/views.py:833 apps/platforms/views.py:839
 msgid "Could not prepare the MAME update preview."
 msgstr "No se pudo preparar la vista previa de actualización de MAME."
 
-#: apps/platforms/views.py:829
+#: apps/platforms/views.py:878
 #, python-format
 msgid "The DAT could not be imported from the URL: %(error)s"
 msgstr "No se pudo importar el DAT desde la URL: %(error)s"
 
-#: apps/platforms/views.py:857
+#: apps/platforms/views.py:906
 msgid "Rebuilding the game catalogue in the background. You will be notified when it finishes."
 msgstr "Reconstruyendo el catálogo de juegos en segundo plano. Se te notificará cuando termine."
 
-#: apps/platforms/views.py:864
+#: apps/platforms/views.py:913
 msgid "A catalogue reset is already running."
 msgstr "Ya hay un reinicio del catálogo en curso."
 
-#: apps/platforms/views.py:882
+#: apps/platforms/views.py:931
 msgid "Configure the platform before adding it to the library"
 msgstr "Configura la plataforma antes de añadirla a la biblioteca"
 
-#: apps/platforms/views.py:885 apps/platforms/views.py:886
+#: apps/platforms/views.py:934 apps/platforms/views.py:935
 msgid "Add platform"
 msgstr "Añadir plataforma"
 
-#: apps/platforms/views.py:895
+#: apps/platforms/views.py:944
 #, python-format
 msgid "Add %(name)s"
 msgstr "Añadir %(name)s"
 
-#: apps/platforms/views.py:920
+#: apps/platforms/views.py:969
 #, python-format
 msgid "DAT download queued for %(platform)s. You will be notified when it finishes."
 msgstr "Descarga del DAT en cola para %(platform)s. Se te notificará al terminar."
 
-#: apps/platforms/views.py:929
+#: apps/platforms/views.py:978
 #, python-format
 msgid "A DAT update is already running for %(platform)s."
 msgstr "Ya hay una actualización de DAT en curso para %(platform)s."
 
-#: apps/platforms/views.py:936 apps/platforms/views.py:991
+#: apps/platforms/views.py:985 apps/platforms/views.py:1040
 #, python-format
 msgid "%(platform)s added to managed platforms."
 msgstr "%(platform)s añadida a las plataformas gestionadas."
 
-#: apps/platforms/views.py:995
+#: apps/platforms/views.py:1044
 msgid "All games are monitored."
 msgstr "Todos los juegos están monitorizados."
 
-#: apps/platforms/views.py:997
+#: apps/platforms/views.py:1046
 msgid "Games are not monitored."
 msgstr "Los juegos no están monitorizados."
 
-#: apps/platforms/views.py:1000
+#: apps/platforms/views.py:1049
 #, python-format
 msgid "%(count)s game marked for search."
 msgid_plural "%(count)s games marked for search."
 msgstr[0] "%(count)s juego marcado para buscar."
 msgstr[1] "%(count)s juegos marcados para buscar."
 
-#: apps/platforms/views.py:1010
+#: apps/platforms/views.py:1059
 #, python-format
 msgid "%(platform)s removed from managed platforms."
 msgstr "%(platform)s eliminada de las plataformas gestionadas."
@@ -4197,12 +4207,12 @@ msgid "Check"
 msgstr "Comprobación"
 
 #: templates/core/health.html:53 templates/core/integrity.html:87
-#: templates/platforms/detail.html:73
+#: templates/platforms/detail.html:74
 msgid "Details"
 msgstr "Detalles"
 
 #: templates/core/health.html:54 templates/platforms/dat_coverage.html:35
-#: templates/platforms/detail.html:219
+#: templates/platforms/detail.html:220
 msgid "Last checked"
 msgstr "Última comprobación"
 
@@ -4386,8 +4396,8 @@ msgstr "Página %(page)s de %(pages)s · %(count)s problemas"
 #: templates/includes/dashboard/recent_games.html:20
 #: templates/indexers/folder_import.html:135
 #: templates/notifications/list.html:37 templates/platforms/catalog.html:91
-#: templates/platforms/catalog.html:92 templates/platforms/list.html:85
-#: templates/platforms/list.html:86
+#: templates/platforms/catalog.html:92 templates/platforms/list.html:86
+#: templates/platforms/list.html:87
 msgid "Previous"
 msgstr "Anterior"
 
@@ -4401,8 +4411,8 @@ msgstr "Anterior"
 #: templates/includes/dashboard/recent_games.html:26
 #: templates/indexers/folder_import.html:136
 #: templates/notifications/list.html:39 templates/platforms/catalog.html:94
-#: templates/platforms/catalog.html:95 templates/platforms/list.html:88
-#: templates/platforms/list.html:89
+#: templates/platforms/catalog.html:95 templates/platforms/list.html:89
+#: templates/platforms/list.html:90
 msgid "Next"
 msgstr "Siguiente"
 
@@ -4565,7 +4575,7 @@ msgid "Prometheus export"
 msgstr "Exportación a Prometheus"
 
 #: templates/core/metrics.html:139 templates/core/profile.html:50
-#: templates/platforms/detail.html:140 templates/settings.html:202
+#: templates/platforms/detail.html:141 templates/settings.html:202
 #: templates/settings.html:237 templates/settings.html:265
 #: templates/settings.html:301
 msgid "Disabled"
@@ -4710,7 +4720,9 @@ msgstr "Guardar cambios"
 #: templates/includes/active_jobs.html:20
 #: templates/indexers/folder_import.html:228
 #: templates/indexers/prowlarr_import.html:30
-#: templates/platforms/_form_modal.html:19 templates/platforms/list.html:128
+#: templates/platforms/_form_modal.html:19
+#: templates/platforms/_romset_layout_modal.html:29
+#: templates/platforms/list.html:131
 #: templates/platforms/mame_update_preview.html:128
 msgid "Cancel"
 msgstr "Cancelar"
@@ -4968,8 +4980,8 @@ msgid "Select entry"
 msgstr "Seleccionar entrada"
 
 #: templates/crud/list.html:142 templates/games/detail.html:59
-#: templates/platforms/detail.html:9 templates/platforms/detail.html:98
-#: templates/platforms/list.html:69 templates/settings.html:269
+#: templates/platforms/detail.html:9 templates/platforms/detail.html:99
+#: templates/platforms/list.html:70 templates/settings.html:269
 msgid "Edit"
 msgstr "Editar"
 
@@ -4992,7 +5004,9 @@ msgstr "Página %(page)s de %(pages)s · %(count)s entradas"
 #: templates/games/platform_games.html:459
 #: templates/includes/release_search_modal.html:10
 #: templates/indexers/folder_import.html:197
-#: templates/platforms/_form_modal.html:7 templates/platforms/list.html:121
+#: templates/platforms/_form_modal.html:7
+#: templates/platforms/_romset_layout_modal.html:13
+#: templates/platforms/list.html:124
 msgid "Close"
 msgstr "Cerrar"
 
@@ -5189,12 +5203,12 @@ msgstr "Forzar carátula"
 msgid "Ignore the current cover and search again"
 msgstr "Ignora la carátula actual y busca de nuevo"
 
-#: templates/games/detail.html:87 templates/platforms/detail.html:29
+#: templates/games/detail.html:87 templates/platforms/detail.html:30
 msgid "Unmonitored"
 msgstr "Sin monitorizar"
 
 #: templates/games/detail.html:89 templates/games/platform_games.html:295
-#: templates/platforms/detail.html:32
+#: templates/platforms/detail.html:33
 #, python-format
 msgid "%(counter)s file"
 msgid_plural "%(counter)s files"
@@ -5215,7 +5229,7 @@ msgstr "Nombre corto"
 msgid "Expected archive"
 msgstr "Archivo esperado"
 
-#: templates/games/detail.html:107 templates/platforms/detail.html:78
+#: templates/games/detail.html:107 templates/platforms/detail.html:79
 msgid "Release year"
 msgstr "Año de lanzamiento"
 
@@ -5813,7 +5827,7 @@ msgstr "Sin coincidencias"
 msgid "No games on %(platform.name)s match “%(search_query)s”."
 msgstr "No hay juegos en %(platform.name)s que coincidan con «%(search_query)s»."
 
-#: templates/games/platform_games.html:351 templates/platforms/detail.html:61
+#: templates/games/platform_games.html:351 templates/platforms/detail.html:62
 msgid "No games yet"
 msgstr "Aún no hay juegos"
 
@@ -5960,7 +5974,7 @@ msgid "missing"
 msgstr "faltante"
 
 #: templates/games/platform_index.html:63 templates/platforms/catalog.html:88
-#: templates/platforms/list.html:82
+#: templates/platforms/list.html:83
 #, python-format
 msgid "Page %(page)s of %(pages)s · %(count)s platforms"
 msgstr "Página %(page)s de %(pages)s · %(count)s plataformas"
@@ -6143,7 +6157,7 @@ msgstr "Motivo:"
 msgid "Search by file, game or platform…"
 msgstr "Buscar por archivo, juego o plataforma…"
 
-#: templates/indexers/folder_import.html:109 templates/platforms/detail.html:98
+#: templates/indexers/folder_import.html:109 templates/platforms/detail.html:99
 msgid "Destination"
 msgstr "Destino"
 
@@ -6156,7 +6170,7 @@ msgstr "Página %(page)s de %(pages)s · %(count)s resultados"
 msgid "Import history"
 msgstr "Historial de importaciones"
 
-#: templates/indexers/folder_import.html:152 templates/platforms/detail.html:79
+#: templates/indexers/folder_import.html:152 templates/platforms/detail.html:80
 msgid "Folder"
 msgstr "Carpeta"
 
@@ -6262,7 +6276,7 @@ msgid "Page %(page)s of %(pages)s"
 msgstr "Página %(page)s de %(pages)s"
 
 #: templates/platforms/_disc_compression.html:9
-#: templates/platforms/detail.html:85
+#: templates/platforms/detail.html:86
 msgid "CHD compression"
 msgstr "Compresión CHD"
 
@@ -6270,7 +6284,7 @@ msgstr "Compresión CHD"
 msgid "When the disc or ROM format is CHD, chain up to four codecs in the order chdman should try them. Leave the list empty to use chdman's automatic choice."
 msgstr "Cuando el formato de disco o de ROM sea CHD, encadena hasta cuatro códecs en el orden en que chdman debe probarlos. Deja la lista vacía para usar la elección automática de chdman."
 
-#: templates/platforms/_form_extra.html:5 templates/platforms/detail.html:208
+#: templates/platforms/_form_extra.html:5 templates/platforms/detail.html:209
 msgid "DAT catalogue"
 msgstr "Catálogo DAT"
 
@@ -6279,7 +6293,7 @@ msgid "To upload a DAT file manually, open the platform page."
 msgstr "Para subir un archivo DAT manualmente, abre la página de la plataforma."
 
 #: templates/platforms/_form_extra.html:8 templates/platforms/detail.html:13
-#: templates/platforms/detail.html:66 templates/platforms/detail.html:250
+#: templates/platforms/detail.html:67 templates/platforms/detail.html:251
 msgid "Import DAT"
 msgstr "Importar DAT"
 
@@ -6299,11 +6313,42 @@ msgstr "no está marcada."
 msgid "Global order:"
 msgstr "Orden global:"
 
+#: templates/platforms/_romset_badge.html:3
+msgid "Change MAME set layout"
+msgstr "Cambiar diseño de sets MAME"
+
+#: templates/platforms/_romset_badge.html:4
+#, python-format
+msgid "Set: %(layout)s · MAME %(version)s"
+msgstr "Set: %(layout)s · MAME %(version)s"
+
+#: templates/platforms/_romset_layout_modal.html:10
+msgid "Change set layout"
+msgstr "Cambiar diseño de sets"
+
+#: templates/platforms/_romset_layout_modal.html:16
+msgid "Current layout"
+msgstr "Diseño actual"
+
+#: templates/platforms/_romset_layout_modal.html:18
+#: templates/platforms/detail.html:140 templates/platforms/detail.html:178
+#: templates/platforms/mame_update_preview.html:29
+msgid "Set layout"
+msgstr "Diseño de sets"
+
+#: templates/platforms/_romset_layout_modal.html:25
+msgid "Changing the layout changes what Preservarr expects inside each MAME ZIP. Existing library files are not modified or deleted."
+msgstr "Cambiar el diseño modifica lo que Preservarr espera dentro de cada ZIP de MAME. Los archivos existentes de la biblioteca no se modifican ni eliminan."
+
+#: templates/platforms/_romset_layout_modal.html:28
+msgid "Save layout"
+msgstr "Guardar diseño"
+
 #: templates/platforms/catalog.html:10 templates/platforms/list.html:15
 msgid "Refresh DAT catalogues for managed platforms"
 msgstr "Actualizar los catálogos DAT para las plataformas gestionadas"
 
-#: templates/platforms/catalog.html:11 templates/platforms/detail.html:62
+#: templates/platforms/catalog.html:11 templates/platforms/detail.html:63
 #: templates/platforms/list.html:16
 msgid "Update DATs"
 msgstr "Actualizar los DAT"
@@ -6352,7 +6397,7 @@ msgid_plural "%(counter)s managed platforms"
 msgstr[0] "%(counter)s plataforma gestionada"
 msgstr[1] "%(counter)s plataformas gestionadas"
 
-#: templates/platforms/dat_coverage.html:34 templates/platforms/detail.html:214
+#: templates/platforms/dat_coverage.html:34 templates/platforms/detail.html:215
 msgid "Entries"
 msgstr "Entradas"
 
@@ -6421,201 +6466,196 @@ msgstr "Explorar juegos"
 msgid "Import games and link owned files from RomM for this platform"
 msgstr "Importar juegos y enlazar archivos propios desde RomM para esta plataforma"
 
-#: templates/platforms/detail.html:17 templates/platforms/list.html:73
+#: templates/platforms/detail.html:17 templates/platforms/list.html:74
 msgid "Stop managing"
 msgstr "Dejar de gestionar"
 
-#: templates/platforms/detail.html:31
+#: templates/platforms/detail.html:32
 #, python-format
 msgid "%(counter)s game"
 msgid_plural "%(counter)s games"
 msgstr[0] "%(counter)s juego"
 msgstr[1] "%(counter)s juegos"
 
-#: templates/platforms/detail.html:40
+#: templates/platforms/detail.html:41
 msgid "Browse all"
 msgstr "Explorar todo"
 
-#: templates/platforms/detail.html:62
+#: templates/platforms/detail.html:63
 msgid "Run"
 msgstr "Corrida"
 
-#: templates/platforms/detail.html:62
+#: templates/platforms/detail.html:63
 #, python-format
 msgid "from Platforms to load the catalogue for %(object.name)s."
 msgstr "desde las plataformas para cargar el catálogo de %(object.name)s."
 
-#: templates/platforms/detail.html:63
+#: templates/platforms/detail.html:64
 msgid "This platform has no automatic DAT source. Upload one to build its catalogue."
 msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una para crear su catálogo."
 
-#: templates/platforms/detail.html:65
+#: templates/platforms/detail.html:66
 msgid "Go to platforms"
 msgstr "Ir a las plataformas"
 
-#: templates/platforms/detail.html:77
+#: templates/platforms/detail.html:78
 msgid "Generation"
 msgstr "Generación"
 
-#: templates/platforms/detail.html:80
+#: templates/platforms/detail.html:81
 msgid "Supported extensions"
 msgstr "Extensiones compatibles"
 
-#: templates/platforms/detail.html:81
+#: templates/platforms/detail.html:82
 #, python-format
 msgid "%(object.get_import_format_display)s · level %(object.compression_level)s"
 msgstr "%(object.get_import_format_display)s · nivel %(object.compression_level)s"
 
-#: templates/platforms/detail.html:85
+#: templates/platforms/detail.html:86
 msgid "Automatic"
 msgstr "Automático"
 
-#: templates/platforms/detail.html:105
+#: templates/platforms/detail.html:106
 msgid "Full path"
 msgstr "Ruta"
 
-#: templates/platforms/detail.html:113
+#: templates/platforms/detail.html:114
 #, python-format
 msgid "%(free)s free"
 msgstr "%(free)s libres"
 
-#: templates/platforms/detail.html:115
+#: templates/platforms/detail.html:116
 msgid "Not created"
 msgstr "El usuario no se ha creado"
 
-#: templates/platforms/detail.html:125
+#: templates/platforms/detail.html:126
 msgid "MAME catalogue"
 msgstr "Catálogo MAME"
 
-#: templates/platforms/detail.html:128
+#: templates/platforms/detail.html:129
 msgid "Check available versions"
 msgstr "Comprobar versiones disponibles"
 
-#: templates/platforms/detail.html:133
+#: templates/platforms/detail.html:134
 msgid "Legacy Libretro catalogue"
 msgstr "Catálogo Libretro heredado"
 
-#: templates/platforms/detail.html:134
+#: templates/platforms/detail.html:135
 #, python-format
 msgid "The current Arcade catalogue comes from the old Libretro MAME DAT (%(games)s games, %(files)s linked files). Preview and confirm a MAME version update to migrate it safely; unambiguous games are preserved and unmatched files stay on disk as unmatched."
 msgstr "El catálogo Arcade actual proviene del antiguo DAT de MAME de Libretro (%(games)s juegos, %(files)s archivos vinculados). Previsualiza y confirma una actualización de versión de MAME para migrarlo de forma segura; los juegos inequívocos se conservan y los archivos sin coincidencia permanecen en disco como no identificados."
 
-#: templates/platforms/detail.html:138
+#: templates/platforms/detail.html:139
 msgid "Pinned version"
 msgstr "Versión fijada"
 
-#: templates/platforms/detail.html:139 templates/platforms/detail.html:177
-#: templates/platforms/mame_update_preview.html:29
-msgid "Set layout"
-msgstr "Diseño de sets"
-
-#: templates/platforms/detail.html:143
+#: templates/platforms/detail.html:144
 msgid "Custom URL"
 msgstr "URL personalizada"
 
-#: templates/platforms/detail.html:146
+#: templates/platforms/detail.html:147
 msgid "Latest available"
 msgstr "Última disponible"
 
-#: templates/platforms/detail.html:149
+#: templates/platforms/detail.html:150
 msgid "Version list checked"
 msgstr "Lista de versiones comprobada"
 
-#: templates/platforms/detail.html:152
+#: templates/platforms/detail.html:153
 msgid "Cached package"
 msgstr "Paquete en caché"
 
-#: templates/platforms/detail.html:153
+#: templates/platforms/detail.html:154
 msgid "Cached checksum"
 msgstr "Suma de comprobación en caché"
 
-#: templates/platforms/detail.html:154
+#: templates/platforms/detail.html:155
 msgid "Cached at"
 msgstr "En caché desde"
 
-#: templates/platforms/detail.html:159
+#: templates/platforms/detail.html:160
 msgid "New version available"
 msgstr "Nueva versión disponible"
 
-#: templates/platforms/detail.html:160
+#: templates/platforms/detail.html:161
 #, python-format
 msgid "MAME %(latest)s is available; this platform stays pinned to %(current)s until you preview and confirm an update."
 msgstr "MAME %(latest)s está disponible; esta plataforma sigue fijada a %(current)s hasta que previsualices y confirmes una actualización."
 
-#: templates/platforms/detail.html:167
+#: templates/platforms/detail.html:168
 msgid "Target MAME version"
 msgstr "Versión de MAME de destino"
 
-#: templates/platforms/detail.html:174
+#: templates/platforms/detail.html:175
 msgid "Only cached/downloadable progetto-SNAPS versions can be selected. Check available versions to refresh the list."
 msgstr "Solo se pueden seleccionar versiones de progetto-SNAPS en caché o descargables. Comprueba las versiones disponibles para actualizar la lista."
 
-#: templates/platforms/detail.html:185
+#: templates/platforms/detail.html:186
 msgid "Preview update"
 msgstr "Previsualizar actualización"
 
-#: templates/platforms/detail.html:187
+#: templates/platforms/detail.html:188
 msgid "Preview downloads and caches the selected version when needed, compares the catalogue and shows the impact before anything changes. Library ROM files are never modified or deleted by a version change."
 msgstr "La previsualización descarga y guarda en caché la versión seleccionada cuando es necesario, compara el catálogo y muestra el impacto antes de cambiar nada. Los archivos ROM de la biblioteca nunca se modifican ni eliminan al cambiar de versión."
 
-#: templates/platforms/detail.html:191
+#: templates/platforms/detail.html:192
 msgid "Import from a custom MAME DAT/ListXML URL"
 msgstr "Importar desde una URL personalizada de DAT/ListXML de MAME"
 
-#: templates/platforms/detail.html:195
+#: templates/platforms/detail.html:196
 msgid "MAME DAT/XML URL"
 msgstr "URL de DAT/XML de MAME"
 
-#: templates/platforms/detail.html:199
+#: templates/platforms/detail.html:200
 msgid "Import from URL"
 msgstr "Importar desde URL"
 
-#: templates/platforms/detail.html:213
+#: templates/platforms/detail.html:214
 msgid "Version"
 msgstr "Versión"
 
-#: templates/platforms/detail.html:215
+#: templates/platforms/detail.html:216
 msgid "Checksum"
 msgstr "Suma de comprobación"
 
-#: templates/platforms/detail.html:217
+#: templates/platforms/detail.html:218
 #: templates/platforms/mame_update_preview.html:40
 msgid "Source URL"
 msgstr "URL de origen"
 
-#: templates/platforms/detail.html:220
+#: templates/platforms/detail.html:221
 msgid "Last updated"
 msgstr "Última actualización"
 
-#: templates/platforms/detail.html:223
+#: templates/platforms/detail.html:224
 msgid "Additional DATs"
 msgstr "DAT adicionales"
 
-#: templates/platforms/detail.html:232
+#: templates/platforms/detail.html:233
 msgid "No DAT loaded for this platform."
 msgstr "No hay ningún DAT cargado para esta plataforma."
 
-#: templates/platforms/detail.html:234
+#: templates/platforms/detail.html:235
 msgid "This platform has no automatic DAT source. Upload one below to build its catalogue."
 msgstr "Esta plataforma no tiene una fuente DAT automática. Sube una abajo para crear su catálogo."
 
-#: templates/platforms/detail.html:241
+#: templates/platforms/detail.html:242
 msgid "DAT / MAME ListXML file"
 msgstr "Archivo DAT / ListXML de MAME"
 
-#: templates/platforms/detail.html:243
+#: templates/platforms/detail.html:244
 msgid "Upload a MAME ListXML/DAT generated with `mame -listxml` or downloaded from another source. MAME is never run by Preservarr."
 msgstr "Sube un ListXML/DAT de MAME generado con `mame -listxml` o descargado de otra fuente. Preservarr nunca ejecuta MAME."
 
-#: templates/platforms/detail.html:256
+#: templates/platforms/detail.html:257
 msgid "Metadata"
 msgstr "Metadatos"
 
-#: templates/platforms/detail.html:259
+#: templates/platforms/detail.html:260
 msgid "Added"
 msgstr "Agregado"
 
-#: templates/platforms/detail.html:260
+#: templates/platforms/detail.html:261
 msgid "Sort order"
 msgstr "Orden de clasificación"
 
@@ -6623,7 +6663,7 @@ msgstr "Orden de clasificación"
 msgid "Delete the game catalogue, download the DATs again and rescan the library"
 msgstr "Elimina el catálogo de juegos, vuelve a descargar los DAT y reescanea la biblioteca"
 
-#: templates/platforms/list.html:7 templates/platforms/list.html:127
+#: templates/platforms/list.html:7 templates/platforms/list.html:130
 msgid "Reset catalogue"
 msgstr "Reiniciar catálogo"
 
@@ -6639,33 +6679,33 @@ msgstr "Buscar plataformas gestionadas…"
 msgid "Search managed platforms"
 msgstr "Buscar plataformas gestionadas"
 
-#: templates/platforms/list.html:99
+#: templates/platforms/list.html:100
 msgid "No matching platforms"
 msgstr "No hay plataformas coincidentes"
 
-#: templates/platforms/list.html:100
+#: templates/platforms/list.html:101
 #, python-format
 msgid "No managed platform matches “%(search_query)s”."
 msgstr "Ninguna plataforma gestionada coincide con «%(search_query)s»."
 
-#: templates/platforms/list.html:102
+#: templates/platforms/list.html:103
 msgid "No platforms managed yet"
 msgstr "Aún no hay plataformas gestionadas"
 
-#: templates/platforms/list.html:103
+#: templates/platforms/list.html:104
 msgid "Choose the consoles and systems you want to preserve from the RomM catalogue."
 msgstr "Elige las consolas y los sistemas que quieres conservar del catálogo de RomM."
 
-#: templates/platforms/list.html:118
+#: templates/platforms/list.html:121
 msgid "Reset the game catalogue?"
 msgstr "¿Reiniciar el catálogo de juegos?"
 
-#: templates/platforms/list.html:119
+#: templates/platforms/list.html:122
 #, python-format
 msgid "%(managed_count)s managed platforms"
 msgstr "%(managed_count)s plataformas gestionadas"
 
-#: templates/platforms/list.html:124
+#: templates/platforms/list.html:127
 msgid "This deletes all games for managed platforms, downloads their DATs again and rescans the library. Metadata and manual catalogue entries will be lost. ROM files on disk are not deleted."
 msgstr "Esto elimina todos los juegos de las plataformas gestionadas, vuelve a descargar sus DAT y reescanea la biblioteca. Se perderán los metadatos y las entradas manuales del catálogo. Los archivos ROM no se eliminan del disco."
 

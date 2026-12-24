@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if platform.slug == "arcade" %}
+{% if static_badge %}
+<span class="badge badge-info romset-badge romset-badge-static">
+  {% blocktrans with layout=platform.set_layout version=platform.mame_version|default:"—" %}Set: {{ layout }} · MAME {{ version }}{% endblocktrans %}
+</span>
+{% else %}
+<button type="button" class="badge badge-info romset-badge" data-romset-layout-open data-layout-url="{% url 'platforms:mame_layout' platform.pk %}" data-platform-name="{{ platform.name }}" data-set-layout="{{ platform.set_layout }}" data-mame-version="{{ platform.mame_version }}" title="{% trans "Change MAME set layout" %}">
+  {% blocktrans with layout=platform.set_layout version=platform.mame_version|default:"—" %}Set: {{ layout }} · MAME {{ version }}{% endblocktrans %}
+</button>
+{% endif %}
+{% endif %}

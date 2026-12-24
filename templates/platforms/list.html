@@ -61,6 +61,7 @@
       </span>
     </a>
     <div class="managed-platform-meta">
+      {% include "platforms/_romset_badge.html" with platform=platform %}
       <span class="mono">{{ platform.slug }}</span>
       {% if platform.extensions %}<span class="mono">{{ platform.extensions }}</span>{% endif %}
     </div>
@@ -106,6 +107,8 @@
   </div>
 </section>
 {% endif %}
+
+{% include "platforms/_romset_layout_modal.html" %}
 
 <div class="modal" data-reset-modal hidden>
   <div class="modal-backdrop" data-reset-close></div>

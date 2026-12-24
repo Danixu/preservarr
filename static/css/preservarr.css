@@ -1240,6 +1240,20 @@ tr:hover .row-actions {
   color: var(--muted);
 }
 
+.romset-badge {
+  border-style: dashed;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.romset-badge:hover,
+.romset-badge:focus-visible {
+  border-color: currentColor;
+  border-style: solid;
+  outline: none;
+}
+
 /* ---------- Progress ---------- */
 
 .progress-cell {
@@ -2124,6 +2138,22 @@ tr:hover .row-actions {
   font-size: 11.5px;
 }
 
+.platform-romset {
+  display: flex;
+  margin-top: 7px;
+}
+
+.platform-romset .badge {
+  height: auto;
+  min-height: 23px;
+  white-space: normal;
+}
+
+.romset-badge-static {
+  border-style: solid;
+  cursor: default;
+}
+
 .platform-progress {
   height: 6px;
   overflow: hidden;
@@ -2196,6 +2226,16 @@ tr:hover .row-actions {
 
 .collection-meter .progress {
   height: 7px;
+}
+
+.collection-romset {
+  display: flex;
+}
+
+.collection-romset .romset-badge {
+  height: auto;
+  min-height: 23px;
+  white-space: normal;
 }
 
 .filter-bar {
@@ -4081,6 +4121,10 @@ a.list-row:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+.modal-dialog.modal-narrow {
+  width: min(520px, 100%);
 }
 
 .modal-header {

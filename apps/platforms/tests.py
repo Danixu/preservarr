@@ -861,6 +861,86 @@ class PlatformMameUiTests(TestCase):
         self.assertContains(response, "https://example.com/MAME_Dats_288.7z")
         self.assertContains(response, "2026-12-19T14:32:03+00:00")
 
+    def test_platform_list_and_detail_show_romset_badge_for_arcade_only(self):
+        nes = Platform.objects.get(slug="nes")
+        nes.managed = True
+        nes.mame_version = "0.288"
+        nes.save(update_fields=["managed", "mame_version"])
+
+        listing = self.client.get(reverse("platforms:list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertContains(listing, "data-romset-layout-open")
+        self.assertEqual(
+            listing.content.decode().count("data-romset-layout-open"), 1
+        )
+        self.assertContains(listing, "Set: non-merged · MAME 0.288")
+        self.assertContains(listing, "data-romset-modal")
+        self.assertContains(
+            listing,
+            f'data-layout-url="{reverse("platforms:mame_layout", args=[self.platform.pk])}"',
+        )
+
+        detail = self.client.get(
+            reverse("platforms:detail", args=[self.platform.pk])
+        )
+        self.assertContains(detail, "data-romset-layout-open")
+        self.assertContains(detail, "Set: non-merged · MAME 0.288")
+        self.assertContains(detail, "data-romset-modal")
+        self.assertContains(detail, 'name="set_layout"')
+
+        other = self.client.get(reverse("platforms:detail", args=[nes.pk]))
+        self.assertNotContains(other, "data-romset-layout-open")
+        self.assertNotContains(other, "data-romset-modal")
+
+    def test_romset_badge_changes_layout_without_touching_version_or_files(self):
+        response = self.client.post(
+            reverse("platforms:mame_layout", args=[self.platform.pk]),
+            {"set_layout": "merged", "next": reverse("platforms:list")},
+            follow=True,
+        )
+        self.assertRedirects(response, reverse("platforms:list"))
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.set_layout, "merged")
+        self.assertEqual(self.platform.mame_version, "0.288")
+        self.assertContains(response, "Set: merged · MAME 0.288")
+        self.assertContains(
+            response,
+            "Set layout for Arcade changed from non-merged to merged. "
+            "Library ROM files were not modified.",
+        )
+
+    def test_romset_badge_rejects_invalid_layout_and_keeps_current_one(self):
+        response = self.client.post(
+            reverse("platforms:mame_layout", args=[self.platform.pk]),
+            {"set_layout": "folder", "next": reverse("platforms:list")},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.platform.refresh_from_db()
+        self.assertEqual(self.platform.set_layout, "non-merged")
+        self.assertContains(response, "Unknown MAME set layout")
+
+    def test_romset_badge_same_layout_reports_no_change(self):
+        response = self.client.post(
+            reverse("platforms:mame_layout", args=[self.platform.pk]),
+            {"set_layout": "non-merged"},
+            follow=True,
+        )
+        self.assertRedirects(
+            response,
+            reverse("platforms:detail", args=[self.platform.pk])
+            + "#mame-catalogue",
+        )
+        self.assertContains(response, "Set layout is already non-merged.")
+
+    def test_romset_badge_endpoint_rejects_non_arcade_platforms(self):
+        nes = Platform.objects.get(slug="nes")
+        response = self.client.post(
+            reverse("platforms:mame_layout", args=[nes.pk]),
+            {"set_layout": "merged"},
+        )
+        self.assertEqual(response.status_code, 404)
+
     def test_edit_saves_mame_layout_source_and_custom_url(self):
         response = self.client.post(
             reverse("platforms:edit", args=[self.platform.pk]),

@@ -38,6 +38,7 @@ from apps.core.tasks import (
     start_platform_auto_search,
 )
 from apps.dats.index import DatIndex
+from apps.dats.mame_source import is_mame_platform
 from apps.downloadclients.models import DownloadItem
 from apps.games.cache import (
     cached_filtered_game_ids,
@@ -66,7 +67,7 @@ from apps.library.parts import (
     release_supplies_missing,
 )
 from apps.library.renaming import apply_rename_plan, build_rename_plan
-from apps.platforms.models import Platform
+from apps.platforms.models import MAME_SET_LAYOUT_CHOICES, Platform
 from apps.platforms.sorting import (
     PLATFORM_SORT_CHOICES,
     normalize_platform_sort,
@@ -438,6 +439,8 @@ class PlatformGamesView(PageMixin, ListView):
         context.update(
             {
                 "platform": self.platform,
+                "is_mame": is_mame_platform(self.platform),
+                "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
                 "counts": counts,
                 "active_filter": self.get_active_filter(),
                 "region_filter": self.get_active_region(),

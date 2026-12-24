@@ -5,6 +5,16 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Arcade platforms now show a romset badge (`Set: <layout> · MAME <version>`)
+  in the managed platforms list, the Games section platform cards, the platform
+  detail page and the Arcade game listing. Clicking the badge where it is
+  interactive opens a confirmation modal to change the MAME set layout without
+  modifying or deleting library ROM files.
+
 ## [0.18.1] - 2026-12-23
 
 ### Fixed

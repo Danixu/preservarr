@@ -44,6 +44,11 @@ urlpatterns = [
         name="mame_versions",
     ),
     path(
+        "<int:pk>/mame/layout/",
+        views.PlatformMameLayoutView.as_view(),
+        name="mame_layout",
+    ),
+    path(
         "<int:pk>/mame/preview/",
         views.PlatformMamePreviewView.as_view(),
         name="mame_preview",

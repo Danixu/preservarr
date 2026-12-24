@@ -139,6 +139,48 @@ class GameViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Super Mario World")
 
+    def test_games_index_shows_arcade_romset_badge_only(self):
+        arcade = Platform.objects.get(slug="arcade")
+        arcade.managed = True
+        arcade.mame_version = "0.289"
+        arcade.set_layout = "merged"
+        arcade.save(update_fields=["managed", "mame_version", "set_layout"])
+
+        response = self.client.get(reverse("games:list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Set: merged · MAME 0.289")
+        self.assertContains(response, "romset-badge-static")
+        self.assertEqual(
+            response.content.decode().count("Set: merged · MAME 0.289"), 1
+        )
+
+    def test_platform_games_listing_shows_arcade_romset_badge_and_modal(self):
+        arcade = Platform.objects.get(slug="arcade")
+        arcade.managed = True
+        arcade.mame_version = "0.289"
+        arcade.set_layout = "merged"
+        arcade.save(update_fields=["managed", "mame_version", "set_layout"])
+        Game.objects.create(title="Pac-Man", platform=arcade)
+
+        response = self.client.get(
+            reverse("games:platform", args=[arcade.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Set: merged · MAME 0.289")
+        self.assertContains(response, "data-romset-layout-open")
+        self.assertContains(
+            response,
+            f'data-layout-url="{reverse("platforms:mame_layout", args=[arcade.pk])}"',
+        )
+        self.assertContains(response, "data-romset-modal")
+        self.assertContains(response, 'name="set_layout"')
+
+        other = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertNotContains(other, "data-romset-layout-open")
+        self.assertNotContains(other, "data-romset-modal")
+
     def test_platform_table_can_sort_by_every_column(self):
         from apps.games.cache import invalidate_catalogue_cache
 

@@ -43,6 +43,7 @@
       <div>
         <h2>{{ platform.name }}</h2>
         <p class="platform-manufacturer">{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
+        <div class="platform-romset">{% include "platforms/_romset_badge.html" with platform=platform static_badge=True %}</div>
       </div>
       <div class="platform-progress" data-platform-title title="{{ platform.owned_count }} of {{ platform.game_count }} owned">
         <span data-platform-progress style="width: {% if platform.game_count %}{% widthratio platform.owned_count platform.game_count 100 %}{% else %}0{% endif %}%"></span>

@@ -3780,6 +3780,57 @@ window.PreservarrReleaseSearchView = function (root, config) {
 (function () {
   "use strict";
 
+  const modal = document.querySelector("[data-romset-modal]");
+  if (!modal) return;
+  const form = modal.querySelector("[data-romset-modal-form]");
+  const select = form.querySelector('select[name="set_layout"]');
+  const platformLabel = modal.querySelector("[data-romset-platform]");
+  const currentLayout = modal.querySelector("[data-romset-current-layout]");
+  const currentVersion = modal.querySelector("[data-romset-current-version]");
+  let lastFocus = null;
+
+  function close() {
+    modal.hidden = true;
+    document.body.classList.remove("modal-open");
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    lastFocus = null;
+  }
+
+  function open(trigger) {
+    lastFocus = document.activeElement;
+    form.action = trigger.getAttribute("data-layout-url") || "";
+    const layout = trigger.getAttribute("data-set-layout") || "";
+    const version = trigger.getAttribute("data-mame-version") || "—";
+    select.value = layout;
+    if (platformLabel) {
+      platformLabel.textContent = trigger.getAttribute("data-platform-name") || "";
+    }
+    if (currentLayout) currentLayout.textContent = layout;
+    if (currentVersion) currentVersion.textContent = version;
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
+    select.focus();
+  }
+
+  document.addEventListener("click", function (event) {
+    const trigger = event.target.closest("[data-romset-layout-open]");
+    if (!trigger) return;
+    event.preventDefault();
+    open(trigger);
+  });
+
+  modal.addEventListener("click", function (event) {
+    if (event.target.closest("[data-romset-close]")) close();
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !modal.hidden) close();
+  });
+})();
+
+(function () {
+  "use strict";
+
   const modal = document.querySelector("[data-reset-modal]");
   if (!modal) return;
   const openButton = document.querySelector("[data-reset-open]");

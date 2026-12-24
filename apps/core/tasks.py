@@ -369,6 +369,7 @@ def active_job(platform, kind) -> BackgroundJob | None:
         status__in=[
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
+            BackgroundJob.Status.WAITING,
         ],
         created_at__gte=cutoff,
     ).first()
@@ -389,6 +390,7 @@ def active_jobs():
             status__in=[
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
+                BackgroundJob.Status.WAITING,
             ],
         )
         .filter(_within_stale_limit())
@@ -447,6 +449,9 @@ def group_active_jobs(jobs) -> list[ActiveJobGroup]:
         running = [
             job for job in group if job.status == BackgroundJob.Status.RUNNING
         ]
+        waiting = [
+            job for job in group if job.status == BackgroundJob.Status.WAITING
+        ]
         summaries.append(
             ActiveJobGroup(
                 pk=(
@@ -458,7 +463,11 @@ def group_active_jobs(jobs) -> list[ActiveJobGroup]:
                 status=(
                     BackgroundJob.Status.RUNNING
                     if running
-                    else BackgroundJob.Status.QUEUED
+                    else (
+                        BackgroundJob.Status.WAITING
+                        if waiting
+                        else BackgroundJob.Status.QUEUED
+                    )
                 ),
                 progress_current=current,
                 progress_total=total,
@@ -488,6 +497,7 @@ def _expire_stale_jobs(platform, kind) -> None:
         status__in=[
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
+            BackgroundJob.Status.WAITING,
         ],
         created_at__lt=cutoff,
     )
@@ -691,6 +701,7 @@ def recover_orphaned_jobs() -> int:
     active_statuses = [
         BackgroundJob.Status.QUEUED,
         BackgroundJob.Status.RUNNING,
+        BackgroundJob.Status.WAITING,
     ]
     stale = BackgroundJob.objects.filter(
         status__in=active_statuses,
@@ -1297,6 +1308,7 @@ def _run_library_scan(job_id: int) -> None:
         )
         tracker.stop()
         if _job_cancelled(job_id) or result.get("cancelled"):
+            _catalogue_reset_scan_finished(job, cancelled=True)
             return
 
         for key in (
@@ -1356,6 +1368,7 @@ def _run_library_scan(job_id: int) -> None:
                 logger.exception(
                     "Could not queue covers for platform %s", platform.pk
                 )
+        _catalogue_reset_scan_finished(job)
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Library scan job %s failed", job_id)
         try:
@@ -1374,6 +1387,7 @@ def _run_library_scan(job_id: int) -> None:
                 job.message,
                 level=Notification.Level.ERROR,
             )
+            _catalogue_reset_scan_finished(job)
         except Exception:
             logger.exception("Could not record failed job %s", job_id)
     finally:
@@ -3050,7 +3064,11 @@ def start_platform_auto_search(platform, user) -> tuple[BackgroundJob, bool]:
 
 
 def start_library_scan(
-    platform, user, full: bool = False
+    platform,
+    user,
+    full: bool = False,
+    *,
+    catalogue_reset_job_id: int | None = None,
 ) -> tuple[BackgroundJob, bool]:
     """Queue a disk scan for a platform.
 
@@ -3060,15 +3078,36 @@ def start_library_scan(
     _expire_stale_jobs(platform, BackgroundJob.Kind.SCAN)
     active = active_job(platform, BackgroundJob.Kind.SCAN)
     if active is not None:
+        if catalogue_reset_job_id:
+            active_data = dict(active.data or {})
+            changed = False
+            if active.status == BackgroundJob.Status.QUEUED and full:
+                if not active_data.get("full"):
+                    active_data["full"] = True
+                    changed = True
+            if (
+                active_data.get("catalogue_reset_job_id")
+                != catalogue_reset_job_id
+            ):
+                active_data["catalogue_reset_job_id"] = (
+                    catalogue_reset_job_id
+                )
+                changed = True
+            if changed:
+                active.data = active_data
+                active.save(update_fields=["data"])
         return active, False
 
+    data = {"full": full}
+    if catalogue_reset_job_id:
+        data["catalogue_reset_job_id"] = catalogue_reset_job_id
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.SCAN,
         platform=platform,
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to scan %(platform)s…") % {"platform": platform.name},
-        data={"full": full},
+        data=data,
     )
     ensure_cover_worker()
     _worker_wakeup.set()
@@ -3111,6 +3150,14 @@ def _run_dat_sync(job_id: int) -> None:
                 for platform in platforms
                 if platform.pk == int(platform_id)
             ]
+        elif data.get("platform_ids"):
+            selected_ids = {int(value) for value in data["platform_ids"]}
+            platforms = [
+                platform
+                for platform in platforms
+                if platform.pk in selected_ids
+            ]
+        force = bool(data.get("force"))
         done = set(data.get("done_ids") or [])
         counts = {
             "updated": 0,
@@ -3128,6 +3175,7 @@ def _run_dat_sync(job_id: int) -> None:
         job.save(update_fields=["progress_current", "progress_total"])
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
+                _catalogue_reset_dat_finished(job, cancelled=True)
                 return
             if platform.pk in done:
                 continue
@@ -3140,7 +3188,10 @@ def _run_dat_sync(job_id: int) -> None:
             }
             job.progress_current = index
             job.save(update_fields=["message", "progress_current"])
-            result = sync_platform_dat(platform)
+            if force:
+                result = sync_platform_dat(platform, force=True)
+            else:
+                result = sync_platform_dat(platform)
             status = result.get("status", "error")
             counts[status] = counts.get(status, 0) + 1
             counts["games_created"] += int(
@@ -3178,6 +3229,7 @@ def _run_dat_sync(job_id: int) -> None:
             job.progress_current = min(len(platforms), index)
             job.save(update_fields=["data", "progress_current"])
         if _job_cancelled(job_id):
+            _catalogue_reset_dat_finished(job, cancelled=True)
             return
 
         job.progress_current = len(platforms)
@@ -3276,6 +3328,7 @@ def _run_dat_sync(job_id: int) -> None:
             level=level,
             url=reverse("platforms:list"),
         )
+        _catalogue_reset_dat_finished(job)
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("DAT sync job %s failed", job_id)
         try:
@@ -3290,6 +3343,7 @@ def _run_dat_sync(job_id: int) -> None:
                 job.message,
                 level=Notification.Level.ERROR,
             )
+            _catalogue_reset_dat_finished(job)
         except Exception:
             logger.exception("Could not record failed DAT sync %s", job_id)
     finally:
@@ -3771,11 +3825,29 @@ def start_backup(user) -> tuple[BackgroundJob, bool]:
     return job, True
 
 
-def start_dat_sync(user, platform=None) -> tuple[BackgroundJob, bool]:
+def start_dat_sync(
+    user,
+    platform=None,
+    *,
+    force: bool = False,
+    catalogue_reset_job_id: int | None = None,
+    platform_ids=None,
+) -> tuple[BackgroundJob, bool]:
     """Queue a DAT refresh for one platform or every managed platform."""
     active = active_job(platform, BackgroundJob.Kind.DAT_SYNC)
     if active is not None:
         return active, False
+    data = {}
+    if platform is not None:
+        data["platform_id"] = platform.pk
+    if platform_ids is not None:
+        data["platform_ids"] = sorted(
+            {int(value) for value in platform_ids}
+        )
+    if force:
+        data["force"] = True
+    if catalogue_reset_job_id:
+        data["catalogue_reset_job_id"] = catalogue_reset_job_id
     job = BackgroundJob.objects.create(
         kind=BackgroundJob.Kind.DAT_SYNC,
         platform=platform,
@@ -3787,7 +3859,7 @@ def start_dat_sync(user, platform=None) -> tuple[BackgroundJob, bool]:
             if platform is not None
             else _("Waiting to update DAT catalogues…")
         ),
-        data={"platform_id": platform.pk} if platform is not None else {},
+        data=data,
     )
     ensure_cover_worker()
     _worker_wakeup.set()
@@ -3933,16 +4005,320 @@ def _run_catalogue_filter(job_id: int) -> None:
         close_old_connections()
 
 
+def _active_dat_sync_conflict(platform_ids) -> BackgroundJob | None:
+    """Find a queued/running DAT update that overlaps these platforms."""
+    target_ids = {int(value) for value in platform_ids}
+    active = BackgroundJob.objects.filter(
+        kind=BackgroundJob.Kind.DAT_SYNC,
+        status__in=[
+            BackgroundJob.Status.QUEUED,
+            BackgroundJob.Status.RUNNING,
+        ],
+        created_at__gte=_stale_job_cutoff(BackgroundJob.Kind.DAT_SYNC),
+    )
+    for job in active:
+        data = job.data if isinstance(job.data, dict) else {}
+        selected = data.get("platform_ids")
+        if selected:
+            if not target_ids.intersection(int(value) for value in selected):
+                continue
+        elif data.get("platform_id"):
+            if int(data["platform_id"]) not in target_ids:
+                continue
+        return job
+    return None
+
+
+def _catalogue_reset_job_for_child(child_job) -> BackgroundJob | None:
+    data = child_job.data if isinstance(child_job.data, dict) else {}
+    reset_id = data.get("catalogue_reset_job_id")
+    if not reset_id:
+        return None
+    return (
+        BackgroundJob.objects.select_related("user")
+        .filter(pk=reset_id)
+        .first()
+    )
+
+
+def _catalogue_reset_url(reset: BackgroundJob) -> str:
+    data = reset.data if isinstance(reset.data, dict) else {}
+    platform_id = data.get("platform_id")
+    if platform_id:
+        return reverse("platforms:detail", args=[platform_id])
+    return reverse("platforms:list")
+
+
+def _abort_catalogue_reset(reset, status: str, message: str) -> None:
+    if reset is None or reset.status != BackgroundJob.Status.WAITING:
+        return
+    reset.status = status
+    reset.message = message
+    reset.finished_at = timezone.now()
+    reset.save(update_fields=["status", "message", "finished_at"])
+    cancelled = status == BackgroundJob.Status.CANCELLED
+    notify(
+        reset.user,
+        _("Catalogue reset cancelled")
+        if cancelled
+        else _("Catalogue reset failed"),
+        message,
+        level=(
+            Notification.Level.WARNING
+            if cancelled
+            else Notification.Level.ERROR
+        ),
+        url=_catalogue_reset_url(reset),
+    )
+
+
+def _catalogue_reset_dat_finished(dat_job, *, cancelled: bool = False) -> None:
+    """Queue the normal library scan tasks once the DAT phase finishes."""
+    reset = _catalogue_reset_job_for_child(dat_job)
+    if reset is None or reset.status != BackgroundJob.Status.WAITING:
+        return
+    data = dict(reset.data or {})
+    if data.get("phase") != "dat_sync":
+        return
+    if cancelled or dat_job.status == BackgroundJob.Status.CANCELLED:
+        _abort_catalogue_reset(
+            reset,
+            BackgroundJob.Status.CANCELLED,
+            _("Catalogue reset cancelled because the DAT update was cancelled."),
+        )
+        return
+    report = (dat_job.data or {}).get("platforms") or []
+    if dat_job.status == BackgroundJob.Status.ERROR and not report:
+        _abort_catalogue_reset(
+            reset,
+            BackgroundJob.Status.ERROR,
+            _(
+                "Catalogue reset failed because the DAT update failed: "
+                "%(message)s"
+            )
+            % {"message": dat_job.message},
+        )
+        return
+
+    from apps.platforms.models import Platform
+
+    target_ids = {int(value) for value in data.get("target_platform_ids") or []}
+    platforms = list(Platform.objects.filter(pk__in=target_ids).ordered())
+    data["phase"] = "scanning"
+    data["scan_done_ids"] = []
+    data["scan_job_ids"] = data.get("scan_job_ids") or {}
+    data["dat_status"] = dat_job.status
+    data["dat_message"] = dat_job.message
+    if target_ids:
+        data["target_platform_ids"] = sorted(target_ids)
+    reset.data = data
+    reset.status = BackgroundJob.Status.WAITING
+    reset.message = _(
+        "Rescanning libraries after catalogue reset (0/%(total)s)…"
+    ) % {"total": len(platforms)}
+    reset.progress_current = 0
+    reset.progress_total = len(platforms)
+    reset.save(
+        update_fields=[
+            "data",
+            "status",
+            "message",
+            "progress_current",
+            "progress_total",
+        ]
+    )
+    scan_job_ids = {}
+    for platform in platforms:
+        scan_job, _started = start_library_scan(
+            platform,
+            reset.user,
+            full=True,
+            catalogue_reset_job_id=reset.pk,
+        )
+        scan_job_ids[str(platform.pk)] = scan_job.pk
+    fresh = (
+        BackgroundJob.objects.filter(
+            pk=reset.pk, status=BackgroundJob.Status.WAITING
+        )
+        .first()
+    )
+    if fresh is not None:
+        fresh_data = dict(fresh.data or {})
+        merged = dict(fresh_data.get("scan_job_ids") or {})
+        for key, value in scan_job_ids.items():
+            merged.setdefault(key, value)
+        fresh_data["scan_job_ids"] = merged
+        fresh.data = fresh_data
+        fresh.save(update_fields=["data"])
+    _worker_wakeup.set()
+
+
+def _finalize_catalogue_reset(reset_id: int) -> None:
+    from apps.games.models import Game
+    from apps.platforms.models import Platform
+
+    reset = (
+        BackgroundJob.objects.select_related("user")
+        .filter(pk=reset_id, status=BackgroundJob.Status.WAITING)
+        .first()
+    )
+    if reset is None:
+        return
+    data = dict(reset.data or {})
+    target_ids = sorted(
+        {int(value) for value in data.get("target_platform_ids") or []}
+    )
+    platforms = list(Platform.objects.filter(pk__in=target_ids).ordered())
+    covers = {
+        (item["platform_id"], item["title"]): item["cover_path"]
+        for item in data.get("covers") or []
+    }
+    restored = []
+    for platform in platforms:
+        for game in platform.games.all():
+            cover_path = covers.get((platform.pk, game.title))
+            if (
+                cover_path
+                and not game.cover_path
+                and (Path(settings.MEDIA_ROOT) / cover_path).exists()
+            ):
+                game.cover_path = cover_path
+                restored.append(game)
+    if restored:
+        Game.objects.bulk_update(restored, ["cover_path"], batch_size=1000)
+
+    total_games = Game.objects.filter(platform_id__in=target_ids).count()
+    target_platform_id = data.get("platform_id")
+    target_name = data.get("target_platform_name") or ""
+    final_data = {
+        "platforms": len(platforms),
+        "games": total_games,
+        "covers_restored": len(restored),
+    }
+    if target_platform_id:
+        final_data["platform_id"] = target_platform_id
+    reset.progress_current = len(platforms)
+    reset.progress_total = len(platforms)
+    reset.data = final_data
+    if not platforms:
+        reset.status = BackgroundJob.Status.SUCCESS
+        reset.message = _("No managed platforms to reset.")
+        level = Notification.Level.INFO
+    elif target_platform_id:
+        reset.status = BackgroundJob.Status.SUCCESS
+        reset.message = _(
+            "Catalogue reset finished for %(platform)s: %(games)s games."
+        ) % {"platform": target_name, "games": total_games}
+        level = Notification.Level.SUCCESS
+    else:
+        reset.status = BackgroundJob.Status.SUCCESS
+        reset.message = _(
+            "Catalogue reset finished: %(platforms)s platforms, "
+            "%(games)s games."
+        ) % {"platforms": len(platforms), "games": total_games}
+        level = Notification.Level.SUCCESS
+    reset.finished_at = timezone.now()
+    reset.save(
+        update_fields=[
+            "status",
+            "message",
+            "data",
+            "progress_current",
+            "progress_total",
+            "finished_at",
+        ]
+    )
+    notify(
+        reset.user,
+        _("Catalogue reset finished"),
+        reset.message,
+        level=level,
+        url=_catalogue_reset_url(reset),
+    )
+
+
+def _catalogue_reset_scan_finished(scan_job, *, cancelled: bool = False) -> None:
+    """Advance the reset orchestrator when one queued scan finishes."""
+    reset = _catalogue_reset_job_for_child(scan_job)
+    if reset is None:
+        return
+    reset_id = reset.pk
+    finalize = False
+    cancelled_message = ""
+    with transaction.atomic():
+        reset = (
+            BackgroundJob.objects.select_for_update()
+            .select_related("user")
+            .filter(pk=reset_id, status=BackgroundJob.Status.WAITING)
+            .first()
+        )
+        if reset is None:
+            return
+        data = dict(reset.data or {})
+        if data.get("phase") != "scanning":
+            return
+        if cancelled or scan_job.status == BackgroundJob.Status.CANCELLED:
+            reset.status = BackgroundJob.Status.CANCELLED
+            reset.message = _(
+                "Catalogue reset cancelled because a library scan was "
+                "cancelled."
+            )
+            reset.finished_at = timezone.now()
+            reset.save(
+                update_fields=["status", "message", "finished_at"]
+            )
+            cancelled_message = reset.message
+        else:
+            target_ids = {
+                int(value)
+                for value in data.get("target_platform_ids") or []
+            }
+            done = {int(value) for value in data.get("scan_done_ids") or []}
+            if scan_job.platform_id:
+                done.add(scan_job.platform_id)
+            data["scan_done_ids"] = sorted(done)
+            reset.data = data
+            remaining = target_ids - done
+            if not remaining:
+                finalize = True
+            else:
+                reset.progress_current = len(target_ids & done)
+                reset.progress_total = len(target_ids)
+                reset.message = _(
+                    "Rescanning libraries after catalogue reset "
+                    "(%(current)s/%(total)s)…"
+                ) % {
+                    "current": reset.progress_current,
+                    "total": reset.progress_total,
+                }
+                reset.save(
+                    update_fields=[
+                        "data",
+                        "progress_current",
+                        "progress_total",
+                        "message",
+                    ]
+                )
+    if cancelled_message:
+        notify(
+            reset.user,
+            _("Catalogue reset cancelled"),
+            cancelled_message,
+            level=Notification.Level.WARNING,
+            url=_catalogue_reset_url(reset),
+        )
+    elif finalize:
+        _finalize_catalogue_reset(reset_id)
+
+
 def _run_catalogue_reset(job_id: int) -> None:
-    """Rebuild the managed catalogue from DATs and rescan the library."""
+    """Clear catalogues, then orchestrate the DAT sync and normal scans."""
     close_old_connections()
     try:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
         _mark_job_running(job, _("Resetting the game catalogue…"))
 
-        from apps.dats.sync import sync_platform_dat
         from apps.games.models import Game
-        from apps.library.services import scan_platform
         from apps.platforms.models import Platform
 
         target_platform_id = (job.data or {}).get("platform_id")
@@ -3959,8 +4335,16 @@ def _run_catalogue_reset(job_id: int) -> None:
             platforms = list(Platform.objects.managed().ordered())
             target_platform = None
         platform_ids = [platform.pk for platform in platforms]
+        conflict = _active_dat_sync_conflict(platform_ids)
+        if conflict is not None:
+            raise ValueError(
+                _(
+                    "A DAT update is already running. Wait for it to finish "
+                    "before resetting the catalogue."
+                )
+            )
         data = dict(job.data or {})
-        if not data.get("covers"):
+        if "covers" not in data:
             data["covers"] = [
                 {
                     "platform_id": game.platform_id,
@@ -3971,117 +4355,89 @@ def _run_catalogue_reset(job_id: int) -> None:
                     platform_id__in=platform_ids
                 ).exclude(cover_path="")
             ]
-            job.data = data
-            job.save(update_fields=["data"])
         if not data.get("cleared"):
             Game.objects.filter(platform_id__in=platform_ids).delete()
             data["cleared"] = True
-            job.data = data
-            job.save(update_fields=["data"])
-        covers = {
-            (item["platform_id"], item["title"]): item["cover_path"]
-            for item in data.get("covers") or []
-        }
-        done = set(data.get("done_ids") or [])
-        job.progress_current = len(done & set(platform_ids))
-        job.progress_total = len(platforms)
-        job.save(update_fields=["progress_current", "progress_total"])
-        for index, platform in enumerate(platforms, 1):
-            if _job_cancelled(job_id):
-                return
-            if platform.pk in done:
-                continue
-            job.message = _(
-                "Rebuilding catalogue: %(platform)s (%(current)s/%(total)s)…"
-            ) % {
-                "platform": platform.name,
-                "current": index,
-                "total": len(platforms),
-            }
-            job.progress_current = index
-            job.save(update_fields=["message", "progress_current"])
-            sync_platform_dat(platform, force=True)
-            scan_platform(
-                platform,
-                compute_hashes=True,
-                fetch_covers=False,
-                full=True,
-            )
-            done.add(platform.pk)
-            data["done_ids"] = sorted(done)
-            job.data = data
-            job.progress_current = min(len(platforms), index)
-            job.save(update_fields=["data", "progress_current"])
-        if _job_cancelled(job_id):
-            return
-
-        restored = []
-        for platform in platforms:
-            for game in platform.games.all():
-                cover_path = covers.get((platform.pk, game.title))
-                if (
-                    cover_path
-                    and not game.cover_path
-                    and (Path(settings.MEDIA_ROOT) / cover_path).exists()
-                ):
-                    game.cover_path = cover_path
-                    restored.append(game)
-        if restored:
-            Game.objects.bulk_update(
-                restored, ["cover_path"], batch_size=1000
-            )
-
-        total_games = Game.objects.filter(
-            platform_id__in=platform_ids
-        ).count()
-        job.progress_current = len(platforms)
-        job.progress_total = len(platforms)
-        job.data = {
-            "platforms": len(platforms),
-            "games": total_games,
-            "covers_restored": len(restored),
-        }
+        data["target_platform_ids"] = platform_ids
         if target_platform is not None:
-            job.data["platform_id"] = target_platform.pk
+            data["target_platform_name"] = target_platform.name
+        job.data = data
         if not platforms:
             job.status = BackgroundJob.Status.SUCCESS
             job.message = _("No managed platforms to reset.")
-            level = Notification.Level.INFO
-        elif target_platform is not None:
-            job.status = BackgroundJob.Status.SUCCESS
-            job.message = _(
-                "Catalogue reset finished for %(platform)s: %(games)s games."
-            ) % {"platform": target_platform.name, "games": total_games}
-            level = Notification.Level.SUCCESS
-        else:
-            job.status = BackgroundJob.Status.SUCCESS
-            job.message = _(
-                "Catalogue reset finished: %(platforms)s platforms, "
-                "%(games)s games."
-            ) % {"platforms": len(platforms), "games": total_games}
-            level = Notification.Level.SUCCESS
-        job.finished_at = timezone.now()
+            job.progress_current = 0
+            job.progress_total = 0
+            job.finished_at = timezone.now()
+            job.save(
+                update_fields=[
+                    "data",
+                    "status",
+                    "message",
+                    "progress_current",
+                    "progress_total",
+                    "finished_at",
+                ]
+            )
+            notify(
+                job.user,
+                _("Catalogue reset finished"),
+                job.message,
+                level=Notification.Level.INFO,
+                url=reverse("platforms:list"),
+            )
+            return
+
+        data.update(
+            {
+                "phase": "dat_sync",
+                "dat_job_id": None,
+                "scan_done_ids": [],
+                "scan_job_ids": {},
+            }
+        )
+        job.data = data
+        job.status = BackgroundJob.Status.WAITING
+        job.message = _(
+            "Updating DAT catalogues before rescanning libraries…"
+        )
+        job.progress_current = 0
+        job.progress_total = len(platforms)
         job.save(
             update_fields=[
+                "data",
                 "status",
                 "message",
-                "data",
                 "progress_current",
                 "progress_total",
-                "finished_at",
             ]
         )
-        notify(
+        dat_job, started = start_dat_sync(
             job.user,
-            _("Catalogue reset finished"),
-            job.message,
-            level=level,
-            url=(
-                reverse("platforms:detail", args=[target_platform.pk])
-                if target_platform is not None
-                else reverse("platforms:list")
-            ),
+            target_platform,
+            force=True,
+            catalogue_reset_job_id=job.pk,
+            platform_ids=platform_ids,
         )
+        if not started:
+            fresh = BackgroundJob.objects.filter(
+                pk=job.pk, status=BackgroundJob.Status.WAITING
+            ).first()
+            if fresh is not None:
+                _abort_catalogue_reset(
+                    fresh,
+                    BackgroundJob.Status.ERROR,
+                    _("A DAT update is already running."),
+                )
+            return
+        fresh = BackgroundJob.objects.filter(
+            pk=job.pk, status=BackgroundJob.Status.WAITING
+        ).first()
+        if fresh is not None:
+            fresh_data = dict(fresh.data or {})
+            fresh_data["dat_job_id"] = dat_job.pk
+            fresh.data = fresh_data
+            fresh.save(update_fields=["data"])
+        _worker_wakeup.set()
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Catalogue reset job %s failed", job_id)
         try:
@@ -4097,6 +4453,7 @@ def _run_catalogue_reset(job_id: int) -> None:
                 _("Catalogue reset failed"),
                 job.message,
                 level=Notification.Level.ERROR,
+                url=_catalogue_reset_url(job),
             )
         except Exception:
             logger.exception("Could not record failed reset %s", job_id)

@@ -475,7 +475,9 @@ window.PreservarrUtils = window.PreservarrUtils || {};
             status.textContent =
               job.status === "queued"
                 ? window.PreservarrT("Queued")
-                : window.PreservarrT("Working…");
+                : job.status === "waiting"
+                  ? window.PreservarrT("Waiting…")
+                  : window.PreservarrT("Working…");
           }
           if (count) {
             count.textContent = job.total

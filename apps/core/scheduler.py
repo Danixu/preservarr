@@ -101,6 +101,7 @@ def _has_active_jobs(now) -> bool:
         status__in=[
             BackgroundJob.Status.QUEUED,
             BackgroundJob.Status.RUNNING,
+            BackgroundJob.Status.WAITING,
         ],
         created_at__gte=cutoff,
     ).exists()

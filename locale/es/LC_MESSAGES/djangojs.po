@@ -114,6 +114,9 @@ msgstr "Este juego ya tiene descargas en la cola. Los archivos coincidentes est�
 msgid "Waiting for the worker…"
 msgstr "Esperando al trabajador…"
 
+msgid "Waiting…"
+msgstr "En espera…"
+
 msgid "Working…"
 msgstr "Trabajando…"
 

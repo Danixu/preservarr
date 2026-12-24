@@ -471,6 +471,7 @@ class BackgroundJob(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
         RUNNING = "running", _("Running")
+        WAITING = "waiting", _("Waiting")
         SUCCESS = "success", _("Success")
         CANCELLED = "cancelled", _("Cancelled")
         ERROR = "error", _("Error")
@@ -519,7 +520,11 @@ class BackgroundJob(models.Model):
 
     @property
     def is_active(self) -> bool:
-        return self.status in {self.Status.QUEUED, self.Status.RUNNING}
+        return self.status in {
+            self.Status.QUEUED,
+            self.Status.RUNNING,
+            self.Status.WAITING,
+        }
 
     @property
     def is_running(self) -> bool:

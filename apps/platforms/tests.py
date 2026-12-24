@@ -493,7 +493,11 @@ class PlatformCatalogTests(TestCase):
         self, sync_dat, scan_platform
     ):
         from apps.core.models import BackgroundJob, Notification
-        from apps.core.tasks import _run_catalogue_reset
+        from apps.core.tasks import (
+            _run_catalogue_reset,
+            _run_dat_sync,
+            _run_library_scan,
+        )
         from apps.games.models import Game
 
         platform = Platform.objects.get(slug="nes")
@@ -505,6 +509,13 @@ class PlatformCatalogTests(TestCase):
             "entries": 10,
             "error": None,
         }
+        scan_platform.return_value = {
+            "roots": 1,
+            "files_found": 0,
+            "files_imported": 0,
+            "files_removed": 0,
+            "failed": 0,
+        }
         job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.CATALOGUE_RESET,
             user=self.user,
@@ -514,9 +525,45 @@ class PlatformCatalogTests(TestCase):
         _run_catalogue_reset(job.pk)
 
         job.refresh_from_db()
-        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.status, BackgroundJob.Status.WAITING)
         self.assertEqual(Game.objects.filter(platform=platform).count(), 0)
+        sync_dat.assert_not_called()
+        scan_platform.assert_not_called()
+        dat_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.DAT_SYNC
+        )
+        self.assertEqual(dat_job.status, BackgroundJob.Status.QUEUED)
+        self.assertTrue(dat_job.data["force"])
+        self.assertEqual(
+            dat_job.data["catalogue_reset_job_id"], job.pk
+        )
+        self.assertIn(platform.pk, dat_job.data["platform_ids"])
+
+        _run_dat_sync(dat_job.pk)
+
+        dat_job.refresh_from_db()
+        self.assertEqual(dat_job.status, BackgroundJob.Status.SUCCESS)
         sync_dat.assert_called_once_with(platform, force=True)
+        scan_platform.assert_not_called()
+        scan_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.SCAN, platform=platform
+        )
+        self.assertEqual(scan_job.status, BackgroundJob.Status.QUEUED)
+        self.assertTrue(scan_job.data["full"])
+        self.assertEqual(
+            scan_job.data["catalogue_reset_job_id"], job.pk
+        )
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.WAITING)
+        self.assertEqual(job.data["phase"], "scanning")
+
+        _run_library_scan(scan_job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.progress_current, 1)
+        self.assertEqual(job.progress_total, 1)
+        self.assertEqual(Game.objects.filter(platform=platform).count(), 0)
         scan_platform.assert_called_once()
         self.assertTrue(
             Notification.objects.filter(
@@ -567,7 +614,11 @@ class PlatformCatalogTests(TestCase):
         self, sync_dat, scan_platform
     ):
         from apps.core.models import BackgroundJob, Notification
-        from apps.core.tasks import _run_catalogue_reset
+        from apps.core.tasks import (
+            _run_catalogue_reset,
+            _run_dat_sync,
+            _run_library_scan,
+        )
         from apps.games.models import Game
 
         target = Platform.objects.get(slug="nes")
@@ -583,6 +634,13 @@ class PlatformCatalogTests(TestCase):
             "entries": 10,
             "error": None,
         }
+        scan_platform.return_value = {
+            "roots": 1,
+            "files_found": 0,
+            "files_imported": 0,
+            "files_removed": 0,
+            "failed": 0,
+        }
         job = BackgroundJob.objects.create(
             kind=BackgroundJob.Kind.CATALOGUE_RESET,
             user=self.user,
@@ -593,14 +651,37 @@ class PlatformCatalogTests(TestCase):
         _run_catalogue_reset(job.pk)
 
         job.refresh_from_db()
-        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.status, BackgroundJob.Status.WAITING)
         self.assertFalse(Game.objects.filter(platform=target).exists())
         self.assertTrue(
             Game.objects.filter(
                 platform=other, title="Arcade Old Game"
             ).exists()
         )
+        dat_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.DAT_SYNC
+        )
+        self.assertEqual(dat_job.platform_id, target.pk)
+        self.assertEqual(dat_job.data["platform_ids"], [target.pk])
+        sync_dat.assert_not_called()
+
+        _run_dat_sync(dat_job.pk)
+
         sync_dat.assert_called_once_with(target, force=True)
+        scan_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.SCAN, platform=target
+        )
+        self.assertEqual(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.SCAN
+            ).count(),
+            1,
+        )
+
+        _run_library_scan(scan_job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
         scan_platform.assert_called_once()
         self.assertEqual(scan_platform.call_args.args[0].pk, target.pk)
         self.assertEqual(job.data["platform_id"], target.pk)
@@ -612,6 +693,108 @@ class PlatformCatalogTests(TestCase):
             reverse("platforms:detail", args=[target.pk]),
         )
         self.assertIn("Nintendo Entertainment System", job.message)
+
+    @patch("apps.library.services.scan_platform")
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_catalogue_reset_queues_independent_scans_and_waits_for_all(
+        self, sync_dat, scan_platform
+    ):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import (
+            _run_catalogue_reset,
+            _run_dat_sync,
+            _run_library_scan,
+        )
+
+        Platform.objects.update(managed=False)
+        first = Platform.objects.create(
+            name="Reset Scan A", slug="reset-scan-a", managed=True
+        )
+        second = Platform.objects.create(
+            name="Reset Scan B", slug="reset-scan-b", managed=True
+        )
+        sync_dat.return_value = {"status": "updated", "entries": 1}
+        scan_platform.return_value = {
+            "roots": 1,
+            "files_found": 0,
+            "files_imported": 0,
+            "files_removed": 0,
+            "failed": 0,
+        }
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+        )
+
+        _run_catalogue_reset(job.pk)
+        dat_job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.DAT_SYNC
+        )
+        _run_dat_sync(dat_job.pk)
+
+        scans = list(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.SCAN
+            ).order_by("pk")
+        )
+        self.assertEqual(
+            {scan.platform_id for scan in scans}, {first.pk, second.pk}
+        )
+        self.assertTrue(all(scan.data.get("full") for scan in scans))
+        self.assertTrue(
+            all(
+                scan.data.get("catalogue_reset_job_id") == job.pk
+                for scan in scans
+            )
+        )
+
+        _run_library_scan(scans[0].pk)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.WAITING)
+        self.assertEqual(job.progress_current, 1)
+        self.assertEqual(job.progress_total, 2)
+
+        _run_library_scan(scans[1].pk)
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertEqual(job.progress_current, 2)
+        self.assertEqual(job.progress_total, 2)
+        self.assertEqual(scan_platform.call_count, 2)
+
+    def test_catalogue_reset_rejects_overlapping_dat_update(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_catalogue_reset
+        from apps.games.models import Game
+
+        Platform.objects.update(managed=False)
+        platform = Platform.objects.create(
+            name="Reset Conflict", slug="reset-conflict", managed=True
+        )
+        Game.objects.create(title="Keep Me", platform=platform)
+        BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DAT_SYNC,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            data={},
+        )
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"platform_id": platform.pk},
+        )
+
+        _run_catalogue_reset(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.ERROR)
+        self.assertIn("DAT update is already running", job.message)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=platform, title="Keep Me"
+            ).exists()
+        )
 
     def test_platform_detail_actions_breadcrumb_and_reset_modal(self):
         platform = Platform.objects.get(slug="nes")

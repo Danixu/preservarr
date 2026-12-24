@@ -5,6 +5,17 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Resetting a platform catalogue or every catalogue now clears the catalogue,
+  queues the same background DAT update used by **Update DATs** (forcing the
+  DAT re-import), and once that finishes queues the normal per-platform full
+  library scan jobs. The reset no longer runs its own blocking download/scan
+  loop, so each phase shows its own progress, can use multiple workers and
+  keeps catalog/rescan behavior consistent with the regular buttons.
+
 ## [0.19.0] - 2026-12-24
 
 ### Added

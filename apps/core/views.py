@@ -1787,6 +1787,7 @@ class JobCancelView(View):
             status__in=[
                 BackgroundJob.Status.QUEUED,
                 BackgroundJob.Status.RUNNING,
+                BackgroundJob.Status.WAITING,
             ],
         )
         if not request.user.is_staff:

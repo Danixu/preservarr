@@ -4246,9 +4246,10 @@ def _catalogue_reset_scan_finished(scan_job, *, cancelled: bool = False) -> None
     finalize = False
     cancelled_message = ""
     with transaction.atomic():
+        # Only lock the job row itself: joining the nullable user relation
+        # makes PostgreSQL reject FOR UPDATE on the outer join.
         reset = (
             BackgroundJob.objects.select_for_update()
-            .select_related("user")
             .filter(pk=reset_id, status=BackgroundJob.Status.WAITING)
             .first()
         )

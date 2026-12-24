@@ -3544,6 +3544,21 @@ a.list-row:hover {
   font-weight: 700;
 }
 
+.btn-icon-with-count {
+  position: relative;
+  overflow: visible;
+}
+
+.btn-icon-with-count .btn-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  margin: 0;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
 @media (max-width: 720px) {
   .managed-platform-grid {
     grid-template-columns: minmax(0, 1fr);

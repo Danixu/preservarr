@@ -3,27 +3,36 @@
 {% load preservarr %}
 
 {% block page_actions %}
-  <button class="btn btn-ghost" type="button" data-reset-open title="{% trans "Delete the game catalogue, download the DATs again and rescan the library" %}">
-    {% include "includes/icon.html" with name="retry" %}{% trans "Reset catalogue" %}
-  </button>
-  <a class="btn btn-ghost" href="{% url 'platforms:sync_romm' %}" title="{% trans "Import games and link owned files from RomM" %}">
-    {% include "includes/icon.html" with name="downloads" %}{% trans "Sync from RomM" %}
-  </a>
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-    <button class="btn btn-ghost" type="submit" title="{% trans "Refresh DAT catalogues for managed platforms" %}">
-      {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
+    <button class="btn btn-ghost btn-icon" type="submit" data-tooltip="{% trans "Refresh DAT catalogues for managed platforms" %}" aria-label="{% trans "Update DATs" %}">
+      {% include "includes/icon.html" with name="scans" %}
     </button>
   </form>
-  <a class="btn btn-ghost" href="{% url 'platforms:dat_coverage' %}">
-    {% include "includes/icon.html" with name="scans" %}{% trans "DAT coverage" %}
-  </a>
-  <a class="btn btn-primary" href="{{ catalog_url }}">
+  <a class="btn btn-primary btn-icon btn-icon-with-count" href="{{ catalog_url }}" data-tooltip="{% trans "Platform catalog" %}" aria-label="{% trans "Platform catalog" %}">
     {% include "includes/icon.html" with name="platforms" %}
-    {% trans "Platform catalog" %}
     {% if available_count %}<span class="btn-count">{{ available_count }}</span>{% endif %}
   </a>
+  <div class="action-menu" data-action-menu aria-label="{% trans "More actions" %}">
+    <button class="btn btn-ghost btn-icon action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false" data-tooltip="{% trans "More actions" %}" aria-label="{% trans "More actions" %}">
+      {% include "includes/icon.html" with name="more" %}
+    </button>
+    <div class="action-menu-panel" data-action-menu-panel hidden>
+      <button class="action-menu-item" type="button" data-reset-open>
+        <span>{% trans "Reset catalogue" %}</span>
+        <small>{% trans "Delete the game catalogue, download the DATs again and rescan the library" %}</small>
+      </button>
+      <a class="action-menu-item" href="{% url 'platforms:sync_romm' %}">
+        <span>{% trans "Sync from RomM" %}</span>
+        <small>{% trans "Import games and link owned files from RomM" %}</small>
+      </a>
+      <a class="action-menu-item" href="{% url 'platforms:dat_coverage' %}">
+        <span>{% trans "DAT coverage" %}</span>
+        <small>{% trans "Catalogue sources and freshness for managed platforms" %}</small>
+      </a>
+    </div>
+  </div>
 {% endblock %}
 
 {% block content %}

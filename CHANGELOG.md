@@ -23,6 +23,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   action-menu layout as the games listings: "Browse games" and "Edit" remain
   visible as icon buttons with tooltips, while RomM sync, DAT import, catalogue
   reset and stop managing live in the "More actions" menu.
+- The platforms page now follows the same compact page-actions layout: Update
+  DATs and Platform catalog (with the available-platform count) remain visible
+  as icon buttons with tooltips, while Reset catalogue, Sync from RomM and DAT
+  coverage live in the "More actions" menu.
 
 ## [0.18.1] - 2026-12-23
 

@@ -449,6 +449,17 @@ class PlatformCatalogTests(TestCase):
             f'action="{reverse("platforms:reset_catalogue")}"',
         )
 
+    def test_platform_list_actions_use_icon_buttons_and_action_menu(self):
+        response = self.client.get(reverse("platforms:list"))
+
+        self.assertContains(response, 'data-tooltip="Refresh DAT catalogues for managed platforms"')
+        self.assertContains(response, 'data-tooltip="Platform catalog"')
+        self.assertContains(response, "data-action-menu")
+        self.assertContains(response, 'data-tooltip="More actions"')
+        self.assertContains(response, reverse("platforms:sync_romm"))
+        self.assertContains(response, reverse("platforms:dat_coverage"))
+        self.assertContains(response, "btn-icon-with-count")
+
     def test_reset_catalogue_queues_job(self):
         from apps.core.models import BackgroundJob
 

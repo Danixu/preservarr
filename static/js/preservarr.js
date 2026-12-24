@@ -2623,7 +2623,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
         '[data-platform-card="' + platform.id + '"]'
       );
       if (!card) return;
-      ["owned", "game", "missing", "downloading"].forEach(function (key) {
+      ["owned", "game", "missing", "downloading", "incomplete"].forEach(function (key) {
         const element = card.querySelector(
           '[data-platform-count="' + key + '"]'
         );
@@ -2644,9 +2644,13 @@ window.PreservarrReleaseSearchView = function (root, config) {
       }
       const missing = card.querySelector("[data-platform-missing]");
       const downloading = card.querySelector("[data-platform-downloading]");
+      const incomplete = card.querySelector("[data-platform-incomplete]");
       if (missing) missing.hidden = !Number(platform.missing_count || 0);
       if (downloading) {
         downloading.hidden = !Number(platform.downloading_count || 0);
+      }
+      if (incomplete) {
+        incomplete.hidden = !Number(platform.incomplete_count || 0);
       }
     });
   });

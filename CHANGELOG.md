@@ -9,6 +9,19 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Owned Arcade sets and multi-part releases that are missing files are now
+  detected automatically after scans, imports and DAT syncs. Platform cards and
+  game listings show the incomplete-set count and badge, and the game detail
+  lists the missing files or parts with a **Complete from owned games** action.
+- Owned sets can now be completed physically from another owned game in the
+  same clone family, copying missing ZIP members without discarding existing
+  members, as well as missing CHDs, samples and multi-part files. Completion can
+  run manually from the game detail or automatically when the platform enables
+  **Auto-complete sets from owned clones**.
+- Platform settings now include **Detect incomplete sets**, **Auto-complete
+  sets from owned clones** and **Show MAME set badge**, so detection,
+  completion and the Arcade romset badge can be controlled per platform from
+  the UI.
 - Arcade platforms now show a romset badge (`Set: <layout> · MAME <version>`)
   in the managed platforms list, the Games section platform cards, the platform
   detail page and the Arcade game listing. Clicking the badge where it is

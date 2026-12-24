@@ -93,7 +93,7 @@
   <div class="collection-meter">
     <div class="collection-meter-text">
       <span><strong data-game-count="owned">{{ counts.owned }}</strong> {% trans "of" %} <strong data-game-count="total">{{ counts.total }}</strong> {% trans "owned" %}</span>
-      <span class="muted"><span data-game-count="missing">{{ counts.missing }}</span> {% trans "missing ·" %} <span data-game-count="downloading">{{ counts.downloading }}</span> {% trans "downloading" %}</span>
+      <span class="muted"><span data-game-count="missing">{{ counts.missing }}</span> {% trans "missing ·" %} <span data-game-count="downloading">{{ counts.downloading }}</span> {% trans "downloading" %}{% if counts.incomplete %} · <span class="badge badge-warning">{{ counts.incomplete }} {% trans "incomplete" %}</span>{% endif %}</span>
     </div>
     <div class="progress">
       <span data-game-progress style="width: {% if counts.total %}{% widthratio counts.owned counts.total 100 %}{% else %}0{% endif %}%"></span>
@@ -113,6 +113,7 @@
         <option value="missing" data-game-option="missing" data-game-label="{% trans "Missing" %}"{% if active_filter == 'missing' %} selected{% endif %}>{% trans "Missing" %} ({{ counts.missing }})</option>
         <option value="downloading" data-game-option="downloading" data-game-label="{% trans "Downloading" %}"{% if active_filter == 'downloading' %} selected{% endif %}>{% trans "Downloading" %} ({{ counts.downloading }})</option>
         <option value="unverified" data-game-option="unverified" data-game-label="{% trans "Unverified" %}"{% if active_filter == 'unverified' %} selected{% endif %}>{% trans "Unverified" %} ({{ counts.unverified }})</option>
+        <option value="incomplete" data-game-option="incomplete" data-game-label="{% trans "Incomplete" %}"{% if active_filter == 'incomplete' %} selected{% endif %}>{% trans "Incomplete" %} ({{ counts.incomplete }})</option>
       </select>
       <select name="region" data-game-region-filter aria-label="{% trans "Filter by region" %}" data-tooltip="{% trans "Filter the list by game region" %}" onchange="this.form.requestSubmit()">
         <option value="">{% trans "All regions" %}</option>
@@ -237,6 +238,11 @@
           </form>
           <div class="game-name-text">
             <a class="row-title" href="{{ game.get_absolute_url }}">{{ game.title }}</a>
+            {% if game.has_missing_parts %}
+            <span class="badge badge-warning" title="{% trans "This owned set is missing files" %}">
+              {% trans "Incomplete set" %}{% if game.missing_parts_display %} · {{ game.missing_parts_display|length }}{% endif %}
+            </span>
+            {% endif %}
             {% if game.developer %}<div class="row-sub">{{ game.developer }}</div>{% endif %}
           </div>
         </td>
@@ -294,6 +300,7 @@
     </div>
     <div class="game-card-body">
       <h3 class="game-card-title">{{ game.title }}</h3>
+      {% if game.has_missing_parts %}<span class="badge badge-warning">{% trans "Incomplete set" %}</span>{% endif %}
       <p class="game-card-sub">{{ game.get_region_display }}{% if game.release_year %} · {{ game.release_year }}{% endif %}</p>
       <p class="game-card-files">{% blocktrans count counter=game.file_count %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktrans %}</p>
     </div>
@@ -501,5 +508,5 @@
     </footer>
   </div>
 </div>
-{% if is_mame %}{% include "platforms/_romset_layout_modal.html" %}{% endif %}
+{% if is_mame and platform.show_romset_badge %}{% include "platforms/_romset_layout_modal.html" %}{% endif %}
 {% endblock %}

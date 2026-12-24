@@ -676,6 +676,9 @@ def apply_mame_version(platform, version: str, layout: str) -> dict:
             "mame_dat_url",
         ]
     )
+    from apps.library.completion import refresh_platform_completion
+
+    refresh_platform_completion(platform)
     result = dict(imported)
     result.update(
         version=version,

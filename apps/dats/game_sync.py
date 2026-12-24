@@ -368,6 +368,9 @@ def _sync_arcade_games(platform, dat_file, extra_dat_files=None) -> dict:
 
     if to_create or to_update or removed:
         reindex_platform(platform)
+    from apps.library.completion import refresh_platform_completion
+
+    refresh_platform_completion(platform)
     invalidate_catalogue_cache()
     return {
         "created": len(to_create),
@@ -655,6 +658,9 @@ def sync_games_from_dat(
 
     if to_create or to_update or removed:
         reindex_platform(platform)
+    from apps.library.completion import refresh_platform_completion
+
+    refresh_platform_completion(platform)
     invalidate_catalogue_cache()
     return {
         "created": len(to_create),

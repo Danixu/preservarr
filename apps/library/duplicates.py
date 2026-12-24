@@ -640,6 +640,11 @@ def iter_duplicate_plan_cleanup(platform, selected_keys=None):
             game.delete()
             deleted_games += 1
 
+    if touched_games:
+        from apps.library.completion import refresh_games_completion
+
+        refresh_games_completion(touched_games)
+
     if deleted_releases or deleted_files:
         invalidate_catalogue_cache()
         HistoryEvent.objects.create(

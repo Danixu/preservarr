@@ -154,6 +154,15 @@ class GameFileDeleteView(FilteredFileDeleteRedirectMixin, PreservarrDeleteView):
         )
         return context
 
+    def form_valid(self, form):
+        game_id = self.object.game_id
+        response = super().form_valid(form)
+        if game_id:
+            from apps.library.completion import refresh_games_completion
+
+            refresh_games_completion({game_id})
+        return response
+
 
 class GameFileDiskDeleteView(
     FilteredFileDeleteRedirectMixin, PreservarrDeleteView
@@ -172,6 +181,7 @@ class GameFileDiskDeleteView(
         return context
 
     def form_valid(self, form):
+        game_id = self.object.game_id
         try:
             _remove_file_from_disk(self.object)
         except (OSError, ValueError) as exc:
@@ -181,7 +191,12 @@ class GameFileDiskDeleteView(
                 % {"file": self.object.file_name, "error": exc},
             )
             return redirect(self.get_success_url())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if game_id:
+            from apps.library.completion import refresh_games_completion
+
+            refresh_games_completion({game_id})
+        return response
 
 
 class FileBulkDeleteView(View):
@@ -198,9 +213,17 @@ class FileBulkDeleteView(View):
         return queryset
 
     def post(self, request):
-        count, _details = self.get_queryset().filter(
-            pk__in=_bulk_ids(request)
-        ).delete()
+        selected = self.get_queryset().filter(pk__in=_bulk_ids(request))
+        game_ids = set(
+            selected.exclude(game__isnull=True).values_list(
+                "game_id", flat=True
+            )
+        )
+        count, _details = selected.delete()
+        if game_ids:
+            from apps.library.completion import refresh_games_completion
+
+            refresh_games_completion(game_ids)
         messages.success(
             request,
             ngettext(
@@ -239,14 +262,21 @@ class FileBulkDiskDeleteView(View):
         ).select_related("root")
         deleted = 0
         failed = 0
+        game_ids: set[int] = set()
         for game_file in files:
             try:
                 _remove_file_from_disk(game_file)
             except (OSError, ValueError):
                 failed += 1
                 continue
+            if game_file.game_id:
+                game_ids.add(game_file.game_id)
             game_file.delete()
             deleted += 1
+        if game_ids:
+            from apps.library.completion import refresh_games_completion
+
+            refresh_games_completion(game_ids)
         if deleted:
             messages.success(
                 request,

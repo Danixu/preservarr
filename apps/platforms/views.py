@@ -106,6 +106,7 @@ class PlatformListView(SearchListView):
             platform.owned_count = values.get("owned", 0)
             platform.missing_count = values.get("missing", 0)
             platform.downloading_count = values.get("downloading", 0)
+            platform.incomplete_count = values.get("incomplete", 0)
         context.update(
             {
                 "catalog_url": reverse("platforms:catalog"),
@@ -388,6 +389,9 @@ class PlatformUpdateView(PlatformFormContextMixin, PreservarrUpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         ensure_platform_root(self.object)
+        from apps.library.completion import refresh_platform_completion
+
+        refresh_platform_completion(self.object)
         from apps.core.tasks import start_catalogue_filter
 
         _job, started = start_catalogue_filter(
@@ -644,6 +648,9 @@ class PlatformMameLayoutView(View):
             else:
                 platform.set_layout = layout
                 platform.save(update_fields=["set_layout"])
+                from apps.library.completion import refresh_platform_completion
+
+                refresh_platform_completion(platform)
                 messages.success(
                     request,
                     _(

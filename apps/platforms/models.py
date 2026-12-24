@@ -196,6 +196,27 @@ class Platform(models.Model):
             "of only checking their header SHA1/MD5."
         ),
     )
+    auto_detect_incomplete_sets = models.BooleanField(
+        default=True,
+        help_text=(
+            "Automatically mark owned games whose Arcade set or multi-part "
+            "release is missing files after syncs, imports and scans."
+        ),
+    )
+    auto_complete_missing_zip_files = models.BooleanField(
+        default=False,
+        help_text=(
+            "Automatically complete missing files from another owned game "
+            "in the same clone family when possible."
+        ),
+    )
+    show_romset_badge = models.BooleanField(
+        default=True,
+        help_text=(
+            "Show the MAME set layout/version badge on platform listings and "
+            "details."
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

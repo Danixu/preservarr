@@ -1,5 +1,5 @@
 {% load i18n %}
-{% if platform.slug == "arcade" %}
+{% if platform.slug == "arcade" and platform.show_romset_badge %}
 {% if static_badge %}
 <span class="badge badge-info romset-badge romset-badge-static">
   {% blocktrans with layout=platform.set_layout version=platform.mame_version|default:"—" %}Set: {{ layout }} · MAME {{ version }}{% endblocktrans %}

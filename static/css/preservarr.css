@@ -2239,6 +2239,15 @@ tr:hover .row-actions {
   color: var(--info);
 }
 
+.platform-stats .stat-incomplete {
+  color: var(--warning, #d9a441);
+}
+
+.platform-stats .stat-incomplete strong {
+  color: var(--warning, #d9a441);
+  font-weight: 650;
+}
+
 .platform-stats .stat-downloading strong {
   color: var(--info);
 }

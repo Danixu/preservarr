@@ -116,6 +116,35 @@
       </div>
     </section>
 
+    {% if has_missing_parts %}
+    <section class="panel" id="set-completion">
+      <div class="section-title">
+        <h2>{% trans "Incomplete set" %}</h2>
+        <span class="badge badge-warning">{% trans "Missing files" %}</span>
+      </div>
+      <div class="panel-body stack">
+        {% if missing_files %}
+        <div>
+          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Files needed to complete this set" %}</div>
+          <ul class="muted">
+            {% for name in missing_files %}
+            <li><code>{{ name }}</code></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        <form method="post" action="{% url 'games:complete_set' object.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-primary btn-sm" type="submit">
+            {% include "includes/icon.html" with name="downloads" %}
+            {% trans "Complete from owned games" %}
+          </button>
+        </form>
+        <p class="help">{% trans "Copies missing files from another owned game in the same clone family. Existing ZIP members in this set are preserved." %}</p>
+      </div>
+    </section>
+    {% endif %}
+
     {% if arcade %}
     <section class="panel" id="arcade-dependencies">
       <div class="section-title">
@@ -207,8 +236,8 @@
           <p class="muted">{% trans "No known missing, bad or optional files." %}</p>
           {% endif %}
         </div>
-        <div>
-          <div class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Set integrity" %}</div>
+        <details open>
+          <summary class="label muted" style="font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;">{% trans "Set integrity" %}</summary>
           {% if arcade.missing_rom_members %}
           <div class="mt-2">
             <span class="badge badge-danger">{% trans "Missing required ROM members" %}</span>
@@ -291,7 +320,7 @@
           {% else %}
           <p class="muted">{% trans "No ZIP archive linked to this game yet." %}</p>
           {% endif %}
-        </div>
+        </details>
       </div>
     </section>
     {% endif %}

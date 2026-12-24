@@ -25,6 +25,9 @@ def platform_game_counts(platform, game_ids=None) -> dict:
         downloading=Count(
             "id", filter=Q(status=Game.Status.DOWNLOADING), distinct=True
         ),
+        incomplete=Count(
+            "id", filter=Q(set_incomplete=True), distinct=True
+        ),
         unverified=Count(
             "id",
             filter=Q(

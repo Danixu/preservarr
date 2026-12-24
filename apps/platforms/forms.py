@@ -126,6 +126,9 @@ class PlatformForm(StyledModelForm):
             "mame_dat_source",
             "mame_dat_url",
             "mame_chd_deep_verify",
+            "auto_detect_incomplete_sets",
+            "auto_complete_missing_zip_files",
+            "show_romset_badge",
         ]
         labels = {
             "folder_name": _("Subfolder"),
@@ -143,6 +146,11 @@ class PlatformForm(StyledModelForm):
             "use_global_one_game_one_rom": _("Use global 1G1R regions"),
             "set_layout": _("Set layout (Arcade)"),
             "mame_dat_source": _("MAME DAT source"),
+            "auto_detect_incomplete_sets": _("Detect incomplete sets"),
+            "auto_complete_missing_zip_files": _(
+                "Auto-complete sets from owned clones"
+            ),
+            "show_romset_badge": _("Show MAME set badge"),
             "mame_dat_url": _("Custom MAME DAT URL"),
             "mame_chd_deep_verify": _("Deep CHD verification"),
         }

@@ -113,6 +113,8 @@ class Game(models.Model):
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.MISSING
     )
+    set_incomplete = models.BooleanField(default=False, db_index=True)
+    missing_parts = models.JSONField(default=list, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -133,6 +135,7 @@ class Game(models.Model):
             models.Index(fields=["status", "monitored"]),
             models.Index(fields=["platform", "sort_title", "title"]),
             models.Index(fields=["platform", "status", "monitored"]),
+            models.Index(fields=["platform", "set_incomplete"]),
             models.Index(
                 fields=["platform", "match_variant_title"],
                 name="games_game_plat_variant_idx",

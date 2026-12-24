@@ -195,6 +195,10 @@ def scan_root(
     owned_game_ids: set[int] = set()
     search_file_ids: set[int] = set()
     search_token = None
+    new_files: list[GameFile] = []
+    updated_files: list[GameFile] = []
+    removed_game_ids: set[int] = set()
+    affected_game_ids: set[int] = set()
 
     try:
         if not path.is_dir():
@@ -251,8 +255,8 @@ def scan_root(
         )
 
         search_token = begin_search_document_suspension()
-        new_files: list[GameFile] = []
-        updated_files: list[GameFile] = []
+        new_files = []
+        updated_files = []
         update_fields = [
             "file_name",
             "extension",
@@ -352,14 +356,19 @@ def scan_root(
                     if game.status != Game.Status.OWNED:
                         owned_game_ids.add(game.pk)
             else:
+                previous_game_id = existing.game_id
                 for name, value in defaults.items():
                     setattr(existing, name, value)
                 existing._member_result = verification
                 updated_files.append(existing)
                 seen_ids.append(existing.pk)
                 search_file_ids.add(existing.pk)
-                if game and game.status != Game.Status.OWNED:
-                    owned_game_ids.add(game.pk)
+                if previous_game_id:
+                    affected_game_ids.add(previous_game_id)
+                if game:
+                    affected_game_ids.add(game.pk)
+                    if game.status != Game.Status.OWNED:
+                        owned_game_ids.add(game.pk)
             if progress is not None:
                 progress.advance()
 
@@ -519,6 +528,20 @@ def scan_root(
         message=f"Scan of {root.path}: {scan.message}",
         data={"scan_id": scan.pk, "root_id": root.pk},
     )
+    if root.platform_id is not None:
+        from apps.library.completion import refresh_platform_completion
+
+        affected = (
+            set(owned_game_ids)
+            | set(removed_game_ids)
+            | set(cover_game_ids)
+            | affected_game_ids
+        )
+        for game_file in (*new_files, *updated_files):
+            if game_file.game_id:
+                affected.add(game_file.game_id)
+        affected = _expand_merged_family_ids(root.platform, affected)
+        refresh_platform_completion(root.platform, game_ids=affected)
     return scan
 
 
@@ -530,6 +553,7 @@ def index_library_files(
     fetch_covers: bool = False,
     verifier=None,
     game_index=None,
+    refresh_completion: bool = True,
 ) -> int:
     """Index only ``paths`` inside ``root`` without walking the library.
 
@@ -614,6 +638,7 @@ def index_library_files(
     search_file_ids = set()
     cover_game_ids: set[int] = set()
     owned_game_ids: set[int] = set()
+    affected_game_ids: set[int] = set()
     files_found = 0
     try:
         for file_path, relative in candidates:
@@ -643,6 +668,7 @@ def index_library_files(
                             game_id=game.pk
                         )
                         search_file_ids.add(existing.pk)
+                        affected_game_ids.add(game.pk)
                         if game.status != Game.Status.OWNED:
                             owned_game_ids.add(game.pk)
                 continue
@@ -689,16 +715,22 @@ def index_library_files(
                 new_files.append(new_file)
                 if game:
                     cover_game_ids.add(game.pk)
+                    affected_game_ids.add(game.pk)
                     if game.status != Game.Status.OWNED:
                         owned_game_ids.add(game.pk)
             else:
+                previous_game_id = existing.game_id
                 for name, value in defaults.items():
                     setattr(existing, name, value)
                 existing._member_result = verification
                 updated_files.append(existing)
                 search_file_ids.add(existing.pk)
-                if game and game.status != Game.Status.OWNED:
-                    owned_game_ids.add(game.pk)
+                if previous_game_id:
+                    affected_game_ids.add(previous_game_id)
+                if game:
+                    affected_game_ids.add(game.pk)
+                    if game.status != Game.Status.OWNED:
+                        owned_game_ids.add(game.pk)
 
         if new_files:
             GameFile.objects.bulk_create(new_files, batch_size=500)
@@ -748,6 +780,17 @@ def index_library_files(
             free_space=usage.free,
             total_space=usage.total,
         )
+    if refresh_completion and root.platform_id is not None:
+        from apps.library.completion import refresh_platform_completion
+
+        affected_game_ids.update(owned_game_ids)
+        affected_game_ids = _expand_merged_family_ids(
+            root.platform, affected_game_ids
+        )
+        if affected_game_ids:
+            refresh_platform_completion(
+                root.platform, game_ids=affected_game_ids
+            )
     return files_found
 
 

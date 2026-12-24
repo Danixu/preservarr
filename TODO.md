@@ -1,31 +1,3 @@
-# Pending Tasks (added 2026-12-24)
-
-## 📦 Copia física ZIP-aware entre juegos owned (media prioridad)
-- Cuando un juego owned le falta fichero crítico y otro owned de misma familia clone lo posee, copiar físico.
-- **Requisito ZIP:** descomprimir origen, añadir/actualizar miembros dentro del destino (manteniendo los existentes), re-empaquetar.
-- **Activación:** Setting `auto_complete_missing_zip_files = True` en plataforma o botón "Completar set" en ficha detalle.
-- **Nota:** Sin comandos CLI; UI o background jobs automáticos.
-
-## 🔍 Detección automática sets incompletos (alta prioridad)
-- Después sync/import, señalar automáticamente juegos owned con `arcade_set_incomplete = True` o `missing_part_markers` no vacío.
-- UI: badge con número en listado de plataforma o menú lateral.
-- Al entrar: listar ficheros faltantes y ofrecer "Completar desde otros juegos owned".
-- **Flujo automático:** usuario no ejecuta comandos.
-
-## 🎨 Mejoras UI menores (baja prioridad)
-- Listado plataformas: badge set-layout y versión MAME.
-- Ficha plataforma: selector `set_layout` y `set_layout_version`.
-- Ficha juego: sección "Integridad set" expandible con states de members.
-
-## 💡 Filosofía: "Cero comandos"
-- **Todas operaciones son UI-driven o background jobs automáticos.**
-- **Sync DAT, import folder, completar sets, detectar incompletos:** acciones de interfaz o programadas.
-- **Comandos `manage.py`:** solo admin/desarrollador (migraciones, reparaciones, reconstrucción índices).
-- **Setting `auto_*` por plataforma:** `auto_complete_missing_zip_files`, `auto_detect_incomplete_sets`, `show_romset_badge` controlan comportamiento sin tocar código.
-
-## 📋 Orden ejecución propuesto
-1. **Detección automática sets incompletos** tras sync/import (usa `arcade_set_incomplete` existente).
-2. **Copia física ZIP-aware** (lógica compleja, aislada, opcional).
 # Preservarr ToDo
 
 Actionable backlog for the project. Completed items should be removed or moved

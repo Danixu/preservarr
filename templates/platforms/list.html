@@ -83,6 +83,7 @@
           <span>{% blocktrans count counter=platform.game_count %}<strong data-platform-count="game">{{ counter }}</strong> game{% plural %}<strong data-platform-count="game">{{ counter }}</strong> games{% endblocktrans %}</span>
           <span class="stat-missing" data-platform-missing{% if not platform.missing_count %} hidden{% endif %}><strong data-platform-count="missing">{{ platform.missing_count }}</strong> {% trans "missing" %}</span>
           <span class="stat-downloading" data-platform-downloading{% if not platform.downloading_count %} hidden{% endif %}><strong data-platform-count="downloading">{{ platform.downloading_count }}</strong> {% trans "downloading" %}</span>
+          <span class="stat-incomplete" data-platform-incomplete{% if not platform.incomplete_count %} hidden{% endif %}><strong data-platform-count="incomplete">{{ platform.incomplete_count }}</strong> {% trans "incomplete sets" %}</span>
         </div>
       </div>
     </a>

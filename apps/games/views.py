@@ -54,6 +54,12 @@ from apps.games.regions import catalogue_games
 from apps.indexers.auto import queue_release_download
 from apps.indexers.models import Indexer
 from apps.indexers.services import Release
+from apps.library.completion import (
+    complete_game_from_owned,
+    missing_files_for_game,
+    refresh_games_completion,
+    refresh_platform_completion,
+)
 from apps.library.duplicates import (
     apply_duplicate_plan,
     build_duplicate_plan,
@@ -113,6 +119,7 @@ class GamePlatformIndexView(PageMixin, ListView):
             platform.owned_count = values.get("owned", 0)
             platform.missing_count = values.get("missing", 0)
             platform.downloading_count = values.get("downloading", 0)
+            platform.incomplete_count = values.get("incomplete", 0)
         context.update(
             {
                 "search_query": self.request.GET.get("q", ""),
@@ -162,6 +169,7 @@ class PlatformGamesView(PageMixin, ListView):
             "missing",
             "downloading",
             "unverified",
+            "incomplete",
         } else "all"
 
     def get_active_region(self) -> str:
@@ -195,6 +203,7 @@ class PlatformGamesView(PageMixin, ListView):
     def _mark_search_state(self, games):
         for game in games:
             game.has_missing_parts = False
+            game.missing_files_display = []
         owned = [
             game
             for game in games
@@ -218,10 +227,18 @@ class PlatformGamesView(PageMixin, ListView):
                 )
             index = DatIndex.for_platform(self.platform)
             for game in owned:
+                game_files = files_by_game.get(game.pk, [])
                 game.has_missing_parts = game_is_incomplete(
                     game,
-                    files=files_by_game.get(game.pk, []),
+                    files=game_files,
                     index=index,
+                )
+                game.missing_files_display = (
+                    missing_files_for_game(
+                        game, files=game_files, index=index
+                    )
+                    if game.has_missing_parts
+                    else []
                 )
         for game in games:
             game.search_disabled = bool(
@@ -267,6 +284,8 @@ class PlatformGamesView(PageMixin, ListView):
                     GameFile.Validation.UNSUPPORTED,
                 ],
             ).distinct()
+        elif active_filter == "incomplete":
+            queryset = queryset.filter(set_incomplete=True)
 
         region = self.get_active_region()
         if region:
@@ -541,6 +560,11 @@ def _game_detail_context(game: Game) -> dict:
     has_missing_parts = bool(
         files and game_is_incomplete(game, files=files)
     )
+    missing_files = (
+        missing_files_for_game(game, files=files)
+        if has_missing_parts
+        else []
+    )
     if arcade is not None:
         arcade_files = []
         totals = {
@@ -662,6 +686,7 @@ def _game_detail_context(game: Game) -> dict:
     return {
         "files": files,
         "has_missing_parts": has_missing_parts,
+        "missing_files": missing_files,
         "search_disabled": bool(files) and not has_missing_parts,
         "related_games": catalogue_games(game.platform)
         .exclude(pk=game.pk)
@@ -744,6 +769,45 @@ class GameFileDeleteFromDiskView(View):
             if AppSetting.get_solo().unmonitor_deleted:
                 fields["monitored"] = False
             Game.objects.filter(pk=game.pk).update(**fields)
+        refresh_platform_completion(game.platform, game_ids={game.pk})
+        return redirect(game.get_absolute_url())
+
+
+class GameCompleteSetView(View):
+    """Copy missing files from another owned game in the same family."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        game = get_object_or_404(
+            Game.objects.select_related("platform"), pk=pk
+        )
+        result = complete_game_from_owned(game)
+        refresh_platform_completion(game.platform, game_ids={game.pk})
+        if result.errors:
+            messages.warning(
+                request,
+                _("Some files could not be copied: %(errors)s")
+                % {"errors": "; ".join(result.errors[:5])},
+            )
+        if result.written:
+            messages.success(
+                request,
+                ngettext(
+                    "Copied %(count)s missing file from another owned game.",
+                    "Copied %(count)s missing files from other owned games.",
+                    len(result.written),
+                )
+                % {"count": len(result.written)},
+            )
+        elif not result.errors:
+            messages.info(
+                request,
+                _(
+                    "No other owned game in this family has the missing "
+                    "files."
+                ),
+            )
         return redirect(game.get_absolute_url())
 
 
@@ -996,6 +1060,9 @@ def platform_index_events(request):
                     ),
                     "downloading_count": counts.get(platform.pk, {}).get(
                         "downloading", 0
+                    ),
+                    "incomplete_count": counts.get(platform.pk, {}).get(
+                        "incomplete", 0
                     ),
                 }
                 for platform in platforms
@@ -1701,6 +1768,7 @@ class GameBulkDeleteFilesView(View):
         if AppSetting.get_solo().unmonitor_deleted:
             fields["monitored"] = False
         updated = remaining.update(**fields)
+        refresh_games_completion(ids)
         if deleted or missing:
             invalidate_catalogue_cache()
             messages.success(

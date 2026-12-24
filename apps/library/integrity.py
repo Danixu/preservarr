@@ -700,12 +700,17 @@ def quarantine_issue(issue: IntegrityIssue) -> str:
         )
         counter += 1
     game = game_file.game
+    game_id = game_file.game_id
     shutil.move(str(source), str(destination))
     game_file.delete()
     if game is not None and not GameFile.objects.filter(game=game).exists():
         Game.objects.filter(
             pk=game.pk, status=Game.Status.OWNED
         ).update(status=Game.Status.MISSING)
+    if game_id:
+        from apps.library.completion import refresh_games_completion
+
+        refresh_games_completion({game_id})
     issue.game_file = None
     metadata = dict(issue.metadata or {})
     metadata["quarantine_path"] = str(destination)

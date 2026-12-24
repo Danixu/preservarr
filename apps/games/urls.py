@@ -90,6 +90,11 @@ urlpatterns = [
         name="file_delete",
     ),
     path(
+        "<int:pk>/complete-set/",
+        views.GameCompleteSetView.as_view(),
+        name="complete_set",
+    ),
+    path(
         "<int:pk>/auto-search/",
         views.GameAutoSearchView.as_view(),
         name="auto_search",

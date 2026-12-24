@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.20.1] - 2026-12-24
+
+### Fixed
+
+- Catalogue reset scan jobs no longer fail on PostgreSQL while advancing the
+  reset orchestrator: the locked job query no longer joins the nullable user
+  relation, avoiding `FOR UPDATE cannot be applied to the nullable side of an
+  outer join`.
+
 ## [0.20.0] - 2026-12-24
 
 ### Changed

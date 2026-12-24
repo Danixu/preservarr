@@ -3945,9 +3945,19 @@ def _run_catalogue_reset(job_id: int) -> None:
         from apps.library.services import scan_platform
         from apps.platforms.models import Platform
 
-        platforms = list(
-            Platform.objects.managed().ordered()
-        )
+        target_platform_id = (job.data or {}).get("platform_id")
+        if target_platform_id:
+            platforms = list(
+                Platform.objects.managed()
+                .filter(pk=target_platform_id)
+                .ordered()
+            )
+            if not platforms:
+                raise ValueError(_("The platform is no longer managed."))
+            target_platform = platforms[0]
+        else:
+            platforms = list(Platform.objects.managed().ordered())
+            target_platform = None
         platform_ids = [platform.pk for platform in platforms]
         data = dict(job.data or {})
         if not data.get("covers"):
@@ -4031,10 +4041,18 @@ def _run_catalogue_reset(job_id: int) -> None:
             "games": total_games,
             "covers_restored": len(restored),
         }
+        if target_platform is not None:
+            job.data["platform_id"] = target_platform.pk
         if not platforms:
             job.status = BackgroundJob.Status.SUCCESS
             job.message = _("No managed platforms to reset.")
             level = Notification.Level.INFO
+        elif target_platform is not None:
+            job.status = BackgroundJob.Status.SUCCESS
+            job.message = _(
+                "Catalogue reset finished for %(platform)s: %(games)s games."
+            ) % {"platform": target_platform.name, "games": total_games}
+            level = Notification.Level.SUCCESS
         else:
             job.status = BackgroundJob.Status.SUCCESS
             job.message = _(
@@ -4058,7 +4076,11 @@ def _run_catalogue_reset(job_id: int) -> None:
             _("Catalogue reset finished"),
             job.message,
             level=level,
-            url=reverse("platforms:list"),
+            url=(
+                reverse("platforms:detail", args=[target_platform.pk])
+                if target_platform is not None
+                else reverse("platforms:list")
+            ),
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Catalogue reset job %s failed", job_id)
@@ -4375,8 +4397,8 @@ def start_mame_update_apply(
     return start_mame_update(platform, user, version, layout, apply=True)
 
 
-def start_catalogue_reset(user) -> tuple[BackgroundJob, bool]:
-    """Queue a full catalogue rebuild from DATs plus a library scan."""
+def start_catalogue_reset(user, platform=None) -> tuple[BackgroundJob, bool]:
+    """Queue a full or single-platform catalogue rebuild from DATs plus a scan."""
     active = active_job(None, BackgroundJob.Kind.CATALOGUE_RESET)
     if active is not None:
         return active, False
@@ -4385,6 +4407,7 @@ def start_catalogue_reset(user) -> tuple[BackgroundJob, bool]:
         user=user,
         status=BackgroundJob.Status.QUEUED,
         message=_("Waiting to reset the game catalogue…"),
+        data={"platform_id": platform.pk} if platform is not None else {},
     )
     ensure_cover_worker()
     _worker_wakeup.set()

@@ -14,6 +14,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
   detail page and the Arcade game listing. Clicking the badge where it is
   interactive opens a confirmation modal to change the MAME set layout without
   modifying or deleting library ROM files.
+- Platform detail pages now support resetting only that platform's catalogue
+  (DAT download and library rescan) without affecting other platforms.
+
+### Changed
+
+- Platform detail pages now use the same breadcrumb and compact icon-button /
+  action-menu layout as the games listings: "Browse games" and "Edit" remain
+  visible as icon buttons with tooltips, while RomM sync, DAT import, catalogue
+  reset and stop managing live in the "More actions" menu.
 
 ## [0.18.1] - 2026-12-23
 

@@ -499,6 +499,115 @@ class PlatformCatalogTests(TestCase):
             ).exists()
         )
 
+    def test_platform_reset_catalogue_queues_job_for_one_platform(self):
+        from apps.core.models import BackgroundJob
+
+        platform = Platform.objects.get(slug="arcade")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        response = self.client.post(
+            reverse(
+                "platforms:reset_catalogue_platform", args=[platform.pk]
+            ),
+            {"next": reverse("platforms:detail", args=[platform.pk])},
+            follow=True,
+        )
+        self.assertRedirects(
+            response, reverse("platforms:detail", args=[platform.pk])
+        )
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.data["platform_id"], platform.pk)
+        self.assertContains(
+            response, "Rebuilding the Arcade catalogue in the background"
+        )
+
+    def test_platform_reset_catalogue_endpoint_rejects_unmanaged(self):
+        platform = Platform.objects.get(slug="nes")
+        platform.managed = False
+        platform.save(update_fields=["managed"])
+        response = self.client.post(
+            reverse(
+                "platforms:reset_catalogue_platform", args=[platform.pk]
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+
+    @patch("apps.library.services.scan_platform")
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_single_platform_catalogue_reset_only_rebuilds_target(
+        self, sync_dat, scan_platform
+    ):
+        from apps.core.models import BackgroundJob, Notification
+        from apps.core.tasks import _run_catalogue_reset
+        from apps.games.models import Game
+
+        target = Platform.objects.get(slug="nes")
+        target.managed = True
+        target.save(update_fields=["managed"])
+        other = Platform.objects.get(slug="arcade")
+        other.managed = True
+        other.save(update_fields=["managed"])
+        Game.objects.create(title="NES Old Game", platform=target)
+        Game.objects.create(title="Arcade Old Game", platform=other)
+        sync_dat.return_value = {
+            "status": "updated",
+            "entries": 10,
+            "error": None,
+        }
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+            data={"platform_id": target.pk},
+        )
+
+        _run_catalogue_reset(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertFalse(Game.objects.filter(platform=target).exists())
+        self.assertTrue(
+            Game.objects.filter(
+                platform=other, title="Arcade Old Game"
+            ).exists()
+        )
+        sync_dat.assert_called_once_with(target, force=True)
+        scan_platform.assert_called_once()
+        self.assertEqual(scan_platform.call_args.args[0].pk, target.pk)
+        self.assertEqual(job.data["platform_id"], target.pk)
+        notification = Notification.objects.get(
+            user=self.user, title__contains="Catalogue reset finished"
+        )
+        self.assertEqual(
+            notification.url,
+            reverse("platforms:detail", args=[target.pk]),
+        )
+        self.assertIn("Nintendo Entertainment System", job.message)
+
+    def test_platform_detail_actions_breadcrumb_and_reset_modal(self):
+        platform = Platform.objects.get(slug="nes")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+        response = self.client.get(
+            reverse("platforms:detail", args=[platform.pk])
+        )
+        self.assertContains(response, 'class="back-link"')
+        self.assertContains(response, "All platforms")
+        self.assertNotContains(response, "Back to platforms")
+        self.assertContains(response, 'data-tooltip="Browse games"')
+        self.assertContains(response, 'data-tooltip="Edit"')
+        self.assertContains(response, "data-action-menu")
+        self.assertContains(response, "data-reset-modal")
+        self.assertContains(
+            response,
+            f'action="{reverse("platforms:reset_catalogue_platform", args=[platform.pk])}"',
+        )
+        self.assertContains(response, "Other platforms are not affected.")
+
     def test_platform_dat_sync_requires_post(self):
         response = self.client.get(reverse("platforms:sync_dats"))
         self.assertEqual(response.status_code, 405)

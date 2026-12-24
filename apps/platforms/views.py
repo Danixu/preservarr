@@ -895,18 +895,33 @@ class PlatformCatalogueResetView(View):
 
     http_method_names = ["post"]
 
-    def post(self, request):
+    def post(self, request, pk=None):
         from apps.core.tasks import start_catalogue_reset
 
-        _job, started = start_catalogue_reset(request.user)
-        if started:
-            messages.success(
-                request,
-                _(
-                    "Rebuilding the game catalogue in the background. You "
-                    "will be notified when it finishes."
-                ),
+        platform = None
+        if pk is not None:
+            platform = get_object_or_404(
+                Platform, pk=pk, managed=True
             )
+        _job, started = start_catalogue_reset(request.user, platform)
+        if started:
+            if platform is not None:
+                messages.success(
+                    request,
+                    _(
+                        "Rebuilding the %(platform)s catalogue in the "
+                        "background. You will be notified when it finishes."
+                    )
+                    % {"platform": platform.name},
+                )
+            else:
+                messages.success(
+                    request,
+                    _(
+                        "Rebuilding the game catalogue in the background. You "
+                        "will be notified when it finishes."
+                    ),
+                )
         else:
             messages.info(
                 request,
@@ -917,6 +932,8 @@ class PlatformCatalogueResetView(View):
             target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
         ):
             return redirect(target)
+        if platform is not None:
+            return redirect("platforms:detail", pk=platform.pk)
         return redirect("platforms:list")
 
 

@@ -63,6 +63,11 @@ urlpatterns = [
         views.PlatformAddView.as_view(),
         name="add_confirm",
     ),
+    path(
+        "<int:pk>/reset-catalogue/",
+        views.PlatformCatalogueResetView.as_view(),
+        name="reset_catalogue_platform",
+    ),
     path("<int:pk>/edit/", views.PlatformUpdateView.as_view(), name="edit"),
     path(
         "<int:pk>/enable/",

@@ -2,20 +2,48 @@
 {% load i18n %}
 {% load preservarr %}
 
-{% block page_actions %}
-  <a class="btn btn-ghost" href="{% url 'platforms:list' %}">{% include "includes/icon.html" with name="arrow-left" %}{% trans "Back to platforms" %}</a>
-  <a class="btn btn-primary" href="{% url 'games:platform' object.pk %}">{% include "includes/icon.html" with name="gamepad" %}{% trans "Browse games" %}</a>
-  {% if can_edit %}
-  <a class="btn btn-ghost" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="settings" %}{% trans "Edit" %}</a>
-  <a class="btn btn-ghost" href="{% url 'platforms:sync_romm' %}?platform={{ object.pk }}" title="{% trans "Import games and link owned files from RomM for this platform" %}">
-    {% include "includes/icon.html" with name="downloads" %}{% trans "Sync from RomM" %}
+{% block page_breadcrumb %}
+  <a class="back-link" href="{% url 'platforms:list' %}" title="{% trans "Back to the platform list" %}">
+    {% include "includes/icon.html" with name="arrow-left" %}
+    <span>{% trans "All platforms" %}</span>
   </a>
-  <a class="btn btn-ghost" href="#dat-import">{% include "includes/icon.html" with name="plus" %}{% trans "Import DAT" %}</a>
-  <form method="post" action="{% url 'platforms:disable' object.pk %}">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-    <button class="btn btn-danger" type="submit">{% include "includes/icon.html" with name="cancel" %}{% trans "Stop managing" %}</button>
-  </form>
+{% endblock %}
+
+{% block page_actions %}
+  <a class="btn btn-primary btn-icon" href="{% url 'games:platform' object.pk %}" data-tooltip="{% trans "Browse games" %}" aria-label="{% trans "Browse games" %}">
+    {% include "includes/icon.html" with name="gamepad" %}
+  </a>
+  {% if can_edit %}
+  <a class="btn btn-ghost btn-icon" href="{% url 'platforms:edit' object.pk %}" data-platform-form-open data-tooltip="{% trans "Edit" %}" aria-label="{% trans "Edit" %}">
+    {% include "includes/icon.html" with name="settings" %}
+  </a>
+  <div class="action-menu" data-action-menu aria-label="{% trans "More actions" %}">
+    <button class="btn btn-ghost btn-icon action-menu-toggle" type="button" data-action-menu-toggle aria-haspopup="true" aria-expanded="false" data-tooltip="{% trans "More actions" %}" aria-label="{% trans "More actions" %}">
+      {% include "includes/icon.html" with name="more" %}
+    </button>
+    <div class="action-menu-panel" data-action-menu-panel hidden>
+      <a class="action-menu-item" href="{% url 'platforms:sync_romm' %}?platform={{ object.pk }}">
+        <span>{% trans "Sync from RomM" %}</span>
+        <small>{% trans "Import games and link owned files from RomM for this platform" %}</small>
+      </a>
+      <a class="action-menu-item" href="#dat-import">
+        <span>{% trans "Import DAT" %}</span>
+        <small>{% trans "Upload a DAT/ListXML file or import one from a URL" %}</small>
+      </a>
+      <button class="action-menu-item" type="button" data-reset-open>
+        <span>{% trans "Reset catalogue" %}</span>
+        <small>{% trans "Delete this platform's games, download its DAT again and rescan its library files. ROM files on disk are not deleted." %}</small>
+      </button>
+      <form method="post" action="{% url 'platforms:disable' object.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+        <button class="action-menu-item is-danger" type="submit">
+          <span>{% trans "Stop managing" %}</span>
+          <small>{% trans "Remove this platform from the managed list. ROM files on disk are not deleted." %}</small>
+        </button>
+      </form>
+    </div>
+  </div>
   {% endif %}
 {% endblock %}
 
@@ -264,4 +292,29 @@
   </div>
 </div>
 {% if is_mame %}{% include "platforms/_romset_layout_modal.html" %}{% endif %}
+{% if can_edit %}
+<div class="modal" data-reset-modal hidden>
+  <div class="modal-backdrop" data-reset-close></div>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-catalogue-title">
+    <form method="post" action="{% url 'platforms:reset_catalogue_platform' object.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <header class="modal-header">
+        <div>
+          <h2 id="reset-catalogue-title">{% trans "Reset the game catalogue?" %}</h2>
+          <p class="modal-subtitle">{{ object.name }}</p>
+        </div>
+        <button class="modal-close" type="button" data-reset-close aria-label="{% trans "Close" %}">&times;</button>
+      </header>
+      <div class="modal-body">
+        <p class="muted">{% blocktrans with platform=object.name %}This deletes all games for {{ platform }}, downloads its DAT again and rescans its library files. Metadata and manual catalogue entries for this platform will be lost. ROM files on disk are not deleted. Other platforms are not affected.{% endblocktrans %}</p>
+      </div>
+      <footer class="modal-footer">
+        <button class="btn btn-danger" type="submit">{% trans "Reset catalogue" %}</button>
+        <button class="btn btn-ghost" type="button" data-reset-close>{% trans "Cancel" %}</button>
+      </footer>
+    </form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

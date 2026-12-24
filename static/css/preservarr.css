@@ -650,7 +650,17 @@ a.icon-btn {
   color: var(--text);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.action-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.action-menu-item.is-danger small {
+  color: var(--danger);
+  opacity: 0.8;
 }
 
 .action-menu-item:hover,

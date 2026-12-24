@@ -23,10 +23,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
   action-menu layout as the games listings: "Browse games" and "Edit" remain
   visible as icon buttons with tooltips, while RomM sync, DAT import, catalogue
   reset and stop managing live in the "More actions" menu.
+- The platform catalog now uses the same platform cards and toolbar layout as
+  the managed platforms page, with aligned managed/available counts.
+- The platforms page now uses the same platform-card grid as the Games section
+  (banner, progress bar, owned/missing/downloading stats and live updates via
+  the shared platform stream), with the management actions kept in a compact
+  footer.
 - The platforms page now follows the same compact page-actions layout: Update
   DATs and Platform catalog (with the available-platform count) remain visible
   as icon buttons with tooltips, while Reset catalogue, Sync from RomM and DAT
   coverage live in the "More actions" menu.
+
+### Fixed
+
+- Multi-region titles such as `(Japan, Europe)` now consider every tagged
+  region when applying 1G1R priority, so releases whose first tag is not in the
+  priority list (for example PSP `28 Weeks Later (Japan, Europe)` with Europe
+  in the priority and Japan excluded) are no longer dropped.
 
 ## [0.18.1] - 2026-12-23
 

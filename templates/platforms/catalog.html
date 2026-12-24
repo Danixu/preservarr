@@ -1,37 +1,26 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load preservarr %}
+{% load static preservarr %}
 
 {% block page_actions %}
   {% if can_edit %}
   <form method="post" action="{% url 'platforms:sync_dats' %}">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button class="btn btn-ghost" type="submit" title="{% trans "Refresh DAT catalogues for managed platforms" %}">
-      {% include "includes/icon.html" with name="scans" %}{% trans "Update DATs" %}
+    <button class="btn btn-ghost btn-icon" type="submit" data-tooltip="{% trans "Refresh DAT catalogues for managed platforms" %}" aria-label="{% trans "Update DATs" %}">
+      {% include "includes/icon.html" with name="scans" %}
     </button>
   </form>
   {% endif %}
-  <a class="btn btn-ghost" href="{{ list_url }}">{% include "includes/icon.html" with name="platforms" %}{% trans "Managed platforms" %}</a>
+  <a class="btn btn-ghost btn-icon" href="{{ list_url }}" data-tooltip="{% trans "Managed platforms" %}" aria-label="{% trans "Managed platforms" %}">
+    {% include "includes/icon.html" with name="platforms" %}
+  </a>
 {% endblock %}
 
 {% block content %}
 <section class="panel catalog-toolbar">
-  <div class="catalog-summary">
-    <span><strong>{{ managed_count }}</strong> {% trans "managed" %}</span>
-    <span class="muted">{% blocktrans %}{{ available_count }} available · {{ total_count }} supported by RomM{% endblocktrans %}</span>
-  </div>
-  <div class="filter-bar">
-    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
-      {% trans "All" %} <strong>{{ total_count }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'managed' %}active{% endif %}" href="?status=managed&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
-      {% trans "Managed" %} <strong>{{ managed_count }}</strong>
-    </a>
-    <a class="filter-chip {% if active_filter == 'available' %}active{% endif %}" href="?status=available&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
-      {% trans "Available" %} <strong>{{ available_count }}</strong>
-    </a>
-    <form class="filter-search" method="get" role="search">
+  <div class="list-toolbar">
+    <form method="get" role="search">
       {% if active_filter != 'all' %}<input type="hidden" name="status" value="{{ active_filter }}">{% endif %}
       <input type="hidden" name="sort" value="{{ sort }}">
       <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search all platforms…" %}" aria-label="{% trans "Search all platforms" %}">
@@ -47,34 +36,64 @@
         {% endfor %}
       </select>
     </form>
+    <span class="result-count"><strong>{{ managed_count }}</strong> {% trans "managed" %} · {% blocktrans %}{{ available_count }} available · {{ total_count }} supported by RomM{% endblocktrans %}</span>
+  </div>
+  <div class="filter-bar">
+    <a class="filter-chip {% if active_filter == 'all' %}active{% endif %}" href="?sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      {% trans "All" %} <strong>{{ total_count }}</strong>
+    </a>
+    <a class="filter-chip {% if active_filter == 'managed' %}active{% endif %}" href="?status=managed&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      {% trans "Managed" %} <strong>{{ managed_count }}</strong>
+    </a>
+    <a class="filter-chip {% if active_filter == 'available' %}active{% endif %}" href="?status=available&amp;sort={{ sort }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">
+      {% trans "Available" %} <strong>{{ available_count }}</strong>
+    </a>
   </div>
 </section>
 
 {% if object_list %}
-<div class="catalog-grid">
+<div class="platform-grid">
   {% for platform in object_list %}
-  <article class="catalog-card {% if platform.managed %}is-managed{% endif %}">
-    {% include "platforms/_platform_art.html" %}
-    <div class="catalog-card-body">
-      <div class="catalog-card-title">
-        <strong>{{ platform.name }}</strong>
-        {% if platform.managed %}
-          <span class="badge badge-success">{% trans "Managed" %}</span>
+  <article class="platform-card {% if platform.managed %}is-managed{% endif %}">
+    {% if platform.managed %}
+    <a class="platform-card-link" href="{% url 'platforms:detail' platform.pk %}">
+    {% else %}
+    <a class="platform-card-link" href="{% url 'platforms:add_confirm' platform.pk %}" data-platform-form-open>
+    {% endif %}
+      <div class="platform-banner">
+        {% if platform.icon %}
+          <img class="platform-logo" src="{% static platform.icon %}" alt="{{ platform.name }}" loading="lazy">
         {% else %}
-          <span class="badge badge-muted">{% trans "Available" %}</span>
+          <span class="platform-initial">{{ platform.name|slice:":1" }}</span>
         {% endif %}
+        <span class="platform-generation">
+          {% if platform.generation %}{{ platform.generation }} gen{% else %}{{ platform.manufacturer|default:"Platform" }}{% endif %}
+        </span>
       </div>
-      <p>{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
-      <span class="catalog-slug mono">{{ platform.slug }}</span>
-    </div>
-    <div class="catalog-card-actions">
+      <div class="platform-body">
+        <div>
+          <h2>{{ platform.name }}</h2>
+          <p class="platform-manufacturer">{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
+          <div class="platform-romset">
+            {% if platform.managed %}
+              <span class="badge badge-success">{% trans "Managed" %}</span>
+            {% else %}
+              <span class="badge badge-muted">{% trans "Available" %}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </a>
+    <div class="platform-card-actions">
       {% if platform.managed %}
         <a class="btn btn-ghost btn-sm" href="{% url 'platforms:detail' platform.pk %}">{% trans "Open" %}</a>
-        <form method="post" action="{% url 'platforms:disable' platform.pk %}">
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <button class="btn btn-ghost btn-sm" type="submit">{% trans "Remove" %}</button>
-        </form>
+        <div class="platform-card-actions-end">
+          <form method="post" action="{% url 'platforms:disable' platform.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn btn-ghost btn-sm" type="submit">{% trans "Remove" %}</button>
+          </form>
+        </div>
       {% else %}
         <a class="btn btn-primary btn-sm" href="{% url 'platforms:add_confirm' platform.pk %}" data-platform-form-open>{% include "includes/icon.html" with name="plus" %}{% trans "Add" %}</a>
       {% endif %}

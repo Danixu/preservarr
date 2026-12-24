@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 REGION_CHOICES = [
     ("spain", "Spain"),
     ("europe", "Europe"),
@@ -45,6 +47,34 @@ def map_region(value: str) -> str:
     return "world"
 
 
+_REGION_ALIASES = {
+    "united states": "usa",
+    "united kingdom": "europe",
+    "great britain": "europe",
+    "england": "europe",
+    "pal": "europe",
+    "ntsc": "usa",
+    "canada": "other",
+    "asia": "other",
+    "china": "other",
+    "taiwan": "other",
+    "hong kong": "other",
+    "netherlands": "other",
+    "sweden": "other",
+    "russia": "other",
+    "denmark": "other",
+    "norway": "other",
+    "finland": "other",
+    "portugal": "other",
+    "poland": "other",
+    "mexico": "other",
+    "argentina": "other",
+    "jp": "japan",
+}
+
+_REGION_TOKEN_SPLIT_RE = re.compile(r"[,/;&|]+")
+
+
 def region_code(value: str, fallback: str = "other") -> str:
     """Map a region name, alias or variant_group value to a region code."""
     raw = (value or "").strip().lower()
@@ -52,72 +82,56 @@ def region_code(value: str, fallback: str = "other") -> str:
         return fallback if fallback in VALID_REGIONS else "other"
     if raw in VALID_REGIONS:
         return raw
-    aliases = {
-        "united states": "usa",
-        "united kingdom": "europe",
-        "great britain": "europe",
-        "england": "europe",
-        "pal": "europe",
-        "ntsc": "usa",
-        "canada": "other",
-        "asia": "other",
-        "china": "other",
-        "taiwan": "other",
-        "hong kong": "other",
-        "netherlands": "other",
-        "sweden": "other",
-        "russia": "other",
-        "denmark": "other",
-        "norway": "other",
-        "finland": "other",
-        "portugal": "other",
-        "poland": "other",
-        "mexico": "other",
-        "argentina": "other",
-    }
-    if raw in aliases:
-        return aliases[raw]
+    if raw in _REGION_ALIASES:
+        return _REGION_ALIASES[raw]
     mapped = map_region(raw)
     if mapped in VALID_REGIONS:
         return mapped
     return fallback if fallback in VALID_REGIONS else "other"
 
 
-def region_from_title(value: str) -> str:
-    """Extract the first known regional tag from a release title."""
+def regions_from_text(value: str) -> list[str]:
+    """Return every known region code in a DAT attribute or tag value.
+
+    Region fields and titles may list several territories, for example
+    ``"USA / Europe"`` or ``"Japan, Europe"``. Keeping all of them lets the
+    active priority pick the best one instead of dropping a release whose
+    first tag is outside the priority.
+    """
+    codes: list[str] = []
+    for part in _REGION_TOKEN_SPLIT_RE.split(str(value or "")):
+        token = part.strip().lower()
+        if not token:
+            continue
+        if token in VALID_REGIONS:
+            code = token
+        elif token in _REGION_ALIASES:
+            code = _REGION_ALIASES[token]
+        else:
+            mapped = map_region(token)
+            code = mapped if mapped != "world" else ""
+        if code and code not in codes:
+            codes.append(code)
+    return codes
+
+
+def regions_from_title(value: str) -> list[str]:
+    """Extract every known regional tag from a release title, in order."""
     from apps.games.titles import TAG_RE
 
+    codes: list[str] = []
     for match in TAG_RE.finditer(value or ""):
         inner = match.group(0)[1:-1]
-        for part in inner.split(","):
-            token = part.strip().lower()
-            if not token:
-                continue
-            if token in VALID_REGIONS:
-                return token
-            if token in {"usa", "united states"}:
-                return "usa"
-            if token in {"europe", "united kingdom", "great britain", "pal"}:
-                return "europe"
-            if token in {"japan", "jp"}:
-                return "japan"
-            if token in {"world"}:
-                return "world"
-            if token in {"spain"}:
-                return "spain"
-            if token in {"germany"}:
-                return "germany"
-            if token in {"france"}:
-                return "france"
-            if token in {"italy"}:
-                return "italy"
-            if token in {"brazil"}:
-                return "brazil"
-            if token in {"korea"}:
-                return "korea"
-            if token in {"australia"}:
-                return "australia"
-    return ""
+        for code in regions_from_text(inner):
+            if code not in codes:
+                codes.append(code)
+    return codes
+
+
+def region_from_title(value: str) -> str:
+    """Extract the first known regional tag from a release title."""
+    codes = regions_from_title(value)
+    return codes[0] if codes else ""
 
 
 def default_region_priority() -> list[str]:

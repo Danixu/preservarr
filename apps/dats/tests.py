@@ -2052,6 +2052,62 @@ game (
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["removed"], 0)
 
+    def test_multi_region_title_uses_any_region_in_the_priority(self):
+        from apps.core.models import AppSetting
+        from apps.games.models import Game
+        from apps.games.regions import filtered_game_ids, regions_from_title
+
+        settings = AppSetting.get_solo()
+        settings.one_game_one_rom_enabled = True
+        settings.one_game_one_rom_regions = [
+            "spain",
+            "europe",
+            "usa",
+            "world",
+        ]
+        settings.save(
+            update_fields=[
+                "one_game_one_rom_enabled",
+                "one_game_one_rom_regions",
+            ]
+        )
+        platform = Platform.objects.get(slug="psp")
+        platform.group_variants = True
+        platform.group_game_versions = True
+        platform.use_global_one_game_one_rom = True
+        platform.save(
+            update_fields=[
+                "group_variants",
+                "group_game_versions",
+                "use_global_one_game_one_rom",
+            ]
+        )
+        dat = """clrmamepro (
+    name "Sony - PlayStation Portable (PSX2PSP)"
+    version "1"
+)
+
+game (
+    name "28 Weeks Later (Japan, Europe)"
+    rom ( name "28 Weeks Later (Japan, Europe).iso" size 1 crc AAAAAAAA )
+)
+"""
+        self.assertEqual(
+            regions_from_title("28 Weeks Later (Japan, Europe)"),
+            ["japan", "europe"],
+        )
+        import_dat_file(platform, self._write("psp.dat", dat))
+
+        game = Game.objects.get(platform=platform)
+        self.assertEqual(game.title, "28 Weeks Later")
+        self.assertEqual(game.region, Game.Region.EUROPE)
+        self.assertIn(game.pk, filtered_game_ids(platform))
+
+        result = sync_games_from_dat(platform)
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["removed"], 0)
+        self.assertEqual(Game.objects.filter(platform=platform).count(), 1)
+
 
 class DatSyncTests(TestCase):
     def setUp(self):

@@ -15,10 +15,10 @@ from typing import Iterable, Mapping, Sequence
 from apps.games.regions import (
     STATUS_ORDER,
     effective_region_priority,
-    map_region,
     normalize_region_priority,
     one_game_one_rom_enabled,
-    region_from_title,
+    regions_from_text,
+    regions_from_title,
 )
 from apps.games.titles import (
     clean_variant_group,
@@ -76,18 +76,47 @@ class CatalogueRules:
 DEFAULT_RULES = CatalogueRules()
 
 
-def release_region(name: str, region: str = "") -> str:
-    """Region code for a DAT entry, falling back to the title tag.
+def release_regions(name: str, region: str = "") -> list[str]:
+    """Every region a DAT entry belongs to, preferred attribute first.
 
-    Many TOSEC/Redump-derived DATs leave the ``region`` attribute empty and
-    only carry ``(Spain)``/``(USA)`` in the title. Both sources must resolve
-    to the same code so every flow ranks and filters identically.
+    TOSEC/Redump/No-Intro titles may carry combined tags such as
+    ``(Japan, Europe)`` and DAT region attributes may list several territories.
+    Keeping all of them avoids dropping a European release just because its
+    title starts with Japan.
     """
-    mapped = map_region(region or "")
-    if (region or "").strip() and mapped != "world":
-        return mapped
-    title_region = region_from_title(name or "")
-    return title_region or mapped
+    attribute = regions_from_text(region or "")
+    attribute_regions = [code for code in attribute if code != "world"]
+    title_regions = regions_from_title(name or "")
+    combined = attribute_regions + [
+        code for code in title_regions if code not in attribute_regions
+    ]
+    if combined:
+        return combined
+    return attribute or title_regions or ["world"]
+
+
+def release_region(
+    name: str, region: str = "", priority: Iterable[str] = ()
+) -> str:
+    """Best region code for a DAT entry under the active priority."""
+    regions = release_regions(name, region)
+    for code in normalize_region_priority(priority):
+        if code in regions:
+            return code
+    return regions[0] if regions else "world"
+
+
+def game_regions(title: str, region: str = "") -> list[str]:
+    """Every region known for a stored Game row.
+
+    Stored rows may predate multi-region parsing, so the title tags are
+    combined with the persisted region attribute.
+    """
+    regions = regions_from_title(title or "")
+    for code in regions_from_text(region or ""):
+        if code not in regions:
+            regions.append(code)
+    return regions or ["world"]
 
 
 def family_key(
@@ -190,17 +219,28 @@ def selected_entry_families(
     by_family: dict[str, list[tuple[object, str]]] = {}
     for entry in entries:
         name = getattr(entry, "name", "") or ""
-        region = release_region(name, getattr(entry, "region", "") or "")
+        entry_regions = release_regions(
+            name, getattr(entry, "region", "") or ""
+        )
         family = family_key(
             name, getattr(entry, "variant_group", "") or "", rules
         )
         owned = owned_regions.get(family, set())
-        if (
-            rules.priority
-            and region not in rules.priority
-            and region not in owned
-        ):
-            continue
+        preferred = [
+            code
+            for code in rules.priority
+            if code in entry_regions
+        ] if rules.priority else []
+        if preferred:
+            region = preferred[0]
+        elif rules.priority:
+            if not (set(entry_regions) & owned):
+                continue
+            region = next(
+                code for code in entry_regions if code in owned
+            )
+        else:
+            region = entry_regions[0]
         by_family.setdefault(family, []).append((entry, region))
 
     selected: dict[str, list] = {}
@@ -350,6 +390,7 @@ def representative_entry(entries: Sequence, rules: CatalogueRules):
                 release_region(
                     getattr(entry, "name", "") or "",
                     getattr(entry, "region", "") or "",
+                    rules.priority,
                 ),
                 rules,
             ),
@@ -404,9 +445,14 @@ def selected_game_ids(
     best_by_family: dict[str, tuple[tuple, int]] = {}
     for row in rows:
         title = row["title"] or ""
-        region = (row["region"] or "").strip().lower()
-        if rules.priority and region not in rules.priority:
-            continue
+        regions = game_regions(title, row["region"] or "")
+        if rules.priority:
+            preferred = [code for code in rules.priority if code in regions]
+            if not preferred:
+                continue
+            region = preferred[0]
+        else:
+            region = regions[0]
         family = family_key(title, row["variant_group"] or "", rules)
         region_rank = (
             rules.priority.index(region)
@@ -453,6 +499,8 @@ __all__ = [
     "game_family_key",
     "release_clean_title",
     "release_region",
+    "release_regions",
+    "game_regions",
     "representative_entry",
     "selected_entry_families",
     "selected_entry_names",

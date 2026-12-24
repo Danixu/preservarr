@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load preservarr %}
+{% load static preservarr %}
 
 {% block page_actions %}
   <form method="post" action="{% url 'platforms:sync_dats' %}">
@@ -55,33 +55,47 @@
 </div>
 
 {% if object_list %}
-<div class="managed-platform-grid">
+<div class="platform-grid" data-platform-index-live data-events-url="{% url 'games:platform_index_events' %}">
   {% for platform in object_list %}
-  <article class="managed-platform-card">
-    <a class="managed-platform-main" href="{% url 'platforms:detail' platform.pk %}">
-      {% include "platforms/_platform_art.html" %}
-      <span class="managed-platform-text">
-        <strong>{{ platform.name }}</strong>
-        <small>{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</small>
-      </span>
-      <span class="managed-platform-count">
-        <strong>{{ platform.game_count }}</strong>
-        <small>{% blocktrans count counter=platform.game_count %}game{% plural %}games{% endblocktrans %}</small>
-      </span>
+  <article class="platform-card" data-platform-card="{{ platform.pk }}">
+    <a class="platform-card-link" href="{% url 'platforms:detail' platform.pk %}">
+      <div class="platform-banner">
+        {% if platform.icon %}
+          <img class="platform-logo" src="{% static platform.icon %}" alt="{{ platform.name }}" loading="lazy">
+        {% else %}
+          <span class="platform-initial">{{ platform.name|slice:":1" }}</span>
+        {% endif %}
+        <span class="platform-generation">
+          {% if platform.generation %}{{ platform.generation }} gen{% else %}{{ platform.manufacturer|default:"Platform" }}{% endif %}
+        </span>
+      </div>
+      <div class="platform-body">
+        <div>
+          <h2>{{ platform.name }}</h2>
+          <p class="platform-manufacturer">{% if platform.manufacturer %}{{ platform.manufacturer }}{% else %}{% trans "Unknown manufacturer" %}{% endif %}</p>
+          <div class="platform-romset">{% include "platforms/_romset_badge.html" with platform=platform static_badge=True %}</div>
+        </div>
+        <div class="platform-progress" data-platform-title title="{{ platform.owned_count }} of {{ platform.game_count }} owned">
+          <span data-platform-progress style="width: {% if platform.game_count %}{% widthratio platform.owned_count platform.game_count 100 %}{% else %}0{% endif %}%"></span>
+        </div>
+        <div class="platform-stats">
+          <span><strong data-platform-count="owned">{{ platform.owned_count }}</strong> {% trans "owned" %}</span>
+          <span>{% blocktrans count counter=platform.game_count %}<strong data-platform-count="game">{{ counter }}</strong> game{% plural %}<strong data-platform-count="game">{{ counter }}</strong> games{% endblocktrans %}</span>
+          <span class="stat-missing" data-platform-missing{% if not platform.missing_count %} hidden{% endif %}><strong data-platform-count="missing">{{ platform.missing_count }}</strong> {% trans "missing" %}</span>
+          <span class="stat-downloading" data-platform-downloading{% if not platform.downloading_count %} hidden{% endif %}><strong data-platform-count="downloading">{{ platform.downloading_count }}</strong> {% trans "downloading" %}</span>
+        </div>
+      </div>
     </a>
-    <div class="managed-platform-meta">
-      {% include "platforms/_romset_badge.html" with platform=platform %}
-      <span class="mono">{{ platform.slug }}</span>
-      {% if platform.extensions %}<span class="mono">{{ platform.extensions }}</span>{% endif %}
-    </div>
-    <div class="managed-platform-actions">
+    <div class="platform-card-actions">
       <a class="btn btn-ghost btn-sm" href="{% url 'games:platform' platform.pk %}">{% trans "Games" %}</a>
-      <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}" data-platform-form-open>{% trans "Edit" %}</a>
-      <form method="post" action="{% url 'platforms:disable' platform.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'platforms:list' %}">
-        <button class="btn btn-ghost btn-sm" type="submit">{% trans "Stop managing" %}</button>
-      </form>
+      <div class="platform-card-actions-end">
+        <a class="btn btn-ghost btn-sm" href="{% url 'platforms:edit' platform.pk %}" data-platform-form-open>{% trans "Edit" %}</a>
+        <form method="post" action="{% url 'platforms:disable' platform.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'platforms:list' %}">
+          <button class="btn btn-ghost btn-sm" type="submit">{% trans "Remove" %}</button>
+        </form>
+      </div>
     </div>
   </article>
   {% endfor %}
@@ -116,8 +130,6 @@
   </div>
 </section>
 {% endif %}
-
-{% include "platforms/_romset_layout_modal.html" %}
 
 <div class="modal" data-reset-modal hidden>
   <div class="modal-backdrop" data-reset-close></div>

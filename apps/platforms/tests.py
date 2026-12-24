@@ -460,6 +460,20 @@ class PlatformCatalogTests(TestCase):
         self.assertContains(response, reverse("platforms:dat_coverage"))
         self.assertContains(response, "btn-icon-with-count")
 
+    def test_catalog_uses_platform_card_layout_and_toolbar_summary(self):
+        response = self.client.get(reverse("platforms:catalog"))
+
+        self.assertContains(response, 'class="platform-grid"')
+        self.assertContains(response, 'class="platform-card')
+        self.assertContains(response, 'class="platform-banner"')
+        self.assertContains(response, 'class="platform-card-actions"')
+        self.assertNotContains(response, 'class="catalog-card')
+        self.assertContains(response, 'class="result-count"')
+        self.assertContains(response, "supported by RomM")
+        self.assertContains(
+            response, 'data-tooltip="Managed platforms"'
+        )
+
     def test_reset_catalogue_queues_job(self):
         from apps.core.models import BackgroundJob
 
@@ -989,15 +1003,11 @@ class PlatformMameUiTests(TestCase):
 
         listing = self.client.get(reverse("platforms:list"))
         self.assertEqual(listing.status_code, 200)
-        self.assertContains(listing, "data-romset-layout-open")
+        self.assertContains(listing, "romset-badge-static")
+        self.assertNotContains(listing, "data-romset-layout-open")
+        self.assertNotContains(listing, "data-romset-modal")
         self.assertEqual(
-            listing.content.decode().count("data-romset-layout-open"), 1
-        )
-        self.assertContains(listing, "Set: non-merged · MAME 0.288")
-        self.assertContains(listing, "data-romset-modal")
-        self.assertContains(
-            listing,
-            f'data-layout-url="{reverse("platforms:mame_layout", args=[self.platform.pk])}"',
+            listing.content.decode().count("Set: non-merged · MAME 0.288"), 1
         )
 
         detail = self.client.get(

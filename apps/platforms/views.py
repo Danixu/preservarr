@@ -47,6 +47,7 @@ from apps.dats.mame_source import (
 from apps.dats.models import DatFile
 from apps.dats.sources import source_for
 from apps.dats.sync import import_dat_file, import_dat_from_url
+from apps.games.cache import cached_platforms_game_counts
 from apps.games.models import Game
 from apps.games.regions import (
     DEFAULT_REGION_PRIORITY,
@@ -95,6 +96,16 @@ class PlatformListView(SearchListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        platforms = list(context["object_list"])
+        counts = cached_platforms_game_counts(platforms)
+        for platform in platforms:
+            values = counts.get(platform.pk, {})
+            platform.game_count = values.get(
+                "total", getattr(platform, "game_count", 0)
+            )
+            platform.owned_count = values.get("owned", 0)
+            platform.missing_count = values.get("missing", 0)
+            platform.downloading_count = values.get("downloading", 0)
         context.update(
             {
                 "catalog_url": reverse("platforms:catalog"),
@@ -102,7 +113,6 @@ class PlatformListView(SearchListView):
                 "available_count": Platform.objects.filter(managed=False).count(),
                 "sort": self.get_sort(),
                 "sort_choices": PLATFORM_SORT_CHOICES,
-                "mame_layout_choices": MAME_SET_LAYOUT_CHOICES,
             }
         )
         return context

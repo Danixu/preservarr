@@ -457,7 +457,9 @@ def sync_games_from_dat(
                 rep, rules, keep_region=keep_region
             )
             region = release_region(
-                rep.name, getattr(rep, "region", "") or ""
+                rep.name,
+                getattr(rep, "region", "") or "",
+                rules.priority,
             )
             variant_group = stored_variant_group(rep)
             candidates = existing_by_family.pop(family, [])
@@ -614,7 +616,9 @@ def sync_games_from_dat(
                     slug=slug,
                     platform=platform,
                     region=release_region(
-                        entry.name, getattr(entry, "region", "") or ""
+                        entry.name,
+                        getattr(entry, "region", "") or "",
+                        rules.priority,
                     ),
                     monitored=platform.monitored,
                     status=Game.Status.MISSING,

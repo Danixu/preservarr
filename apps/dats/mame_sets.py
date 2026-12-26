@@ -280,21 +280,15 @@ class MameSetResolver:
             raise KeyError(f"Unknown MAME machine {machine_name!r}")
 
         if layout == SET_LAYOUT_MERGED:
-            parent_map = dict(
-                DatMachine.objects.filter(dat=dat_file).values_list(
-                    "name", "cloneof"
-                )
-            )
-            children: dict[str, list[str]] = {}
-            for name, parent in parent_map.items():
-                parent = (parent or "").strip()
-                if parent:
-                    children.setdefault(parent, []).append(name)
             root = machine_name
             seen: set[str] = set()
             while root not in seen:
                 seen.add(root)
-                parent = (parent_map.get(root) or "").strip()
+                fetch([root])
+                current = loaded.get(root)
+                parent = (
+                    getattr(current, "cloneof", "") or ""
+                ).strip()
                 if not parent or parent in seen:
                     break
                 fetch([parent])
@@ -307,13 +301,21 @@ class MameSetResolver:
                     break
                 root = parent
             family_list = [root]
-            queue = [root]
-            while queue:
-                current = queue.pop(0)
-                for child in children.get(current, ()):
-                    if child not in family_list:
-                        family_list.append(child)
-                        queue.append(child)
+            seen_family = {root}
+            frontier = [root]
+            while frontier:
+                children = list(
+                    DatMachine.objects.filter(
+                        dat=dat_file, cloneof__in=frontier
+                    ).values_list("name", flat=True)
+                )
+                frontier = []
+                for child in children:
+                    if not child or child in seen_family:
+                        continue
+                    seen_family.add(child)
+                    family_list.append(child)
+                    frontier.append(child)
             fetch(family_list)
 
         queue_names = [machine_name]

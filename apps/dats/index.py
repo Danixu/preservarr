@@ -30,6 +30,11 @@ def invalidate_dat_index(platform_id: int | None = None) -> None:
         _INDEX_CACHE.clear()
     else:
         _INDEX_CACHE.pop(int(platform_id), None)
+    try:
+        from apps.library.arcade import invalidate_arcade_index
+    except Exception:  # pragma: no cover - app loading edge
+        return
+    invalidate_arcade_index(platform_id)
 
 
 class DatEntry:

@@ -184,9 +184,10 @@ def import_folder(
                 .distinct()
             )
             for rom_name in rom_names:
-                suffix = Path(rom_name).suffix.lower()
-                if suffix:
-                    extensions.add(suffix)
+                base = (rom_name or "").replace("\\", "/").rsplit("/", 1)[-1]
+                stem, dot, suffix = base.rpartition(".")
+                if dot and stem and suffix:
+                    extensions.add(f".{suffix.lower()}")
     files = _candidate_files(root, extensions)
     if progress is not None:
         progress.set_total(len(files))
@@ -223,6 +224,31 @@ def import_folder(
     seen_crcs: set[str] = set()
     written_paths: dict[int, list[Path]] = {}
     game_file_names: dict[int, list[str]] = {}
+    arcade_member_games: dict[tuple[int, str, str], object | None] = {}
+    arcade_containers: dict[int, object] = {}
+
+    def resolve_arcade_member(platform, entry):
+        rom_name = getattr(entry, "rom_name", "") or ""
+        crc = getattr(entry, "crc", "") or ""
+        key = (
+            platform.pk,
+            Path(rom_name).name.casefold(),
+            crc.strip().upper(),
+        )
+        if key in arcade_member_games:
+            return arcade_member_games[key]
+        game = arcade_game_for_member(
+            platform, rom_name=rom_name, crc=crc
+        )
+        arcade_member_games[key] = game
+        return game
+
+    def container_game(game):
+        cached = arcade_containers.get(game.pk)
+        if cached is None:
+            cached = arcade_container_game(game)
+            arcade_containers[game.pk] = cached
+        return cached
 
     def existing_names_for(game) -> list[str]:
         names = game_file_names.get(game.pk)
@@ -455,13 +481,9 @@ def import_folder(
             if is_mame_platform(platform):
                 game = find_game(platform, entry)
                 if game is None:
-                    game = arcade_game_for_member(
-                        platform,
-                        rom_name=getattr(entry, "rom_name", ""),
-                        crc=getattr(entry, "crc", ""),
-                    )
+                    game = resolve_arcade_member(platform, entry)
                 if game is not None:
-                    game = arcade_container_game(game)
+                    game = container_game(game)
                 if game is None:
                     unresolved_arcade.append((platform, entry, payload))
                     continue

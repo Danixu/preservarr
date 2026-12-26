@@ -575,6 +575,10 @@ class DatVerifier:
         self._arcade_resolver_loaded = False
         self._arcade_resolver = None
         self._arcade_folded_names: dict[str, str] = {}
+        self._arcade_machine_names_loaded = False
+        self._arcade_targeted_resolvers: OrderedDict[
+            tuple[str, str], object
+        ] = OrderedDict()
         dat_files = list(platform.dat_files.all())
         self.dat_files = dat_files
         self.dat_file = next(
@@ -682,6 +686,48 @@ class DatVerifier:
             self._arcade_resolver = None
         return self._arcade_resolver
 
+    def _arcade_machine_name_map(self) -> dict[str, str]:
+        """Case-folded MAME machine names without loading the full DAT."""
+        if self._arcade_folded_names:
+            return self._arcade_folded_names
+        if self._arcade_machine_names_loaded or self.dat_file is None:
+            return self._arcade_folded_names
+        self._arcade_machine_names_loaded = True
+        from apps.dats.models import DatMachine
+
+        for name in DatMachine.objects.filter(dat=self.dat_file).values_list(
+            "name", flat=True
+        ):
+            if name:
+                self._arcade_folded_names.setdefault(
+                    name.casefold(), name
+                )
+        return self._arcade_folded_names
+
+    def _arcade_machine_name(self, candidate: str) -> str:
+        candidate = (candidate or "").strip()
+        if not candidate:
+            return ""
+        return self._arcade_machine_name_map().get(
+            candidate.casefold(), ""
+        )
+
+    def _arcade_targeted_resolver(self, machine_name: str, layout: str):
+        from apps.dats.mame_sets import MameSetResolver
+
+        key = (machine_name, layout)
+        if key in self._arcade_targeted_resolvers:
+            resolver = self._arcade_targeted_resolvers.pop(key)
+            self._arcade_targeted_resolvers[key] = resolver
+            return resolver
+        resolver = MameSetResolver.from_dat_file_machine(
+            self.dat_file, machine_name, layout=layout
+        )
+        self._arcade_targeted_resolvers[key] = resolver
+        if len(self._arcade_targeted_resolvers) > 64:
+            self._arcade_targeted_resolvers.popitem(last=False)
+        return resolver
+
     def _arcade_disk_hash_match(self, expected, hashes: dict[str, str]) -> bool:
         expected_sha1 = (expected.sha1 or "").strip().upper()
         actual_sha1 = {
@@ -704,8 +750,7 @@ class DatVerifier:
     ) -> tuple[VerificationResult, list[Payload]] | None:
         if isinstance(source, StreamPayload):
             return None
-        resolver = self._arcade_resolver_instance()
-        if resolver is None:
+        if self.dat_file is None or not self._arcade_machine_name_map():
             return None
         from apps.dats.mame_sets import normalize_set_layout
         from apps.dats.mame_source import normalize_mame_version
@@ -735,18 +780,18 @@ class DatVerifier:
             path.stem,
         ]
         for candidate in candidates:
-            if not candidate:
-                continue
-            if candidate in resolver.machines:
-                machine_name = candidate
-                break
-            folded = self._arcade_folded_names.get(candidate.casefold(), "")
-            if folded:
-                machine_name = folded
+            machine_name = self._arcade_machine_name(candidate)
+            if machine_name:
                 break
         if not machine_name:
-            disk_entries = resolver.disk_entries_by_name.get(
-                path.stem.casefold(), ()
+            from apps.dats.models import DatGame
+
+            disk_entries = list(
+                DatGame.objects.filter(
+                    dat=self.dat_file,
+                    is_disk=True,
+                    rom_name__iexact=path.stem,
+                ).only("name", "sha1", "md5")
             )
             if disk_entries:
                 if hashes:
@@ -805,6 +850,9 @@ class DatVerifier:
             )
 
         try:
+            resolver = self._arcade_targeted_resolver(
+                machine_name, layout
+            )
             definition = resolver.definition(machine_name, layout=layout)
         except (KeyError, ValueError) as exc:
             return (
@@ -1155,8 +1203,7 @@ class DatVerifier:
             return self._inspect_arcade_chd_source(source, short_name=short_name)
         if Path(source).parent.name.casefold() == "samples":
             return self._inspect_arcade_sample_source(Path(source))
-        resolver = self._arcade_resolver_instance()
-        if resolver is None:
+        if self.dat_file is None or not self._arcade_machine_name_map():
             return None
         from apps.dats.mame_sets import normalize_set_layout
         from apps.dats.mame_source import normalize_mame_version
@@ -1203,9 +1250,7 @@ class DatVerifier:
         raw_name = (short_name or Path(source).stem or "").strip()
         if raw_name.lower().endswith(".zip"):
             raw_name = raw_name[:-4]
-        machine_name = raw_name if raw_name in resolver.machines else (
-            self._arcade_folded_names.get(raw_name.casefold(), "")
-        )
+        machine_name = self._arcade_machine_name(raw_name)
         version_label = f"MAME {version}" if version else "the pinned MAME DAT"
         if not machine_name:
             reason = (
@@ -1240,6 +1285,9 @@ class DatVerifier:
             )
 
         try:
+            resolver = self._arcade_targeted_resolver(
+                machine_name, layout
+            )
             definition = resolver.definition(machine_name, layout=layout)
         except (KeyError, ValueError) as exc:
             members = tuple(

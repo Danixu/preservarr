@@ -225,16 +225,128 @@ def arcade_missing_disk_names(game, *, files=None) -> tuple[str, ...]:
     return tuple(missing)
 
 
+_ARCADE_LOOKUP_CACHE: dict[int, tuple[tuple, dict]] = {}
+
+
+def invalidate_arcade_index(platform_id: int | None = None) -> None:
+    """Drop cached MAME machine graphs used for member reverse lookups."""
+    if platform_id is None:
+        _ARCADE_LOOKUP_CACHE.clear()
+    else:
+        _ARCADE_LOOKUP_CACHE.pop(int(platform_id), None)
+
+
+def _arcade_lookup(platform, dat_file) -> dict:
+    from apps.dats.models import DatMachine
+
+    signature = (
+        dat_file.pk,
+        dat_file.name,
+        dat_file.version,
+        dat_file.checksum,
+        dat_file.entry_count,
+        dat_file.updated_at,
+        dat_file.clone_list_checksum,
+        dat_file.clone_list_updated_at,
+    )
+    cached = _ARCADE_LOOKUP_CACHE.get(platform.pk)
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+
+    machines: dict[str, tuple[str, bool, bool]] = {}
+    device_users: dict[str, set[str]] = {}
+    clone_children: dict[str, list[str]] = {}
+    for name, cloneof, is_bios, is_device, device_refs in (
+        DatMachine.objects.filter(dat=dat_file).values_list(
+            "name", "cloneof", "is_bios", "is_device", "device_refs"
+        )
+    ):
+        parent = (cloneof or "").strip()
+        refs = tuple(
+            ref
+            for ref in (
+                (value or "").strip() for value in (device_refs or ())
+            )
+            if ref
+        )
+        machines[name] = (parent, bool(is_bios), bool(is_device))
+        if parent:
+            clone_children.setdefault(parent, []).append(name)
+        for ref in refs:
+            device_users.setdefault(ref, set()).add(name)
+
+    data = {
+        "machines": machines,
+        "device_users": device_users,
+        "clone_children": clone_children,
+    }
+    _ARCADE_LOOKUP_CACHE[platform.pk] = (signature, data)
+    return data
+
+
+def _device_user_closure(data, machine: str) -> set[str]:
+    users: set[str] = set()
+    seen = {machine}
+    queue = [machine]
+    device_users = data["device_users"]
+    while queue:
+        current = queue.pop()
+        for user in device_users.get(current, ()):
+            if user in seen:
+                continue
+            seen.add(user)
+            users.add(user)
+            queue.append(user)
+    return users
+
+
+def _merged_family(data, machine: str) -> tuple[str, ...]:
+    machines = data["machines"]
+    root = machine
+    seen: set[str] = set()
+    while root not in seen:
+        seen.add(root)
+        info = machines.get(root)
+        parent = info[0] if info is not None else ""
+        parent_info = machines.get(parent) if parent else None
+        if (
+            not parent
+            or parent_info is None
+            or parent in seen
+            or parent_info[1]
+            or parent_info[2]
+        ):
+            break
+        root = parent
+    family: list[str] = []
+    queue = [root]
+    family_seen = {root}
+    clone_children = data["clone_children"]
+    while queue:
+        current = queue.pop(0)
+        family.append(current)
+        for child in clone_children.get(current, ()):
+            if child not in family_seen:
+                family_seen.add(child)
+                queue.append(child)
+    return tuple(family)
+
+
 def arcade_game_for_member(platform, *, rom_name: str = "", crc: str = ""):
-    """Unique catalogue game whose set definition contains this member."""
+    """Unique catalogue game whose set definition contains this member.
+
+    Resolve only the machines whose metadata mentions the member instead of
+    parsing every catalogue game definition. Shared MAME ROMs can appear in
+    dozens of machines and the full scan made folder previews take minutes.
+    """
     if not is_mame_platform(platform):
         return None
     key_name = Path(rom_name or "").name.casefold()
     key_crc = (crc or "").strip().upper()
     if not key_name and not key_crc:
         return None
-    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
-    from apps.dats.models import DatFile
+    from apps.dats.mame_sets import normalize_set_layout
+    from apps.dats.models import DatFile, DatGame
     from apps.games.models import Game
 
     dat_file = DatFile.objects.filter(
@@ -248,36 +360,89 @@ def arcade_game_for_member(platform, *, rom_name: str = "", crc: str = ""):
         )
     except ValueError:
         layout = "non-merged"
-    resolver = MameSetResolver.from_dat_file(dat_file)
-    matches = []
-    games = (
-        Game.objects.filter(platform=platform)
-        .exclude(short_name="")
-        .only("pk", "short_name")
-    )
-    for game in games:
-        try:
-            definition = resolver.definition(
-                game.short_name, layout=layout
+    data = _arcade_lookup(platform, dat_file)
+    rows = DatGame.objects.filter(dat=dat_file, is_disk=False)
+    if key_crc:
+        candidates = list(
+            rows.filter(crc=key_crc).values_list(
+                "name", "rom_name", "crc", "merge"
             )
-        except (KeyError, ValueError):
+        )
+        if key_name:
+            extra = list(
+                rows.filter(crc="", rom_name=key_name).values_list(
+                    "name", "rom_name", "crc", "merge"
+                )
+            )
+            if not extra:
+                extra = list(
+                    rows.filter(
+                        crc="", rom_name__iexact=key_name
+                    ).values_list("name", "rom_name", "crc", "merge")
+                )
+            candidates.extend(extra)
+        if not candidates:
+            candidates = list(
+                rows.filter(crc__iexact=key_crc).values_list(
+                    "name", "rom_name", "crc", "merge"
+                )
+            )
+    else:
+        candidates = list(
+            rows.filter(rom_name=key_name).values_list(
+                "name", "rom_name", "crc", "merge"
+            )
+        )
+        if not candidates:
+            candidates = list(
+                rows.filter(rom_name__iexact=key_name).values_list(
+                    "name", "rom_name", "crc", "merge"
+                )
+            )
+
+    owning_names: set[str] = set()
+    for machine, member_rom, member_crc, merge in candidates:
+        if not machine or machine not in data["machines"]:
             continue
-        for member in definition.members:
-            if member.is_disk:
+        if key_name and (member_rom or "").strip().casefold() != key_name:
+            continue
+        member_crc = (member_crc or "").strip().casefold()
+        if key_crc and member_crc and member_crc != key_crc.casefold():
+            continue
+        if layout == "non-merged":
+            owning_names.add(machine)
+            owning_names.update(_device_user_closure(data, machine))
+        elif layout == "split":
+            if not (merge or "").strip():
+                owning_names.add(machine)
+        else:
+            if (merge or "").strip():
                 continue
-            if key_name and member.name.casefold() != key_name:
-                continue
-            if (
-                key_crc
-                and member.crc
-                and member.crc.casefold() != key_crc.casefold()
-            ):
-                continue
-            matches.append(game)
-            break
-        if len(matches) > 1:
-            return None
-    return matches[0] if len(matches) == 1 else None
+            owning_names.update(_merged_family(data, machine))
+
+    if not owning_names:
+        return None
+    matching_pks: set[int] = set()
+    games = Game.objects.filter(platform=platform)
+    if len(owning_names) <= 500:
+        rows = games.filter(
+            short_name__in=owning_names
+        ).values_list("pk", flat=True)
+        for pk in rows:
+            matching_pks.add(pk)
+            if len(matching_pks) > 1:
+                return None
+    else:
+        for pk, short_name in games.exclude(short_name="").values_list(
+            "pk", "short_name"
+        ):
+            if (short_name or "").strip() in owning_names:
+                matching_pks.add(pk)
+                if len(matching_pks) > 1:
+                    return None
+    if len(matching_pks) != 1:
+        return None
+    return Game.objects.filter(pk=next(iter(matching_pks))).first()
 
 
 def arcade_missing_member_names(
@@ -444,5 +609,6 @@ __all__ = [
     "arcade_sample_set",
     "arcade_set_incomplete",
     "arcade_short_name",
+    "invalidate_arcade_index",
     "release_supplies_missing_arcade",
 ]

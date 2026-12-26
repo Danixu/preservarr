@@ -808,6 +808,33 @@ class ArcadeImportSearchTests(TestCase):
         with zipfile.ZipFile(target) as archive:
             self.assertEqual(set(archive.namelist()), set(self._required()))
 
+    def test_arcade_folder_import_avoids_full_dat_scan(self):
+        from unittest.mock import patch
+
+        from apps.library.arcade import arcade_game_for_member
+        from apps.library.folder_import import import_folder
+
+        z80 = self.ROMS["z80.bin"]
+        crc = f"{zlib.crc32(z80) & 0xFFFFFFFF:08X}"
+        self._write_zip(self.incoming / "pacman.zip", self._required())
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            game = arcade_game_for_member(
+                self.platform, rom_name="z80.bin", crc=crc
+            )
+            preview = import_folder(self.incoming, dry_run=True)
+            result = import_folder(self.incoming)
+        self.assertEqual(game.pk, self.pacman.pk)
+        self.assertEqual(preview["ready"], 1, preview)
+        self.assertEqual(preview["failed"], 0, preview)
+        self.assertEqual(result["imported"], 1, result)
+        self.assertEqual(result["failed"], 0, result)
+        game_file = GameFile.objects.get(relative_path="pacman.zip")
+        self.assertEqual(game_file.validation, GameFile.Validation.VALID)
+        self.assertEqual(game_file.game_id, self.pacman.pk)
+
     def test_folder_import_accumulates_loose_arcade_roms(self):
         from apps.library.folder_import import import_folder
 

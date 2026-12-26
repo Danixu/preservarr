@@ -754,7 +754,10 @@ def _arcade_entry_for_member(
         is_disk=False,
     )
     if crc:
-        matches = list(rows.filter(crc__iexact=crc)[:20])
+        crc_key = (crc or "").strip().upper()
+        matches = list(rows.filter(crc=crc_key)[:20])
+        if not matches and crc_key:
+            matches = list(rows.filter(crc__iexact=crc_key)[:20])
         if matches:
             if filename:
                 wanted = Path(filename).name.casefold()
@@ -763,7 +766,11 @@ def _arcade_entry_for_member(
                         return match
             return matches[0]
     if filename:
-        return rows.filter(rom_name__iexact=Path(filename).name).first()
+        rom_name = Path(filename).name
+        entry = rows.filter(rom_name=rom_name).first()
+        if entry is not None:
+            return entry
+        return rows.filter(rom_name__iexact=rom_name).first()
     return None
 
 

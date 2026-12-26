@@ -8,6 +8,7 @@ resolved here; CHD/disk layout is exposed separately.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 
 SET_LAYOUT_NON_MERGED = "non-merged"
@@ -212,6 +213,32 @@ class _MemberCollector:
             self.conflicts.append(conflict)
 
 
+_MACHINE_RESOLVER_CACHE: dict[int, tuple[tuple, OrderedDict]] = {}
+_MACHINE_RESOLVER_CACHE_SIZE = 256
+
+
+def dat_file_cache_signature(dat_file) -> tuple:
+    """Fields that change whenever a DAT or its clone list is replaced."""
+    return (
+        getattr(dat_file, "pk", None),
+        getattr(dat_file, "name", ""),
+        getattr(dat_file, "version", ""),
+        getattr(dat_file, "checksum", ""),
+        getattr(dat_file, "entry_count", 0),
+        getattr(dat_file, "updated_at", None),
+        getattr(dat_file, "clone_list_checksum", ""),
+        getattr(dat_file, "clone_list_updated_at", None),
+    )
+
+
+def invalidate_mame_set_cache(platform_id: int | None = None) -> None:
+    """Drop cached targeted MAME resolvers."""
+    if platform_id is None:
+        _MACHINE_RESOLVER_CACHE.clear()
+    else:
+        _MACHINE_RESOLVER_CACHE.pop(int(platform_id), None)
+
+
 class MameSetResolver:
     """Pre-index one MAME DAT (parsed or database models) for set lookups."""
 
@@ -253,6 +280,8 @@ class MameSetResolver:
 
         Avoids reading the full hundreds-of-thousands-entry MAME DAT just to
         render one catalogue game or resolve its parent/clone/device graph.
+        Resolvers are cached per platform/DAT signature because detail pages,
+        verification and imports usually request the same machines repeatedly.
         """
         from apps.dats.models import DatGame, DatMachine
 
@@ -260,6 +289,23 @@ class MameSetResolver:
         machine_name = (machine_name or "").strip()
         if not machine_name:
             raise KeyError("Unknown MAME machine ''")
+        cache_key = None
+        cache_bucket = None
+        platform_id = getattr(dat_file, "platform_id", None)
+        dat_pk = getattr(dat_file, "pk", None)
+        if platform_id is not None and dat_pk is not None:
+            signature = dat_file_cache_signature(dat_file)
+            bucket = _MACHINE_RESOLVER_CACHE.get(platform_id)
+            if bucket is None or bucket[0] != signature:
+                bucket = (signature, OrderedDict())
+                _MACHINE_RESOLVER_CACHE[platform_id] = bucket
+            cache_key = (machine_name, layout)
+            cached = bucket[1].get(cache_key)
+            if cached is not None:
+                bucket[1].move_to_end(cache_key)
+                return cached
+            cache_bucket = bucket
+
         loaded: dict[str, object] = {}
 
         def fetch(names) -> None:
@@ -270,10 +316,12 @@ class MameSetResolver:
             ]
             if not wanted:
                 return
-            for machine in DatMachine.objects.filter(
-                dat=dat_file, name__in=wanted
-            ):
-                loaded[machine.name] = machine
+            for start in range(0, len(wanted), 500):
+                chunk = wanted[start : start + 500]
+                for machine in DatMachine.objects.filter(
+                    dat=dat_file, name__in=chunk
+                ):
+                    loaded[machine.name] = machine
 
         fetch([machine_name])
         if machine_name not in loaded:
@@ -304,19 +352,23 @@ class MameSetResolver:
             seen_family = {root}
             frontier = [root]
             while frontier:
-                children = list(
-                    DatMachine.objects.filter(
-                        dat=dat_file, cloneof__in=frontier
-                    ).values_list("name", flat=True)
-                )
+                children = []
+                for start in range(0, len(frontier), 500):
+                    chunk = frontier[start : start + 500]
+                    children.extend(
+                        DatMachine.objects.filter(
+                            dat=dat_file, cloneof__in=chunk
+                        )
+                    )
                 frontier = []
                 for child in children:
-                    if not child or child in seen_family:
+                    name = child.name
+                    if not name or name in seen_family:
                         continue
-                    seen_family.add(child)
-                    family_list.append(child)
-                    frontier.append(child)
-            fetch(family_list)
+                    seen_family.add(name)
+                    family_list.append(name)
+                    loaded[name] = child
+                    frontier.append(name)
 
         queue_names = [machine_name]
         processed: set[str] = set()
@@ -355,9 +407,27 @@ class MameSetResolver:
 
         needed = list(loaded.keys())
         entries = list(
-            DatGame.objects.filter(dat=dat_file, name__in=needed)
+            DatGame.objects.filter(dat=dat_file, name__in=needed).only(
+                "name",
+                "rom_name",
+                "size",
+                "crc",
+                "md5",
+                "sha1",
+                "region",
+                "rom_region",
+                "optional",
+                "status",
+                "merge",
+                "is_disk",
+            )
         )
-        return cls(loaded.values(), entries)
+        resolver = cls(loaded.values(), entries)
+        if cache_bucket is not None and cache_key is not None:
+            cache_bucket[1][cache_key] = resolver
+            if len(cache_bucket[1]) > _MACHINE_RESOLVER_CACHE_SIZE:
+                cache_bucket[1].popitem(last=False)
+        return resolver
 
     def _references(self, machine_name: str) -> list[str]:
         machine = self.machines.get(machine_name)
@@ -579,3 +649,287 @@ def mame_set_definition(
     return MameSetResolver(machines, entries).definition(
         machine_name, layout=layout
     )
+
+
+def mame_required_disks_and_samples(dat_file, machine_names, layout: str):
+    """Batch required disks and sample sets for many machines from the DB.
+
+    Only machine metadata and disk entries are read (never all ROM entries).
+    The result matches ``MameSetResolver.definition(...).disks`` filtered to
+    required members and ``sample_set()`` for each existing machine.
+    """
+    from apps.dats.models import DatGame, DatMachine
+
+    layout = normalize_set_layout(layout)
+    requested: list[str] = []
+    seen_requested: set[str] = set()
+    for value in machine_names:
+        name = (value or "").strip()
+        if name and name not in seen_requested:
+            seen_requested.add(name)
+            requested.append(name)
+    if not requested:
+        return {}, {}
+
+    info: dict[str, dict | None] = {}
+
+    def fetch(names) -> None:
+        wanted = [
+            name
+            for name in dict.fromkeys(names)
+            if name and name not in info
+        ]
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start : start + 500]
+            found = {
+                name: {
+                    "cloneof": (cloneof or "").strip(),
+                    "is_bios": bool(is_bios),
+                    "is_device": bool(is_device),
+                    "device_refs": tuple(
+                        ref
+                        for ref in (
+                            (value or "").strip()
+                            for value in (device_refs or ())
+                        )
+                        if ref
+                    ),
+                    "samples": tuple(
+                        str(value).strip()
+                        for value in (samples or ())
+                        if str(value).strip()
+                    ),
+                    "sampleof": (sampleof or "").strip(),
+                }
+                for (
+                    name,
+                    cloneof,
+                    sampleof,
+                    is_bios,
+                    is_device,
+                    device_refs,
+                    samples,
+                ) in DatMachine.objects.filter(
+                    dat=dat_file, name__in=chunk
+                ).values_list(
+                    "name",
+                    "cloneof",
+                    "sampleof",
+                    "is_bios",
+                    "is_device",
+                    "device_refs",
+                    "samples",
+                )
+            }
+            for name in chunk:
+                info[name] = found.get(name)
+
+    fetch(requested)
+    existing = [name for name in requested if info.get(name) is not None]
+    if not existing:
+        return {}, {}
+
+    needed_order: dict[str, list[str]] = {}
+    if layout == SET_LAYOUT_NON_MERGED:
+        # Discover the full device closure; then keep the same depth-first
+        # machine order used by MameSetResolver._embed_device_roms so that
+        # duplicate entries combine exactly like the resolver.
+        pending: set[str] = {
+            ref
+            for name in existing
+            for ref in info[name]["device_refs"]
+        }
+        visited: set[str] = set()
+        while pending:
+            missing = [name for name in pending if name not in info]
+            if missing:
+                fetch(missing)
+            next_pending: set[str] = set()
+            for ref in pending:
+                if ref in visited:
+                    continue
+                visited.add(ref)
+                machine = info.get(ref)
+                if machine is None:
+                    continue
+                for child in machine["device_refs"]:
+                    if child not in visited:
+                        next_pending.add(child)
+            pending = next_pending
+
+        for name in existing:
+            order = [name]
+            seen = {name}
+            stack = list(reversed(info[name]["device_refs"]))
+            while stack:
+                ref = stack.pop()
+                if not ref or ref in seen:
+                    continue
+                seen.add(ref)
+                machine = info.get(ref)
+                if machine is None:
+                    continue
+                order.append(ref)
+                for child in reversed(machine["device_refs"]):
+                    stack.append(child)
+            needed_order[name] = order
+    elif layout == SET_LAYOUT_SPLIT:
+        for name in existing:
+            needed_order[name] = [name]
+    else:
+        frontier: set[str] = {
+            info[name]["cloneof"]
+            for name in existing
+            if info[name]["cloneof"]
+        }
+        while frontier:
+            missing = [name for name in frontier if name not in info]
+            if missing:
+                fetch(missing)
+            next_frontier: set[str] = set()
+            for parent in frontier:
+                parent_info = info.get(parent)
+                if parent_info is None:
+                    continue
+                if parent_info["is_bios"] or parent_info["is_device"]:
+                    continue
+                grandparent = parent_info["cloneof"]
+                if grandparent and grandparent not in info:
+                    next_frontier.add(grandparent)
+            frontier = next_frontier
+
+        def root_for(name: str) -> str:
+            seen: set[str] = set()
+            current = name
+            while current not in seen:
+                seen.add(current)
+                current_info = info.get(current)
+                parent = (
+                    current_info["cloneof"] if current_info else ""
+                )
+                if not parent or parent in seen:
+                    break
+                parent_info = info.get(parent)
+                if (
+                    parent_info is None
+                    or parent_info["is_bios"]
+                    or parent_info["is_device"]
+                ):
+                    break
+                current = parent
+            return current
+
+        roots = {name: root_for(name) for name in existing}
+        families: dict[str, list[str]] = {}
+        for root in set(roots.values()):
+            family = [root]
+            seen_family = {root}
+            frontier = [root]
+            while frontier:
+                children: list[str] = []
+                for start in range(0, len(frontier), 500):
+                    chunk = frontier[start : start + 500]
+                    children.extend(
+                        DatMachine.objects.filter(
+                            dat=dat_file, cloneof__in=chunk
+                        ).values_list("name", flat=True)
+                    )
+                frontier = []
+                for child in children:
+                    if not child or child in seen_family:
+                        continue
+                    seen_family.add(child)
+                    family.append(child)
+                    frontier.append(child)
+            families[root] = family
+        for name in existing:
+            needed_order[name] = families[roots[name]]
+
+    needed_union = {
+        machine for order in needed_order.values() for machine in order
+    }
+    disk_query = DatGame.objects.filter(dat=dat_file, is_disk=True)
+    if len(needed_union) <= 500:
+        disk_query = disk_query.filter(name__in=needed_union)
+    entries_by_machine: dict[str, list[MameSetMember]] = {}
+    for (
+        machine_name,
+        rom_name,
+        size,
+        crc,
+        md5,
+        sha1,
+        region,
+        rom_region,
+        optional,
+        status,
+        merge,
+    ) in disk_query.values_list(
+        "name",
+        "rom_name",
+        "size",
+        "crc",
+        "md5",
+        "sha1",
+        "region",
+        "rom_region",
+        "optional",
+        "status",
+        "merge",
+    ):
+        if machine_name not in needed_union:
+            continue
+        entries_by_machine.setdefault(machine_name, []).append(
+            MameSetMember(
+                name=(rom_name or "").strip(),
+                size=size,
+                crc=(crc or "").strip().upper(),
+                md5=(md5 or "").strip().upper(),
+                sha1=(sha1 or "").strip().upper(),
+                region=(rom_region or region or "").strip(),
+                optional=bool(optional),
+                status=(status or "").strip().casefold(),
+                merge=(merge or "").strip(),
+                source=machine_name,
+                is_disk=True,
+            )
+        )
+
+    disks_by_name: dict[str, tuple[MameSetMember, ...]] = {}
+    for name in existing:
+        collector = _MemberCollector()
+        for machine_name in needed_order[name]:
+            for member in entries_by_machine.get(machine_name, ()):
+                if layout == SET_LAYOUT_MERGED and member.merge:
+                    continue
+                collector.add(member)
+        disks_by_name[name] = tuple(
+            member for member in collector.members if member.required
+        )
+
+    sample_targets = {
+        info[name]["sampleof"]
+        for name in existing
+        if info[name]["sampleof"]
+        and info[name]["sampleof"] != name
+        and info[name]["sampleof"] not in info
+    }
+    if sample_targets:
+        fetch(sample_targets)
+    samples_by_name: dict[str, tuple[str, tuple[str, ...]]] = {}
+    for name in existing:
+        machine = info[name]
+        own = machine["samples"]
+        sampleof = machine["sampleof"]
+        if sampleof and sampleof != name:
+            target = info.get(sampleof)
+            target_samples = target["samples"] if target else ()
+            samples_by_name[name] = (
+                sampleof,
+                target_samples or own,
+            )
+        elif own or sampleof == name:
+            samples_by_name[name] = (sampleof or name, own)
+        else:
+            samples_by_name[name] = ("", ())
+    return disks_by_name, samples_by_name

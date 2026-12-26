@@ -111,6 +111,7 @@ class DatMachine(models.Model):
         ]
         indexes = [
             models.Index(fields=["dat", "is_bios", "is_device"]),
+            models.Index(fields=["dat", "cloneof"]),
         ]
         verbose_name = "DAT machine"
         verbose_name_plural = "DAT machines"
@@ -155,6 +156,8 @@ class DatGame(models.Model):
         indexes = [
             models.Index(fields=["dat", "crc"]),
             models.Index(fields=["dat", "name"]),
+            models.Index(fields=["dat", "rom_name"]),
+            models.Index(fields=["dat", "is_disk"]),
         ]
         verbose_name = "DAT game"
         verbose_name_plural = "DAT games"

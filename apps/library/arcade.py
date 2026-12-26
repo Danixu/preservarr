@@ -64,7 +64,7 @@ def arcade_family_game_ids_for_platform(
     names = {name.strip() for name in short_names if (name or "").strip()}
     if not names:
         return set()
-    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
+    from apps.dats.mame_sets import normalize_set_layout
     from apps.dats.models import DatFile
     from apps.games.models import Game
 
@@ -81,11 +81,12 @@ def arcade_family_game_ids_for_platform(
         layout = "non-merged"
     if layout != "merged":
         return set()
-    resolver = MameSetResolver.from_dat_file(dat_file)
+    data = _arcade_lookup(platform, dat_file)
+    machine_info = _arcade_machine_info(data, dat_file, names)
     family: set[str] = set()
     for name in names:
-        if name in resolver.machines:
-            family.update(resolver.clone_family(name))
+        if machine_info.get(name) is not None:
+            family.update(_arcade_family(data, dat_file, name))
     if not family:
         return set()
     return set(
@@ -226,69 +227,99 @@ def arcade_missing_disk_names(game, *, files=None) -> tuple[str, ...]:
 
 
 _ARCADE_LOOKUP_CACHE: dict[int, tuple[tuple, dict]] = {}
+_ARCADE_EXTENSIONS_CACHE: dict[int, tuple[tuple, frozenset[str]]] = {}
+_IN_CHUNK = 500
 
 
 def invalidate_arcade_index(platform_id: int | None = None) -> None:
-    """Drop cached MAME machine graphs used for member reverse lookups."""
+    """Drop cached MAME machine lookups and ROM extensions."""
     if platform_id is None:
         _ARCADE_LOOKUP_CACHE.clear()
+        _ARCADE_EXTENSIONS_CACHE.clear()
     else:
         _ARCADE_LOOKUP_CACHE.pop(int(platform_id), None)
+        _ARCADE_EXTENSIONS_CACHE.pop(int(platform_id), None)
+    from apps.dats.mame_sets import invalidate_mame_set_cache
+
+    invalidate_mame_set_cache(platform_id)
 
 
 def _arcade_lookup(platform, dat_file) -> dict:
-    from apps.dats.models import DatMachine
+    from apps.dats.mame_sets import dat_file_cache_signature
 
-    signature = (
-        dat_file.pk,
-        dat_file.name,
-        dat_file.version,
-        dat_file.checksum,
-        dat_file.entry_count,
-        dat_file.updated_at,
-        dat_file.clone_list_checksum,
-        dat_file.clone_list_updated_at,
-    )
+    signature = dat_file_cache_signature(dat_file)
     cached = _ARCADE_LOOKUP_CACHE.get(platform.pk)
     if cached is not None and cached[0] == signature:
         return cached[1]
-
-    machines: dict[str, tuple[str, bool, bool]] = {}
-    device_users: dict[str, set[str]] = {}
-    clone_children: dict[str, list[str]] = {}
-    for name, cloneof, is_bios, is_device, device_refs in (
-        DatMachine.objects.filter(dat=dat_file).values_list(
-            "name", "cloneof", "is_bios", "is_device", "device_refs"
-        )
-    ):
-        parent = (cloneof or "").strip()
-        refs = tuple(
-            ref
-            for ref in (
-                (value or "").strip() for value in (device_refs or ())
-            )
-            if ref
-        )
-        machines[name] = (parent, bool(is_bios), bool(is_device))
-        if parent:
-            clone_children.setdefault(parent, []).append(name)
-        for ref in refs:
-            device_users.setdefault(ref, set()).add(name)
-
     data = {
-        "machines": machines,
-        "device_users": device_users,
-        "clone_children": clone_children,
+        "machines": {},
+        "device_users": None,
+        "device_closures": {},
+        "families": {},
     }
     _ARCADE_LOOKUP_CACHE[platform.pk] = (signature, data)
     return data
 
 
-def _device_user_closure(data, machine: str) -> set[str]:
+def _arcade_machine_info(data, dat_file, names) -> dict:
+    """Targeted machine metadata lookup cached per platform/DAT."""
+    from apps.dats.models import DatMachine
+
+    cache = data["machines"]
+    normalized = []
+    for value in names:
+        name = (value or "").strip()
+        if name and name not in normalized:
+            normalized.append(name)
+    missing = [name for name in normalized if name not in cache]
+    if missing:
+        found = {}
+        for start in range(0, len(missing), _IN_CHUNK):
+            chunk = missing[start : start + _IN_CHUNK]
+            for name, cloneof, is_bios, is_device in (
+                DatMachine.objects.filter(
+                    dat=dat_file, name__in=chunk
+                ).values_list(
+                    "name", "cloneof", "is_bios", "is_device"
+                )
+            ):
+                found[name] = (
+                    (cloneof or "").strip(),
+                    bool(is_bios),
+                    bool(is_device),
+                )
+        for name in missing:
+            cache[name] = found.get(name)
+    return {name: cache.get(name) for name in normalized}
+
+
+def _arcade_device_users(data, dat_file) -> dict[str, set[str]]:
+    from apps.dats.models import DatMachine
+
+    device_users = data.get("device_users")
+    if device_users is not None:
+        return device_users
+    device_users = {}
+    for name, refs in DatMachine.objects.filter(dat=dat_file).values_list(
+        "name", "device_refs"
+    ):
+        for value in refs or ():
+            ref = (value or "").strip()
+            if ref:
+                device_users.setdefault(ref, set()).add(name)
+    data["device_users"] = device_users
+    return device_users
+
+
+def _device_user_closure(data, dat_file, machine: str) -> set[str]:
+    closures = data.setdefault("device_closures", {})
+    cached = closures.get(machine)
+    if cached is not None:
+        return cached
     users: set[str] = set()
     seen = {machine}
     queue = [machine]
-    device_users = data["device_users"]
+    device_users = _arcade_device_users(data, dat_file)
     while queue:
         current = queue.pop()
         for user in device_users.get(current, ()):
@@ -297,39 +328,91 @@ def _device_user_closure(data, machine: str) -> set[str]:
             seen.add(user)
             users.add(user)
             queue.append(user)
-    return users
+    closures[machine] = frozenset(users)
+    return closures[machine]
 
 
-def _merged_family(data, machine: str) -> tuple[str, ...]:
+def _arcade_family(data, dat_file, machine: str) -> tuple[str, ...]:
+    families = data["families"]
+    cached = families.get(machine)
+    if cached is not None:
+        return cached
+    from apps.dats.models import DatMachine
+
     machines = data["machines"]
     root = machine
     seen: set[str] = set()
     while root not in seen:
         seen.add(root)
+        if root not in machines:
+            _arcade_machine_info(data, dat_file, [root])
         info = machines.get(root)
         parent = info[0] if info is not None else ""
-        parent_info = machines.get(parent) if parent else None
+        if not parent:
+            break
+        if parent not in machines:
+            _arcade_machine_info(data, dat_file, [parent])
+        parent_info = machines.get(parent)
         if (
-            not parent
-            or parent_info is None
+            parent_info is None
             or parent in seen
             or parent_info[1]
             or parent_info[2]
         ):
             break
         root = parent
-    family: list[str] = []
-    queue = [root]
+    family = [root]
     family_seen = {root}
-    clone_children = data["clone_children"]
-    while queue:
-        current = queue.pop(0)
-        family.append(current)
-        for child in clone_children.get(current, ()):
-            if child not in family_seen:
-                family_seen.add(child)
-                queue.append(child)
-    return tuple(family)
+    frontier = [root]
+    while frontier:
+        children = []
+        for start in range(0, len(frontier), _IN_CHUNK):
+            chunk = frontier[start : start + _IN_CHUNK]
+            children.extend(
+                DatMachine.objects.filter(
+                    dat=dat_file, cloneof__in=chunk
+                ).values_list("name", flat=True)
+            )
+        frontier = []
+        for child in children:
+            if not child or child in family_seen:
+                continue
+            family_seen.add(child)
+            family.append(child)
+            frontier.append(child)
+    result = tuple(family)
+    for name in result:
+        families[name] = result
+    return result
+
+
+def arcade_rom_extensions(platform) -> frozenset[str]:
+    """Lower-case ROM extensions declared by the platform's MAME DATs."""
+    from apps.dats.mame_sets import dat_file_cache_signature
+    from apps.dats.models import DatFile, DatGame
+
+    dat_files = list(DatFile.objects.filter(platform=platform))
+    signature = tuple(
+        dat_file_cache_signature(dat_file) for dat_file in dat_files
+    )
+    cached = _ARCADE_EXTENSIONS_CACHE.get(platform.pk)
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    extensions: set[str] = set()
+    if dat_files:
+        for rom_name in (
+            DatGame.objects.filter(dat__in=dat_files)
+            .exclude(rom_name="")
+            .values_list("rom_name", flat=True)
+            .distinct()
+        ):
+            base = (rom_name or "").replace("\\", "/").rsplit("/", 1)[-1]
+            stem, dot, suffix = base.rpartition(".")
+            if dot and stem and suffix:
+                extensions.add(f".{suffix.lower()}")
+    result = frozenset(extensions)
+    _ARCADE_EXTENSIONS_CACHE[platform.pk] = (signature, result)
+    return result
 
 
 def arcade_game_for_member(platform, *, rom_name: str = "", crc: str = ""):
@@ -400,25 +483,39 @@ def arcade_game_for_member(platform, *, rom_name: str = "", crc: str = ""):
                 )
             )
 
-    owning_names: set[str] = set()
+    filtered = []
     for machine, member_rom, member_crc, merge in candidates:
-        if not machine or machine not in data["machines"]:
+        if not machine:
             continue
         if key_name and (member_rom or "").strip().casefold() != key_name:
             continue
         member_crc = (member_crc or "").strip().casefold()
         if key_crc and member_crc and member_crc != key_crc.casefold():
             continue
+        if layout == "split" and (merge or "").strip():
+            continue
+        if layout == "merged" and (merge or "").strip():
+            continue
+        filtered.append((machine, merge))
+
+    owning_names: set[str] = set()
+    machine_info = _arcade_machine_info(
+        data, dat_file, [machine for machine, _merge in filtered]
+    )
+    for machine, _merge in filtered:
+        info = machine_info.get(machine)
+        if info is None:
+            continue
         if layout == "non-merged":
             owning_names.add(machine)
-            owning_names.update(_device_user_closure(data, machine))
+            if info[1] or info[2]:
+                owning_names.update(
+                    _device_user_closure(data, dat_file, machine)
+                )
         elif layout == "split":
-            if not (merge or "").strip():
-                owning_names.add(machine)
+            owning_names.add(machine)
         else:
-            if (merge or "").strip():
-                continue
-            owning_names.update(_merged_family(data, machine))
+            owning_names.update(_arcade_family(data, dat_file, machine))
 
     if not owning_names:
         return None
@@ -605,6 +702,7 @@ __all__ = [
     "arcade_missing_member_names",
     "arcade_missing_sample_names",
     "arcade_release_match",
+    "arcade_rom_extensions",
     "arcade_sample_owner_game",
     "arcade_sample_set",
     "arcade_set_incomplete",

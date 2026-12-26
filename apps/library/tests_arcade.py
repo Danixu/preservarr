@@ -429,7 +429,13 @@ class ArcadeVerificationTests(TestCase):
         self._scan()
         game_file = GameFile.objects.get(relative_path="pacman.zip")
 
-        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        from unittest.mock import patch
+
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
 
         game_file.refresh_from_db()
         self.assertEqual(game_file.validation, GameFile.Validation.INVALID)
@@ -1297,7 +1303,13 @@ class ArcadeChdTests(TestCase):
         self.assertIn("disk1", arcade_missing_member_names(self.mslug))
         self.assertTrue(game_is_incomplete(self.mslug))
 
-        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        from unittest.mock import patch
+
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
         missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
         self.assertTrue(missing.metadata["arcade"])
         self.assertEqual(missing.metadata["missing"][0]["name"], "disk1")
@@ -1618,6 +1630,24 @@ class ArcadeMergedLayoutTests(TestCase):
         self.assertEqual(folder_result["unmatched"], 0, folder_result)
         self.assertEqual(folder_result["failed"], 0, folder_result)
 
+    def test_merged_family_lookup_avoids_loading_the_full_dat(self):
+        from unittest.mock import patch
+
+        from apps.library.arcade import (
+            arcade_family_game_ids_for_platform,
+            invalidate_arcade_index,
+        )
+
+        invalidate_arcade_index()
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            ids = arcade_family_game_ids_for_platform(
+                self.platform, ["pacman"]
+            )
+        self.assertEqual(ids, {self.parent.pk, self.clone.pk})
+
     def test_merged_folder_import_groups_parent_and_clone_members(self):
         from apps.library.folder_import import import_folder
 
@@ -1822,7 +1852,13 @@ class ArcadeSampleTests(TestCase):
         self.assertEqual(
             arcade_missing_sample_names(self.game), ("credit", "boom")
         )
-        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        from unittest.mock import patch
+
+        with patch(
+            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
         missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
         self.assertTrue(missing.metadata["samples"])
         self.assertEqual(

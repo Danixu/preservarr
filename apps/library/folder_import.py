@@ -20,6 +20,7 @@ from apps.games.titles import (
 from apps.library.arcade import (
     arcade_container_game,
     arcade_game_for_member,
+    arcade_rom_extensions,
 )
 from apps.library.importing import ImportCache, import_source
 from apps.library.models import GameFile, GameFileMember
@@ -90,14 +91,20 @@ def _is_additional_disc(entry, existing_names: list[str]) -> bool:
     return bool(markers) and marker not in markers
 
 
-def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
+def _folder_files(root: Path) -> list[Path]:
     return sorted(
         path
         for path in root.rglob("*")
-        if path.is_file()
-        and not path.name.startswith(".")
-        and path.suffix.lower() in extensions
+        if path.is_file() and not path.name.startswith(".")
     )
+
+
+def _candidate_files(root: Path, extensions: set[str]) -> list[Path]:
+    return [
+        path
+        for path in _folder_files(root)
+        if path.suffix.lower() in extensions
+    ]
 
 
 def _match_sort_key(item):
@@ -172,23 +179,23 @@ def import_folder(
         )
 
     extensions = set(EXTRA_EXTENSIONS)
+    mame_platforms = []
     for platform in platforms:
         extensions.update(
             extension.lower() for extension in platform.extension_list
         )
         if is_mame_platform(platform):
-            rom_names = (
-                DatGame.objects.filter(dat__platform=platform)
-                .exclude(rom_name="")
-                .values_list("rom_name", flat=True)
-                .distinct()
-            )
-            for rom_name in rom_names:
-                base = (rom_name or "").replace("\\", "/").rsplit("/", 1)[-1]
-                stem, dot, suffix = base.rpartition(".")
-                if dot and stem and suffix:
-                    extensions.add(f".{suffix.lower()}")
-    files = _candidate_files(root, extensions)
+            mame_platforms.append(platform)
+    all_files = _folder_files(root)
+    present_extensions = {path.suffix.lower() for path in all_files}
+    if mame_platforms and present_extensions - extensions:
+        for platform in mame_platforms:
+            extensions.update(arcade_rom_extensions(platform))
+    files = [
+        path
+        for path in all_files
+        if path.suffix.lower() in extensions
+    ]
     if progress is not None:
         progress.set_total(len(files))
 

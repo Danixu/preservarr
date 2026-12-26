@@ -303,8 +303,13 @@ def _missing_issues(scan: IntegrityScan) -> None:
         )
 
     # A missing Arcade CHD is not represented by any GameFile row, so check
-    # required disks for every linked Arcade game that already has files.
-    from apps.dats.mame_sets import MameSetResolver, normalize_set_layout
+    # required disks and samples for every linked Arcade game. This uses
+    # batched indexed lookups on machine/disk metadata instead of loading the
+    # full MAME ROM entry table.
+    from apps.dats.mame_sets import (
+        mame_required_disks_and_samples,
+        normalize_set_layout,
+    )
     from apps.dats.models import DatFile
     from apps.platforms.models import Platform
 
@@ -320,8 +325,7 @@ def _missing_issues(scan: IntegrityScan) -> None:
             )
         except ValueError:
             layout = "non-merged"
-        resolver = MameSetResolver.from_dat_file(dat_file)
-        arcade_games = (
+        arcade_games = list(
             Game.objects.filter(
                 platform=platform,
                 files__isnull=False,
@@ -330,22 +334,15 @@ def _missing_issues(scan: IntegrityScan) -> None:
             .distinct()
             .only("pk", "short_name", "title", "platform_id")
         )
+        if not arcade_games:
+            continue
+        disks_by_name, samples_by_name = mame_required_disks_and_samples(
+            dat_file,
+            (game.short_name for game in arcade_games),
+            layout,
+        )
         for game in arcade_games:
-            try:
-                definition = resolver.definition(
-                    game.short_name, layout=layout
-                )
-            except (KeyError, ValueError):
-                definition = None
-            required = (
-                [
-                    disk
-                    for disk in definition.disks
-                    if disk.required
-                ]
-                if definition is not None
-                else []
-            )
+            required = disks_by_name.get(game.short_name, ())
             if required:
                 valid_disks = set(
                     GameFileMember.objects.filter(
@@ -388,8 +385,8 @@ def _missing_issues(scan: IntegrityScan) -> None:
                             ],
                         },
                     )
-            sample_set, sample_names = resolver.sample_set(
-                game.short_name
+            sample_set, sample_names = samples_by_name.get(
+                game.short_name, ("", ())
             )
             if (
                 sample_names

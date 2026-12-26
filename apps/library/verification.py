@@ -572,13 +572,8 @@ class DatVerifier:
             if deep_chd_verify is None
             else bool(deep_chd_verify)
         )
-        self._arcade_resolver_loaded = False
-        self._arcade_resolver = None
-        self._arcade_folded_names: dict[str, str] = {}
-        self._arcade_machine_names_loaded = False
-        self._arcade_targeted_resolvers: OrderedDict[
-            tuple[str, str], object
-        ] = OrderedDict()
+        self._arcade_machine_names: dict[str, str] = {}
+        self._arcade_has_machines_cached: bool | None = None
         dat_files = list(platform.dat_files.all())
         self.dat_files = dat_files
         self.dat_file = next(
@@ -662,71 +657,51 @@ class DatVerifier:
             payload, extension or getattr(payload, "suffix", "")
         )[0]
 
-    def _arcade_resolver_instance(self):
-        if not self._arcade:
-            return None
-        if self._arcade_resolver_loaded:
-            return self._arcade_resolver
-        self._arcade_resolver_loaded = True
-        if self.dat_file is None:
-            self._arcade_resolver = None
-            return None
-        from apps.dats.mame_sets import MameSetResolver
+    def _arcade_has_machines(self) -> bool:
+        if self._arcade_has_machines_cached is None:
+            from apps.dats.models import DatMachine
 
-        try:
-            resolver = MameSetResolver.from_dat_file(self.dat_file)
-        except Exception:  # noqa: BLE001 - inactive legacy/partial DAT
-            resolver = None
-        if resolver is not None and resolver.machines:
-            self._arcade_resolver = resolver
-            self._arcade_folded_names = {
-                name.casefold(): name for name in resolver.machines
-            }
-        else:
-            self._arcade_resolver = None
-        return self._arcade_resolver
-
-    def _arcade_machine_name_map(self) -> dict[str, str]:
-        """Case-folded MAME machine names without loading the full DAT."""
-        if self._arcade_folded_names:
-            return self._arcade_folded_names
-        if self._arcade_machine_names_loaded or self.dat_file is None:
-            return self._arcade_folded_names
-        self._arcade_machine_names_loaded = True
-        from apps.dats.models import DatMachine
-
-        for name in DatMachine.objects.filter(dat=self.dat_file).values_list(
-            "name", flat=True
-        ):
-            if name:
-                self._arcade_folded_names.setdefault(
-                    name.casefold(), name
-                )
-        return self._arcade_folded_names
+            self._arcade_has_machines_cached = bool(
+                self.dat_file is not None
+                and DatMachine.objects.filter(dat=self.dat_file).exists()
+            )
+        return self._arcade_has_machines_cached
 
     def _arcade_machine_name(self, candidate: str) -> str:
         candidate = (candidate or "").strip()
-        if not candidate:
+        if not candidate or self.dat_file is None:
             return ""
-        return self._arcade_machine_name_map().get(
-            candidate.casefold(), ""
+        key = candidate.casefold()
+        cached = self._arcade_machine_names.get(key)
+        if cached is not None:
+            return cached
+        from apps.dats.models import DatMachine
+
+        row = (
+            DatMachine.objects.filter(dat=self.dat_file, name=candidate)
+            .values_list("name", flat=True)
+            .first()
         )
+        if row is None:
+            row = (
+                DatMachine.objects.filter(
+                    dat=self.dat_file, name__iexact=candidate
+                )
+                .values_list("name", flat=True)
+                .first()
+            )
+        name = row or ""
+        self._arcade_machine_names[key] = name
+        if name:
+            self._arcade_machine_names.setdefault(name.casefold(), name)
+        return name
 
     def _arcade_targeted_resolver(self, machine_name: str, layout: str):
         from apps.dats.mame_sets import MameSetResolver
 
-        key = (machine_name, layout)
-        if key in self._arcade_targeted_resolvers:
-            resolver = self._arcade_targeted_resolvers.pop(key)
-            self._arcade_targeted_resolvers[key] = resolver
-            return resolver
-        resolver = MameSetResolver.from_dat_file_machine(
+        return MameSetResolver.from_dat_file_machine(
             self.dat_file, machine_name, layout=layout
         )
-        self._arcade_targeted_resolvers[key] = resolver
-        if len(self._arcade_targeted_resolvers) > 64:
-            self._arcade_targeted_resolvers.popitem(last=False)
-        return resolver
 
     def _arcade_disk_hash_match(self, expected, hashes: dict[str, str]) -> bool:
         expected_sha1 = (expected.sha1 or "").strip().upper()
@@ -750,7 +725,7 @@ class DatVerifier:
     ) -> tuple[VerificationResult, list[Payload]] | None:
         if isinstance(source, StreamPayload):
             return None
-        if self.dat_file is None or not self._arcade_machine_name_map():
+        if self.dat_file is None or not self._arcade_has_machines():
             return None
         from apps.dats.mame_sets import normalize_set_layout
         from apps.dats.mame_source import normalize_mame_version
@@ -790,9 +765,17 @@ class DatVerifier:
                 DatGame.objects.filter(
                     dat=self.dat_file,
                     is_disk=True,
-                    rom_name__iexact=path.stem,
+                    rom_name=path.stem,
                 ).only("name", "sha1", "md5")
             )
+            if not disk_entries:
+                disk_entries = list(
+                    DatGame.objects.filter(
+                        dat=self.dat_file,
+                        is_disk=True,
+                        rom_name__iexact=path.stem,
+                    ).only("name", "sha1", "md5")
+                )
             if disk_entries:
                 if hashes:
                     actual_sha1 = {
@@ -1203,7 +1186,7 @@ class DatVerifier:
             return self._inspect_arcade_chd_source(source, short_name=short_name)
         if Path(source).parent.name.casefold() == "samples":
             return self._inspect_arcade_sample_source(Path(source))
-        if self.dat_file is None or not self._arcade_machine_name_map():
+        if self.dat_file is None or not self._arcade_has_machines():
             return None
         from apps.dats.mame_sets import normalize_set_layout
         from apps.dats.mame_source import normalize_mame_version

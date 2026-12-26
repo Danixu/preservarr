@@ -5,6 +5,14 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.4] - 2026-12-26
+
+### Fixed
+
+- Folder imports that fan out a shared archive to many games now report
+  progress for each target game. This keeps the stall watchdog from marking a
+  long but active multi-game import as failed after 900 seconds.
+
 ## [0.21.3] - 2026-12-26
 
 ### Changed

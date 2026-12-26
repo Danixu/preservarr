@@ -673,7 +673,9 @@ class MameSetDefinitionTests(TestCase):
         import_dat_file(platform, dat_path, source=DatFile.Source.MAME)
 
         dat_file = DatFile.objects.get(platform=platform, is_primary=True)
-        resolver = MameSetResolver.from_dat_file(dat_file)
+        resolver = MameSetResolver.from_dat_file_machine(
+            dat_file, "pacman", layout="split"
+        )
         pacman = resolver.definition("pacman", layout="split")
         self.assertEqual(
             {member.name for member in pacman.members},

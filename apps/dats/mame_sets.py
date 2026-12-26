@@ -266,10 +266,6 @@ class MameSetResolver:
         return cls(parsed.machines, parsed.entries)
 
     @classmethod
-    def from_dat_file(cls, dat_file) -> "MameSetResolver":
-        return cls(dat_file.machines.all(), dat_file.entries.all())
-
-    @classmethod
     def from_dat_file_machine(
         cls,
         dat_file,

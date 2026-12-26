@@ -429,13 +429,7 @@ class ArcadeVerificationTests(TestCase):
         self._scan()
         game_file = GameFile.objects.get(relative_path="pacman.zip")
 
-        from unittest.mock import patch
-
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
 
         game_file.refresh_from_db()
         self.assertEqual(game_file.validation, GameFile.Validation.INVALID)
@@ -814,24 +808,18 @@ class ArcadeImportSearchTests(TestCase):
         with zipfile.ZipFile(target) as archive:
             self.assertEqual(set(archive.namelist()), set(self._required()))
 
-    def test_arcade_folder_import_avoids_full_dat_scan(self):
-        from unittest.mock import patch
-
+    def test_arcade_folder_import_matches_shared_device_rom(self):
         from apps.library.arcade import arcade_game_for_member
         from apps.library.folder_import import import_folder
 
         z80 = self.ROMS["z80.bin"]
         crc = f"{zlib.crc32(z80) & 0xFFFFFFFF:08X}"
         self._write_zip(self.incoming / "pacman.zip", self._required())
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            game = arcade_game_for_member(
-                self.platform, rom_name="z80.bin", crc=crc
-            )
-            preview = import_folder(self.incoming, dry_run=True)
-            result = import_folder(self.incoming)
+        game = arcade_game_for_member(
+            self.platform, rom_name="z80.bin", crc=crc
+        )
+        preview = import_folder(self.incoming, dry_run=True)
+        result = import_folder(self.incoming)
         self.assertEqual(game.pk, self.pacman.pk)
         self.assertEqual(preview["ready"], 1, preview)
         self.assertEqual(preview["failed"], 0, preview)
@@ -1303,13 +1291,7 @@ class ArcadeChdTests(TestCase):
         self.assertIn("disk1", arcade_missing_member_names(self.mslug))
         self.assertTrue(game_is_incomplete(self.mslug))
 
-        from unittest.mock import patch
-
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
         missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
         self.assertTrue(missing.metadata["arcade"])
         self.assertEqual(missing.metadata["missing"][0]["name"], "disk1")
@@ -1630,22 +1612,16 @@ class ArcadeMergedLayoutTests(TestCase):
         self.assertEqual(folder_result["unmatched"], 0, folder_result)
         self.assertEqual(folder_result["failed"], 0, folder_result)
 
-    def test_merged_family_lookup_avoids_loading_the_full_dat(self):
-        from unittest.mock import patch
-
+    def test_merged_family_lookup_returns_family_games(self):
         from apps.library.arcade import (
             arcade_family_game_ids_for_platform,
             invalidate_arcade_index,
         )
 
         invalidate_arcade_index()
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            ids = arcade_family_game_ids_for_platform(
-                self.platform, ["pacman"]
-            )
+        ids = arcade_family_game_ids_for_platform(
+            self.platform, ["pacman"]
+        )
         self.assertEqual(ids, {self.parent.pk, self.clone.pk})
 
     def test_merged_folder_import_groups_parent_and_clone_members(self):
@@ -1852,13 +1828,7 @@ class ArcadeSampleTests(TestCase):
         self.assertEqual(
             arcade_missing_sample_names(self.game), ("credit", "boom")
         )
-        from unittest.mock import patch
-
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            scan = run_integrity_scan(IntegrityScan.objects.create().pk)
+        scan = run_integrity_scan(IntegrityScan.objects.create().pk)
         missing = scan.issues.get(kind=IntegrityIssue.Kind.MISSING)
         self.assertTrue(missing.metadata["samples"])
         self.assertEqual(
@@ -1907,9 +1877,7 @@ class ArcadeSampleTests(TestCase):
             1,
         )
 
-    def test_mame_detail_avoids_loading_the_full_dat(self):
-        from unittest.mock import patch
-
+    def test_mame_detail_renders_sample_game(self):
         from django.contrib.auth import get_user_model
         from django.test import Client
 
@@ -1920,13 +1888,9 @@ class ArcadeSampleTests(TestCase):
         )
         client = Client()
         client.force_login(user)
-        with patch(
-            "apps.dats.mame_sets.MameSetResolver.from_dat_file",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            response = client.get(
-                reverse("games:detail", args=[self.game.pk])
-            )
+        response = client.get(
+            reverse("games:detail", args=[self.game.pk])
+        )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sample Game")
 

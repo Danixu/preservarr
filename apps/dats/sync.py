@@ -115,59 +115,64 @@ def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
     )
     dat_file.entries.all().delete()
     dat_file.machines.all().delete()
-    machine_map: dict[str, DatMachine] = {}
+    machine_ids: dict[str, int] = {}
     if store_machines and parsed.machines:
-        DatMachine.objects.bulk_create(
+        for start in range(0, len(parsed.machines), 1000):
+            DatMachine.objects.bulk_create(
+                [
+                    DatMachine(
+                        dat=dat_file,
+                        name=machine.name,
+                        description=machine.description,
+                        year=machine.year,
+                        manufacturer=machine.manufacturer,
+                        cloneof=machine.cloneof,
+                        romof=machine.romof,
+                        sampleof=machine.sampleof,
+                        is_bios=machine.is_bios,
+                        is_device=machine.is_device,
+                        runnable=machine.runnable,
+                        device_refs=list(machine.device_refs),
+                        samples=list(
+                            getattr(machine, "samples", ()) or ()
+                        ),
+                        sourcefile=machine.sourcefile,
+                    )
+                    for machine in parsed.machines[start : start + 1000]
+                ],
+                batch_size=1000,
+            )
+        machine_ids = dict(
+            dat_file.machines.values_list("name", "pk").iterator()
+        )
+    for start in range(0, len(parsed.entries), 1000):
+        DatGame.objects.bulk_create(
             [
-                DatMachine(
+                DatGame(
                     dat=dat_file,
-                    name=machine.name,
-                    description=machine.description,
-                    year=machine.year,
-                    manufacturer=machine.manufacturer,
-                    cloneof=machine.cloneof,
-                    romof=machine.romof,
-                    sampleof=machine.sampleof,
-                    is_bios=machine.is_bios,
-                    is_device=machine.is_device,
-                    runnable=machine.runnable,
-                    device_refs=list(machine.device_refs),
-                    samples=list(getattr(machine, "samples", ()) or ()),
-                    sourcefile=machine.sourcefile,
+                    machine_id=machine_ids.get(entry.name),
+                    name=entry.name,
+                    rom_name=entry.rom_name,
+                    description=entry.description,
+                    size=entry.size,
+                    crc=entry.crc,
+                    md5=entry.md5,
+                    sha1=entry.sha1,
+                    region=entry.region,
+                    rom_region=entry.rom_region,
+                    serial=entry.serial,
+                    cloneof=entry.cloneof,
+                    romof=entry.romof,
+                    variant_group=entry.variant_group,
+                    merge=entry.merge,
+                    optional=entry.optional,
+                    status=entry.status,
+                    is_disk=entry.is_disk,
                 )
-                for machine in parsed.machines
+                for entry in parsed.entries[start : start + 1000]
             ],
             batch_size=1000,
         )
-        machine_map = {
-            machine.name: machine
-            for machine in dat_file.machines.all()
-        }
-    entries = [
-        DatGame(
-            dat=dat_file,
-            machine=machine_map.get(entry.name),
-            name=entry.name,
-            rom_name=entry.rom_name,
-            description=entry.description,
-            size=entry.size,
-            crc=entry.crc,
-            md5=entry.md5,
-            sha1=entry.sha1,
-            region=entry.region,
-            rom_region=entry.rom_region,
-            serial=entry.serial,
-            cloneof=entry.cloneof,
-            romof=entry.romof,
-            variant_group=entry.variant_group,
-            merge=entry.merge,
-            optional=entry.optional,
-            status=entry.status,
-            is_disk=entry.is_disk,
-        )
-        for entry in parsed.entries
-    ]
-    DatGame.objects.bulk_create(entries, batch_size=1000)
     invalidate_dat_index(dat_file.platform_id)
 
 
@@ -216,7 +221,11 @@ def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
 
 def _apply_clone_groups(dat_file: DatFile) -> None:
     mapping = _load_clone_mapping(dat_file.platform, dat_file)
-    entries = list(dat_file.entries.all())
+    entries = list(
+        dat_file.entries.only(
+            "pk", "name", "variant_group", "cloneof"
+        ).all()
+    )
     if not mapping and not any(entry.cloneof for entry in entries):
         return
     groups = resolve_variant_groups(entries, mapping)

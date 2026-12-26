@@ -48,6 +48,16 @@ class _DatEntry:
     variant_group: str
 
 
+@dataclass(frozen=True, slots=True)
+class _ArcadeMachine:
+    """Only the machine fields needed to build Arcade Game rows."""
+
+    name: str
+    description: str = ""
+    year: str = ""
+    manufacturer: str = ""
+
+
 def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[str]:
     """Compatibility wrapper returning names kept by the unified flow."""
     from apps.games.catalogue import CatalogueRules, selected_entry_names
@@ -118,29 +128,39 @@ def _arcade_dats(dat_file, extra_dat_files):
 
 def _arcade_machines(dat_file, extra_dat_files):
     """Runnable non-BIOS/non-device MAME machines in catalogue order."""
-    machines = {}
+    machines: dict[str, _ArcadeMachine] = {}
     for source in _arcade_dats(dat_file, extra_dat_files):
-        for machine in source.machines.all().order_by("name"):
-            if machine.name in machines:
+        rows = (
+            source.machines.filter(
+                runnable=True, is_bios=False, is_device=False
+            )
+            .order_by("name")
+            .values_list("name", "description", "year", "manufacturer")
+            .iterator()
+        )
+        for name, description, year, manufacturer in rows:
+            if not name or name in machines:
                 continue
-            if (
-                not machine.runnable
-                or machine.is_bios
-                or machine.is_device
-            ):
-                continue
-            machines[machine.name] = machine
+            machines[name] = _ArcadeMachine(
+                name=name,
+                description=(description or "").strip(),
+                year=year or "",
+                manufacturer=manufacturer or "",
+            )
     return machines
 
 
-def _sync_arcade_games(platform, dat_file, extra_dat_files=None) -> dict:
+def _sync_arcade_games(
+    platform, dat_file, extra_dat_files=None, *, machines=None
+) -> dict:
     """Build the Arcade catalogue with one Game per MAME machine.
 
     Identity is the machine ``short_name`` and the visible title is the MAME
     ``description``.  Clone/BIOS/device relations are dependencies, not
     grouping keys, so 1G1R and version grouping are never applied.
     """
-    machines = _arcade_machines(dat_file, extra_dat_files)
+    if machines is None:
+        machines = _arcade_machines(dat_file, extra_dat_files)
     dat_entries = 0
     for source in _arcade_dats(dat_file, extra_dat_files):
         dat_entries += source.entries.count()
@@ -402,12 +422,12 @@ def sync_games_from_dat(
             platform.dat_files.exclude(pk=dat_file.pk)
         )
 
-    if is_mame_platform(platform) and _arcade_machines(
-        dat_file, extra_dat_files
-    ):
-        return _sync_arcade_games(
-            platform, dat_file, extra_dat_files
-        )
+    if is_mame_platform(platform):
+        machines = _arcade_machines(dat_file, extra_dat_files)
+        if machines:
+            return _sync_arcade_games(
+                platform, dat_file, extra_dat_files, machines=machines
+            )
 
     rules = CatalogueRules.for_platform(platform)
     entries = []

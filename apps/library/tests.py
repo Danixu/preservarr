@@ -1751,6 +1751,22 @@ class MultiDiscSetTests(TestCase):
             "Great Game (USA) (Disc 2).chd\n",
         )
 
+    def test_non_disc_import_does_not_scan_sibling_files(self):
+        from apps.library.sets import ensure_playlist
+
+        archive = self.library / "Great Game (USA).zip"
+        archive.write_bytes(b"zip")
+
+        with patch.object(
+            Path,
+            "iterdir",
+            side_effect=AssertionError("scanned the platform directory"),
+        ):
+            playlist, warning = ensure_playlist(self.game, [archive])
+
+        self.assertIsNone(playlist)
+        self.assertEqual(warning, "")
+
     def test_incomplete_set_returns_a_warning(self):
         from apps.library.sets import ensure_playlist
 

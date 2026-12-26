@@ -75,6 +75,10 @@ def ensure_playlist(game, written_paths) -> tuple[Path | None, str]:
     warning when the imported discs do not cover every DAT disc entry.
     """
     written_paths = [Path(path) for path in written_paths if path.exists()]
+    if not any(
+        path.suffix.lower() in DISC_EXTENSIONS for path in written_paths
+    ):
+        return None, ""
     discs = _candidate_discs(game, written_paths)
     if not discs:
         return None, ""

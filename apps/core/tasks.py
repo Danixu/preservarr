@@ -153,6 +153,25 @@ class ProgressTracker:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._message: str | None = None
+        self._last_activity = time.monotonic()
+
+    def _touch(self) -> None:
+        self._last_activity = time.monotonic()
+
+    def set_message(self, message: str) -> None:
+        with self._lock:
+            self._message = str(message or "")[:4000]
+            self._touch()
+
+    @property
+    def message(self) -> str:
+        with self._lock:
+            return self._message or ""
+
+    def idle_seconds(self) -> float:
+        with self._lock:
+            return max(0.0, time.monotonic() - self._last_activity)
 
     def start(self) -> None:
         self._thread = threading.Thread(
@@ -172,12 +191,14 @@ class ProgressTracker:
         with self._lock:
             self._total = max(0, int(total))
             self._current = min(self._current, self._total)
+            self._touch()
 
     def advance(self, amount: int = 1) -> None:
         with self._lock:
             self._current += max(0, int(amount))
             if self._total:
                 self._current = min(self._current, self._total)
+            self._touch()
 
     def _tick(self) -> None:
         while not self._stop.wait(1):
@@ -187,11 +208,18 @@ class ProgressTracker:
         with self._lock:
             current = self._current
             total = self._total
+            message = self._message
+        updates = {
+            "progress_current": current,
+            "progress_total": total,
+        }
+        if message is not None:
+            updates["message"] = message
         try:
             close_old_connections()
-            BackgroundJob.objects.filter(pk=self.job_id).update(
-                progress_current=current, progress_total=total
-            )
+            BackgroundJob.objects.filter(
+                pk=self.job_id, status=BackgroundJob.Status.RUNNING
+            ).update(**updates)
         except Exception:  # the database may be busy or shutting down
             logger.debug("Could not flush progress for job %s", self.job_id)
         finally:
@@ -1442,10 +1470,88 @@ def _move_watch_sources(
     return moved
 
 
+def _start_import_stall_watchdog(
+    job_id: int,
+    tracker: ProgressTracker,
+    stop: threading.Event,
+    stalled: threading.Event,
+):
+    """Mark an import as failed when no file makes progress for too long."""
+    timeout = max(
+        0.1,
+        float(
+            getattr(settings, "PRESERVARR_IMPORT_STALL_SECONDS", 900)
+        ),
+    )
+    interval = max(0.1, min(15.0, timeout / 4))
+    stall_title = _("Folder import stalled")
+    stall_template = _(
+        "Import stopped responding (no progress for %(seconds)s seconds). "
+        "Last activity: %(file)s. The source path may be unavailable or the "
+        "network share disconnected."
+    )
+
+    def watch() -> None:
+        while not stop.wait(interval):
+            idle = tracker.idle_seconds()
+            if idle < timeout:
+                continue
+            current_file = tracker.message or _("unknown file")
+            message = stall_template % {
+                "seconds": max(1, round(idle)),
+                "file": current_file,
+            }
+            try:
+                close_old_connections()
+                updated = BackgroundJob.objects.filter(
+                    pk=job_id, status=BackgroundJob.Status.RUNNING
+                ).update(
+                    status=BackgroundJob.Status.ERROR,
+                    message=message[:4000],
+                    finished_at=timezone.now(),
+                )
+                if updated:
+                    stalled.set()
+                    job = (
+                        BackgroundJob.objects.filter(pk=job_id)
+                        .select_related("user")
+                        .first()
+                    )
+                    if job is not None:
+                        notify(
+                            job.user,
+                            stall_title,
+                            message,
+                            level=Notification.Level.ERROR,
+                            url=f"{reverse('importer:index')}?job={job_id}",
+                        )
+                    logger.error(
+                        "Folder import job %s stalled: %s", job_id, message
+                    )
+            except Exception:  # pragma: no cover - watchdog must stay quiet
+                logger.exception(
+                    "Could not record stalled folder import %s", job_id
+                )
+            finally:
+                close_old_connections()
+            return
+
+    thread = threading.Thread(
+        target=watch,
+        name=f"preservarr-import-watch-{job_id}",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def _run_folder_import(job_id: int) -> None:
     """Import a mixed folder into all managed platforms by CRC."""
     close_old_connections()
     tracker = ProgressTracker(job_id)
+    stalled = threading.Event()
+    stall_stop = threading.Event()
+    watchdog = None
     try:
         from apps.library.folder_import import import_folder
 
@@ -1530,11 +1636,6 @@ def _run_folder_import(job_id: int) -> None:
                     job_id=job.pk, path__in=paths
                 ).delete()
                 ImportItem.objects.bulk_create(rows, batch_size=500)
-            BackgroundJob.objects.filter(pk=job.pk).update(
-                message=_("Processing %(file)s…") % {
-                    "file": str(batch[-1].get("file") or "")
-                }
-            )
             last_flush[0] = time.monotonic()
 
         def on_item(item):
@@ -1553,20 +1654,27 @@ def _run_folder_import(job_id: int) -> None:
                 flush_items()
 
         tracker.start()
+        watchdog = _start_import_stall_watchdog(
+            job_id, tracker, stall_stop, stalled
+        )
         try:
             result = import_folder(
                 path,
                 progress=tracker,
-                cancel_check=lambda: _job_cancelled(job_id),
+                cancel_check=lambda: stalled.is_set()
+                or _job_cancelled(job_id),
                 on_item=on_item,
                 mode=mode,
                 skip_paths=set(processed),
                 dry_run=dry_run,
             )
         finally:
+            stall_stop.set()
+            if watchdog is not None:
+                watchdog.join(timeout=1)
             flush_items()
         tracker.stop()
-        if _job_cancelled(job_id):
+        if stalled.is_set() or _job_cancelled(job_id):
             return
 
         error = result.get("error")
@@ -1670,6 +1778,9 @@ def _run_folder_import(job_id: int) -> None:
         )
     except Exception as exc:  # pragma: no cover - defensive worker guard
         logger.exception("Folder import job %s failed", job_id)
+        stall_stop.set()
+        if watchdog is not None:
+            watchdog.join(timeout=1)
         try:
             tracker.stop()
         except Exception:
@@ -1692,6 +1803,9 @@ def _run_folder_import(job_id: int) -> None:
         except Exception:
             logger.exception("Could not record failed import %s", job_id)
     finally:
+        stall_stop.set()
+        if watchdog is not None:
+            watchdog.join(timeout=1)
         close_old_connections()
 
 

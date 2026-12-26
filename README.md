@@ -356,6 +356,7 @@ Configuration is read from environment variables (see `.env.example`):
 | `PRESERVARR_WORKER_HEARTBEAT_SECONDS` | `30` | Worker heartbeat frequency and basis for recovering orphaned tasks |
 | `PRESERVARR_STALE_JOB_HOURS` | `6` | Hours a queued or running job may stay unfinished before it is closed as timed out |
 | `PRESERVARR_IMPORT_TIMEOUT_HOURS` | `24` | Hours a folder import job may run or wait before it is closed as timed out |
+| `PRESERVARR_IMPORT_STALL_SECONDS` | `900` | Seconds without file activity before a stalled folder import is marked as failed with the current file |
 | `PRESERVARR_DAT_SYNC` | `true` | Default state of the scheduled DAT synchronisation |
 | `PRESERVARR_DAT_SYNC_INTERVAL_HOURS` | `24` | Default hours between checks of the same catalogue |
 | `PRESERVARR_SCHEDULER` | `true` | Set to `false` to disable the in-process scheduler |

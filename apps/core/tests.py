@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -808,6 +808,73 @@ class BackgroundJobRecoveryTests(TestCase):
         self.assertEqual(requeued, 1)
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+
+
+class FolderImportStallTests(TransactionTestCase):
+    def test_progress_tracker_writes_current_file_message(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import ProgressTracker
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.RUNNING,
+        )
+        tracker = ProgressTracker(job.pk)
+        tracker.set_message("Processing /share/file.zip…")
+        tracker.flush()
+
+        job.refresh_from_db()
+        self.assertEqual(job.message, "Processing /share/file.zip…")
+
+    def test_stalled_folder_import_reports_current_file(self):
+        import tempfile
+        import time
+
+        from apps.core.tasks import _run_folder_import
+
+        with tempfile.TemporaryDirectory() as tmp:
+            job = BackgroundJob.objects.create(
+                kind=BackgroundJob.Kind.IMPORT,
+                status=BackgroundJob.Status.QUEUED,
+                data={"path": tmp, "mode": "copy"},
+            )
+
+            def fake_import(
+                path,
+                progress=None,
+                cancel_check=None,
+                on_item=None,
+                **kwargs,
+            ):
+                progress.set_message("Processing /share/stuck.zip…")
+                time.sleep(0.8)
+                return {
+                    "checked": 0,
+                    "imported": 0,
+                    "skipped": 0,
+                    "unmatched": 0,
+                    "failed": 0,
+                    "ready": 0,
+                    "duplicates": 0,
+                    "error": None,
+                    "errors": [],
+                    "warnings": [],
+                    "playlists": [],
+                    "dry_run": False,
+                }
+
+            with override_settings(
+                PRESERVARR_IMPORT_STALL_SECONDS=0.2
+            ), patch(
+                "apps.library.folder_import.import_folder",
+                side_effect=fake_import,
+            ):
+                _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.ERROR)
+        self.assertIn("stopped responding", job.message)
+        self.assertIn("/share/stuck.zip", job.message)
 
 
 class TorrentBatchTests(TestCase):

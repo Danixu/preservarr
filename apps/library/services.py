@@ -12,6 +12,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.dats.mame_source import is_mame_platform
 from apps.games.models import Game
@@ -554,6 +555,7 @@ def index_library_files(
     verifier=None,
     game_index=None,
     refresh_completion: bool = True,
+    progress=None,
 ) -> int:
     """Index only ``paths`` inside ``root`` without walking the library.
 
@@ -642,6 +644,9 @@ def index_library_files(
     files_found = 0
     try:
         for file_path, relative in candidates:
+            setter = getattr(progress, "set_message", None)
+            if setter is not None:
+                setter(_("Indexing %(file)s…") % {"file": relative})
             try:
                 size_bytes = file_path.stat().st_size
             except OSError:
@@ -781,6 +786,9 @@ def index_library_files(
             total_space=usage.total,
         )
     if refresh_completion and root.platform_id is not None:
+        setter = getattr(progress, "set_message", None)
+        if setter is not None:
+            setter(_("Refreshing set completeness…"))
         from apps.library.completion import refresh_platform_completion
 
         affected_game_ids.update(owned_game_ids)

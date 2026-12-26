@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from django.db.models import Q
+from django.utils.translation import gettext as _
 
 from apps.core.db import close_old_connections
 from apps.dats.mame_source import is_mame_platform
@@ -221,6 +222,11 @@ def import_folder(
             }
         )
 
+    def progress_message(message: str) -> None:
+        setter = getattr(progress, "set_message", None)
+        if setter is not None:
+            setter(message)
+
     existing_crcs = {
         crc.upper()
         for crc in GameFile.objects.exclude(crc32="").values_list(
@@ -327,6 +333,7 @@ def import_folder(
         if skip_paths and str(path) in skip_paths:
             result["skipped"] += 1
             continue
+        progress_message(_("Processing %(file)s…") % {"file": path})
         extension = path.suffix.lower()
         matches = None
         chd_handled = False
@@ -682,11 +689,17 @@ def import_folder(
                     message="; ".join(imported.errors),
                 )
 
+    if written_paths:
+        progress_message(_("Indexing imported files…"))
     for platform_id, paths in written_paths.items():
         platform = next(
             (item for item in platforms if item.pk == platform_id), None
         )
         if platform is not None:
+            progress_message(
+                _("Indexing imported files for %(platform)s…")
+                % {"platform": platform.name}
+            )
             index_library_files(
                 ensure_platform_root(platform),
                 paths,
@@ -694,6 +707,7 @@ def import_folder(
                 fetch_covers=False,
                 verifier=import_cache.verifier(platform),
                 game_index=import_cache.matcher(platform),
+                progress=progress,
             )
     close_old_connections()
     return result

@@ -1730,6 +1730,20 @@ class MultiDiscSetTests(TestCase):
         )
         self.library = self.base / "library" / "multi-disc"
         self.library.mkdir(parents=True)
+        self.root, _ = RootFolder.objects.get_or_create(
+            path=str(self.library), defaults={"platform": self.platform}
+        )
+
+    def _register(self, *paths):
+        for path in paths:
+            GameFile.objects.create(
+                root=self.root,
+                game=self.game,
+                relative_path=path.name,
+                file_name=path.name,
+                extension=path.suffix.lower(),
+                size_bytes=path.stat().st_size,
+            )
 
     def test_playlist_is_created_when_all_discs_are_present(self):
         from apps.library.sets import ensure_playlist
@@ -1738,10 +1752,9 @@ class MultiDiscSetTests(TestCase):
         second = self.library / "Great Game (USA) (Disc 2).chd"
         first.write_bytes(b"disc1")
         second.write_bytes(b"disc2")
+        self._register(first, second)
 
-        playlist, warning = ensure_playlist(
-            self.game, [first, second]
-        )
+        playlist, warning = ensure_playlist(self.game)
 
         self.assertIsNotNone(playlist)
         self.assertEqual(warning, "")
@@ -1756,13 +1769,14 @@ class MultiDiscSetTests(TestCase):
 
         archive = self.library / "Great Game (USA).zip"
         archive.write_bytes(b"zip")
+        self._register(archive)
 
         with patch.object(
             Path,
             "iterdir",
             side_effect=AssertionError("scanned the platform directory"),
         ):
-            playlist, warning = ensure_playlist(self.game, [archive])
+            playlist, warning = ensure_playlist(self.game)
 
         self.assertIsNone(playlist)
         self.assertEqual(warning, "")
@@ -1772,8 +1786,9 @@ class MultiDiscSetTests(TestCase):
 
         first = self.library / "Great Game (USA) (Disc 1).chd"
         first.write_bytes(b"disc1")
+        self._register(first)
 
-        playlist, warning = ensure_playlist(self.game, [first])
+        playlist, warning = ensure_playlist(self.game)
 
         self.assertIsNone(playlist)
         self.assertIn("only 1 of 2 discs", warning)
@@ -1788,7 +1803,8 @@ class MultiDiscSetTests(TestCase):
                 path.write_bytes(b"data")
                 paths.append(path)
 
-        playlist, _warning = ensure_playlist(self.game, paths)
+        self._register(*paths)
+        playlist, _warning = ensure_playlist(self.game)
 
         self.assertIsNotNone(playlist)
         self.assertEqual(
@@ -1812,12 +1828,16 @@ class MultiDiscSetTests(TestCase):
                 validation=GameFile.Validation.UNVERIFIED,
                 note="",
                 crc32="",
+                archive_member="",
                 dat_entry_name="",
+                dat_variant_group="",
             )
         )
-        with patch(
-            "apps.library.importing.ensure_platform_root"
-        ), patch("apps.library.importing.index_library_files"), patch(
+        with patch.object(
+            Path,
+            "iterdir",
+            side_effect=AssertionError("scanned the platform directory"),
+        ), patch(
             "apps.library.importing.DatVerifier", return_value=verifier
         ):
             first = import_source(sources[0], self.game)
@@ -1837,11 +1857,8 @@ class MultiDiscSetTests(TestCase):
         )
         disc_one = self.library / "Great Game (USA) (Disc 1).chd"
         disc_one.write_bytes(b"disc-one")
-        root = RootFolder.objects.create(
-            path=str(self.library), platform=self.platform
-        )
         GameFile.objects.create(
-            root=root,
+            root=self.root,
             game=self.game,
             relative_path=disc_one.name,
             file_name=disc_one.name,

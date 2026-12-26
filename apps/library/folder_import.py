@@ -236,6 +236,7 @@ def import_folder(
     }
     seen_crcs: set[str] = set()
     written_paths: dict[int, list[Path]] = {}
+    written_game_ids: dict[int, set[int]] = {}
     game_file_names: dict[int, list[str]] = {}
     arcade_member_games: dict[tuple[int, str, str], object | None] = {}
     arcade_containers: dict[int, object] = {}
@@ -638,6 +639,10 @@ def import_folder(
                 written_paths.setdefault(platform_id, []).extend(
                     imported.written
                 )
+                if getattr(game, "pk", None):
+                    written_game_ids.setdefault(platform_id, set()).add(
+                        game.pk
+                    )
                 if arcade:
                     remember_arcade_candidates(game, candidates)
                 else:
@@ -709,6 +714,16 @@ def import_folder(
                 game_index=import_cache.matcher(platform),
                 progress=progress,
             )
+            from apps.library.sets import ensure_playlists_for_games
+
+            playlists, warnings = ensure_playlists_for_games(
+                written_game_ids.get(platform_id, set())
+            )
+            result["warnings"].extend(warnings)
+            for playlist in playlists:
+                value = str(playlist)
+                if value not in result["playlists"]:
+                    result["playlists"].append(value)
     close_old_connections()
     return result
 

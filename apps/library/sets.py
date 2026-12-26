@@ -7,10 +7,7 @@ from pathlib import Path
 
 from django.utils.translation import gettext as _
 
-from apps.games.titles import (
-    normalize_dat_title,
-    release_part_sort_key,
-)
+from apps.games.titles import release_part_sort_key
 from apps.library.naming import safe_name
 from apps.library.parts import expected_part_markers
 
@@ -39,22 +36,28 @@ def _expected_discs(game) -> int:
     return len(expected_part_markers(game))
 
 
-def _candidate_discs(game, written_paths) -> list[Path]:
-    """Find all disc files of this game beside the written files."""
-    key = normalize_dat_title(game.title)
-    parents = {path.parent for path in written_paths if path.parent.is_dir()}
+def _game_disc_paths(game) -> list[Path]:
+    """Return indexed disc image files for ``game`` that still exist."""
+    from apps.library.models import GameFile
+
+    rows = (
+        GameFile.objects.filter(game=game, ignored=False)
+        .select_related("root")
+        .only("relative_path", "extension", "root__path")
+    )
     candidates: set[Path] = set()
-    for parent in parents:
+    for game_file in rows:
+        suffix = (game_file.extension or "").lower()
+        if not suffix:
+            suffix = Path(game_file.relative_path).suffix.lower()
+        if suffix not in DISC_EXTENSIONS:
+            continue
+        path = Path(game_file.root.path) / game_file.relative_path
         try:
-            entries = list(parent.iterdir())
+            if path.is_file():
+                candidates.add(path)
         except OSError:
             continue
-        for path in entries:
-            if not path.is_file() or path.suffix.lower() not in DISC_EXTENSIONS:
-                continue
-            if normalize_dat_title(path.stem) != key:
-                continue
-            candidates.add(path)
     if not candidates:
         return []
 
@@ -68,18 +71,13 @@ def _candidate_discs(game, written_paths) -> list[Path]:
     return sorted(candidates, key=disc_sort_key)
 
 
-def ensure_playlist(game, written_paths) -> tuple[Path | None, str]:
-    """Create/update an ``.m3u`` for a multi-disc game.
+def ensure_playlist(game) -> tuple[Path | None, str]:
+    """Create/update an ``.m3u`` from the indexed ``GameFile`` rows.
 
     Returns the playlist path (or ``None`` when there is only one disc) and a
-    warning when the imported discs do not cover every DAT disc entry.
+    warning when the indexed discs do not cover every DAT disc entry.
     """
-    written_paths = [Path(path) for path in written_paths if path.exists()]
-    if not any(
-        path.suffix.lower() in DISC_EXTENSIONS for path in written_paths
-    ):
-        return None, ""
-    discs = _candidate_discs(game, written_paths)
+    discs = _game_disc_paths(game)
     if not discs:
         return None, ""
     expected = _expected_discs(game)
@@ -118,8 +116,49 @@ def ensure_playlist(game, written_paths) -> tuple[Path | None, str]:
     return playlist, warning
 
 
+def ensure_playlists_for_games(
+    game_ids,
+) -> tuple[list[Path], list[str]]:
+    """Update playlists for a batch of indexed games.
+
+    Only games whose indexed files include disc-image extensions are queried,
+    which keeps batch imports and Arcade ROM imports from doing unnecessary
+    per-game work.
+    """
+    from apps.games.models import Game
+    from apps.library.models import GameFile
+
+    ids = {int(value) for value in game_ids if value is not None}
+    if not ids:
+        return [], []
+    disc_game_ids: set[int] = set()
+    rows = GameFile.objects.filter(
+        game_id__in=ids, ignored=False
+    ).values_list("game_id", "relative_path", "extension")
+    for game_id, relative_path, extension in rows.iterator():
+        suffix = (extension or "").lower()
+        if not suffix:
+            suffix = Path(relative_path or "").suffix.lower()
+        if suffix in DISC_EXTENSIONS:
+            disc_game_ids.add(game_id)
+    if not disc_game_ids:
+        return [], []
+    playlists: list[Path] = []
+    warnings: list[str] = []
+    for game in Game.objects.filter(pk__in=disc_game_ids).select_related(
+        "platform"
+    ):
+        playlist, warning = ensure_playlist(game)
+        if playlist is not None:
+            playlists.append(playlist)
+        if warning:
+            warnings.append(warning)
+    return playlists, warnings
+
+
 __all__ = [
     "DISC_EXTENSIONS",
     "disc_sort_key",
     "ensure_playlist",
+    "ensure_playlists_for_games",
 ]

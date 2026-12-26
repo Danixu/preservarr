@@ -1500,16 +1500,6 @@ def import_source(
         if workspace is not None:
             shutil.rmtree(workspace, ignore_errors=True)
 
-    from apps.library.sets import ensure_playlist
-
-    playlist, warning = ensure_playlist(
-        game, result.written + result.skipped
-    )
-    if playlist is not None:
-        result.playlists.append(playlist)
-    if warning:
-        result.warnings.append(warning)
-
     if result.written and scan:
         root = ensure_platform_root(platform)
         index_library_files(
@@ -1520,6 +1510,13 @@ def import_source(
             verifier=verifier,
             game_index=game_index,
         )
+        from apps.library.sets import ensure_playlist
+
+        playlist, warning = ensure_playlist(game)
+        if playlist is not None:
+            result.playlists.append(playlist)
+        if warning:
+            result.warnings.append(warning)
     return result
 
 

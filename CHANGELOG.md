@@ -5,6 +5,24 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.2] - 2026-12-26
+
+### Changed
+
+- Multi-disc `.m3u` playlists are now generated and updated from indexed
+  `GameFile` rows after files are indexed, instead of listing destination
+  directories during every import. Folder imports refresh playlists once per
+  batch for affected games.
+
+### Fixed
+
+- Folder imports no longer perform an O(N²) directory scan for non-disc files,
+  which caused long stalls on large libraries and network shares.
+- Folder imports now show the file currently being processed and mark the job
+  as failed with the last active file if no progress occurs for
+  `PRESERVARR_IMPORT_STALL_SECONDS` (default `900`), instead of remaining
+  silently stuck as running.
+
 ## [0.21.1] - 2026-12-26
 
 ### Changed

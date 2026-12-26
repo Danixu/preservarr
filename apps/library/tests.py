@@ -2501,6 +2501,32 @@ class FolderImportTests(TestCase):
         self.assertLessEqual(len(verifier._cache), 2)
 
 
+class SharedCrcFolderImportTests(TestCase):
+    def test_shared_crc_matches_keep_every_affected_machine(self):
+        from apps.dats.models import DatFile, DatGame
+        from apps.library.folder_import import _dat_matches_for_path
+
+        platform = Platform.objects.create(
+            name="Shared CRC Arcade", slug="shared-crc-arcade", managed=True
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Shared CRC DAT", is_primary=True
+        )
+        for machine in ("aristmk6", "100lions", "50lions"):
+            DatGame.objects.create(
+                dat=dat,
+                name=machine,
+                rom_name="common.rom",
+                crc="AAAAAAAA",
+            )
+
+        matches = _dat_matches_for_path(["AAAAAAAA"])
+        self.assertEqual(
+            {entry.name for _platform_id, entry in matches},
+            {"aristmk6", "100lions", "50lions"},
+        )
+
+
 class ImportWorkflowTests(TestCase):
     def setUp(self):
         import tempfile as _tempfile

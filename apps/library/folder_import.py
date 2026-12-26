@@ -119,6 +119,64 @@ def _match_sort_key(item):
     )
 
 
+def _dat_matches_for_path(crc_values: list[str]):
+    """Return lightweight DAT entries for payload CRCs across all games.
+
+    Shared ROM CRCs intentionally fan out to every catalogue game that needs
+    them so importing a shared/loose file can complete all affected sets.
+    Only the columns needed for matching are read from the database.
+    """
+    from apps.dats.index import DatEntry
+    from apps.dats.models import DatGame
+
+    rows = (
+        DatGame.objects.filter(
+            crc__in=crc_values, dat__platform__managed=True
+        )
+        .exclude(crc="")
+        .values_list(
+            "dat__platform_id",
+            "pk",
+            "dat_id",
+            "name",
+            "rom_name",
+            "variant_group",
+            "crc",
+            "region",
+            "size",
+            "cloneof",
+        )
+    )
+    return [
+        (
+            platform_id,
+            DatEntry(
+                name or "",
+                rom_name or "",
+                variant_group or "",
+                crc=crc or "",
+                region=region or "",
+                size=size,
+                pk=pk,
+                dat_id=dat_id,
+                cloneof=cloneof or "",
+            ),
+        )
+        for (
+            platform_id,
+            pk,
+            dat_id,
+            name,
+            rom_name,
+            variant_group,
+            crc,
+            region,
+            size,
+            cloneof,
+        ) in rows
+    ]
+
+
 def import_folder(
     root,
     progress=None,
@@ -174,10 +232,21 @@ def import_folder(
         allowed = allowed_ids[platform.pk]
         return allowed is None or game.pk in allowed
 
+    game_cache: dict[tuple[int, str, str], object | None] = {}
+
     def find_game(platform, entry):
-        return indexes_for(platform).match_dat_entry(
+        key = (
+            platform.pk,
+            entry.name or "",
+            getattr(entry, "variant_group", "") or "",
+        )
+        if key in game_cache:
+            return game_cache[key]
+        game = indexes_for(platform).match_dat_entry(
             entry.name, entry.variant_group
         )
+        game_cache[key] = game
+        return game
 
     extensions = set(EXTRA_EXTENSIONS)
     mame_platforms = []
@@ -429,22 +498,24 @@ def import_folder(
                 continue
 
             def dat_matches(candidates):
-                by_crc: dict[str, list[DatGame]] = {}
-                for entry in (
-                    DatGame.objects.filter(
-                        crc__in=[
-                            payload.crc32.upper() for payload in candidates
-                        ],
-                        dat__platform__managed=True,
-                    )
-                    .exclude(crc="")
-                    .select_related("dat__platform")
+                platform_by_id = {platform.pk: platform for platform in platforms}
+                by_crc: dict[str, list[tuple[object, object]]] = {}
+                for platform_id, entry in _dat_matches_for_path(
+                    [
+                        payload.crc32.upper() for payload in candidates
+                    ]
                 ):
-                    by_crc.setdefault(entry.crc.upper(), []).append(entry)
+                    platform = platform_by_id.get(platform_id)
+                    if platform is not None:
+                        by_crc.setdefault(entry.crc.upper(), []).append(
+                            (platform, entry)
+                        )
                 found = []
                 for payload in candidates:
-                    for entry in by_crc.get(payload.crc32.upper(), []):
-                        found.append((entry.dat.platform, entry, payload))
+                    for platform, entry in by_crc.get(
+                        payload.crc32.upper(), []
+                    ):
+                        found.append((platform, entry, payload))
                 return found
 
             matches = dat_matches(payloads)

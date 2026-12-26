@@ -2349,12 +2349,11 @@ class FolderImportTests(TestCase):
         self.assertFalse(self.games[0].files.exists())
         self.assertTrue(self.games[1].files.exists())
 
-    def test_folder_import_uses_targeted_lookups_without_full_indexes(self):
+    def test_folder_import_uses_targeted_database_lookups(self):
         import zlib
         from unittest.mock import patch
 
         from apps.dats.models import DatGame
-        from apps.library import importing
         from apps.library.folder_import import import_folder
         from apps.library.verification import DatVerifier
 
@@ -2372,30 +2371,17 @@ class FolderImportTests(TestCase):
         (self.incoming / f"{extra_title}.nes").write_bytes(extra_payload)
 
         with patch(
-            "apps.library.importing._dat_lookup",
-            wraps=importing._dat_lookup,
-        ) as dat_lookup, patch(
-            "apps.library.importing.build_game_index",
-            wraps=importing.build_game_index,
-        ) as game_index, patch(
             "apps.library.importing.DatVerifier",
             wraps=DatVerifier,
         ) as verifier:
             result = import_folder(self.incoming)
 
         self.assertEqual(result["imported"], 3)
-        # Folder imports resolve the DAT entry and game by CRC, so they must
-        # not build the full platform DAT/catalogue indexes.
-        dat_lookup.assert_not_called()
-        game_index.assert_not_called()
+        # Folder imports resolve the DAT entry and game by CRC using targeted
+        # database lookups instead of loading full platform tables.
         self.assertEqual(verifier.call_count, 2)
-        self.assertTrue(
-            all(call.kwargs.get("lazy") for call in verifier.call_args_list)
-        )
 
-    def test_default_verifier_uses_database_lookup_without_full_index(self):
-        from unittest.mock import patch
-
+    def test_verifier_uses_database_crc_lookup(self):
         from apps.dats.models import DatGame
         from apps.library.verification import DatVerifier
 
@@ -2403,12 +2389,8 @@ class FolderImportTests(TestCase):
         known_crc = DatGame.objects.filter(
             name="NES Game (USA)"
         ).values_list("crc", flat=True).get()
-        with patch(
-            "apps.dats.index._load_full_index",
-            side_effect=AssertionError("full DAT loaded"),
-        ):
-            verifier = DatVerifier(platform)
-            entry = verifier.lookup(known_crc)
+        verifier = DatVerifier(platform)
+        entry = verifier.lookup(known_crc)
         self.assertEqual(entry[0], "NES Game (USA)")
 
     def test_folder_import_matches_headerless_nes_payload(self):
@@ -2444,7 +2426,7 @@ class FolderImportTests(TestCase):
         game_file = game.files.get()
         self.assertEqual(game_file.validation, GameFile.Validation.VALID)
 
-    def test_lazy_verifier_queries_only_requested_crcs_and_bounds_cache(self):
+    def test_verifier_queries_only_requested_crcs_and_bounds_cache(self):
         import zlib
 
         from django.test.utils import CaptureQueriesContext
@@ -2462,8 +2444,7 @@ class FolderImportTests(TestCase):
                 rom_name=f"{title}.nes",
                 crc=f"{zlib.crc32(data) & 0xFFFFFFFF:08X}",
             )
-        verifier = DatVerifier(platform, lazy=True, cache_size=2)
-        self.assertEqual(verifier.by_crc, {})
+        verifier = DatVerifier(platform, cache_size=2)
         known_crc = DatGame.objects.filter(
             name="NES Game (USA)"
         ).values_list("crc", flat=True).get()
@@ -2530,24 +2511,25 @@ class ImportWorkflowTests(TestCase):
         self.source = self.incoming / "Workflow Game (USA).nes"
         self.source.write_bytes(payload)
 
-    def test_match_entry_reuses_verified_crc_without_reading_payload(self):
-        from apps.library.importing import _DatLookupEntry, _match_entry
+    def test_match_index_payload_reuses_verified_crc_without_reading_payload(
+        self,
+    ):
+        from apps.dats.index import DatIndex
+        from apps.dats.models import DatGame
+        from apps.library.importing import _match_index_payload
 
-        entry = _DatLookupEntry(
-            name="Workflow Game (USA)",
-            rom_name="Workflow Game (USA).nes",
-            variant_group="",
+        known_crc = (
+            DatGame.objects.filter(name="Workflow Game (USA)")
+            .values_list("crc", flat=True)
+            .get()
         )
-        matched = _match_entry(
+        matched = _match_index_payload(
             Path("/does/not/exist/renamed-download.bin"),
-            {},
-            {},
-            {},
-            {"ABCDEF12": entry},
-            known_crc="abcdef12",
+            DatIndex.for_platform(self.platform),
+            known_crc=known_crc.lower(),
         )
 
-        self.assertIs(matched, entry)
+        self.assertEqual(matched.name, "Workflow Game (USA)")
 
     def test_preview_reports_ready_without_writing(self):
         from apps.library.folder_import import import_folder
@@ -4209,7 +4191,6 @@ class GoldenIdentityContractTests(TestCase):
         from apps.dats.index import DatIndex
         from apps.dats.models import DatFile, DatGame
         from apps.games.models import Game
-        from apps.library.importing import _dat_lookup, _match_entry
         from apps.library.matching import (
             TargetedGameMatcher,
             build_game_index,
@@ -4245,42 +4226,35 @@ class GoldenIdentityContractTests(TestCase):
                 cloneof=cloneof,
             )
         index = DatIndex.for_platform(platform)
-        by_name = {entry.name: entry for entry in index.entries}
-        parent = by_name["Over the Hedge (USA)"]
-        child = by_name["Vecinos Invasores (Spain)"]
+        parent = index.match_payload("Over the Hedge (USA)")
+        child = index.match_payload("Vecinos Invasores (Spain)", "BBBB0002")
         self.assertTrue(parent.variant_group)
         self.assertEqual(child.variant_group, parent.variant_group)
+        resolved = {}
+        for row in DatGame.objects.filter(dat=dat).order_by("pk"):
+            entry = index.match_payload(Path(row.rom_name).stem, row.crc)
+            resolved[entry.name] = entry
         games = {
-            entry.name: Game.objects.create(
-                title=entry.name,
+            name: Game.objects.create(
+                title=name,
                 platform=platform,
                 variant_group=entry.variant_group,
                 status=Game.Status.OWNED,
             )
-            for entry in index.entries
+            for name, entry in resolved.items()
         }
         game_index = build_game_index(platform)
         targeted = TargetedGameMatcher(platform)
-        by_full, by_name_map, by_loose, by_crc = _dat_lookup(platform)
 
-        for entry in index.entries:
+        for name, entry in resolved.items():
             payload_stem = Path(entry.rom_name).stem
             matched = index.match_payload(payload_stem)
-            self.assertEqual(matched.name, entry.name)
+            self.assertEqual(matched.name, name)
             self.assertEqual(
                 index.match_payload("renamed-download", entry.crc).name,
-                entry.name,
+                name,
             )
-            legacy = _match_entry(
-                Path(f"renamed-{entry.name}.tap"),
-                by_full,
-                by_name_map,
-                by_loose,
-                by_crc,
-                known_crc=entry.crc,
-            )
-            self.assertEqual(legacy.name, entry.name)
-            expected = games[entry.name]
+            expected = games[name]
             self.assertEqual(
                 game_index.match_dat_entry(
                     entry.name, entry.variant_group

@@ -6,8 +6,6 @@ same in imports, scans, duplicates, renaming, playlists and downloads.
 
 The index returned by :meth:`DatIndex.for_platform` queries the persisted
 ``DatGame`` rows on demand using indexed columns and bounded in-memory caches.
-The old full in-memory maps are built lazily only for backwards-compatible
-callers that explicitly inspect ``entries``/``by_*`` attributes.
 """
 
 from __future__ import annotations
@@ -92,133 +90,6 @@ class DatEntry:
         return f"DatEntry(name={self.name!r}, crc={self.crc!r})"
 
 
-def _add(mapping: dict[str, list[DatEntry]], key: str, entry: DatEntry) -> None:
-    if not key:
-        return
-    bucket = mapping.setdefault(key, [])
-    if entry not in bucket:
-        bucket.append(entry)
-
-
-class _InMemoryIndex:
-    """Full in-memory maps kept only for legacy attribute access/tests."""
-
-    def __init__(self, entries=(), dat_files=(), rules=None):
-        self.entries = list(entries)
-        self.dat_files = list(dat_files)
-        self.rules = rules or CatalogueRules(
-            group_variants=True, group_versions=True, priority=()
-        )
-        self.by_crc: dict[str, list[DatEntry]] = {}
-        self.by_name: dict[str, list[DatEntry]] = {}
-        self.by_exact_stem: dict[str, list[DatEntry]] = {}
-        self.by_dat_title: dict[str, list[DatEntry]] = {}
-        self.by_loose: dict[str, list[DatEntry]] = {}
-        self.by_release_title: dict[str, list[DatEntry]] = {}
-        self.by_variant_group: dict[str, list[DatEntry]] = {}
-        self.by_family: dict[str, list[DatEntry]] = {}
-        for entry in self.entries:
-            self._index(entry)
-
-    def _index(self, entry: DatEntry) -> None:
-        _add(self.by_crc, entry.crc, entry)
-        _add(self.by_name, entry.name, entry)
-        for value in (entry.name, entry.rom_name):
-            if not value:
-                continue
-            stem = Path(value).stem
-            _add(self.by_exact_stem, normalize_exact_title(stem), entry)
-            _add(self.by_dat_title, normalize_dat_title(stem), entry)
-            _add(self.by_loose, normalize_loose_title(stem), entry)
-        _add(
-            self.by_release_title,
-            normalize_release_title(entry.name),
-            entry,
-        )
-        _add(self.by_variant_group, entry.variant_group, entry)
-        _add(
-            self.by_family,
-            family_key(entry.name, entry.variant_group, self.rules),
-            entry,
-        )
-
-    def verification_crc_map(self) -> dict[str, tuple[str, str]]:
-        result: dict[str, tuple[str, str]] = {}
-        for entry in self.entries:
-            if entry.crc:
-                result.setdefault(
-                    entry.crc, (entry.name, entry.variant_group)
-                )
-        return result
-
-
-def _load_full_index(platform, dat_files, rules, include_clones=True):
-    """Load every DAT entry into the legacy in-memory index.
-
-    Only used by backwards-compatible ``entries``/``by_*`` accessors; normal
-    runtime lookups use targeted database queries in :class:`DatIndex`.
-    """
-    from apps.dats.models import DatGame
-    from apps.dats.parsers import resolve_variant_groups
-    from apps.dats.sync import _load_clone_mapping
-
-    if not dat_files:
-        return _InMemoryIndex([], [], rules=rules)
-    clone_maps = {
-        dat_file.pk: (
-            _load_clone_mapping(platform, dat_file)
-            if include_clones
-            else {}
-        )
-        for dat_file in dat_files
-    }
-    rows = (
-        DatGame.objects.filter(dat__in=dat_files)
-        .order_by("-dat__is_primary", "pk")
-        .values(
-            "pk",
-            "dat_id",
-            "name",
-            "rom_name",
-            "crc",
-            "region",
-            "variant_group",
-            "cloneof",
-            "size",
-        )
-    )
-    raw = []
-    for row in rows.iterator():
-        item = dict(row)
-        item["name"] = row["name"] or ""
-        item["rom_name"] = row["rom_name"] or ""
-        item["crc"] = (row["crc"] or "").strip().upper()
-        item["region"] = row["region"] or ""
-        item["variant_group"] = row["variant_group"] or ""
-        item["cloneof"] = row["cloneof"] or ""
-        raw.append(item)
-    groups = resolve_variant_groups(
-        raw,
-        mapping_for=lambda item: clone_maps.get(item["dat_id"], {}),
-    )
-    entries = [
-        DatEntry(
-            name=item["name"],
-            rom_name=item["rom_name"],
-            variant_group=groups.get(item["name"], "")
-            or item["variant_group"],
-            crc=item["crc"],
-            region=item["region"],
-            size=item["size"],
-            pk=item["pk"],
-            dat_id=item["dat_id"],
-            cloneof=item["cloneof"],
-        )
-        for item in raw
-    ]
-    return _InMemoryIndex(entries, dat_files, rules=rules)
-
-
 def _prefix_upper(prefix: str) -> str:
     return f"{prefix}\U0010ffff"
 
@@ -264,12 +135,9 @@ _RS = object()
 class DatIndex:
     """Database-backed DAT lookups with bounded per-platform caches."""
 
-    def __init__(
-        self, platform=None, dat_files=(), *, include_clones: bool = True
-    ):
+    def __init__(self, platform=None, dat_files=()):
         self.platform = platform
         self.dat_files = list(dat_files)
-        self.include_clones = include_clones
         self.dat_ids = [dat_file.pk for dat_file in self.dat_files]
         self._primary_ids = {
             dat_file.pk
@@ -283,7 +151,6 @@ class DatIndex:
                 group_variants=True, group_versions=True, priority=()
             )
         )
-        self._full = None
         self._crc_cache: OrderedDict[str, tuple[DatEntry, ...]] = OrderedDict()
         self._payload_cache: OrderedDict[
             tuple[str, str], DatEntry | None
@@ -304,51 +171,25 @@ class DatIndex:
         self._max_size: int | None | object = _RS
 
     @classmethod
-    def for_platform(cls, platform, *, include_clones: bool = True):
+    def for_platform(cls, platform):
         dat_files = list(platform.dat_files.order_by("-is_primary", "pk"))
-        signature = (
-            bool(include_clones),
-            tuple(
-                (
-                    dat_file.pk,
-                    dat_file.checksum,
-                    dat_file.entry_count,
-                    dat_file.clone_list_checksum,
-                    dat_file.clone_list_updated_at,
-                    dat_file.updated_at,
-                )
-                for dat_file in dat_files
-            ),
+        signature = tuple(
+            (
+                dat_file.pk,
+                dat_file.checksum,
+                dat_file.entry_count,
+                dat_file.clone_list_checksum,
+                dat_file.clone_list_updated_at,
+                dat_file.updated_at,
+            )
+            for dat_file in dat_files
         )
         cached = _INDEX_CACHE.get(platform.pk)
         if cached is not None and cached[0] == signature:
             return cached[1]
-        index = cls(platform, dat_files, include_clones=include_clones)
+        index = cls(platform, dat_files)
         _INDEX_CACHE[platform.pk] = (signature, index)
         return index
-
-    def _full_index(self):
-        if self._full is None:
-            self._full = _load_full_index(
-                self.platform,
-                self.dat_files,
-                self.rules,
-                include_clones=self.include_clones,
-            )
-        return self._full
-
-    @property
-    def entries(self):
-        return self._full_index().entries
-
-    def __getattr__(self, name):
-        if name.startswith("by_"):
-            return getattr(self._full_index(), name)
-        raise AttributeError(name)
-
-    def first(self, mapping: dict[str, list[DatEntry]], key: str):
-        values = mapping.get(key) or []
-        return values[0] if values else None
 
     def _base_queryset(self):
         from apps.dats.models import DatGame
@@ -919,23 +760,6 @@ class DatIndex:
             self._max_size = value
         return self._max_size  # type: ignore[return-value]
 
-    def verification_crc_map(self) -> dict[str, tuple[str, str]]:
-        result: dict[str, tuple[str, str]] = {}
-        if not self.dat_ids:
-            return result
-        rows = (
-            self._base_queryset()
-            .exclude(crc="")
-            .order_by("-dat__is_primary", "pk")
-            .values_list("crc", "name", "variant_group")
-        )
-        for crc, name, variant_group in rows.iterator():
-            key = (crc or "").strip().upper()
-            if key:
-                result.setdefault(key, (name or "", variant_group or ""))
-        return result
-
-
 def lookup_crc_entry(dat_files, crc: str, dat_order=None):
     """Targeted CRC lookup used by lazy verification.
 
@@ -983,33 +807,9 @@ def lookup_crc_entry(dat_files, crc: str, dat_order=None):
     return best
 
 
-def match_payload_maps(
-    stem: str,
-    by_full,
-    by_name,
-    by_loose,
-    by_crc,
-    known_crc: str = "",
-):
-    """Backwards-compatible map based payload matching."""
-    entry = by_full.get(normalize_exact_title(stem))
-    if entry is not None:
-        return entry
-    entry = by_name.get(normalize_dat_title(stem))
-    if entry is not None:
-        return entry
-    entry = by_loose.get(normalize_loose_title(stem))
-    if entry is not None:
-        return entry
-    if known_crc:
-        return by_crc.get(known_crc.strip().upper())
-    return None
-
-
 __all__ = [
     "DatEntry",
     "DatIndex",
     "invalidate_dat_index",
     "lookup_crc_entry",
-    "match_payload_maps",
 ]

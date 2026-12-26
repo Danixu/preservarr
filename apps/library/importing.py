@@ -17,15 +17,12 @@ from pathlib import Path
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-from apps.dats.index import DatEntry, DatIndex, match_payload_maps
+from apps.dats.index import DatIndex
 from apps.dats.mame_catalogue import arcade_set_definition
 from apps.dats.mame_source import is_mame_platform
 from apps.library.arcade import arcade_sample_set, arcade_short_name
 from apps.library.discimages import CsoReader, DiscImageError
-from apps.library.matching import (
-    TargetedGameMatcher,
-    build_game_index,  # noqa: F401 - kept as a test patch target
-)
+from apps.library.matching import TargetedGameMatcher
 from apps.library.models import GameFile
 from apps.library.naming import (
     destination_names,
@@ -103,8 +100,6 @@ class ImportResult:
         }
 
 
-_DatLookupEntry = DatEntry
-
 # Errors caused by configuration, limits or a file that is simply the wrong
 # content will not heal on a later attempt. Everything else (missing files,
 # truncated/corrupt archives, I/O errors) is treated as retryable.
@@ -139,27 +134,6 @@ def _record_import_error(result: ImportResult, message: str, exc) -> None:
     )
 
 
-def _dat_lookup(platform):
-    """Backwards-compatible map view of the shared DAT index."""
-    index = DatIndex.for_platform(platform)
-    by_full = {}
-    by_name = {}
-    by_loose = {}
-    by_crc = {}
-    for key, values in index.by_exact_stem.items():
-        if values:
-            by_full.setdefault(key, values[0])
-    for key, values in index.by_dat_title.items():
-        if values:
-            by_name.setdefault(key, values[0])
-    for key, values in index.by_loose.items():
-        by_loose[key] = values[0] if len(values) == 1 else None
-    for key, values in index.by_crc.items():
-        if values:
-            by_crc.setdefault(key, values[0])
-    return by_full, by_name, by_loose, by_crc
-
-
 @dataclass(frozen=True, slots=True)
 class _PlatformLookup:
     dat_index: DatIndex
@@ -186,10 +160,10 @@ class ImportCache:
     """Per-batch cache of DAT and catalogue lookups keyed by platform.
 
     Folder imports already resolved the DAT entry and game by CRC, so they use
-    the lazy verifier and targeted matcher, which keep only a small bounded
-    cache per platform. Standalone downloads also use the database-backed DAT
-    index and targeted catalogue matcher instead of loading full platform
-    tables.
+    the database-backed verifier and targeted matcher, which keep only a small
+    bounded cache per platform. Standalone downloads also use the
+    database-backed DAT index and targeted catalogue matcher instead of loading
+    full platform tables.
     """
 
     def __init__(self, *, cache_size: int = 256):
@@ -202,7 +176,7 @@ class ImportCache:
         verifier = self._verifiers.get(platform.pk)
         if verifier is None:
             verifier = DatVerifier(
-                platform, lazy=True, cache_size=self._cache_size
+                platform, cache_size=self._cache_size
             )
             self._verifiers[platform.pk] = verifier
         return verifier
@@ -227,34 +201,6 @@ class ImportCache:
 
     def game_index(self, platform):
         return self.for_platform(platform).game_index
-
-
-def _match_entry(
-    payload: Path,
-    by_full,
-    by_name=None,
-    by_loose=None,
-    by_crc=None,
-    known_crc: str = "",
-):
-    """Backwards-compatible payload matcher over explicit lookup maps."""
-    entry = match_payload_maps(
-        payload.stem,
-        by_full,
-        by_name,
-        by_loose,
-        by_crc,
-        known_crc,
-    )
-    if entry is not None:
-        return entry
-    if known_crc:
-        return None
-    checksum = 0
-    with open_payload_stream(payload) as handle:
-        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
-            checksum = zlib.crc32(chunk, checksum)
-    return by_crc.get(f"{checksum & 0xFFFFFFFF:08X}")
 
 
 def _match_index_payload(payload, dat_index: DatIndex, known_crc: str = ""):

@@ -549,16 +549,13 @@ class DatVerifier:
     """Fast CRC lookup against one platform's DAT.
 
     Each lookup queries the persisted ``(dat, crc)`` indexes and keeps only a
-    small bounded cache of recently checked CRCs. An explicit ``by_crc`` map
-    is still accepted for callers that already loaded one.
+    small bounded cache of recently checked CRCs.
     """
 
     def __init__(
         self,
         platform,
         *,
-        by_crc=None,
-        lazy=False,
         cache_size=256,
         deep_chd_verify: bool | None = None,
     ):
@@ -582,36 +579,26 @@ class DatVerifier:
         self._dat_order = {
             dat_file.pk: index for index, dat_file in enumerate(dat_files)
         }
-        self._lazy = by_crc is None
         self._cache: OrderedDict[str, tuple[str, str] | None] = OrderedDict()
         self._cache_size = max(1, int(cache_size))
-        if by_crc is not None:
-            self.by_crc = by_crc
-            self._has_hashes = bool(by_crc)
-            return
-        self.by_crc: dict[str, tuple[str, str]] = {}
         self._has_hashes: bool | None = None
 
     @property
     def has_hashes(self) -> bool:
-        if self._lazy:
-            if self._has_hashes is None:
-                from apps.dats.models import DatGame
+        if self._has_hashes is None:
+            from apps.dats.models import DatGame
 
-                self._has_hashes = bool(self.dat_files) and (
-                    DatGame.objects.filter(dat__in=self.dat_files)
-                    .exclude(crc="")
-                    .exists()
-                )
-            return bool(self._has_hashes)
-        return bool(self.by_crc)
+            self._has_hashes = bool(self.dat_files) and (
+                DatGame.objects.filter(dat__in=self.dat_files)
+                .exclude(crc="")
+                .exists()
+            )
+        return bool(self._has_hashes)
 
     def lookup(self, crc: str) -> tuple[str, str] | None:
         key = (crc or "").strip().upper()
         if not key:
             return None
-        if not self._lazy:
-            return self.by_crc.get(key)
         if key in self._cache:
             entry = self._cache[key]
             self._cache.move_to_end(key)

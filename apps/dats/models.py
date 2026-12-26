@@ -158,6 +158,8 @@ class DatGame(models.Model):
             models.Index(fields=["dat", "name"]),
             models.Index(fields=["dat", "rom_name"]),
             models.Index(fields=["dat", "is_disk"]),
+            models.Index(fields=["dat", "variant_group"]),
+            models.Index(fields=["dat", "cloneof"]),
         ]
         verbose_name = "DAT game"
         verbose_name_plural = "DAT games"

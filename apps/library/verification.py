@@ -548,10 +548,9 @@ def _payloads_for_source(source, extension: str) -> list[Payload]:
 class DatVerifier:
     """Fast CRC lookup against one platform's DAT.
 
-    By default the platform's CRC map is loaded once for scans and integrity
-    checks. Importers that already know the DAT entry pass ``lazy=True`` so
-    each lookup queries the ``(dat, crc)``/``crc`` indexes and keeps only a
-    small bounded cache of recently checked CRCs.
+    Each lookup queries the persisted ``(dat, crc)`` indexes and keeps only a
+    small bounded cache of recently checked CRCs. An explicit ``by_crc`` map
+    is still accepted for callers that already loaded one.
     """
 
     def __init__(
@@ -583,23 +582,15 @@ class DatVerifier:
         self._dat_order = {
             dat_file.pk: index for index, dat_file in enumerate(dat_files)
         }
-        self._lazy = bool(lazy and by_crc is None)
+        self._lazy = by_crc is None
         self._cache: OrderedDict[str, tuple[str, str] | None] = OrderedDict()
         self._cache_size = max(1, int(cache_size))
         if by_crc is not None:
-            # An import batch already loaded the DAT entries once; reuse them
-            # instead of querying every entry again for each file.
             self.by_crc = by_crc
             self._has_hashes = bool(by_crc)
             return
-        if self._lazy:
-            self.by_crc: dict[str, tuple[str, str]] = {}
-            self._has_hashes: bool | None = None
-            return
-        from apps.dats.index import DatIndex
-
-        self.by_crc = DatIndex.for_platform(platform).verification_crc_map()
-        self._has_hashes = bool(self.by_crc)
+        self.by_crc: dict[str, tuple[str, str]] = {}
+        self._has_hashes: bool | None = None
 
     @property
     def has_hashes(self) -> bool:

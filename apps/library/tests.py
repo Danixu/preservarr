@@ -2393,6 +2393,24 @@ class FolderImportTests(TestCase):
             all(call.kwargs.get("lazy") for call in verifier.call_args_list)
         )
 
+    def test_default_verifier_uses_database_lookup_without_full_index(self):
+        from unittest.mock import patch
+
+        from apps.dats.models import DatGame
+        from apps.library.verification import DatVerifier
+
+        platform = self.games[0].platform
+        known_crc = DatGame.objects.filter(
+            name="NES Game (USA)"
+        ).values_list("crc", flat=True).get()
+        with patch(
+            "apps.dats.index._load_full_index",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            verifier = DatVerifier(platform)
+            entry = verifier.lookup(known_crc)
+        self.assertEqual(entry[0], "NES Game (USA)")
+
     def test_folder_import_matches_headerless_nes_payload(self):
         import zlib
 

@@ -22,7 +22,10 @@ from apps.dats.mame_catalogue import arcade_set_definition
 from apps.dats.mame_source import is_mame_platform
 from apps.library.arcade import arcade_sample_set, arcade_short_name
 from apps.library.discimages import CsoReader, DiscImageError
-from apps.library.matching import TargetedGameMatcher, build_game_index
+from apps.library.matching import (
+    TargetedGameMatcher,
+    build_game_index,  # noqa: F401 - kept as a test patch target
+)
 from apps.library.models import GameFile
 from apps.library.naming import (
     destination_names,
@@ -184,8 +187,9 @@ class ImportCache:
 
     Folder imports already resolved the DAT entry and game by CRC, so they use
     the lazy verifier and targeted matcher, which keep only a small bounded
-    cache per platform. Standalone downloads without a prior CRC search fall
-    back to the full per-platform lookup built by ``for_platform``.
+    cache per platform. Standalone downloads also use the database-backed DAT
+    index and targeted catalogue matcher instead of loading full platform
+    tables.
     """
 
     def __init__(self, *, cache_size: int = 256):
@@ -213,14 +217,10 @@ class ImportCache:
     def for_platform(self, platform) -> _PlatformLookup:
         cached = self._platforms.get(platform.pk)
         if cached is None:
-            dat_index = DatIndex.for_platform(platform)
             cached = _PlatformLookup(
-                dat_index=dat_index,
-                game_index=build_game_index(platform),
-                verifier=DatVerifier(
-                    platform,
-                    by_crc=dat_index.verification_crc_map(),
-                ),
+                dat_index=DatIndex.for_platform(platform),
+                game_index=self.matcher(platform),
+                verifier=self.verifier(platform),
             )
             self._platforms[platform.pk] = cached
         return cached
@@ -265,9 +265,7 @@ def _match_index_payload(payload, dat_index: DatIndex, known_crc: str = ""):
     with open_payload_stream(payload) as handle:
         for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
             checksum = zlib.crc32(chunk, checksum)
-    return dat_index.first(
-        dat_index.by_crc, f"{checksum & 0xFFFFFFFF:08X}"
-    )
+    return dat_index.lookup_crc(f"{checksum & 0xFFFFFFFF:08X}")
 
 
 def _import_limits() -> tuple[int, int]:

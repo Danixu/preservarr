@@ -230,11 +230,11 @@ def _max_release_size(
     """Upper bound inferred from the game's DAT entries."""
     if index is None:
         index = DatIndex.for_platform(game.platform)
-    if not index.entries:
+    if not index.has_entries():
         return None
     raw_size = expected if expected is not None else expected_size(game, index=index)
     if not raw_size:
-        raw_size = max((entry.size or 0 for entry in index.entries), default=0)
+        raw_size = index.max_entry_size() or 0
     if not raw_size:
         return None
     # Archives are normally smaller, so anything well above the dump size is
@@ -294,16 +294,15 @@ def _game_titles(game, *, index=None) -> list[str]:
     if index is None:
         index = DatIndex.for_platform(game.platform)
     target = normalize_loose_title(game.title)
-    if index.entries:
-        for entry in index.by_loose.get(target, []):
-            if normalize_loose_title(entry.name) != target:
-                continue
-            for candidate in (
-                entry.name,
-                Path(entry.rom_name).stem if entry.rom_name else "",
-            ):
-                if candidate and candidate not in titles:
-                    titles.append(candidate)
+    for entry in index.loose_entries(game.title):
+        if normalize_loose_title(entry.name) != target:
+            continue
+        for candidate in (
+            entry.name,
+            Path(entry.rom_name).stem if entry.rom_name else "",
+        ):
+            if candidate and candidate not in titles:
+                titles.append(candidate)
     if game.title not in titles:
         titles.append(game.title)
 

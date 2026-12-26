@@ -1343,6 +1343,93 @@ class DatIndexTests(TestCase):
         dat.save(update_fields=["clone_list_checksum"])
         fourth = DatIndex.for_platform(platform)
         self.assertIsNot(third, fourth)
+        self.assertEqual(
+            fourth.match_payload("Cached Game (Europe)").pk, added.pk
+        )
+
+    def test_database_index_uses_targeted_queries_without_full_load(self):
+        from unittest.mock import patch
+
+        from apps.dats.index import DatIndex
+        from apps.dats.models import DatFile, DatGame
+        from apps.games.titles import normalize_release_title
+
+        platform = Platform.objects.create(
+            name="Targeted Index Platform", slug="targeted-index-platform"
+        )
+        dat = DatFile.objects.create(
+            platform=platform, name="Targeted Index", is_primary=True
+        )
+        entry = DatGame.objects.create(
+            dat=dat,
+            name="Solo Game (USA)",
+            rom_name="Solo Game (USA).iso",
+            crc="AAAAAAAA",
+            region="USA",
+            size=1234,
+        )
+        DatGame.objects.create(
+            dat=dat,
+            name="Solo Game (Europe)",
+            rom_name="Solo Game (Europe).iso",
+            crc="BBBBBBBB",
+            region="Europe",
+            size=5678,
+        )
+
+        index = DatIndex.for_platform(platform)
+        with patch(
+            "apps.dats.index._load_full_index",
+            side_effect=AssertionError("full DAT loaded"),
+        ):
+            self.assertEqual(
+                index.match_payload("Solo Game (USA)").pk, entry.pk
+            )
+            self.assertEqual(
+                index.match_payload("renamed", "AAAAAAAA").pk, entry.pk
+            )
+            self.assertEqual(
+                index.lookup_crc("BBBBBBBB").name, "Solo Game (Europe)"
+            )
+            self.assertEqual(
+                {item.name for item in index.entries_for_game("Solo Game")},
+                {"Solo Game (USA)", "Solo Game (Europe)"},
+            )
+            self.assertEqual(
+                {
+                    item.name
+                    for item in index.entries_for_title("Solo Game (USA)")
+                },
+                {"Solo Game (USA)", "Solo Game (Europe)"},
+            )
+            self.assertEqual(
+                index.match_file(
+                    crc="AAAAAAAA",
+                    source_name="Solo Game (USA).iso",
+                    game_title="Solo Game",
+                    extension=".iso",
+                ).pk,
+                entry.pk,
+            )
+            self.assertEqual(
+                index.match_for_rename(
+                    crc="AAAAAAAA",
+                    release_title=normalize_release_title("Solo Game"),
+                    region="usa",
+                    game_title="Solo Game",
+                ).pk,
+                entry.pk,
+            )
+            self.assertEqual(
+                {item.name for item in index.loose_entries("Solo Game")},
+                {"Solo Game (USA)", "Solo Game (Europe)"},
+            )
+            self.assertTrue(index.has_entries())
+            self.assertEqual(index.max_entry_size(), 5678)
+            self.assertEqual(
+                index.verification_crc_map()["AAAAAAAA"][0],
+                "Solo Game (USA)",
+            )
 
 
 class DatImportTests(TestCase):

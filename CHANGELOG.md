@@ -5,6 +5,33 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] - 2026-12-26
+
+### Added
+
+- Added database indexes on saved DAT entries and machines (`rom_name`,
+  `is_disk`, `variant_group` and `cloneof`) so runtime lookups use indexed
+  SQLite/PostgreSQL queries instead of loading full DAT tables into memory.
+
+### Changed
+
+- DAT-backed runtime flows now use targeted database searches with bounded
+  per-platform caches for every platform, including verification, scans,
+  imports, incomplete-set detection, duplicate and rename plans and indexer
+  searches. Arcade scanning and verification no longer load the full MAME DAT,
+  and non-Arcade platforms no longer build full in-memory DAT indexes.
+- Arcade integrity checks now batch required CHD disks and samples from stored
+  machine/disk metadata. Folder imports cache MAME ROM extensions and reuse
+  targeted resolvers without reparsing the full DAT.
+- CRC and ROM lookups now try exact indexed matches before falling back to
+  case-insensitive queries.
+
+### Removed
+
+- Removed the unused full-DAT resolver loader (`MameSetResolver.from_dat_file`)
+  and the legacy in-memory `DatIndex` maps and helpers. Runtime DAT access now
+  goes through database-backed lookups only.
+
 ## [0.20.1] - 2026-12-24
 
 ### Fixed

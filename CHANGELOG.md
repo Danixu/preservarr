@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.3] - 2026-12-26
+
+### Changed
+
+- Folder imports of shared ROM sets now keep the intended fan-out to every
+  matching game while loading only the required DAT entry columns and caching
+  DAT-entry-to-game resolution. Large shared sets such as `aristmk6.zip` no
+  longer repeat thousands of model and game lookups during import.
+
 ## [0.21.2] - 2026-12-26
 
 ### Changed

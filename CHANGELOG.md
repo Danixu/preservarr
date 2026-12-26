@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.1] - 2026-12-26
+
+### Changed
+
+- Reduced peak memory use during DAT imports and Arcade catalogue syncs:
+  DAT entries and MAME machines are now created in bounded batches, clone-group
+  refreshes load only the required columns, and Arcade catalogue sync reads
+  only the machine fields it needs while avoiding a duplicate machine load.
+
 ## [0.21.0] - 2026-12-26
 
 ### Added

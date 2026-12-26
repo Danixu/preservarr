@@ -596,7 +596,11 @@ def import_folder(
                 message="No matching Arcade set for this ROM",
             )
 
-        for (platform_id, entry_name), candidates in grouped.items():
+        grouped_items = list(grouped.items())
+        for group_index, (
+            (platform_id, entry_name),
+            candidates,
+        ) in enumerate(grouped_items, start=1):
             platform, entry, payload = min(candidates, key=_match_sort_key)
             if is_mame_platform(platform):
                 game = arcade_group_games.get((platform_id, entry_name))
@@ -661,6 +665,22 @@ def import_folder(
                     continue
                 if crc:
                     seen_crcs.add(crc)
+            if progress is not None:
+                progress_message(
+                    _(
+                        "%(action)s %(game)s for %(platform)s "
+                        "(%(index)s/%(total)s)…"
+                    )
+                    % {
+                        "action": _("Checking")
+                        if dry_run
+                        else _("Importing"),
+                        "game": game.title,
+                        "platform": platform.name,
+                        "index": group_index,
+                        "total": len(grouped_items),
+                    }
+                )
             if dry_run:
                 result["ready"] += 1
                 if arcade:

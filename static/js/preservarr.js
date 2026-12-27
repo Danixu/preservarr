@@ -871,13 +871,37 @@ window.PreservarrUtils = window.PreservarrUtils || {};
     const closeButtons = renameModal.querySelectorAll("[data-rename-close]");
     const loading = renameModal.querySelector("[data-rename-loading]");
     const errorBox = renameModal.querySelector("[data-rename-error]");
+    const progressBox = renameModal.querySelector("[data-rename-progress]");
+    const progressBar = renameModal.querySelector("[data-rename-progress-bar]");
+    const progressPercent = renameModal.querySelector(
+      "[data-rename-progress-percent]"
+    );
+    const progressDetail = renameModal.querySelector(
+      "[data-rename-progress-detail]"
+    );
     const summary = renameModal.querySelector("[data-rename-summary]");
+    const toolbar = renameModal.querySelector("[data-rename-toolbar]");
+    const filter = renameModal.querySelector("[data-rename-filter]");
+    const filterCount = renameModal.querySelector("[data-rename-filter-count]");
     const results = renameModal.querySelector("[data-rename-results]");
     const empty = renameModal.querySelector("[data-rename-empty]");
+    const filterEmpty = renameModal.querySelector("[data-rename-filter-empty]");
     const rows = renameModal.querySelector("[data-rename-rows]");
+    const form = renameModal.querySelector("[data-rename-form]");
     const applyButton = renameModal.querySelector("[data-rename-apply]");
     const previewUrl = renameModal.getAttribute("data-preview-url");
+    const applyLabel = applyButton ? applyButton.textContent : "";
+    const FILTER_LABELS = {
+      all: "All",
+      rename: "Will be renamed",
+      unchanged: "Already correct",
+      conflict: "Conflict",
+      missing: "File not found",
+    };
     let lastFocus = null;
+    let isApplying = false;
+    let currentItems = [];
+    let currentCounts = {};
 
     const STATUS_BADGES = {
       rename: "info",
@@ -887,6 +911,7 @@ window.PreservarrUtils = window.PreservarrUtils || {};
     };
 
     function setOpen(open) {
+      if (!open && isApplying) return;
       renameModal.hidden = !open;
       if (open) {
         lastFocus = document.activeElement;
@@ -899,16 +924,32 @@ window.PreservarrUtils = window.PreservarrUtils || {};
     }
 
     function resetState() {
+      currentItems = [];
+      currentCounts = {};
       if (loading) loading.classList.remove("is-hidden");
       if (errorBox) {
         errorBox.classList.add("is-hidden");
         errorBox.textContent = "";
       }
+      if (progressBox) progressBox.classList.add("is-hidden");
+      if (progressBar) progressBar.style.width = "0%";
+      if (progressPercent) progressPercent.textContent = "0%";
+      if (progressDetail) progressDetail.textContent = "";
       if (summary) summary.classList.add("is-hidden");
+      if (toolbar) toolbar.classList.add("is-hidden");
+      if (filter) {
+        filter.value = "all";
+        filter.disabled = false;
+      }
+      if (filterCount) filterCount.textContent = "";
       if (results) results.classList.add("is-hidden");
       if (empty) empty.classList.add("is-hidden");
+      if (filterEmpty) filterEmpty.classList.add("is-hidden");
       if (rows) rows.replaceChildren();
-      if (applyButton) applyButton.disabled = true;
+      if (applyButton) {
+        applyButton.disabled = true;
+        applyButton.textContent = applyLabel;
+      }
     }
 
     function showError(message) {
@@ -916,6 +957,63 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       if (errorBox) {
         errorBox.textContent = message;
         errorBox.classList.remove("is-hidden");
+      }
+    }
+
+    function setApplying(active) {
+      isApplying = active;
+      if (applyButton) {
+        applyButton.disabled =
+          active || Number(currentCounts.rename || 0) === 0;
+        applyButton.textContent = active
+          ? window.PreservarrT("Renaming…")
+          : applyLabel;
+      }
+      if (filter) filter.disabled = active;
+      closeButtons.forEach(function (button) {
+        if (button.tagName === "BUTTON") button.disabled = active;
+      });
+      const modalClose = renameModal.querySelector(".modal-close");
+      if (modalClose) modalClose.disabled = active;
+    }
+
+    function setProgress(done, total, detail) {
+      const percent = total
+        ? Math.max(0, Math.min(100, Math.round((done * 100) / total)))
+        : 0;
+      if (progressBar) progressBar.style.width = percent + "%";
+      if (progressPercent) progressPercent.textContent = percent + "%";
+      if (progressDetail && detail !== undefined) {
+        progressDetail.textContent = detail;
+      }
+    }
+
+    function handleProgressEvent(data) {
+      if (data.event === "preparing") {
+        setProgress(
+          0,
+          0,
+          window.PreservarrT("Preparing rename plan…")
+        );
+        return;
+      }
+      if (data.event === "start") {
+        setProgress(0, Number(data.total_files || 0), "");
+        return;
+      }
+      if (data.event === "progress") {
+        setProgress(
+          Number(data.done || 0),
+          Number(data.total || 0),
+          window.PreservarrFormat(
+            "%(done)s / %(total)s · %(file)s",
+            {
+              done: Number(data.done || 0),
+              total: Number(data.total || 0),
+              file: data.file || "",
+            }
+          )
+        );
       }
     }
 
@@ -953,26 +1051,72 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       return row;
     }
 
+    function updateFilterOptions(counts) {
+      if (!filter) return;
+      const total = Number(counts.total || 0);
+      Object.keys(FILTER_LABELS).forEach(function (status) {
+        const option = filter.querySelector(
+          '[data-rename-option="' + status + '"]'
+        );
+        if (!option) return;
+        const count = status === "all" ? total : Number(counts[status] || 0);
+        option.textContent =
+          window.PreservarrT(FILTER_LABELS[status]) + " (" + count + ")";
+      });
+    }
+
+    function renderRows() {
+      if (!rows) return;
+      const selected = filter ? filter.value : "all";
+      const filtered =
+        selected === "all"
+          ? currentItems
+          : currentItems.filter(function (item) {
+              return item.status === selected;
+            });
+      rows.replaceChildren();
+      filtered.forEach(function (item) {
+        rows.appendChild(buildRow(item));
+      });
+      if (results) results.classList.toggle("is-hidden", !filtered.length);
+      if (filterEmpty) {
+        filterEmpty.classList.toggle(
+          "is-hidden",
+          !currentItems.length || filtered.length > 0
+        );
+      }
+      if (filterCount) {
+        filterCount.textContent =
+          filtered.length === currentItems.length
+            ? ""
+            : window.PreservarrFormat(
+                window.PreservarrT("%(shown)s of %(total)s files"),
+                { shown: filtered.length, total: currentItems.length }
+              );
+      }
+    }
+
     function renderPreview(data) {
       if (loading) loading.classList.add("is-hidden");
       const items = data.items || [];
       const counts = data.counts || {};
       const renameCount = Number(counts.rename || 0);
+      currentItems = items;
+      currentCounts = counts;
 
-      if (applyButton) applyButton.disabled = renameCount === 0;
+      if (applyButton && !isApplying) applyButton.disabled = renameCount === 0;
 
       if (!items.length) {
         if (empty) empty.classList.remove("is-hidden");
         return;
       }
 
-      if (rows) {
-        items.forEach(function (item) {
-          rows.appendChild(buildRow(item));
-        });
+      updateFilterOptions(counts);
+      if (toolbar) toolbar.classList.remove("is-hidden");
+      if (filter) {
+        filter.value = renameCount > 0 ? "rename" : "all";
+        filter.disabled = false;
       }
-      if (results) results.classList.remove("is-hidden");
-
       if (summary) {
         const parts = [];
         parts.push(
@@ -1018,6 +1162,7 @@ window.PreservarrUtils = window.PreservarrUtils || {};
         summary.textContent = parts.join(" · ") + ".";
         summary.classList.remove("is-hidden");
       }
+      renderRows();
     }
 
     async function loadPreview() {
@@ -1037,6 +1182,130 @@ window.PreservarrUtils = window.PreservarrUtils || {};
       }
     }
 
+    function finishRename(result) {
+      const renamed = Number(result.renamed || 0);
+      const skipped = Number(result.skipped || 0);
+      const failed = Number(result.failed || 0);
+      const parts = [
+        window.PreservarrFormat(
+          window.PreservarrN(
+            "%(count)s file renamed",
+            "%(count)s files renamed",
+            renamed
+          ),
+          { count: renamed }
+        ),
+      ];
+      if (skipped) {
+        parts.push(
+          window.PreservarrFormat(
+            window.PreservarrN(
+              "%(count)s file skipped",
+              "%(count)s files skipped",
+              skipped
+            ),
+            { count: skipped }
+          )
+        );
+      }
+      if (failed) {
+        parts.push(
+          window.PreservarrFormat(
+            window.PreservarrN(
+              "%(count)s file failed",
+              "%(count)s files failed",
+              failed
+            ),
+            { count: failed }
+          )
+        );
+      }
+      setProgress(1, 1, parts.join(" · "));
+      window.setTimeout(
+        function () {
+          window.location.reload();
+        },
+        failed ? 1500 : 700
+      );
+    }
+
+    async function applyRenames(event) {
+      event.preventDefault();
+      if (!form || isApplying) return;
+      if (Number(currentCounts.rename || 0) === 0) return;
+      setApplying(true);
+      if (errorBox) {
+        errorBox.classList.add("is-hidden");
+        errorBox.textContent = "";
+      }
+      if (progressBox) progressBox.classList.remove("is-hidden");
+      setProgress(
+        0,
+        0,
+        window.PreservarrT("Preparing rename plan…")
+      );
+
+      try {
+        const csrfInput = form.querySelector(
+          'input[name="csrfmiddlewaretoken"]'
+        );
+        const response = await fetch(form.action, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            "X-CSRFToken": csrfInput ? csrfInput.value : "",
+          },
+          body: new FormData(form),
+        });
+        if (!response.ok) throw new Error("Request failed");
+        if (!response.body) throw new Error("Streaming not supported");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let finalEvent = null;
+
+        function consumeLines(flush) {
+          let newline = buffer.indexOf("\n");
+          while (newline >= 0) {
+            const line = buffer.slice(0, newline).trim();
+            buffer = buffer.slice(newline + 1);
+            newline = buffer.indexOf("\n");
+            if (!line) continue;
+            const data = JSON.parse(line);
+            if (data.event === "done") finalEvent = data;
+            else handleProgressEvent(data);
+          }
+          if (flush && buffer.trim()) {
+            const data = JSON.parse(buffer.trim());
+            buffer = "";
+            if (data.event === "done") finalEvent = data;
+            else handleProgressEvent(data);
+          }
+        }
+
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+          consumeLines(false);
+        }
+        buffer += decoder.decode();
+        consumeLines(true);
+        if (!finalEvent) throw new Error("Incomplete progress response");
+        finishRename(finalEvent);
+      } catch (error) {
+        setApplying(false);
+        if (progressBox) progressBox.classList.add("is-hidden");
+        showError(
+          window.PreservarrT(
+            "Could not rename the files. Try again."
+          )
+        );
+      }
+    }
+
     if (openButton) {
       openButton.addEventListener("click", function () {
         setOpen(true);
@@ -1048,6 +1317,14 @@ window.PreservarrUtils = window.PreservarrUtils || {};
         setOpen(false);
       });
     });
+
+    if (filter) {
+      filter.addEventListener("change", renderRows);
+    }
+
+    if (form) {
+      form.addEventListener("submit", applyRenames);
+    }
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && !renameModal.hidden) {

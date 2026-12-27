@@ -72,7 +72,11 @@ from apps.library.parts import (
     game_is_incomplete,
     release_supplies_missing,
 )
-from apps.library.renaming import apply_rename_plan, build_rename_plan
+from apps.library.renaming import (
+    apply_rename_plan,
+    build_rename_plan,
+    iter_rename_plan_apply,
+)
 from apps.platforms.models import MAME_SET_LAYOUT_CHOICES, Platform
 from apps.platforms.sorting import (
     PLATFORM_SORT_CHOICES,
@@ -1474,6 +1478,29 @@ class PlatformRenameApplyView(View):
 
     def post(self, request, pk):
         platform = get_object_or_404(Platform, pk=pk, managed=True)
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            language = translation.get_language()
+
+            def stream():
+                with translation.override(language):
+                    for event in iter_rename_plan_apply(platform):
+                        yield (
+                            json.dumps(
+                                event,
+                                ensure_ascii=False,
+                                separators=(",", ":"),
+                                default=str,
+                            )
+                            + "\n"
+                        )
+
+            response = StreamingHttpResponse(
+                stream(), content_type="application/x-ndjson"
+            )
+            response["Cache-Control"] = "no-cache"
+            response["X-Accel-Buffering"] = "no"
+            return response
+
         result = apply_rename_plan(platform)
 
         if result["renamed"]:

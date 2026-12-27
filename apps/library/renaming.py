@@ -256,27 +256,37 @@ def build_rename_plan(platform) -> dict:
     return {"items": items, "counts": counts}
 
 
-def apply_rename_plan(platform) -> dict:
-    """Rename every file whose plan entry is ready and update the index."""
-    plan = build_rename_plan(platform)
+def iter_rename_plan_apply(platform, plan: dict | None = None):
+    """Yield progress events while renaming a platform's ROM files."""
+    yield {"event": "preparing"}
+    if plan is None:
+        plan = build_rename_plan(platform)
+
+    counts = plan["counts"]
+    total = int(counts.get("rename") or 0)
+    skipped = int(counts.get("conflict") or 0) + int(
+        counts.get("missing") or 0
+    )
+    yield {
+        "event": "start",
+        "total_files": total,
+        "total_renames": total,
+        "skipped": skipped,
+    }
+
     renamed = 0
-    skipped = 0
     failed = 0
+    processed = 0
     errors = []
     history_rows = []
 
     for item in plan["items"]:
-        status = item["status"]
-        if status == "unchanged":
+        if item["status"] != "rename":
             continue
-        if status == "conflict" or status == "missing":
-            skipped += 1
-            continue
-        if status != "rename":
-            continue
-
+        processed += 1
         source = Path(item["source_path"])
         target = Path(item["target_path"])
+        file_name = item.get("current_name") or source.name
         try:
             if not source.is_file():
                 raise FileNotFoundError("The source file is no longer on disk.")
@@ -299,6 +309,15 @@ def apply_rename_plan(platform) -> dict:
                     processed=False,
                 )
             )
+            yield {
+                "event": "progress",
+                "done": processed,
+                "total": total,
+                "renamed": renamed,
+                "failed": failed,
+                "file": file_name,
+                "error": str(exc),
+            }
             continue
 
         try:
@@ -325,6 +344,15 @@ def apply_rename_plan(platform) -> dict:
                     processed=False,
                 )
             )
+            yield {
+                "event": "progress",
+                "done": processed,
+                "total": total,
+                "renamed": renamed,
+                "failed": failed,
+                "file": file_name,
+                "error": str(exc),
+            }
             continue
 
         renamed += 1
@@ -340,6 +368,14 @@ def apply_rename_plan(platform) -> dict:
                 processed=True,
             )
         )
+        yield {
+            "event": "progress",
+            "done": processed,
+            "total": total,
+            "renamed": renamed,
+            "failed": failed,
+            "file": file_name,
+        }
 
     if history_rows:
         ImportItem.objects.bulk_create(history_rows, batch_size=500)
@@ -361,10 +397,22 @@ def apply_rename_plan(platform) -> dict:
             },
         )
 
-    return {
+    yield {
+        "event": "done",
         "renamed": renamed,
         "skipped": skipped,
         "failed": failed,
         "errors": errors,
-        "counts": plan["counts"],
+        "counts": counts,
     }
+
+
+def apply_rename_plan(platform) -> dict:
+    """Rename every file whose plan entry is ready and update the index."""
+    result = {}
+    for event in iter_rename_plan_apply(platform):
+        if event.get("event") == "done":
+            result = {
+                key: value for key, value in event.items() if key != "event"
+            }
+    return result

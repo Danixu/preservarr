@@ -7467,3 +7467,31 @@ msgstr "cabecera. Las claves de lectura solo pueden listar datos; las de escritu
 
 #~ msgid "The job was interrupted or timed out."
 #~ msgstr "El trabajo se interrumpió o agotó el tiempo."
+
+msgid "Renaming files…"
+msgstr "Renombrando archivos…"
+
+msgid "Will be renamed"
+msgstr "Se renombrarán"
+
+msgid "Already correct"
+msgstr "Ya es correcto"
+
+msgid "Conflict"
+msgstr "Conflicto"
+
+msgid "File not found"
+msgstr "Archivo no encontrado"
+
+msgid "No files match this status."
+msgstr "Ningún archivo coincide con este estado."
+
+msgid "%(count)s file renamed"
+msgid_plural "%(count)s files renamed"
+msgstr[0] "Se renombró %(count)s archivo"
+msgstr[1] "Se renombraron %(count)s archivos"
+
+msgid "%(count)s file skipped"
+msgid_plural "%(count)s files skipped"
+msgstr[0] "Se omitió %(count)s archivo"
+msgstr[1] "Se omitieron %(count)s archivos"

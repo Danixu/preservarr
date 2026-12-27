@@ -1,4 +1,5 @@
 import io
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -1714,6 +1715,9 @@ class PlatformRenameTests(TestCase):
             reverse("games:platform", args=[self.platform.pk])
         )
         self.assertContains(response, "Preview renaming")
+        self.assertContains(response, "Filter by status")
+        self.assertContains(response, "data-rename-filter")
+        self.assertContains(response, "data-rename-progress")
         self.assertContains(
             response,
             reverse("games:platform_rename_preview", args=[self.platform.pk]),
@@ -1814,6 +1818,37 @@ class PlatformRenameTests(TestCase):
         )
         self.assertEqual(renamed.game, self.game.title)
         self.assertEqual(renamed.platform, self.platform.name)
+
+    def test_apply_streams_progress_events(self):
+        self.create_file("Mario World.sfc")
+
+        response = self.client.post(
+            reverse("games:platform_rename", args=[self.platform.pk]),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/x-ndjson")
+        self.assertEqual(response["X-Accel-Buffering"], "no")
+        body = b"".join(response.streaming_content).decode()
+        events = [
+            json.loads(line) for line in body.splitlines() if line.strip()
+        ]
+        self.assertEqual(events[0]["event"], "preparing")
+        self.assertEqual(events[1]["event"], "start")
+        self.assertEqual(events[1]["total_files"], 1)
+        self.assertEqual(events[2]["event"], "progress")
+        self.assertEqual(events[2]["done"], 1)
+        self.assertEqual(events[2]["total"], 1)
+        self.assertEqual(events[2]["file"], "Mario World.sfc")
+        self.assertEqual(events[-1]["event"], "done")
+        self.assertEqual(events[-1]["renamed"], 1)
+        self.assertEqual(events[-1]["skipped"], 0)
+        self.assertEqual(events[-1]["failed"], 0)
+        self.assertTrue(
+            (self.root_dir / "Super Mario World (USA).sfc").is_file()
+        )
+        self.assertFalse((self.root_dir / "Mario World.sfc").exists())
 
     def test_preview_keeps_the_original_folder(self):
         self.create_file("usa/Mario World.sfc")

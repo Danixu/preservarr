@@ -230,3 +230,39 @@ msgstr "No hay duplicados seleccionados"
 msgid "Could not ignore this duplicate. Try again."
 msgstr "No se pudo ignorar este duplicado. Inténtalo de nuevo."
 
+msgid "All"
+msgstr "Todos"
+
+msgid "Will be renamed"
+msgstr "Se renombrarán"
+
+msgid "Already correct"
+msgstr "Ya es correcto"
+
+msgid "Conflict"
+msgstr "Conflicto"
+
+msgid "File not found"
+msgstr "Archivo no encontrado"
+
+msgid "Renaming…"
+msgstr "Renombrando…"
+
+msgid "Preparing rename plan…"
+msgstr "Preparando el plan de renombrado…"
+
+msgid "%(shown)s of %(total)s files"
+msgstr "%(shown)s de %(total)s archivos"
+
+msgid "Could not rename the files. Try again."
+msgstr "No se pudieron renombrar los archivos. Inténtalo de nuevo."
+
+msgid "%(count)s file renamed"
+msgid_plural "%(count)s files renamed"
+msgstr[0] "Se renombró %(count)s archivo"
+msgstr[1] "Se renombraron %(count)s archivos"
+
+msgid "%(count)s file skipped"
+msgid_plural "%(count)s files skipped"
+msgstr[0] "Se omitió %(count)s archivo"
+msgstr[1] "Se omitieron %(count)s archivos"

@@ -430,7 +430,26 @@
     <div class="modal-body">
       <div class="rename-loading" data-rename-loading>{% trans "Building the rename preview…" %}</div>
       <div class="rename-error is-hidden" data-rename-error></div>
+      <div class="rename-progress is-hidden" data-rename-progress>
+        <div class="job-progress-head">
+          <span>{% trans "Renaming files…" %}</span>
+          <small data-rename-progress-percent>0%</small>
+        </div>
+        <div class="progress"><span data-rename-progress-bar style="width: 0%"></span></div>
+        <div class="job-progress-detail" data-rename-progress-detail></div>
+      </div>
       <div class="rename-summary is-hidden" data-rename-summary></div>
+      <div class="rename-toolbar is-hidden" data-rename-toolbar>
+        <label for="rename-status-filter">{% trans "Filter by status" %}</label>
+        <select id="rename-status-filter" class="select rename-status-filter" data-rename-filter>
+          <option value="all" data-rename-option="all">{% trans "All" %}</option>
+          <option value="rename" data-rename-option="rename">{% trans "Will be renamed" %}</option>
+          <option value="unchanged" data-rename-option="unchanged">{% trans "Already correct" %}</option>
+          <option value="conflict" data-rename-option="conflict">{% trans "Conflict" %}</option>
+          <option value="missing" data-rename-option="missing">{% trans "File not found" %}</option>
+        </select>
+        <span class="rename-filter-count" data-rename-filter-count></span>
+      </div>
       <div class="table-wrap is-hidden" data-rename-results>
         <table class="data-table rename-table">
           <thead>
@@ -446,6 +465,9 @@
       <div class="empty-state rename-empty is-hidden" data-rename-empty>
         <h3>{% trans "Nothing to rename" %}</h3>
         <p>{% blocktrans %}No ROM files are linked to games on {{ platform.name }} yet. Run a library scan first.{% endblocktrans %}</p>
+      </div>
+      <div class="empty-state rename-empty is-hidden" data-rename-filter-empty>
+        <p>{% trans "No files match this status." %}</p>
       </div>
     </div>
     <footer class="modal-footer">

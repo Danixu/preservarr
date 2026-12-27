@@ -5,6 +5,30 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.6] - 2026-12-27
+
+### Added
+
+- The platform rename preview now filters files by status (all, will be
+  renamed, already correct, conflict or file not found), and applying renames
+  streams per-file progress instead of waiting for the whole batch.
+- Folder imports now show live counters for imported, skipped, duplicate,
+  unmatched, failed and auto-completed sets. Import history columns also
+  include duplicates and auto-completed.
+
+### Fixed
+
+- Folder import history now keeps one row per action (file, platform and game)
+  instead of deduplicating by source path, so a shared archive remains visible
+  for every game it supplied. Retrying a failed action replaces only that
+  action's row.
+- Interrupted folder imports now resume from a dedicated per-job completed-path
+  checkpoint. A shared file interrupted partway through is retried, failed
+  paths are not checkpointed, and legacy processed history rows no longer skip
+  files. Checkpoints are removed after a successful import.
+- Auto-completed incomplete sets are now reported by folder imports through
+  the live counters and final summary.
+
 ## [0.21.5] - 2026-12-27
 
 ### Fixed

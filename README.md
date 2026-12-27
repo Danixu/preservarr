@@ -1007,8 +1007,12 @@ that are missing.
   imported. The import mode can be **copy** (normal compression), **move** or
   **hardlink**; move and hardlink keep the original file, and hardlink warns
   and falls back to a copy when the source and library are on different
-  filesystems. Interrupted imports keep their processed-file list and resume
-  without hashing those files again. Multi-disc games import every disc instead
+  filesystems. Interrupted imports keep a completed-file checkpoint and resume
+  without hashing completed files again; a file interrupted partway through a
+  shared set is retried. The importer shows live counters for imported,
+  skipped, duplicate, unmatched, failed and auto-completed results, and the
+  history keeps one row per action so a shared source can be listed for every
+  game it fed. Multi-disc games import every disc instead
   of stopping at the first one; Preservarr detects the disc/side/part order,
   lists CUE descriptors instead of their BIN tracks, generates an `.m3u`
   playlist when two or more discs are present and warns when the imported

@@ -64,6 +64,8 @@ July 28, 2024
 Some RomM icons published as ICO files were converted to 256×256 PNG for the
 web interface. Additional platform artwork and hardware images for systems
 without a RomM icon were sourced from Wikipedia/Wikimedia Commons (under the
-license of each original file), RetroArch Assets (CC BY 4.0) and HVR88
-Monochrome Gaming Logos. The converted WebP files are stored in this folder
-and used locally by the web interface.
+license of each original file), RetroArch Assets (CC BY 4.0), HVR88 Monochrome
+Gaming Logos and the LaunchBox community Platform Icons pack. A small set of
+very obscure systems without an available artwork asset uses original flat
+Preservarr vector illustrations. The converted WebP files are stored in this
+folder and used locally by the web interface.

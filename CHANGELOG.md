@@ -5,6 +5,33 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] - 2026-12-28
+
+### Added
+
+- Every predefined platform now has file extensions, a description and real
+  platform artwork instead of generated initials. Icons and illustrations are
+  sourced from the RomM set, Wikipedia/Wikimedia, RetroArch Assets, HVR88
+  Monochrome Gaming Logos and the LaunchBox community icon pack, with original
+  flat vectors for obscure systems that have no public asset.
+- Added `platforms.md`, a guide classifying the catalogue by practical PC
+  emulation support and listing recommended emulators or cores.
+
+### Changed
+
+- Reduced the predefined catalogue from 454 to 339 platforms by removing media
+  players, mobile operating systems, cloud services, apps/engines and other
+  platforms that are not emulable or have no practical PC emulator.
+- `sync_catalog()` now removes obsolete platforms from existing installations
+  when they are unmanaged or have no library data, and keeps extensions,
+  descriptions and artwork aligned for the remaining platforms.
+
+### Fixed
+
+- Replaced placeholder and unsuitable platform images (including photos of
+  people and unrelated screenshots) with clean platform artwork, logos and
+  isolated hardware illustrations suitable for the interface.
+
 ## [0.21.8] - 2026-12-27
 
 ### Fixed

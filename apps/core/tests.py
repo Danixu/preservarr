@@ -845,6 +845,25 @@ class FolderImportStallTests(TransactionTestCase):
         job.refresh_from_db()
         self.assertEqual(job.message, "Processing /share/file.zip…")
 
+    def test_progress_tracker_flushes_live_counts_in_job_data(self):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import ProgressTracker
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.RUNNING,
+            data={"path": "/incoming"},
+        )
+        tracker = ProgressTracker(job.pk)
+        tracker.set_data(job.data)
+        tracker.update_data(imported=2, duplicates=3)
+        tracker.flush()
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["path"], "/incoming")
+        self.assertEqual(job.data["imported"], 2)
+        self.assertEqual(job.data["duplicates"], 3)
+
     def test_stalled_folder_import_reports_current_file(self):
         import tempfile
         import time

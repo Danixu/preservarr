@@ -556,6 +556,7 @@ def index_library_files(
     game_index=None,
     refresh_completion: bool = True,
     progress=None,
+    on_auto_complete=None,
 ) -> int:
     """Index only ``paths`` inside ``root`` without walking the library.
 
@@ -797,7 +798,9 @@ def index_library_files(
         )
         if affected_game_ids:
             refresh_platform_completion(
-                root.platform, game_ids=affected_game_ids
+                root.platform,
+                game_ids=affected_game_ids,
+                on_auto_complete=on_auto_complete,
             )
     return files_found
 

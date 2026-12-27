@@ -346,6 +346,49 @@ class FolderImportViewTests(TestCase):
             payload["items"][0]["destination"], "/library/snes/mario.zip"
         )
 
+    def test_status_payload_and_history_expose_summary_counters(self):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Importing…",
+            data={
+                "imported": 2,
+                "skipped": 1,
+                "duplicates": 5,
+                "unmatched": 4,
+                "failed": 1,
+                "auto_completed": 3,
+            },
+        )
+
+        payload = self.client.get(
+            reverse("importer:status", args=[job.pk])
+        ).json()
+        self.assertEqual(
+            payload["counts"],
+            {
+                "ready": 0,
+                "imported": 2,
+                "skipped": 1,
+                "duplicates": 5,
+                "unmatched": 4,
+                "failed": 1,
+                "auto_completed": 3,
+            },
+        )
+        detail = self.client.get(
+            reverse("importer:index"), {"job": job.pk}
+        )
+        self.assertContains(detail, 'data-import-count="duplicates"')
+        self.assertContains(detail, 'data-import-count="auto_completed"')
+
+        history = self.client.get(reverse("importer:index"))
+        self.assertContains(history, "Duplicates")
+        self.assertContains(history, "Auto-completed")
+
     def test_stored_import_items_are_filtered_and_paginated_in_the_database(self):
         from apps.core.models import ImportItem
 

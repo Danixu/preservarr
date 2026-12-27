@@ -77,6 +77,20 @@
       <p class="muted" data-import-count>
         {% if import_job.progress_total %}{{ import_job.progress_current }} / {{ import_job.progress_total }}{% endif %}
       </p>
+      <div class="import-counters" data-import-counters>
+        {% if import_job.data.dry_run %}
+        <span>{% trans "Ready" %}: <strong data-import-count="ready">{{ import_counts.ready|default:0 }}</strong></span>
+        {% else %}
+        <span>{% trans "Imported" %}: <strong data-import-count="imported">{{ import_counts.imported|default:0 }}</strong></span>
+        <span>{% trans "Skipped" %}: <strong data-import-count="skipped">{{ import_counts.skipped|default:0 }}</strong></span>
+        <span>{% trans "Duplicates" %}: <strong data-import-count="duplicates">{{ import_counts.duplicates|default:0 }}</strong></span>
+        {% endif %}
+        <span>{% trans "Unmatched" %}: <strong data-import-count="unmatched">{{ import_counts.unmatched|default:0 }}</strong></span>
+        <span>{% trans "Failed" %}: <strong data-import-count="failed">{{ import_counts.failed|default:0 }}</strong></span>
+        {% if not import_job.data.dry_run %}
+        <span>{% trans "Auto-completed" %}: <strong data-import-count="auto_completed">{{ import_counts.auto_completed|default:0 }}</strong></span>
+        {% endif %}
+      </div>
     </div>
     <div class="import-filters" data-import-filters>
       <input
@@ -154,7 +168,9 @@
             <th>{% trans "Message" %}</th>
             <th>{% trans "Imported" %}</th>
             <th>{% trans "Skipped" %}</th>
+            <th>{% trans "Duplicates" %}</th>
             <th>{% trans "Unmatched" %}</th>
+            <th>{% trans "Auto-completed" %}</th>
             <th>{% trans "Failed" %}</th>
             <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
           </tr>
@@ -168,7 +184,9 @@
             <td>{{ entry.message|default:"—" }}</td>
             <td>{{ entry.data.imported|default:0 }}</td>
             <td>{{ entry.data.skipped|default:0 }}</td>
+            <td>{{ entry.data.duplicates|default:0 }}</td>
             <td>{{ entry.data.unmatched|default:0 }}</td>
+            <td>{{ entry.data.auto_completed|default:0 }}</td>
             <td>{{ entry.data.failed|default:0 }}</td>
             <td class="actions"><a href="?job={{ entry.pk }}">{% trans "View" %}</a></td>
           </tr>

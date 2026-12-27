@@ -2426,6 +2426,24 @@ class FolderImportTests(TestCase):
         entry = verifier.lookup(known_crc)
         self.assertEqual(entry[0], "NES Game (USA)")
 
+    def test_folder_import_reports_only_completed_paths(self):
+        from apps.library.folder_import import import_folder
+
+        broken = self.incoming / "Broken Game.zip"
+        broken.write_bytes(b"not a zip")
+        completed = []
+
+        result = import_folder(
+            self.incoming, on_path_done=completed.append
+        )
+
+        self.assertEqual(result["imported"], 2)
+        self.assertEqual(result["unmatched"], 1)
+        self.assertEqual(result["failed"], 1)
+        self.assertIn(str(self.incoming / "NES Game (USA).nes"), completed)
+        self.assertIn(str(self.incoming / "Unknown Game.nes"), completed)
+        self.assertNotIn(str(broken), completed)
+
     def test_folder_import_matches_headerless_nes_payload(self):
         import zlib
 
@@ -2813,8 +2831,29 @@ class ImportWorkflowTests(TestCase):
         self.assertEqual(job.data["ready"], 1)
         self.assertFalse(ImportItem.objects.filter(job=job).exists())
 
-    def test_folder_import_resume_uses_processed_items_as_checkpoint(self):
-        from apps.core.models import BackgroundJob, ImportItem
+    def test_folder_import_resume_uses_path_checkpoint(self):
+        from apps.core.models import BackgroundJob, ImportCheckpoint
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        ImportCheckpoint.objects.create(
+            job=job,
+            path=str(self.source),
+        )
+
+        _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.data["skipped"], 1)
+        self.assertEqual(job.data["imported"], 0)
+        self.assertFalse(self.game.files.exists())
+
+    def test_folder_import_does_not_skip_from_history_rows_alone(self):
+        from apps.core.models import BackgroundJob, ImportCheckpoint, ImportItem
         from apps.core.tasks import _run_folder_import
 
         job = BackgroundJob.objects.create(
@@ -2833,12 +2872,235 @@ class ImportWorkflowTests(TestCase):
         _run_folder_import(job.pk)
 
         job.refresh_from_db()
-        self.assertEqual(job.data["skipped"], 1)
-        self.assertEqual(job.data["imported"], 0)
-        self.assertFalse(self.game.files.exists())
+        self.assertEqual(job.data["skipped"], 0)
+        self.assertEqual(job.data["imported"], 1)
+        self.assertTrue(self.game.files.exists())
+        self.assertFalse(
+            ImportCheckpoint.objects.filter(job=job).exists()
+        )
+
+    def test_folder_import_shared_source_keeps_every_action_row(self):
+        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+
+        def fake_import(
+            path,
+            on_item=None,
+            on_path_done=None,
+            **kwargs,
+        ):
+            for game, platform, destination in (
+                ("First Game", "NES", "/library/nes/first.zip"),
+                ("Second Game", "SNES", "/library/snes/second.zip"),
+            ):
+                on_item(
+                    {
+                        "file": self.source.name,
+                        "path": str(self.source),
+                        "destination": destination,
+                        "game": game,
+                        "platform": platform,
+                        "status": "imported",
+                        "message": "",
+                    }
+                )
+            on_path_done(str(self.source))
+            return {
+                "checked": 1,
+                "imported": 2,
+                "skipped": 0,
+                "unmatched": 0,
+                "failed": 0,
+                "ready": 0,
+                "duplicates": 0,
+                "auto_completed": 0,
+                "error": None,
+                "errors": [],
+                "warnings": [],
+                "playlists": [],
+                "dry_run": False,
+            }
+
+        with patch(
+            "apps.library.folder_import.import_folder",
+            side_effect=fake_import,
+        ):
+            _run_folder_import(job.pk)
+
+        rows = ImportItem.objects.filter(
+            job=job,
+            path=str(self.source),
+            status=ImportItem.Status.IMPORTED,
+        )
+        self.assertEqual(
+            set(rows.values_list("game", "platform")),
+            {("First Game", "NES"), ("Second Game", "SNES")},
+        )
+        job.refresh_from_db()
+        self.assertEqual(job.data["imported"], 2)
+
+    def test_folder_import_retry_replays_shared_path_and_keeps_actions(self):
+        from apps.core.models import BackgroundJob, ImportCheckpoint, ImportItem
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+        source = str(self.source)
+
+        def item(game, platform, destination, status="imported"):
+            return {
+                "file": self.source.name,
+                "path": source,
+                "destination": destination,
+                "game": game,
+                "platform": platform,
+                "status": status,
+                "message": "",
+            }
+
+        def first_import(
+            path, on_item=None, on_path_done=None, **kwargs
+        ):
+            on_item(item("First Game", "NES", "/nes/first.zip"))
+            raise RuntimeError("interrupted mid-file")
+
+        with patch(
+            "apps.library.folder_import.import_folder",
+            side_effect=first_import,
+        ):
+            _run_folder_import(job.pk)
+
+        self.assertFalse(
+            ImportCheckpoint.objects.filter(job=job, path=source).exists()
+        )
+        seen_skip_paths = []
+
+        def second_import(
+            path,
+            on_item=None,
+            on_path_done=None,
+            skip_paths=None,
+            **kwargs,
+        ):
+            seen_skip_paths.append(set(skip_paths or set()))
+            on_item(
+                item(
+                    "First Game",
+                    "NES",
+                    "/nes/first.zip",
+                    status="duplicate",
+                )
+            )
+            on_item(item("Second Game", "SNES", "/snes/second.zip"))
+            on_path_done(source)
+            return {
+                "checked": 1,
+                "imported": 1,
+                "skipped": 0,
+                "unmatched": 0,
+                "failed": 0,
+                "ready": 0,
+                "duplicates": 1,
+                "auto_completed": 0,
+                "error": None,
+                "errors": [],
+                "warnings": [],
+                "playlists": [],
+                "dry_run": False,
+            }
+
+        with patch(
+            "apps.library.folder_import.import_folder",
+            side_effect=second_import,
+        ):
+            _run_folder_import(job.pk)
+
+        self.assertEqual(seen_skip_paths, [set()])
+        rows = ImportItem.objects.filter(
+            job=job,
+            path=source,
+            status=ImportItem.Status.IMPORTED,
+        )
+        self.assertEqual(
+            set(rows.values_list("game", "platform")),
+            {("First Game", "NES"), ("Second Game", "SNES")},
+        )
+
+    def test_folder_import_failed_path_does_not_advance_checkpoint(self):
+        from apps.core.models import (
+            BackgroundJob,
+            ImportCheckpoint,
+            ImportItem,
+        )
+        from apps.core.tasks import _run_folder_import
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            status=BackgroundJob.Status.QUEUED,
+            data={"path": str(self.incoming), "mode": "copy"},
+        )
+
+        def interrupted_import(
+            path,
+            on_item=None,
+            on_path_done=None,
+            **kwargs,
+        ):
+            on_item(
+                {
+                    "file": self.source.name,
+                    "path": str(self.source),
+                    "destination": "/library/workflow/game.zip",
+                    "game": self.game.title,
+                    "platform": self.platform.name,
+                    "status": "imported",
+                    "message": "",
+                }
+            )
+            on_item(
+                {
+                    "file": "Broken Game.zip",
+                    "path": str(self.incoming / "Broken Game.zip"),
+                    "destination": "",
+                    "game": "",
+                    "platform": "",
+                    "status": "failed",
+                    "message": "not a zip",
+                }
+            )
+            on_path_done(str(self.source))
+            raise RuntimeError("interrupted")
+
+        with patch(
+            "apps.library.folder_import.import_folder",
+            side_effect=interrupted_import,
+        ):
+            _run_folder_import(job.pk)
+
+        self.assertTrue(
+            ImportCheckpoint.objects.filter(
+                job=job, path=str(self.source)
+            ).exists()
+        )
+        self.assertTrue(
+            ImportItem.objects.filter(
+                job=job,
+                path=str(self.source),
+                status=ImportItem.Status.IMPORTED,
+            ).exists()
+        )
 
     def test_folder_import_failed_item_stays_unprocessed_for_retry(self):
-        from apps.core.models import BackgroundJob, ImportItem
+        from apps.core.models import BackgroundJob, ImportCheckpoint, ImportItem
         from apps.core.tasks import _run_folder_import
 
         broken = self.incoming / "Broken Game.zip"
@@ -2858,6 +3120,28 @@ class ImportWorkflowTests(TestCase):
             job=job, file_name=self.source.name
         )
         self.assertTrue(imported.processed)
+        self.assertFalse(
+            ImportCheckpoint.objects.filter(job=job).exists()
+        )
+
+    def test_folder_import_counts_auto_completed_sets(self):
+        from apps.library.folder_import import import_folder
+
+        def fake_index(
+            root, paths, *, on_auto_complete=None, **kwargs
+        ):
+            if on_auto_complete is not None:
+                on_auto_complete({self.game.pk})
+            return len(paths)
+
+        with patch(
+            "apps.library.folder_import.index_library_files",
+            side_effect=fake_index,
+        ):
+            result = import_folder(self.incoming)
+
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["auto_completed"], 1)
 
     def test_watch_job_moves_imported_sources_from_item_rows(self):
         from apps.core.models import BackgroundJob, ImportItem

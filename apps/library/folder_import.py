@@ -182,6 +182,7 @@ def import_folder(
     progress=None,
     cancel_check=None,
     on_item=None,
+    on_path_done=None,
     mode: str = "copy",
     skip_paths: set[str] | None = None,
     dry_run: bool = False,
@@ -196,6 +197,7 @@ def import_folder(
         "failed": 0,
         "ready": 0,
         "duplicates": 0,
+        "auto_completed": 0,
         "error": None,
         "errors": [],
         "warnings": [],
@@ -295,6 +297,33 @@ def import_folder(
         setter = getattr(progress, "set_message", None)
         if setter is not None:
             setter(message)
+
+    auto_completed_ids: set[int] = set()
+
+    def record_auto_completed(game_ids) -> None:
+        new_ids = {
+            int(game_id)
+            for game_id in (game_ids or ())
+            if game_id is not None
+        } - auto_completed_ids
+        if not new_ids:
+            return
+        auto_completed_ids.update(new_ids)
+        result["auto_completed"] += len(new_ids)
+        progress_message(
+            _("Auto-completed %(count)s incomplete set(s)…")
+            % {"count": len(new_ids)}
+        )
+        updater = getattr(progress, "update_data", None)
+        if updater is not None:
+            updater(auto_completed=result["auto_completed"])
+
+    def finish_path(path, failures_before: int) -> None:
+        if (
+            on_path_done is not None
+            and result["failed"] == failures_before
+        ):
+            on_path_done(str(path))
 
     existing_crcs = {
         crc.upper()
@@ -403,6 +432,7 @@ def import_folder(
         if skip_paths and str(path) in skip_paths:
             result["skipped"] += 1
             continue
+        failures_before = result["failed"]
         progress_message(_("Processing %(file)s…") % {"file": path})
         extension = path.suffix.lower()
         matches = None
@@ -484,6 +514,7 @@ def import_folder(
                 matches = [(platform, entry, payload)]
                 break
             if chd_handled and matches is None:
+                finish_path(path, failures_before)
                 continue
         if matches is None:
             try:
@@ -558,6 +589,7 @@ def import_folder(
             if not matches:
                 result["unmatched"] += 1
                 emit(path, "unmatched", message="No DAT match")
+                finish_path(path, failures_before)
                 continue
 
         grouped: dict[tuple[int, str], list] = {}
@@ -784,6 +816,7 @@ def import_folder(
                     platform=platform,
                     message="; ".join(imported.errors),
                 )
+        finish_path(path, failures_before)
 
     if written_paths:
         progress_message(_("Indexing imported files…"))
@@ -804,6 +837,7 @@ def import_folder(
                 verifier=import_cache.verifier(platform),
                 game_index=import_cache.matcher(platform),
                 progress=progress,
+                on_auto_complete=record_auto_completed,
             )
             from apps.library.sets import ensure_playlists_for_games
 

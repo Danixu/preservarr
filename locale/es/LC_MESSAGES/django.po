@@ -7495,3 +7495,17 @@ msgid "%(count)s file skipped"
 msgid_plural "%(count)s files skipped"
 msgstr[0] "Se omitió %(count)s archivo"
 msgstr[1] "Se omitieron %(count)s archivos"
+
+msgid "Duplicates"
+msgstr "Duplicados"
+
+msgid "Auto-completed"
+msgstr "Completados automáticamente"
+
+msgid "%(count)s set auto-completed."
+msgid_plural "%(count)s sets auto-completed."
+msgstr[0] "Se completó automáticamente %(count)s set."
+msgstr[1] "Se completaron automáticamente %(count)s sets."
+
+msgid "Auto-completed %(count)s incomplete set(s)…"
+msgstr "Completando automáticamente %(count)s set(s) incompleto(s)…"

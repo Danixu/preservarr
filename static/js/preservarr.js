@@ -3175,7 +3175,10 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const filterQuery = root.querySelector("[data-import-filter-q]");
   const filterStatus = root.querySelector("[data-import-filter-status]");
   const filterPlatform = root.querySelector("[data-import-filter-platform]");
+  const counterValues = root.querySelectorAll("[data-import-count]");
   const BADGES = {
+    ready: "badge-muted",
+    duplicate: "badge-muted",
     imported: "badge-success",
     skipped: "badge-warning",
     unmatched: "badge-muted",
@@ -3270,6 +3273,11 @@ window.PreservarrReleaseSearchView = function (root, config) {
         ? data.current + " / " + data.total
         : "";
     }
+    const counts = data.counts || {};
+    counterValues.forEach(function (element) {
+      const key = element.getAttribute("data-import-count");
+      element.textContent = String(Number(counts[key] || 0));
+    });
     if (status) {
       status.textContent = label(data.status_label || data.status);
     }

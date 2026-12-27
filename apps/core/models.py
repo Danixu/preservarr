@@ -608,6 +608,37 @@ class ImportItem(models.Model):
         return f"{self.file_name} ({self.status})"
 
 
+class ImportCheckpoint(models.Model):
+    """Completed source path for resuming a folder import job.
+
+    History rows are kept per action (one shared source can feed several
+    games) and may be replaced when a failed path is retried.  A path is only
+    recorded here after all of its actions have finished, so an interrupted
+    shared file is processed again instead of being skipped as a whole.
+    """
+
+    job = models.ForeignKey(
+        BackgroundJob,
+        on_delete=models.CASCADE,
+        related_name="import_checkpoints",
+    )
+    path = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job", "path"],
+                name="unique_import_checkpoint_job_path",
+            )
+        ]
+        verbose_name = "import checkpoint"
+        verbose_name_plural = "import checkpoints"
+
+    def __str__(self) -> str:
+        return self.path
+
+
 class ScheduledTask(models.Model):
     """Periodic maintenance task handled by the in-process scheduler."""
 

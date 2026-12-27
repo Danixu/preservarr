@@ -162,12 +162,14 @@ def refresh_platform_completion(
     *,
     game_ids=None,
     allow_auto_complete: bool = True,
+    on_auto_complete=None,
 ) -> int:
     """Recompute persisted incomplete-set state for one platform.
 
     ``game_ids`` limits the pass to affected games.  When automatic set
     completion is enabled on the platform, incomplete games are completed
     from owned clone-family files and their state is refreshed again.
+    ``on_auto_complete`` receives the set of completed game ids.
     """
     if platform is None:
         return 0
@@ -237,6 +239,8 @@ def refresh_platform_completion(
     ):
         completed = auto_complete_platform_sets(platform)
         if completed:
+            if on_auto_complete is not None:
+                on_auto_complete(completed)
             changed += refresh_platform_completion(
                 platform,
                 game_ids=completed,

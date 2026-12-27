@@ -148,6 +148,9 @@ class FolderImportView(PageMixin, View):
                 "import_platform": platform_filter,
                 "import_status_choices": IMPORT_STATUS_CHOICES,
                 "import_platforms": platforms,
+                "import_counts": _import_counts(job)
+                if job is not None
+                else {},
             },
         )
 
@@ -213,6 +216,22 @@ IMPORT_STATUS_CHOICES = [
     ("renamed", gettext_lazy("Renamed")),
 ]
 IMPORT_STATUS_VALUES = {value for value, _label in IMPORT_STATUS_CHOICES}
+IMPORT_COUNT_KEYS = (
+    "ready",
+    "imported",
+    "skipped",
+    "duplicates",
+    "unmatched",
+    "failed",
+    "auto_completed",
+)
+
+
+def _import_counts(job: BackgroundJob) -> dict[str, int]:
+    data = job.data if isinstance(job.data, dict) else {}
+    return {
+        key: int(data.get(key) or 0) for key in IMPORT_COUNT_KEYS
+    }
 
 
 def _page_number(value) -> int:
@@ -320,6 +339,7 @@ def _import_job_payload(
         "current": job.progress_current,
         "total": job.progress_total,
         "percent": job.percent,
+        "counts": _import_counts(job),
         "items": items,
         "item_page": page,
         "item_pages": pages,

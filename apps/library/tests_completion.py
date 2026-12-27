@@ -267,6 +267,31 @@ class IncompleteSetDetectionTests(TestCase):
                 set(archive.namelist()), {"shared.bin", "unique.bin"}
             )
 
+    def test_completion_refresh_reports_auto_completed_games(self):
+        from apps.library.completion import refresh_platform_completion
+
+        self._write_zip(
+            self.root_path / "pacman.zip", {"unique.bin": self.UNIQUE}
+        )
+        self._write_zip(
+            self.root_path / "puckman.zip",
+            {"shared.bin": self.SHARED, "unique.bin": self.UNIQUE},
+        )
+        self._scan()
+        self.assertTrue(self.parent.set_incomplete)
+        self.platform.auto_complete_missing_zip_files = True
+        self.platform.save(update_fields=["auto_complete_missing_zip_files"])
+        completed = []
+
+        refresh_platform_completion(
+            self.platform, on_auto_complete=completed.append
+        )
+
+        self.assertEqual(len(completed), 1)
+        self.assertEqual(completed[0], {self.parent.pk})
+        self.parent.refresh_from_db()
+        self.assertFalse(self.parent.set_incomplete)
+
 
 class MultiPartCompletionDetectionTests(TestCase):
     def setUp(self):

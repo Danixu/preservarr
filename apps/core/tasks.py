@@ -38,7 +38,13 @@ from apps.core.import_history import (
     is_persisted_import_status,
     record_import_result,
 )
-from apps.core.models import AppSetting, BackgroundJob, ImportItem, Notification
+from apps.core.models import (
+    AppSetting,
+    BackgroundJob,
+    ImportCheckpoint,
+    ImportItem,
+    Notification,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +160,7 @@ class ProgressTracker:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._message: str | None = None
+        self._data: dict | None = None
         self._last_activity = time.monotonic()
 
     def _touch(self) -> None:
@@ -162,6 +169,18 @@ class ProgressTracker:
     def set_message(self, message: str) -> None:
         with self._lock:
             self._message = str(message or "")[:4000]
+            self._touch()
+
+    def set_data(self, data: dict | None) -> None:
+        with self._lock:
+            self._data = dict(data or {})
+            self._touch()
+
+    def update_data(self, **values) -> None:
+        with self._lock:
+            if self._data is None:
+                self._data = {}
+            self._data.update(values)
             self._touch()
 
     @property
@@ -209,12 +228,15 @@ class ProgressTracker:
             current = self._current
             total = self._total
             message = self._message
+            data = dict(self._data) if self._data is not None else None
         updates = {
             "progress_current": current,
             "progress_total": total,
         }
         if message is not None:
             updates["message"] = message
+        if data is not None:
+            updates["data"] = data
         try:
             close_old_connections()
             BackgroundJob.objects.filter(
@@ -1567,9 +1589,11 @@ def _run_folder_import(job_id: int) -> None:
         dry_run = bool(data.get("dry_run"))
         watch = bool(data.get("watch_folder"))
         processed = set(
-            ImportItem.objects.filter(job_id=job.pk, processed=True)
-            .values_list("path", flat=True)
+            ImportCheckpoint.objects.filter(job_id=job.pk).values_list(
+                "path", flat=True
+            )
         )
+        tracker.set_data(data)
         if not path.is_dir():
             job.status = BackgroundJob.Status.ERROR
             job.message = _("The import folder does not exist.")
@@ -1597,61 +1621,149 @@ def _run_folder_import(job_id: int) -> None:
         )
 
         pending_items: list[dict] = []
+        pending_checkpoints: list[str] = []
+        live_counts = {
+            "ready": 0,
+            "imported": 0,
+            "skipped": 0,
+            "duplicates": 0,
+            "unmatched": 0,
+            "failed": 0,
+            "auto_completed": 0,
+        }
         last_flush = [time.monotonic()]
 
         def flush_items() -> None:
-            if not pending_items:
+            if not pending_items and not pending_checkpoints:
                 return
             batch = list(pending_items)
             pending_items.clear()
-            # A retried failed path updates its previous row instead of
-            # accumulating duplicates for the same job.
-            by_path = {
-                str(item.get("path") or ""): item for item in batch
-            }
-            paths = list(by_path)
+            checkpoint_paths = list(
+                dict.fromkeys(
+                    str(path) for path in pending_checkpoints if path
+                )
+            )
+            pending_checkpoints.clear()
+            # History rows are per action: one source file can feed several
+            # games or platforms. A retried action updates its previous row.
+            persisted_actions = {}
+            nonpersisted_actions = set()
+            for item in batch:
+                source_path = str(item.get("path") or "")
+                platform_name = str(item.get("platform") or "")[:255]
+                game_title = str(item.get("game") or "")[:512]
+                key = (source_path, platform_name, game_title)
+                if is_persisted_import_status(item.get("status")):
+                    persisted_actions[key] = item
+                    nonpersisted_actions.discard(key)
+                elif key not in persisted_actions:
+                    nonpersisted_actions.add(key)
             rows = []
-            for source_path, item in by_path.items():
+            for (
+                source_path,
+                platform_name,
+                game_title,
+            ), item in persisted_actions.items():
                 status = str(item.get("status") or "")
-                if not is_persisted_import_status(status):
-                    continue
                 rows.append(
                     ImportItem(
                         job_id=job.pk,
                         path=source_path,
                         destination=str(item.get("destination") or ""),
                         file_name=str(item.get("file") or "")[:512],
-                        game=str(item.get("game") or "")[:512],
-                        platform=str(item.get("platform") or "")[:255],
+                        game=game_title,
+                        platform=platform_name,
                         status=status,
                         message=str(item.get("message") or ""),
                         # Failed files stay retryable when a job is resumed.
                         processed=status != ImportItem.Status.FAILED,
                     )
                 )
-            if not rows:
-                return
-            with transaction.atomic():
-                ImportItem.objects.filter(
-                    job_id=job.pk, path__in=paths
-                ).delete()
-                ImportItem.objects.bulk_create(rows, batch_size=500)
-            last_flush[0] = time.monotonic()
-
-        def on_item(item):
-            # Preview runs only need aggregate counters. Ignored folder-import
-            # results are never stored as per-file history entries.
-            if dry_run or not is_persisted_import_status(
-                item.get("status")
+            if (
+                not rows
+                and not checkpoint_paths
+                and not persisted_actions
+                and not nonpersisted_actions
             ):
                 return
-            pending_items.append(item)
+            with transaction.atomic():
+                replace_keys = set(persisted_actions) | nonpersisted_actions
+                if replace_keys:
+                    paths = {key[0] for key in replace_keys}
+                    existing = ImportItem.objects.filter(
+                        job_id=job.pk, path__in=paths
+                    ).values_list(
+                        "pk",
+                        "path",
+                        "platform",
+                        "game",
+                        "status",
+                    )
+                    delete_ids = []
+                    for (
+                        pk,
+                        source_path,
+                        platform_name,
+                        game_title,
+                        existing_status,
+                    ) in existing:
+                        key = (source_path, platform_name, game_title)
+                        if key in persisted_actions or (
+                            key in nonpersisted_actions
+                            and existing_status == ImportItem.Status.FAILED
+                        ):
+                            delete_ids.append(pk)
+                    if delete_ids:
+                        ImportItem.objects.filter(
+                            pk__in=delete_ids
+                        ).delete()
+                if rows:
+                    ImportItem.objects.bulk_create(rows, batch_size=500)
+                if checkpoint_paths and not dry_run:
+                    ImportCheckpoint.objects.bulk_create(
+                        [
+                            ImportCheckpoint(job_id=job.pk, path=path)
+                            for path in checkpoint_paths
+                        ],
+                        batch_size=500,
+                        ignore_conflicts=True,
+                    )
+            last_flush[0] = time.monotonic()
+
+        def maybe_flush() -> None:
+            pending = len(pending_items) + len(pending_checkpoints)
+            if not pending:
+                return
             if (
-                len(pending_items) >= IMPORT_ITEM_FLUSH_SIZE
+                pending >= IMPORT_ITEM_FLUSH_SIZE
                 or time.monotonic() - last_flush[0]
                 >= IMPORT_ITEM_FLUSH_SECONDS
             ):
                 flush_items()
+
+        def on_item(item):
+            status = str(item.get("status") or "")
+            counter_key = (
+                "duplicates" if status == "duplicate" else status
+            )
+            if counter_key in live_counts:
+                live_counts[counter_key] += 1
+                tracker.update_data(
+                    **{counter_key: live_counts[counter_key]}
+                )
+            # Preview runs only need aggregate counters. Ignored folder-import
+            # results stay out of history, but still replace older failed rows
+            # for the same action when a path is retried.
+            if dry_run:
+                return
+            pending_items.append(item)
+            maybe_flush()
+
+        def on_path_done(source_path):
+            if dry_run:
+                return
+            pending_checkpoints.append(str(source_path))
+            maybe_flush()
 
         tracker.start()
         watchdog = _start_import_stall_watchdog(
@@ -1664,6 +1776,7 @@ def _run_folder_import(job_id: int) -> None:
                 cancel_check=lambda: stalled.is_set()
                 or _job_cancelled(job_id),
                 on_item=on_item,
+                on_path_done=on_path_done,
                 mode=mode,
                 skip_paths=set(processed),
                 dry_run=dry_run,
@@ -1716,6 +1829,13 @@ def _run_folder_import(job_id: int) -> None:
                         "%(count)s duplicates skipped.",
                         duplicates,
                     ) % {"count": duplicates}
+                auto_completed = result.get("auto_completed", 0)
+                if auto_completed:
+                    job.message += " " + ngettext(
+                        "%(count)s set auto-completed.",
+                        "%(count)s sets auto-completed.",
+                        auto_completed,
+                    ) % {"count": auto_completed}
             warnings = len(result.get("warnings") or [])
             if warnings:
                 job.message += " " + ngettext(
@@ -1749,6 +1869,8 @@ def _run_folder_import(job_id: int) -> None:
                         "%(count)s source files moved to the processed folder.",
                         moved,
                     ) % {"count": moved}
+        if job.status == BackgroundJob.Status.SUCCESS:
+            ImportCheckpoint.objects.filter(job_id=job.pk).delete()
         job.data = {**data, **result}
         job.progress_current = result.get("checked", 0)
         job.progress_total = result.get("checked", 0)

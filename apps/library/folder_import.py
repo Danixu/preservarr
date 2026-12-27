@@ -131,7 +131,9 @@ def _dat_matches_for_path(crc_values: list[str]):
 
     rows = (
         DatGame.objects.filter(
-            crc__in=crc_values, dat__platform__managed=True
+            crc__in=crc_values,
+            dat__platform__managed=True,
+            selected=True,
         )
         .exclude(crc="")
         .values_list(
@@ -214,7 +216,9 @@ def import_folder(
         return result
 
     if not (
-        DatGame.objects.filter(dat__platform__managed=True)
+        DatGame.objects.filter(
+            dat__platform__managed=True, selected=True
+        )
         .filter(~Q(crc="") | Q(is_disk=True, sha1__gt=""))
         .exists()
     ):
@@ -245,7 +249,9 @@ def import_folder(
         if key in game_cache:
             return game_cache[key]
         game = indexes_for(platform).match_dat_entry(
-            entry.name, entry.variant_group
+            entry.name,
+            entry.variant_group,
+            selected=bool(getattr(entry, "selected", True)),
         )
         game_cache[key] = game
         return game
@@ -473,6 +479,7 @@ def import_folder(
                         name=verification.dat_entry_name,
                         rom_name=disk_name,
                         is_disk=True,
+                        selected=True,
                     )
                     .select_related("dat__platform")
                     .first()
@@ -483,6 +490,7 @@ def import_folder(
                             dat__platform=platform,
                             name=verification.dat_entry_name,
                             is_disk=True,
+                            selected=True,
                         )
                         .select_related("dat__platform")
                         .first()
@@ -493,6 +501,7 @@ def import_folder(
                             dat__platform=platform,
                             rom_name=disk_name,
                             is_disk=True,
+                            selected=True,
                         )
                         .select_related("dat__platform")
                         .first()

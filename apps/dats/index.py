@@ -57,6 +57,7 @@ class DatEntry:
         "pk",
         "dat_id",
         "cloneof",
+        "selected",
     )
 
     def __init__(
@@ -71,6 +72,7 @@ class DatEntry:
         pk: int | None = None,
         dat_id: int | None = None,
         cloneof: str = "",
+        selected: bool = True,
     ):
         self.name = name or ""
         self.rom_name = rom_name or ""
@@ -81,6 +83,7 @@ class DatEntry:
         self.pk = pk
         self.dat_id = dat_id
         self.cloneof = cloneof or ""
+        self.selected = bool(selected)
 
     @property
     def stem(self) -> str:
@@ -194,7 +197,9 @@ class DatIndex:
     def _base_queryset(self):
         from apps.dats.models import DatGame
 
-        return DatGame.objects.filter(dat_id__in=self.dat_ids)
+        return DatGame.objects.filter(
+            dat_id__in=self.dat_ids, selected=True
+        )
 
     @staticmethod
     def _cache_get(cache, key):
@@ -764,7 +769,10 @@ def lookup_crc_entry(dat_files, crc: str, dat_order=None):
     """Targeted CRC lookup used by lazy verification.
 
     The full index is intentionally not built for folder imports, which only
-    need the entry for one CRC at a time.
+    need the entry for one CRC at a time. A selected catalogue entry wins over
+    an excluded one when the same CRC exists in several DAT entries; if only
+    excluded entries match, the best one is returned with ``selected=False``
+    so callers can ignore the file as a whole.
     """
     from apps.dats.models import DatGame
 
@@ -780,31 +788,50 @@ def lookup_crc_entry(dat_files, crc: str, dat_order=None):
         dat__in=dat_files, crc=key
     ).values_list(
         "pk", "dat_id", "name", "rom_name", "variant_group", "region",
-        "size", "cloneof",
+        "size", "cloneof", "selected",
     )
-    best = None
-    best_key = None
-    for pk, dat_id, name, rom_name, variant_group, region, size, cloneof in rows:
+    best_selected = None
+    best_selected_key = None
+    best_any = None
+    best_any_key = None
+    for (
+        pk,
+        dat_id,
+        name,
+        rom_name,
+        variant_group,
+        region,
+        size,
+        cloneof,
+        selected,
+    ) in rows:
         ordering = (
             dat_order.get(dat_id, len(dat_order)),
             name or "",
             rom_name or "",
             pk,
         )
-        if best_key is None or ordering < best_key:
-            best_key = ordering
-            best = DatEntry(
-                name or "",
-                rom_name or "",
-                variant_group or "",
-                crc=key,
-                region=region or "",
-                size=size,
-                pk=pk,
-                dat_id=dat_id,
-                cloneof=cloneof or "",
-            )
-    return best
+        entry = DatEntry(
+            name or "",
+            rom_name or "",
+            variant_group or "",
+            crc=key,
+            region=region or "",
+            size=size,
+            pk=pk,
+            dat_id=dat_id,
+            cloneof=cloneof or "",
+            selected=bool(selected),
+        )
+        if best_any_key is None or ordering < best_any_key:
+            best_any_key = ordering
+            best_any = entry
+        if selected and (
+            best_selected_key is None or ordering < best_selected_key
+        ):
+            best_selected_key = ordering
+            best_selected = entry
+    return best_selected or best_any
 
 
 __all__ = [

@@ -291,6 +291,19 @@ def scan_root(
             ):
                 # Already indexed and unchanged: keep its CRC, validation and
                 # game link. A full scan re-verifies these files on demand.
+                file_verifier = get_verifier()
+                if (
+                    existing.game_id is None
+                    and existing.crc32
+                    and file_verifier is not None
+                    and file_verifier.is_excluded(existing.crc32)
+                ):
+                    # Remove stale unmatched rows for entries excluded by the
+                    # catalogue filters instead of keeping them as orphans.
+                    existing.delete()
+                    if progress is not None:
+                        progress.advance()
+                    continue
                 seen_ids.append(existing.pk)
                 files_found += 1
                 if existing.game_id is None:
@@ -314,6 +327,15 @@ def scan_root(
                 verification = file_verifier.verify(
                     file_path, file_path.suffix
                 )
+
+            if verification is not None and getattr(
+                verification, "catalogue_excluded", False
+            ):
+                if existing is not None:
+                    existing.delete()
+                if progress is not None:
+                    progress.advance()
+                continue
 
             dat_name = (
                 verification.dat_entry_name if verification else ""
@@ -666,6 +688,14 @@ def index_library_files(
                     )
                 )
             ):
+                if (
+                    existing.game_id is None
+                    and existing.crc32
+                    and verifier is not None
+                    and verifier.is_excluded(existing.crc32)
+                ):
+                    existing.delete()
+                    continue
                 files_found += 1
                 if existing.game_id is None:
                     game = game_index.match_loose_title(file_path.stem)
@@ -684,6 +714,13 @@ def index_library_files(
                 verification = verifier.verify(
                     file_path, file_path.suffix
                 )
+
+            if verification is not None and getattr(
+                verification, "catalogue_excluded", False
+            ):
+                if existing is not None:
+                    existing.delete()
+                continue
 
             dat_name = verification.dat_entry_name if verification else ""
             if dat_name:

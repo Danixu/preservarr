@@ -3162,7 +3162,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const message = root.querySelector("[data-import-message]");
   const errorBox = root.querySelector("[data-import-error]");
   const errorText = root.querySelector("[data-import-error-text]");
-  const count = root.querySelector("[data-import-count]");
+  const count = root.querySelector("[data-import-progress]");
   const status = root.querySelector("[data-import-status]");
   const submit = document.querySelector("[data-import-submit]");
   const eventsUrl = root.getAttribute("data-events-url");
@@ -3175,7 +3175,7 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const filterQuery = root.querySelector("[data-import-filter-q]");
   const filterStatus = root.querySelector("[data-import-filter-status]");
   const filterPlatform = root.querySelector("[data-import-filter-platform]");
-  const counterValues = root.querySelectorAll("[data-import-count]");
+  const counterValues = root.querySelectorAll("strong[data-import-count]");
   const BADGES = {
     ready: "badge-muted",
     duplicate: "badge-muted",

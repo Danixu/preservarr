@@ -346,6 +346,33 @@ class FolderImportViewTests(TestCase):
             payload["items"][0]["destination"], "/library/snes/mario.zip"
         )
 
+    def test_progress_counter_and_summary_counters_are_separate(self):
+        from apps.core.models import BackgroundJob
+
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.IMPORT,
+            user=self.user,
+            status=BackgroundJob.Status.RUNNING,
+            message="Importing…",
+            progress_current=7,
+            progress_total=12,
+            data={"imported": 2, "duplicates": 5},
+        )
+
+        detail = self.client.get(
+            reverse("importer:index"), {"job": job.pk}
+        )
+        self.assertContains(
+            detail, '<p class="muted" data-import-progress>', html=False
+        )
+        self.assertContains(detail, "7 / 12")
+
+        payload = self.client.get(
+            reverse("importer:status", args=[job.pk])
+        ).json()
+        self.assertEqual(payload["current"], 7)
+        self.assertEqual(payload["total"], 12)
+
     def test_status_payload_and_history_expose_summary_counters(self):
         from apps.core.models import BackgroundJob
 

@@ -22,7 +22,7 @@ from apps.dats.mame_catalogue import arcade_set_definition
 from apps.dats.mame_source import is_mame_platform
 from apps.library.arcade import arcade_sample_set, arcade_short_name
 from apps.library.discimages import CsoReader, DiscImageError
-from apps.library.matching import TargetedGameMatcher
+from apps.library.matching import TargetedGameMatcher, game_is_allowed
 from apps.library.models import GameFile
 from apps.library.naming import (
     destination_names,
@@ -644,8 +644,12 @@ def _payload_belongs_to_game(
     payload: Path, entry, game, game_index
 ) -> bool:
     if entry is not None:
+        if not getattr(entry, "selected", True):
+            return False
         candidate = game_index.match_dat_entry(
-            entry.name, getattr(entry, "variant_group", "")
+            entry.name,
+            getattr(entry, "variant_group", ""),
+            selected=bool(getattr(entry, "selected", True)),
         )
         return candidate is not None and candidate.pk == game.pk
     candidate = game_index.match_loose_title(payload.stem)
@@ -1458,6 +1462,12 @@ def import_source(
     """
     result = ImportResult()
     platform = platform or game.platform
+    if not game_is_allowed(platform, game):
+        result.add_skipped(
+            Path(source),
+            _("The game is excluded by the active catalogue filters."),
+        )
+        return result
     destination_dir = platform_library_path(platform)
     destination_dir.mkdir(parents=True, exist_ok=True)
     if cache is None:
@@ -1518,6 +1528,17 @@ def import_source(
                             result.add_error(
                                 f"{payload.name}: "
                                 f"{verification.note or 'CRC does not match the DAT.'}"
+                            )
+                            continue
+                        if getattr(
+                            verification, "catalogue_excluded", False
+                        ):
+                            result.add_skipped(
+                                Path(source),
+                                _(
+                                    "The DAT entry is excluded by the active "
+                                    "catalogue filters."
+                                ),
                             )
                             continue
                         if resolved_entry is not None:

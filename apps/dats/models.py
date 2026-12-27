@@ -150,6 +150,14 @@ class DatGame(models.Model):
     optional = models.BooleanField(default=False)
     status = models.CharField(max_length=20, blank=True)
     is_disk = models.BooleanField(default=False)
+    selected = models.BooleanField(
+        default=True,
+        db_index=True,
+        help_text=(
+            "Whether the entry survived the platform catalogue filters "
+            "(1G1R and version grouping)."
+        ),
+    )
 
     class Meta:
         ordering = ["name", "rom_name"]

@@ -379,6 +379,8 @@ class SettingsTests(AuthenticatedTestCase):
     def test_settings_page_renders(self):
         response = self.client.get(reverse("core:settings"))
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Recompress ZIP archives on add")
+        self.assertFalse(AppSetting.get_solo().recompress_zip_on_add)
         self.assertContains(response, "IGDB client ID")
         self.assertContains(response, "igdb_client_secret")
         self.assertContains(response, "TheGamesDB API key")
@@ -453,6 +455,23 @@ class SettingsTests(AuthenticatedTestCase):
         self.assertEqual(settings_obj.instance_name, "My Preservarr")
         self.assertEqual(settings_obj.theme, "light")
         self.assertTrue(settings_obj.rename_files)
+
+    def test_settings_save_recompress_zip_on_add(self):
+        response = self.client.post(
+            reverse("core:settings"),
+            {
+                "instance_name": "Preservarr",
+                "url_base": "",
+                "library_path": "/tmp/preservarr-library",
+                "language": "en",
+                "theme": "dark",
+                "log_level": "info",
+                "recompress_zip_on_add": "on",
+            },
+        )
+
+        self.assertRedirects(response, reverse("core:settings"))
+        self.assertTrue(AppSetting.get_solo().recompress_zip_on_add)
 
     def test_settings_save_igdb_credentials(self):
         response = self.client.post(

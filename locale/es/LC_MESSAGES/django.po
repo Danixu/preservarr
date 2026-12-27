@@ -462,6 +462,14 @@ msgid "Custom name pattern"
 msgstr "Patrón de nombre personalizado"
 
 #: apps/core/models.py:108
+msgid "Recompress ZIP archives on add"
+msgstr "Recomprimir archivos ZIP al añadir"
+
+#: apps/core/models.py:109
+msgid "When adding a file to an existing ZIP, rebuild and recompress every member instead of appending the new member to a copy of the archive."
+msgstr "Al añadir un archivo a un ZIP existente, reconstruye y recomprime todos los miembros en lugar de añadir el nuevo miembro a una copia del archivo."
+
+#: apps/core/models.py:116
 msgid "Watch folder"
 msgstr "Carpeta vigilada"
 

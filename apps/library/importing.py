@@ -806,6 +806,115 @@ def _arcade_member_is_present(archive, expected, member_name: str) -> bool:
     return True
 
 
+def _write_arcade_member(output, member_name: str, payload) -> None:
+    new_info = zipfile.ZipInfo(
+        member_name, date_time=time.localtime()[:6]
+    )
+    new_info.compress_type = zipfile.ZIP_DEFLATED
+    new_info.external_attr = 0o600 << 16
+    with _open_arcade_payload(payload) as reader, output.open(
+        new_info, "w"
+    ) as writer:
+        shutil.copyfileobj(reader, writer, length=CHUNK_SIZE)
+
+
+def _arcade_merge_members(
+    destination: Path,
+    members,
+    level: int,
+) -> set[str]:
+    """Insert/replace members in ``destination`` in one archive update."""
+    unique = {}
+    for member_name, payload, expected in members:
+        unique[member_name] = (payload, expected)
+    if not unique:
+        return set()
+    from apps.core.models import AppSetting
+
+    temp = destination.with_name(f"{destination.name}.part")
+    written: set[str] = set()
+    compresslevel = max(0, min(9, level))
+    try:
+        if not destination.exists():
+            with zipfile.ZipFile(
+                temp,
+                "w",
+                compression=zipfile.ZIP_DEFLATED,
+                compresslevel=compresslevel,
+            ) as output:
+                for member_name, (payload, _expected) in unique.items():
+                    _write_arcade_member(output, member_name, payload)
+                    written.add(member_name)
+            os.replace(temp, destination)
+            return written
+        with zipfile.ZipFile(destination) as current:
+            candidates = [
+                (member_name, payload, expected)
+                for member_name, (payload, expected) in unique.items()
+                if not _arcade_member_is_present(
+                    current, expected, member_name
+                )
+            ]
+            if not candidates:
+                return set()
+            existing_names = {
+                info.filename for info in current.infolist()
+            }
+            has_replacement = any(
+                member_name in existing_names
+                for member_name, _payload, _expected in candidates
+            )
+            recompress = AppSetting.get_solo().recompress_zip_on_add
+            if not has_replacement and not recompress:
+                shutil.copy2(destination, temp)
+                with zipfile.ZipFile(
+                    temp,
+                    "a",
+                    compression=zipfile.ZIP_DEFLATED,
+                    compresslevel=compresslevel,
+                ) as output:
+                    for member_name, payload, _expected in candidates:
+                        _write_arcade_member(output, member_name, payload)
+                        written.add(member_name)
+            else:
+                replaced_names = {
+                    member_name
+                    for member_name, _payload, _expected in candidates
+                }
+                with zipfile.ZipFile(
+                    temp,
+                    "w",
+                    compression=zipfile.ZIP_DEFLATED,
+                    compresslevel=compresslevel,
+                ) as output:
+                    for info in current.infolist():
+                        if info.is_dir() or info.filename in replaced_names:
+                            continue
+                        copied = zipfile.ZipInfo(
+                            info.filename, date_time=info.date_time
+                        )
+                        copied.compress_type = info.compress_type
+                        copied.external_attr = info.external_attr
+                        copied.extra = info.extra
+                        copied.comment = info.comment
+                        with current.open(info) as reader, output.open(
+                            copied, "w"
+                        ) as writer:
+                            shutil.copyfileobj(
+                                reader, writer, length=CHUNK_SIZE
+                            )
+                    for member_name, payload, _expected in candidates:
+                        _write_arcade_member(output, member_name, payload)
+                        written.add(member_name)
+        os.replace(temp, destination)
+    except Exception as exc:
+        temp.unlink(missing_ok=True)
+        if isinstance(exc, PackingError):
+            raise
+        raise PackingError(str(exc)) from exc
+    return written
+
+
 def _arcade_merge_member(
     destination: Path,
     member_name: str,
@@ -813,55 +922,14 @@ def _arcade_merge_member(
     level: int,
     expected=None,
 ) -> bool:
-    """Insert/replace one member in ``destination`` without recompressing all."""
-    if not destination.exists():
-        pack_zip(payload, destination, member_name, level)
-        return True
-    temp = destination.with_name(f"{destination.name}.part")
-    changed = False
-    try:
-        with zipfile.ZipFile(destination) as current:
-            if _arcade_member_is_present(current, expected, member_name):
-                return False
-            with zipfile.ZipFile(
-                temp,
-                "w",
-                compression=zipfile.ZIP_DEFLATED,
-                compresslevel=max(0, min(9, level)),
-            ) as output:
-                for info in current.infolist():
-                    if info.is_dir() or info.filename == member_name:
-                        continue
-                    copied = zipfile.ZipInfo(
-                        info.filename, date_time=info.date_time
-                    )
-                    copied.compress_type = info.compress_type
-                    copied.external_attr = info.external_attr
-                    copied.extra = info.extra
-                    copied.comment = info.comment
-                    with current.open(info) as reader, output.open(
-                        copied, "w"
-                    ) as writer:
-                        shutil.copyfileobj(
-                            reader, writer, length=CHUNK_SIZE
-                        )
-                new_info = zipfile.ZipInfo(
-                    member_name, date_time=time.localtime()[:6]
-                )
-                new_info.compress_type = zipfile.ZIP_DEFLATED
-                new_info.external_attr = 0o600 << 16
-                with _open_arcade_payload(payload) as reader, output.open(
-                    new_info, "w"
-                ) as writer:
-                    shutil.copyfileobj(reader, writer, length=CHUNK_SIZE)
-        os.replace(temp, destination)
-        changed = True
-    except Exception as exc:
-        temp.unlink(missing_ok=True)
-        if isinstance(exc, PackingError):
-            raise
-        raise PackingError(str(exc)) from exc
-    return changed
+    """Insert/replace one member in ``destination``."""
+    return bool(
+        _arcade_merge_members(
+            destination,
+            [(member_name, payload, expected)],
+            level,
+        )
+    )
 
 
 def _arcade_archive_is_valid(verifier, destination: Path, short_name: str) -> bool:
@@ -1310,7 +1378,7 @@ def _import_arcade_source(
                     result,
                 )
                 return
-            changed = False
+            members = []
             for payload in _arcade_valid_zip_members(
                 source, expected_members
             ):
@@ -1324,14 +1392,12 @@ def _import_arcade_source(
                 if resolved is None:
                     continue
                 member_name, _entry, expected = resolved
-                if _arcade_merge_member(
-                    destination,
-                    member_name,
-                    payload,
-                    platform.compression_level,
-                    expected=expected,
-                ):
-                    changed = True
+                members.append((member_name, payload, expected))
+            changed = bool(
+                _arcade_merge_members(
+                    destination, members, platform.compression_level
+                )
+            )
             if changed:
                 result.written.append(destination)
                 if mode == "move" and source != destination:

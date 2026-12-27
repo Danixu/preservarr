@@ -210,6 +210,7 @@ class AppSettingForm(StyledModelForm):
             "rename_files",
             "import_naming",
             "import_name_pattern",
+            "recompress_zip_on_add",
             "watch_folder_enabled",
             "watch_folder_path",
             "watch_folder_mode",

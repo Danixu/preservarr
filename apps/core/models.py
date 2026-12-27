@@ -103,6 +103,15 @@ class AppSetting(models.Model):
             "{original} placeholders. The extension is added automatically."
         ),
     )
+    recompress_zip_on_add = models.BooleanField(
+        default=False,
+        verbose_name=_("Recompress ZIP archives on add"),
+        help_text=_(
+            "When adding a file to an existing ZIP, rebuild and recompress "
+            "every member instead of appending the new member to a copy of "
+            "the archive."
+        ),
+    )
     watch_folder_enabled = models.BooleanField(
         default=False,
         verbose_name=_("Watch folder"),

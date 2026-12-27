@@ -6,11 +6,12 @@ import unittest
 import zipfile
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.core.models import IntegrityIssue, IntegrityScan
+from apps.core.models import AppSetting, IntegrityIssue, IntegrityScan
 from apps.dats.models import DatFile, DatGame
 from apps.dats.sync import import_dat_file
 from apps.games.models import Game
@@ -570,6 +571,174 @@ class ArcadeVerificationTests(TestCase):
         self.assertContains(response, "extra.bin")
 
 
+class ArcadeArchiveMergeTests(TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.payload = self.root / "payload.bin"
+        self.payload.write_bytes(b"new member data")
+
+    def _archive(self, name, entries, *, level=9):
+        path = self.root / name
+        with zipfile.ZipFile(
+            path, "w", zipfile.ZIP_DEFLATED, compresslevel=level
+        ) as archive:
+            for member, data in entries.items():
+                archive.writestr(member, data)
+        return path
+
+    def _local_record(self, path, member):
+        with zipfile.ZipFile(path) as archive:
+            info = archive.getinfo(member)
+            with path.open("rb") as handle:
+                handle.seek(info.header_offset)
+                return handle.read(
+                    30
+                    + len(info.filename.encode())
+                    + len(info.extra)
+                    + info.compress_size
+                )
+
+    def test_adding_member_appends_a_copy_without_recompressing(self):
+        from apps.library.importing import _arcade_merge_member
+
+        data = (
+            (b"the quick brown fox jumps over the lazy dog " * 100)
+            + bytes(range(256)) * 4
+        ) * 3
+        target = self._archive("set.zip", {"old.bin": data}, level=9)
+        before = self._local_record(target, "old.bin")
+
+        self.assertFalse(AppSetting.get_solo().recompress_zip_on_add)
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            changed = _arcade_merge_member(
+                target, "new.bin", self.payload, 1
+            )
+
+        self.assertTrue(changed)
+        copy.assert_called_once()
+        self.assertEqual(
+            self._local_record(target, "old.bin"),
+            before,
+        )
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["old.bin", "new.bin"])
+            self.assertEqual(archive.read("old.bin"), data)
+            self.assertEqual(archive.read("new.bin"), self.payload.read_bytes())
+
+    def test_batch_additions_copy_existing_archive_once(self):
+        from apps.library.importing import _arcade_merge_members
+
+        target = self._archive(
+            "set.zip", {"old.bin": b"old data"}, level=9
+        )
+        before = self._local_record(target, "old.bin")
+        second = self.root / "second.bin"
+        second.write_bytes(b"second member")
+
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            written = _arcade_merge_members(
+                target,
+                [
+                    ("new.bin", self.payload, None),
+                    ("second.bin", second, None),
+                ],
+                1,
+            )
+
+        self.assertEqual(written, {"new.bin", "second.bin"})
+        copy.assert_called_once()
+        self.assertEqual(self._local_record(target, "old.bin"), before)
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.namelist(), ["old.bin", "new.bin", "second.bin"]
+            )
+
+    def test_batch_additions_to_new_archive_do_not_copy_or_rewrite(self):
+        from apps.library.importing import _arcade_merge_members
+
+        target = self.root / "new.zip"
+        second = self.root / "second.bin"
+        second.write_bytes(b"second member")
+
+        with patch("apps.library.importing.shutil.copy2") as copy:
+            written = _arcade_merge_members(
+                target,
+                [
+                    ("new.bin", self.payload, None),
+                    ("second.bin", second, None),
+                ],
+                1,
+            )
+
+        self.assertEqual(written, {"new.bin", "second.bin"})
+        copy.assert_not_called()
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["new.bin", "second.bin"])
+        self.assertFalse(target.with_name("new.zip.part").exists())
+
+    def test_overwriting_member_keeps_full_rewrite(self):
+        from apps.dats.index import DatEntry
+        from apps.library.importing import _arcade_merge_member
+
+        target = self._archive(
+            "set.zip", {"old.bin": b"old data"}, level=9
+        )
+        original_record = self._local_record(target, "old.bin")
+        expected = DatEntry(
+            "set", "old.bin", "", crc="DEADBEEF", size=1
+        )
+
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            changed = _arcade_merge_member(
+                target, "old.bin", self.payload, 1, expected=expected
+            )
+
+        self.assertTrue(changed)
+        copy.assert_not_called()
+        self.assertNotEqual(
+            self._local_record(target, "old.bin"), original_record
+        )
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["old.bin"])
+            self.assertEqual(archive.read("old.bin"), self.payload.read_bytes())
+
+    def test_recompress_setting_keeps_full_rewrite_when_adding(self):
+        from apps.library.importing import _arcade_merge_member
+
+        data = (
+            (b"the quick brown fox jumps over the lazy dog " * 100)
+            + bytes(range(256)) * 4
+        ) * 3
+        target = self._archive("set.zip", {"old.bin": data}, level=9)
+        original_record = self._local_record(target, "old.bin")
+        settings_obj = AppSetting.get_solo()
+        settings_obj.recompress_zip_on_add = True
+        settings_obj.save()
+
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            changed = _arcade_merge_member(
+                target, "new.bin", self.payload, 1
+            )
+
+        self.assertTrue(changed)
+        copy.assert_not_called()
+        self.assertNotEqual(
+            self._local_record(target, "old.bin"), original_record
+        )
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(archive.namelist(), ["old.bin", "new.bin"])
+
+
 class ArcadeImportSearchTests(TestCase):
     ROMS = {
         "pacman.6e": b"pacman-main-program",
@@ -788,6 +957,29 @@ class ArcadeImportSearchTests(TestCase):
             game_file.members.get(name="z80.bin").status,
             GameFileMember.Status.MISSING,
         )
+
+    def test_partial_zip_members_are_added_to_a_new_archive_in_one_batch(self):
+        source = self._write_zip(
+            self.incoming / "partial-download.zip",
+            {
+                "pacman.6e": self.ROMS["pacman.6e"],
+                "bios.bin": self.ROMS["bios.bin"],
+            },
+        )
+
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            result = self._import(source)
+
+        target = self.root_path / "pacman.zip"
+        self.assertEqual(result.written, [target])
+        copy.assert_not_called()
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                archive.namelist(), ["pacman.6e", "bios.bin"]
+            )
+        self.assertFalse(target.with_name("pacman.zip.part").exists())
 
     def test_folder_import_keeps_a_complete_arcade_zip_whole(self):
         from apps.library.folder_import import import_folder

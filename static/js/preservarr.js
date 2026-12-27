@@ -3262,16 +3262,25 @@ window.PreservarrReleaseSearchView = function (root, config) {
     if (bar) bar.style.width = percent + "%";
     if (message) {
       message.textContent = data.message || "";
-      message.hidden = failed;
+      message.hidden =
+        failed ||
+        ![
+          "queued",
+          "running",
+          "waiting",
+        ].includes(String(data.status || ""));
     }
     if (errorBox) errorBox.hidden = !failed;
     if (errorText) {
       errorText.textContent = failed ? (data.message || "—") : "";
     }
     if (count) {
-      count.textContent = data.total
-        ? data.current + " / " + data.total
-        : "";
+      count.textContent =
+        Number(data.current || 0) +
+        " " +
+        window.PreservarrT("of") +
+        " " +
+        Number(data.total || 0);
     }
     const counts = data.counts || {};
     counterValues.forEach(function (element) {

@@ -365,7 +365,7 @@ class FolderImportViewTests(TestCase):
         self.assertContains(
             detail, '<p class="muted" data-import-progress>', html=False
         )
-        self.assertContains(detail, "7 / 12")
+        self.assertContains(detail, "7 of 12")
 
         payload = self.client.get(
             reverse("importer:status", args=[job.pk])

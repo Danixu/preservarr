@@ -5,6 +5,14 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.8] - 2026-12-27
+
+### Fixed
+
+- Folder import progress now shows the live `X of Y` counter as the first line
+  of the progress panel, separate from the summary counters, and updates it
+  correctly in every language (for example `X de Y` in Spanish).
+
 ## [0.21.7] - 2026-12-27
 
 ### Fixed
@@ -19,8 +27,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   stale unmatched rows for excluded entries.
 - Split the DAT catalogue selection migration so PostgreSQL upgrades create
   the new index before updating rows, avoiding pending trigger errors.
-- Folder import progress now keeps the current/total counter separate from the
-  summary counters, so the live update no longer replaces it with `0`.
 
 ## [0.21.6] - 2026-12-27
 

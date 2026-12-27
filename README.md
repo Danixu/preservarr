@@ -55,7 +55,7 @@ If your host user does not have UID/GID `1000`, set `PRESERVARR_UID` and `PRESER
 docker pull danixu86/preservarr:latest
 ```
 
-You can also pull a specific release with `danixu86/preservarr:v0.21.7`.
+You can also pull a specific release with `danixu86/preservarr:v0.21.8`.
 
 ```bash
 docker run -d \

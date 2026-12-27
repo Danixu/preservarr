@@ -73,10 +73,8 @@
         <span data-import-error-text></span>
       </div>
       {% endif %}
-      <p class="muted" data-import-message{% if import_job.status == "error" or import_job.status == "cancelled" %} hidden{% endif %}>{{ import_job.message }}</p>
-      <p class="muted" data-import-progress>
-        {% if import_job.progress_total %}{{ import_job.progress_current }} / {{ import_job.progress_total }}{% endif %}
-      </p>
+      <p class="muted" data-import-progress>{{ import_job.progress_current }} {% trans "of" %} {{ import_job.progress_total }}</p>
+      <p class="muted" data-import-message{% if not import_job.is_active %} hidden{% endif %}>{{ import_job.message }}</p>
       <div class="import-counters" data-import-counters>
         {% if import_job.data.dry_run %}
         <span>{% trans "Ready" %}: <strong data-import-count="ready">{{ import_counts.ready|default:0 }}</strong></span>

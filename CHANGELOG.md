@@ -5,6 +5,18 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.5] - 2026-12-27
+
+### Fixed
+
+- Adding new members to an existing Arcade ZIP no longer decompresses and
+  recompresses every existing member by default. The archive is copied to a
+  temporary file, only the new members are appended, and the result atomically
+  replaces the original. Replacing existing members or enabling the new
+  `Recompress ZIP archives on add` setting keeps the full rebuild behaviour.
+- Batch additions from a partial ZIP now update the destination archive once
+  instead of rewriting or recompressing the growing archive for every member.
+
 ## [0.21.4] - 2026-12-26
 
 ### Fixed

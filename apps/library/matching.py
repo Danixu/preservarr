@@ -62,6 +62,42 @@ def _resolve_loose_title(lookup_exact, lookup_many, stem: str):
     return game
 
 
+def dat_entry_is_allowed(platform, name: str) -> bool:
+    """Whether a DAT entry survived the stored catalogue selection.
+
+    Platforms without cached DAT rows (for example manually built catalogues
+    in tests) keep the previous title-based fallback. Once a DAT exists, an
+    excluded entry is never resolved to another regional game in its family.
+    """
+    if platform is None or is_mame_platform(platform):
+        return True
+    from apps.dats.models import DatGame
+
+    queryset = DatGame.objects.filter(dat__platform=platform, name=name)
+    if not queryset.exists():
+        return True
+    return queryset.filter(selected=True).exists()
+
+
+def _catalogue_allowed_ids(platform):
+    """Game IDs kept by the stored catalogue selection.
+
+    Once DAT sync has marked entries as excluded, matching must use only the
+    games that survived the filter. Platforms whose cached DAT has not been
+    filtered yet (for example manual fixtures) keep all their games so the
+    stored DAT-entry selection remains the single authority.
+    """
+    if platform is None or is_mame_platform(platform):
+        return None
+    from apps.dats.models import DatGame
+
+    if not DatGame.objects.filter(
+        dat__platform=platform, selected=False
+    ).exists():
+        return None
+    return filtered_game_ids(platform)
+
+
 @dataclass
 class GameIndex:
     """Pre-computed indexes for one platform catalogue."""
@@ -74,15 +110,24 @@ class GameIndex:
     short_names: dict[str, GameRef] | None = None
     rules: CatalogueRules = CatalogueRules()
     families: dict[str, list[GameRef]] = None  # type: ignore[assignment]
+    platform: object | None = None
 
     def __post_init__(self):
         if self.families is None:
             self.families = {}
 
     def match_dat_entry(
-        self, name: str, variant_group: str = ""
+        self,
+        name: str,
+        variant_group: str = "",
+        *,
+        selected: bool | None = None,
     ) -> GameRef | None:
         """Resolve a DAT entry to its catalogue game."""
+        if selected is None:
+            selected = dat_entry_is_allowed(self.platform, name)
+        if not selected:
+            return None
         if name and self.short_names:
             game = self.short_names.get(name)
             if game is not None:
@@ -150,9 +195,12 @@ def build_game_index(platform) -> GameIndex:
         else CatalogueRules()
     )
     if platform is not None:
+        queryset = Game.objects.filter(platform=platform)
+        allowed_ids = _catalogue_allowed_ids(platform)
+        if allowed_ids is not None:
+            queryset = queryset.filter(pk__in=allowed_ids)
         rows = (
-            Game.objects.filter(platform=platform)
-            .order_by("pk")
+            queryset.order_by("pk")
             .values_list(
                 "id", "title", "variant_group", "status", "short_name"
             )
@@ -190,6 +238,7 @@ def build_game_index(platform) -> GameIndex:
         short_names,
         rules=rules,
         families=families,
+        platform=platform,
     )
 
 
@@ -202,17 +251,37 @@ class TargetedGameMatcher:
     normalised family/title columns, keeping memory bounded to each file.
     """
 
-    __slots__ = ("platform",)
+    __slots__ = ("platform", "_allowed_ids", "_allowed_ready")
 
     def __init__(self, platform):
         self.platform = platform
+        self._allowed_ids = None
+        self._allowed_ready = False
+
+    def _allowed(self):
+        if not self._allowed_ready:
+            self._allowed_ids = _catalogue_allowed_ids(self.platform)
+            self._allowed_ready = True
+        return self._allowed_ids
 
     def _queryset(self):
-        return Game.objects.filter(platform=self.platform).order_by("pk")
+        queryset = Game.objects.filter(platform=self.platform).order_by("pk")
+        allowed_ids = self._allowed()
+        if allowed_ids is not None:
+            queryset = queryset.filter(pk__in=allowed_ids)
+        return queryset
 
     def match_dat_entry(
-        self, name: str, variant_group: str = ""
+        self,
+        name: str,
+        variant_group: str = "",
+        *,
+        selected: bool | None = None,
     ) -> Game | None:
+        if selected is None:
+            selected = dat_entry_is_allowed(self.platform, name)
+        if not selected:
+            return None
         queryset = self._queryset()
         if name and is_mame_platform(self.platform):
             short_match = queryset.filter(short_name=name).first()
@@ -293,6 +362,7 @@ __all__ = [
     "GameRef",
     "TargetedGameMatcher",
     "build_game_index",
+    "dat_entry_is_allowed",
     "game_is_allowed",
     "resolve_dat_game",
     "resolve_loose_game",

@@ -5,6 +5,21 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.21.7] - 2026-12-27
+
+### Fixed
+
+- The unified catalogue filters (1G1R and version grouping) are now persisted
+  on the cached DAT entries and enforced by every import, download, scan,
+  matching and verification flow. DAT entries excluded by the active region
+  priority or version rules are ignored instead of being resolved to another
+  regional game or stored as unmatched library files.
+- Changing the 1G1R settings or reapplying filters now updates the filtered
+  database selection without modifying the DAT files, and rescans clean up
+  stale unmatched rows for excluded entries.
+- Split the DAT catalogue selection migration so PostgreSQL upgrades create
+  the new index before updating rows, avoiding pending trigger errors.
+
 ## [0.21.6] - 2026-12-27
 
 ### Added

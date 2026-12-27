@@ -2545,12 +2545,17 @@ class TOSECTitleGroupingTests(TestCase):
         index = build_game_index(platform)
         for variant in (
             "Bubble Bobble (+3)",
-            "Bubble Bobble (128K)",
-            "Bubble Bobble (48K-128K)[a]",
             "Bubble Bobble (Side A)",
-            "Bubble Bobble (128K)[h Hack]",
         ):
             self.assertIsNotNone(
+                index.match_dat_entry(variant), variant
+            )
+        for variant in (
+            "Bubble Bobble (128K)",
+            "Bubble Bobble (48K-128K)[a]",
+            "Bubble Bobble (128K)[h Hack]",
+        ):
+            self.assertIsNone(
                 index.match_dat_entry(variant), variant
             )
 

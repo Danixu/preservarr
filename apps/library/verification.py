@@ -99,6 +99,7 @@ class VerificationResult:
     note: str = ""
     dat_entry_name: str = ""
     dat_variant_group: str = ""
+    catalogue_excluded: bool = False
     members: tuple[MemberVerification, ...] = ()
     arcade_set: bool = False
     arcade_unknown_machine: bool = False
@@ -579,7 +580,7 @@ class DatVerifier:
         self._dat_order = {
             dat_file.pk: index for index, dat_file in enumerate(dat_files)
         }
-        self._cache: OrderedDict[str, tuple[str, str] | None] = OrderedDict()
+        self._cache: OrderedDict[str, object | None] = OrderedDict()
         self._cache_size = max(1, int(cache_size))
         self._has_hashes: bool | None = None
 
@@ -595,7 +596,7 @@ class DatVerifier:
             )
         return bool(self._has_hashes)
 
-    def lookup(self, crc: str) -> tuple[str, str] | None:
+    def _entry(self, crc: str):
         key = (crc or "").strip().upper()
         if not key:
             return None
@@ -603,21 +604,26 @@ class DatVerifier:
             entry = self._cache[key]
             self._cache.move_to_end(key)
             return entry
-        entry = self._query_crc(key)
+        from apps.dats.index import lookup_crc_entry
+
+        entry = lookup_crc_entry(
+            self.dat_files, key, dat_order=self._dat_order
+        )
         self._cache[key] = entry
         if len(self._cache) > self._cache_size:
             self._cache.popitem(last=False)
         return entry
 
-    def _query_crc(self, crc: str) -> tuple[str, str] | None:
-        from apps.dats.index import lookup_crc_entry
-
-        entry = lookup_crc_entry(
-            self.dat_files, crc, dat_order=self._dat_order
-        )
+    def lookup(self, crc: str) -> tuple[str, str] | None:
+        entry = self._entry(crc)
         if entry is None:
             return None
         return entry.name, entry.variant_group
+
+    def is_excluded(self, crc: str) -> bool:
+        """Whether ``crc`` belongs only to DAT entries outside the filters."""
+        entry = self._entry(crc)
+        return entry is not None and not entry.selected
 
     def inspect(
         self, path: Path, extension: str, *, short_name: str = ""
@@ -1471,50 +1477,82 @@ class DatVerifier:
 
         is_archive = extension in ARCHIVE_EXTENSIONS
         is_disc = extension in DISC_EXTENSIONS
+        excluded_entry = None
+        excluded_payload = None
         for payload in payloads:
-            entry = self.lookup(payload.crc32)
+            entry = self._entry(payload.crc32)
             if entry is not None:
-                return (
-                    VerificationResult(
-                        validation=GameFile.Validation.VALID,
-                        crc32=payload.crc32.lower(),
-                        archive_member=(
-                            payload.name
-                            if is_archive
-                            or (is_disc and extension == ".chd")
-                            else ""
-                        ),
-                        note=(
-                            f"CRC matches the DAT ({payload.name})."
-                            if is_disc
-                            else "CRC matches the DAT."
-                        ),
-                        dat_entry_name=entry[0],
-                        dat_variant_group=entry[1],
-                    ),
-                    payloads,
-                )
-
-        if self.has_hashes:
-            for payload in _header_payloads(source, extension, payloads):
-                entry = self.lookup(payload.crc32)
-                if entry is not None:
+                if entry.selected:
                     return (
                         VerificationResult(
                             validation=GameFile.Validation.VALID,
                             crc32=payload.crc32.lower(),
                             archive_member=(
-                                payload.name if is_archive else ""
+                                payload.name
+                                if is_archive
+                                or (is_disc and extension == ".chd")
+                                else ""
                             ),
                             note=(
-                                "CRC matches the DAT after removing the "
-                                "cartridge header."
+                                f"CRC matches the DAT ({payload.name})."
+                                if is_disc
+                                else "CRC matches the DAT."
                             ),
-                            dat_entry_name=entry[0],
-                            dat_variant_group=entry[1],
+                            dat_entry_name=entry.name,
+                            dat_variant_group=entry.variant_group,
                         ),
                         payloads,
                     )
+                if excluded_entry is None:
+                    excluded_entry = entry
+                    excluded_payload = payload
+
+        if self.has_hashes:
+            for payload in _header_payloads(source, extension, payloads):
+                entry = self._entry(payload.crc32)
+                if entry is not None:
+                    if entry.selected:
+                        return (
+                            VerificationResult(
+                                validation=GameFile.Validation.VALID,
+                                crc32=payload.crc32.lower(),
+                                archive_member=(
+                                    payload.name if is_archive else ""
+                                ),
+                                note=(
+                                    "CRC matches the DAT after removing the "
+                                    "cartridge header."
+                                ),
+                                dat_entry_name=entry.name,
+                                dat_variant_group=entry.variant_group,
+                            ),
+                            payloads,
+                        )
+                    if excluded_entry is None:
+                        excluded_entry = entry
+                        excluded_payload = payload
+
+        if excluded_entry is not None:
+            return (
+                VerificationResult(
+                    validation=GameFile.Validation.VALID,
+                    crc32=excluded_payload.crc32.lower(),
+                    archive_member=(
+                        excluded_payload.name
+                        if is_archive
+                        or (is_disc and extension == ".chd")
+                        else ""
+                    ),
+                    note=(
+                        "Matches a DAT entry excluded by the active "
+                        "catalogue filters."
+                    ),
+                    dat_entry_name=excluded_entry.name,
+                    dat_variant_group=excluded_entry.variant_group,
+                    catalogue_excluded=True,
+                ),
+                payloads,
+            )
 
         first = payloads[0]
         if not self.has_hashes:

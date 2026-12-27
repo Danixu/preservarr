@@ -71,6 +71,26 @@ def _selected_dat_entry_names(entries, priority, group_versions=False) -> set[st
     return selected_entry_names(entries, rules)
 
 
+def _set_catalogue_selection(platform, selected_names: set[str]) -> None:
+    """Persist the catalogue filter on the cached DAT entries.
+
+    Importers, scans, downloads and the targeted lookups resolve entries
+    against this filtered database instead of recomputing 1G1R or reading the
+    DAT again.
+    """
+    from apps.dats.index import invalidate_dat_index
+    from apps.dats.models import DatGame
+
+    queryset = DatGame.objects.filter(dat__platform=platform)
+    queryset.update(selected=False)
+    names = sorted(selected_names)
+    for start in range(0, len(names), 500):
+        queryset.filter(name__in=names[start : start + 500]).update(
+            selected=True
+        )
+    invalidate_dat_index(platform.pk)
+
+
 def _prune_games_not_in_dat(platform, dat_keys: set[str], rules) -> int:
     """Delete games whose title is no longer present in the DAT.
 
@@ -384,7 +404,15 @@ def _sync_arcade_games(
             ).update(status=Game.Status.OWNED)
 
     from apps.core.search import reindex_platform
+    from apps.dats.models import DatGame
     from apps.games.cache import invalidate_catalogue_cache
+
+    DatGame.objects.filter(dat__platform=platform).filter(
+        selected=False
+    ).update(selected=True)
+    from apps.dats.index import invalidate_dat_index
+
+    invalidate_dat_index(platform.pk)
 
     if to_create or to_update or removed:
         reindex_platform(platform)
@@ -471,6 +499,38 @@ def sync_games_from_dat(
                     owned_regions.setdefault(key, set()).add(region)
         families = selected_entry_families(
             entries, rules, owned_regions=owned_regions
+        )
+        selection_owned = owned_regions
+        if rules.priority and owned_regions:
+            # Persist the hard 1G1R selection: regions outside the configured
+            # priority are never imported, even when an old file exists.
+            selection_owned = {
+                family: {
+                    region
+                    for region in regions
+                    if region in rules.priority
+                }
+                for family, regions in owned_regions.items()
+            }
+            selection_owned = {
+                family: regions
+                for family, regions in selection_owned.items()
+                if regions
+            }
+        selection_families = (
+            families
+            if selection_owned is owned_regions
+            else selected_entry_families(
+                entries, rules, owned_regions=selection_owned
+            )
+        )
+        _set_catalogue_selection(
+            platform,
+            {
+                entry.name
+                for selected_entries in selection_families.values()
+                for entry in selected_entries
+            },
         )
 
         for family, selected_entries in families.items():
@@ -591,6 +651,9 @@ def sync_games_from_dat(
         removed += _prune_games_not_in_dat(platform, dat_keys, rules)
         removed += apply_game_filters(platform)
     else:
+        _set_catalogue_selection(
+            platform, {entry.name for entry in entries}
+        )
         existing_by_title: dict[str, list[Game]] = {}
         for game in Game.objects.filter(platform=platform).order_by("pk"):
             existing_by_title.setdefault(game.title, []).append(game)

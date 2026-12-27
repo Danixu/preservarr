@@ -137,4 +137,21 @@ def sync_catalog() -> int:
     if to_create:
         Platform.objects.bulk_create(to_create)
 
+    # Remove unmanaged predefined platforms that are no longer part of the
+    # catalogue. Managed platforms are kept to avoid losing library data.
+    stale_ids = [
+        platform.pk
+        for platform in existing
+        if platform.pk not in matched_ids
+        and (
+            not platform.managed
+            or (
+                not platform.games.exists()
+                and not platform.root_folders.exists()
+            )
+        )
+    ]
+    if stale_ids:
+        Platform.objects.filter(pk__in=stale_ids).delete()
+
     return len(to_create)

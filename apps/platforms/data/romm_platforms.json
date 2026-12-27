@@ -2,7 +2,9 @@
   {
     "name": "1292 Advanced Programmable Video System",
     "slug": "1292-advanced-programmable-video-system",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin",
+    "description": "The 1292 Advanced Programmable Video System is a second-generation home video game console released by Hong Kong company Radofin in 1979."
   },
   {
     "name": "3DO Interactive Multiplayer",
@@ -20,67 +22,72 @@
   {
     "name": "8-Bit Productions Commander X16",
     "slug": "commander-x16",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".prg,.bin,.s19",
+    "description": "The Commander X16 is a modern 8-bit home computer inspired by classic machines."
   },
   {
     "name": "Aamber Pegasus",
     "slug": "pegasus",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.tap",
+    "description": "The Aamber Pegasus is a home computer first produced in New Zealand in 1981 by Technosys Research Labs. The hardware was designed by Stewart J Holmes."
   },
   {
     "name": "ABC 80",
     "slug": "abc-80",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "The ABC 80 (Advanced BASIC Computer 80) is a home computer engineered by the Swedish corporation Dataindustrier AB (DIAB) and manufactured by Luxor in Motala, Sweden in the late 1970s and early 1980s."
   },
   {
     "name": "Acorn Archimedes",
     "slug": "acorn-archimedes",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".adf,.adl,.adm,.dsk,.img,.iso,.chd",
+    "description": "The Acorn Archimedes is a family of personal computers designed by Acorn Computers of Cambridge, England."
   },
   {
     "name": "Acorn Electron",
     "slug": "acorn-electron",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".uef,.ssd,.dsd,.adf,.adl,.bin",
+    "description": "The Acorn Electron (nicknamed the Elk inside Acorn and beyond) was introduced as a lower-cost alternative to the BBC Micro educational/home computer, also developed by Acorn Computers, to provide many of the features of that more expensive machine at a price more competitive with that of the ZX Spectrum."
   },
   {
     "name": "Advanced Pico Beena",
     "slug": "advanced-pico-beena",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Sega Pico, also known as Kids Computer Pico, is an educational video game console by Sega Toys. The Pico was released in June 1993 in Japan and November 1994 in North America and Europe."
   },
   {
     "name": "Adventure Vision",
     "slug": "adventure-vision",
-    "sort_order": 1000
-  },
-  {
-    "name": "AirConsole",
-    "slug": "airconsole",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "Adventure Vision is a cartridge-based video game console released by Entex Industries in either August 1982. The launch price of the system was $79.95."
   },
   {
     "name": "Alice 32/90",
     "slug": "alice-3290",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".k7,.bin,.cas,.dsk",
+    "description": "The Matra Alice 32 and Alice 90 are French 8-bit home computers."
   },
   {
     "name": "Altair 680",
     "slug": "altair-680",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "Micro Instrumentation and Telemetry Systems, Inc. (MITS), was an American electronics company founded in Albuquerque, New Mexico that began manufacturing electronic calculators in 1971 and personal computers in 1975."
   },
   {
     "name": "Altair 8800",
     "slug": "altair-8800",
-    "sort_order": 1000
-  },
-  {
-    "name": "Amazon Alexa",
-    "slug": "amazon-alexa",
-    "sort_order": 1000
-  },
-  {
-    "name": "Amazon Fire TV",
-    "slug": "amazon-fire-tv",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas,.dsk",
+    "description": "The Altair 8800 is a microcomputer introduced in 1974 by Micro Instrumentation and Telemetry Systems (MITS) based on the Intel 8080 CPU."
   },
   {
     "name": "Amiga",
@@ -98,12 +105,16 @@
   {
     "name": "Amiga CD",
     "slug": "amiga-cd",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "Amiga CD is the CD-ROM based format for Commodore Amiga systems."
   },
   {
     "name": "Amiga CD32",
     "slug": "amiga-cd32",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Amiga CD32 is a home video game console developed by Commodore as part of the Amiga line, as well as the final hardware to be developed by the company."
   },
   {
     "name": "Amstrad CPC",
@@ -128,37 +139,30 @@
   {
     "name": "Amstrad PCW",
     "slug": "amstrad-pcw",
-    "sort_order": 1000
-  },
-  {
-    "name": "Analogue electronics",
-    "slug": "analogueelectronics",
-    "sort_order": 1000
-  },
-  {
-    "name": "Android",
-    "slug": "android",
-    "sort_order": 1000
-  },
-  {
-    "name": "Antstream",
-    "slug": "antstream",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.cdt,.bin",
+    "description": "The Amstrad PCW is an all-in-one personal computer series."
   },
   {
     "name": "APF MP1000/Imagination Machine",
     "slug": "apf",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The APF MP1000 and Imagination Machine are early cartridge-based game systems."
   },
   {
     "name": "Apogee BK-01",
     "slug": "bk-01",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "The Electronika BK is a series of 16-bit PDP-11-compatible home computers developed under the Electronika brand by NPO Scientific Center, then the leading microcomputer design team in the Soviet Union."
   },
   {
     "name": "Apple I",
     "slug": "apple",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Apple Computer 1 (Apple-1), often referred to as the Apple I(written with a Roman numeral), is an 8-bit personal computer designed by Steve Wozniak and introduced by the Apple Computer Company (now Apple Inc.) in 1976."
   },
   {
     "name": "Apple II",
@@ -176,22 +180,30 @@
   {
     "name": "Apple IIGS",
     "slug": "apple-iigs",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".po,.do,.dsk,.2mg,.hdv,.nib,.woz",
+    "description": "The Apple IIGS (styled as IIGS) is a 16-bit personal computer produced by Apple Computer beginning in September 1986. It is the fifth and most powerful model of the Apple II family."
   },
   {
     "name": "Apple III",
     "slug": "appleiii",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".po,.do,.dsk,.nib",
+    "description": "The Apple III (stylized as apple ///) is a business-oriented personal computer that was produced by Apple Computer and released in 1980."
   },
   {
     "name": "Apple Lisa",
     "slug": "apple-lisa",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.po,.img,.iso",
+    "description": "Lisa is a line of desktop computers that were designed, manufactured and sold by Apple Computer. It was the first mass-market computer operable through a graphical user interface (GUI)."
   },
   {
     "name": "Apple Pippin",
     "slug": "apple-pippin",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Pippin (Japanese: ピピンアットマーク; stylized as PiPP!N) is a defunct open multimedia technology platform, designed by Apple Computer."
   },
   {
     "name": "Arcade",
@@ -209,17 +221,23 @@
   {
     "name": "Arcadia 2001",
     "slug": "arcadia-2001",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Arcadia 2001 is a second-generation 8-bit home video game console released by Emerson Radio in May 1982 for a price of US$99, several months before the release of ColecoVision."
   },
   {
     "name": "Arduboy",
     "slug": "arduboy",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".hex,.bin,.arduino",
+    "description": "The Arduboy is a handheld game console with open source software, based on the Arduino hardware platform."
   },
   {
     "name": "Astral 2000",
     "slug": "astral-2000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "Astral 2000 is a vintage home computer platform."
   },
   {
     "name": "Atari 2600",
@@ -270,7 +288,9 @@
   {
     "name": "Atari 800",
     "slug": "atari800",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom",
+    "description": "The Atari 8-bit computers, formally launched as the Atari Home Computer System, are a series of home computers introduced by Atari, Inc., in 1979 with the Atari 400 and Atari 800."
   },
   {
     "name": "Atari Jaguar",
@@ -285,7 +305,9 @@
   {
     "name": "Atari Jaguar CD",
     "slug": "atari-jaguar-cd",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Atari Jaguar CD is a CD-ROM peripheral for the Atari Jaguar video game console. Only 13 games were released for the Jaguar CD."
   },
   {
     "name": "Atari Lynx",
@@ -308,204 +330,207 @@
     "description": "Atari's 16-bit home computer line."
   },
   {
-    "name": "Atari VCS",
-    "slug": "atari-vcs",
-    "sort_order": 1000
-  },
-  {
     "name": "Atari XEGS",
     "slug": "atari-xegs",
-    "sort_order": 1000
-  },
-  {
-    "name": "Atom",
-    "slug": "atom",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom",
+    "description": "The Atari XE Video Game System (Atari XEGS) is an industrial redesign of the Atari 65XE home computer and the final model in the Atari 8-bit computer series."
   },
   {
     "name": "AY-3-8500",
     "slug": "ay-3-8500",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8603",
     "slug": "ay-3-8603",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8605",
     "slug": "ay-3-8605",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8606",
     "slug": "ay-3-8606",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8607",
     "slug": "ay-3-8607",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8610",
     "slug": "ay-3-8610",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8710",
     "slug": "ay-3-8710",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "AY-3-8760",
     "slug": "ay-3-8760",
-    "sort_order": 1000
-  },
-  {
-    "name": "Bada",
-    "slug": "bada",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The AY-3-8500 \"Ball & Paddle\" integrated circuit (IC, or \"chip\") was the first in a series of ICs from General Instrument designed for the consumer video game market."
   },
   {
     "name": "Bally Astrocade",
     "slug": "astrocade",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Astrocade is a second-generation home video game console designed by Dave Nutting Associates for Midway, the video game division of Bally Manufacturing."
   },
   {
     "name": "BBC Microcomputer System",
     "slug": "bbcmicro",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".ssd,.dsd,.adf,.adl,.uef,.inf,.bin",
+    "description": "The BBC Microcomputer System, or BBC Micro, is a family of microcomputers developed and manufactured by Acorn Computers in the early 1980s as part of the BBC's Computer Literacy Project."
   },
   {
     "name": "Benesse Pocket Challenge V2",
     "slug": "pocket-challenge-v2",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Benesse Pocket Challenge V2 is a Japanese educational handheld."
   },
   {
     "name": "Benesse Pocket Challenge W",
     "slug": "pocket-challenge-w",
-    "sort_order": 1000
-  },
-  {
-    "name": "BeOS",
-    "slug": "beos",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Benesse Pocket Challenge W is a Japanese educational handheld."
   },
   {
     "name": "BGR Computers Excalibur 64",
     "slug": "excalibur-64",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "The Excalibur 64 is an 8-bit home computer platform."
   },
   {
     "name": "Bit Corporation BIT 90",
     "slug": "bit-90",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Bit Corporation BIT 90 is an early cartridge-based game console."
   },
   {
     "name": "Black Point",
     "slug": "black-point",
-    "sort_order": 1000
-  },
-  {
-    "name": "BlackBerry OS",
-    "slug": "blackberry",
-    "sort_order": 1000
-  },
-  {
-    "name": "Blacknut",
-    "slug": "blacknut",
-    "sort_order": 1000
-  },
-  {
-    "name": "Blu-ray Player",
-    "slug": "blu-ray-player",
-    "sort_order": 1000
-  },
-  {
-    "name": "BREW",
-    "slug": "brew",
-    "sort_order": 1000
-  },
-  {
-    "name": "Browser (Flash/HTML5)",
-    "slug": "browser",
-    "sort_order": 1000
-  },
-  {
-    "name": "Bubble",
-    "slug": "bubble",
-    "sort_order": 1000
-  },
-  {
-    "name": "Call-A-Computer time-shared mainframe computer system",
-    "slug": "call-a-computer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.bin",
+    "description": "Black Point is a vintage computing platform."
   },
   {
     "name": "Cambridge Computer Z88",
     "slug": "z88",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".63,.62,.cli,.dsk,.bin",
+    "description": "The Cambridge Z88 is a Z80-based notebook computer released in 1987 by Cambridge Computer, the company formed for this purpose by Clive Sinclair."
   },
   {
     "name": "Camputers Lynx",
     "slug": "camputers-lynx",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".tap,.t77,.cas,.bin",
+    "description": "The Lynx was an 8-bit British home computer that was first released in early 1983 as a 48 KB model. Several models were available with 48 KB, 96 KB or 128 KB RAM."
   },
   {
     "name": "Casio CFX-9850",
     "slug": "casio-cfx-9850",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The Casio CFX-9850G series is a series of graphing calculators manufactured by Casio Computer Co., Ltd. from 1996 to 2008."
   },
   {
     "name": "Casio FP-1000 & FP-1100",
     "slug": "casio-fp-1000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "The Casio PB-1000 is a handheld computer released by Casio in 1987 (Released in Japan in 1986). It featured a touchscreen display which consisted of 16 keys built into the screen, arranged in fixed positions on a four by four matrix."
   },
   {
     "name": "Casio Loopy",
     "slug": "casio-loopy",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Loopy (Japanese: ルーピー, Hepburn: Rūpī), subtitled My Seal Computer SV-100, is a 32-bit home video game console. Released exclusively in Japan in October 1995 with a price of 25,000¥, the marketing for it was completely targeted to girls and women."
   },
   {
     "name": "Casio PB-1000",
     "slug": "casio-pb-1000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The Casio PB-1000 is a handheld computer released by Casio in 1987 (Released in Japan in 1986). It featured a touchscreen display which consisted of 16 keys built into the screen, arranged in fixed positions on a four by four matrix."
   },
   {
     "name": "Casio Programmable Calculator",
     "slug": "casio-programmable-calculator",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "Casio produced the world's first graphing calculator, the fx-7000G. Since then, the company has released many more graphic calculators, with the FX-CG100 being the newest."
   },
   {
     "name": "Casio PV-1000",
     "slug": "casio-pv-1000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Casio PV-1000 (ぴーぶいせん, Pi Bui-Sen) is a third-generation home video game console manufactured by Casio and released in Japan in 1983."
   },
   {
     "name": "Casio PV-2000",
     "slug": "casio-pv-2000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Casio PV-2000 is a home computer based on the PV-1000 hardware."
   },
   {
     "name": "CDC Cyber 70",
     "slug": "cdccyber70",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The CDC Cyber is a range of mainframe-class supercomputers which were the primary products of Control Data Corporation (CDC) during the 1970s and 1980s."
   },
   {
     "name": "Champion 2711",
     "slug": "champion-2711",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Unisonic Champion 2711 is a home video game console based on General Instrument's GIMINI chipset."
   },
   {
     "name": "ClickStart",
     "slug": "clickstart",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The ClickStart (with the slogan My First Computer) is an educational computer system created for children aged between 3 and 6 years (toddler to kindergarten) by LeapFrog Enterprises and was introduced in 2007."
   },
   {
     "name": "Coleco Adam",
     "slug": "colecoadam",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.ddp,.bin,.rom,.cas",
+    "description": "The Coleco Adam is a home computer by American toy and video game manufacturer Coleco."
   },
   {
     "name": "ColecoVision",
@@ -523,17 +548,23 @@
   {
     "name": "Colour Genie",
     "slug": "colour-genie",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.cmd,.dsk,.bin",
+    "description": "The EACA EG2000 Colour Genie was a computer produced by Hong Kong–based manufacturer EACA, and introduced in Germany in August 1982 by Trommeschläger Computer Service and Schmidtke Electronic."
   },
   {
     "name": "Commodore 128",
     "slug": "c128",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".d64,.d71,.d81,.t64,.tap,.prg,.crt,.lnx,.bin",
+    "description": "The Commodore 128, often abbreviated C128, is the last 8-bit home computer commercially released by Commodore Business Machines (CBM)."
   },
   {
     "name": "Commodore 16",
     "slug": "c16",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".prg,.tap,.cas,.d64,.bin",
+    "description": "The Commodore 16 is a home computer made by Commodore International with a 6502-compatible 7501 or 8501 CPU, released in 1984 and intended to be an entry-level computer to replace the VIC-20."
   },
   {
     "name": "Commodore C64/128/MAX",
@@ -552,12 +583,16 @@
   {
     "name": "Commodore CDTV",
     "slug": "commodore-cdtv",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The CDTV (from Commodore Dynamic Total Vision, later treated as a backronym for Compact Disc Television) is a home multimedia entertainment and video game console – convertible into a full-fledged personal computer by the addition of optional peripherals – developed by Commodore International and launched in April…"
   },
   {
     "name": "Commodore PET",
     "slug": "cpet",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".prg,.tap,.pet,.d64,.bin",
+    "description": "The Commodore PET is a line of personal computers produced starting in 1977 by Commodore International. A single all-in-one case combines a MOS Technology 6502 microprocessor, Commodore BASIC in read-only memory, keyboard, monochrome monitor, and, in early models, a cassette deck."
   },
   {
     "name": "Commodore Plus/4",
@@ -582,87 +617,79 @@
   {
     "name": "Compal 80",
     "slug": "compal-80",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.bin",
+    "description": "The Compal 80 was an early personal computer from Computer Power and Light."
   },
   {
     "name": "Compucolor I",
     "slug": "compucolor-i",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "Compucolor is a series of color microcomputers introduced by Compucolor Corporation of Norcross, Georgia. It was the first color home computer system with built-in color graphics and floppy-based data storage."
   },
   {
     "name": "Compucolor II",
     "slug": "compucolor-ii",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "Compucolor is a series of color microcomputers introduced by Compucolor Corporation of Norcross, Georgia. It was the first color home computer system with built-in color graphics and floppy-based data storage."
   },
   {
     "name": "Compucorp Programmable Calculator",
     "slug": "compucorp-programmable-calculator",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "Compucorp programmable calculators were early programmable calculator platforms."
   },
   {
     "name": "COSMAC",
     "slug": "fred-cosmac",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex",
+    "description": "The COSMAC Elf is an early single-board personal computer based on the RCA 1802 microprocessor. It was originally described in a series of construction articles in Popular Electronics magazine in 1976 and 1977."
   },
   {
     "name": "CP/M",
     "slug": "cpm",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".com,.bin,.dsk,.img,.zip",
+    "description": "CP/M is an early operating system for microcomputers."
   },
   {
     "name": "CreatiVision",
     "slug": "creativision",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.cas",
+    "description": "The VTech CreatiVision is a hybrid computer and home video game console introduced by VTech in 1981 and released in 1982 during the second generation of video game consoles."
   },
   {
     "name": "Cybervision",
     "slug": "cybervision",
-    "sort_order": 1000
-  },
-  {
-    "name": "Danger OS",
-    "slug": "danger-os",
-    "sort_order": 1000
-  },
-  {
-    "name": "Daydream",
-    "slug": "daydream",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "CyberVision is an early home computer platform."
   },
   {
     "name": "DEC GT40",
     "slug": "gt40",
-    "sort_order": 1000
-  },
-  {
-    "name": "Dedicated console",
-    "slug": "dedicated-console",
-    "sort_order": 1000
-  },
-  {
-    "name": "Dedicated handheld",
-    "slug": "dedicated-handheld",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "DEC GT40 is a VT11 vector graphic terminal and general-purpose computer produced by the Digital Equipment Corporation, first introduced in October, 1972 (selling for “under $11,000”)."
   },
   {
     "name": "Didj",
     "slug": "didj",
-    "sort_order": 1000
-  },
-  {
-    "name": "Digiblast",
-    "slug": "digiblast",
-    "sort_order": 1000
-  },
-  {
-    "name": "DoJa",
-    "slug": "doja",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.leap",
+    "description": "The LeapFrog Didj is a handheld console made by LeapFrog Enterprises. The Didj was priced at $89.99 when it debuted on August 22, 2008."
   },
   {
     "name": "Donner Model 30",
     "slug": "donner30",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "Tennis for Two (also known as Computer Tennis) is a 1958 sports video game designed by the American physicist William Higinbotham at the Brookhaven National Laboratory."
   },
   {
     "name": "DOS",
@@ -680,7 +707,9 @@
   {
     "name": "Dragon 32/64",
     "slug": "dragon-32-slash-64",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.dsk,.bin,.rom,.vdk,.sna",
+    "description": "The Dragon 32 and Dragon 64 are 8-bit home computers that were built in the 1980s."
   },
   {
     "name": "Dreamcast",
@@ -696,74 +725,81 @@
     ]
   },
   {
-    "name": "DVD Player",
-    "slug": "dvd-player",
-    "sort_order": 1000
-  },
-  {
-    "name": "e-Reader / Card-e Reader",
-    "slug": "e-reader-slash-card-e-reader",
-    "sort_order": 1000
-  },
-  {
     "name": "ECD Micromind",
     "slug": "ecd-micromind",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "The ECD Micromind is a vintage microcomputer platform."
   },
   {
     "name": "EDSAC",
     "slug": "edsac",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The Electronic Delay Storage Automatic Calculator (EDSAC) was an early British computer."
   },
   {
     "name": "Elektor TV Games Computer",
     "slug": "elektor",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Elektor TV Games Computer is a home video game console."
   },
   {
     "name": "Elektronika BK",
     "slug": "bk",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.bkd,.dsk,.tap,.cas,.rom",
+    "description": "The Electronika BK is a series of 16-bit PDP-11-compatible home computers developed under the Electronika brand by NPO Scientific Center, then the leading microcomputer design team in the Soviet Union."
   },
   {
     "name": "Enterprise",
     "slug": "enterprise",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".com,.bin,.dsk,.img,.tap,.cas",
+    "description": "The Enterprise is a Zilog Z80-based home computer announced in 1983, but due to a series of delays, was not commercially available until 1985."
   },
   {
     "name": "Epoch Cassette Vision",
     "slug": "epoch-cassette-vision",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.cas",
+    "description": "The Cassette Vision is a second generation home video game console made by Epoch Co. and released in Japan on July 30, 1981."
   },
   {
     "name": "Epoch Game Pocket Computer",
     "slug": "epoch-game-pocket-computer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Epoch Game Pocket Computer, also known as the Game Pokekon (Japanese: ゲームポケコン, Hepburn: Gēmupokekon), is a second-generation handheld game console released by Epoch Co."
   },
   {
     "name": "Epoch Super Cassette Vision",
     "slug": "epoch-super-cassette-vision",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Super Cassette Vision (Japanese: スーパーカセットビジョン, Hepburn: Sūpā Kasetto Bijon) is a home video game console made by Epoch Co."
   },
   {
     "name": "Evercade",
     "slug": "evercade",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Evercade is a handheld game console developed and manufactured by British company Blaze Entertainment. It focuses on retro gaming with flash memory based game cartridges that each contain a number of emulated games."
   },
   {
     "name": "Exelvision",
     "slug": "exelvision",
-    "sort_order": 1000
-  },
-  {
-    "name": "ExEn",
-    "slug": "exen",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk,.rom",
+    "description": "The EXL 100 is a computer released in 1984 by the French brand Exelvision, based on the TMS 7020 microprocessor from Texas Instruments."
   },
   {
     "name": "Exidy Sorcerer",
     "slug": "exidy-sorcerer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.tap,.cas,.bin,.rom",
+    "description": "The Sorcerer is a home computer system released in 1978 by the video game company Exidy, of Sunnyvale, California, and later marketed as a small business computer system under their Exidy Systems subsidiary."
   },
   {
     "name": "Fairchild Channel F",
@@ -778,7 +814,9 @@
   {
     "name": "Family Computer",
     "slug": "famicom",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".nes,.unf,.fds",
+    "description": "The Nintendo Entertainment System (NES) is a home video game console developed and marketed by Nintendo."
   },
   {
     "name": "Family Computer Disk System",
@@ -791,49 +829,46 @@
     "description": "Disk-based add-on for the Famicom."
   },
   {
-    "name": "Feature phone",
-    "slug": "mobile-custom",
-    "sort_order": 1000
-  },
-  {
     "name": "Ferranti Nimrod Computer",
     "slug": "nimrod",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin",
+    "description": "The Nimrod, built in the United Kingdom by Ferranti for the 1951 Festival of Britain, was an early computer custom-built to play Nim, inspired by the earlier Nimatron."
   },
   {
     "name": "FM Towns",
     "slug": "fm-towns",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd,.hfe,.fdd",
+    "description": "The FM Towns (Japanese: エフエムタウンズ, Hepburn: Efu Emu Taunzu) is a Japanese personal computer built by Fujitsu from 1989 to 1997."
   },
   {
     "name": "FM-7",
     "slug": "fm-7",
-    "sort_order": 1000
-  },
-  {
-    "name": "Freebox",
-    "slug": "freebox",
-    "sort_order": 1000
-  },
-  {
-    "name": "G-cluster",
-    "slug": "g-cluster",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".d77,.d88,.tap,.cas,.bin,.fdd",
+    "description": "The FM-7 (\"Fujitsu Micro 7\") is a home computer created by Fujitsu. It was first released in 1982 and was sold in Japan and Spain."
   },
   {
     "name": "Galaksija",
     "slug": "galaksija",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".tap,.cas,.bin,.rom",
+    "description": "The Galaksija (Serbian Cyrillic: Галаксија; Serbian pronunciation: [galǎksija], meaning \"Galaxy\") was a build-it-yourself computer designed by Voja Antonić."
   },
   {
     "name": "Gamate",
     "slug": "gamate",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Gamate, known as 超級小子 (pinyin: chāojí xiǎozi, literally \"Super Boy\") in Taiwan and 超级神童 (pinyin: chāojí shéntóng, literally \"Super Child Prodigy\") in China, is a handheld game console manufactured by Bit Corporation in the early 1990s, and released in Australia, some parts of Europe, Asia (Taiwan and China),…"
   },
   {
     "name": "Game & Watch",
     "slug": "g-and-w",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "Game & Watch is a series of handheld electronic games developed by Nintendo. Designed by Gunpei Yokoi, the first game, Ball was released in 1980 and the original production run of the devices continued until 1991."
   },
   {
     "name": "Game Boy",
@@ -872,182 +907,170 @@
   {
     "name": "Game Master",
     "slug": "hartung",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "A gamemaster (GM), also known as a game master, game manager, game moderator, referee, storyteller, or master of ceremonies, is a person who acts as a facilitator, organizer, officiant regarding rules, arbitrator, and moderator for a multiplayer role-playing game."
   },
   {
     "name": "Game Wave",
     "slug": "game-wave",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".iso,.bin,.cue",
+    "description": "The Game Wave Family Entertainment System, commonly abbreviated as Game Wave, is a hybrid DVD player and home video game console manufactured by ZAPiT Games."
   },
   {
     "name": "Game.com",
     "slug": "game-dot-com",
-    "sort_order": 1000
-  },
-  {
-    "name": "GameStick",
-    "slug": "gamestick",
-    "sort_order": 1000
-  },
-  {
-    "name": "Gear VR",
-    "slug": "gear-vr",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Game.com is a fifth-generation handheld game console developed and released by Tiger Electronics on September 12, 1997."
   },
   {
     "name": "GIMINI",
     "slug": "gimini",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "GIMINI is General Instrument's family of dedicated and programmable game systems."
   },
   {
     "name": "Gizmondo",
     "slug": "gizmondo",
-    "sort_order": 1000
-  },
-  {
-    "name": "Gloud",
-    "slug": "gloud",
-    "sort_order": 1000
-  },
-  {
-    "name": "Glulx",
-    "slug": "glulx",
-    "sort_order": 1000
-  },
-  {
-    "name": "GNEX",
-    "slug": "gnex",
-    "sort_order": 1000
-  },
-  {
-    "name": "Google Stadia",
-    "slug": "stadia",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Gizmondo is a handheld gaming console developed by Gizmondo Europe. Its development was led by Swedish entrepreneur Carl Freer, who served as chairman of its parent company, Tiger Telematics."
   },
   {
     "name": "GP2X",
     "slug": "gp2x",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".gpe,.bin,.zip,.iso",
+    "description": "The GP2X was a Linux-based handheld video game console and portable media player developed by South Korean company GamePark Holdings."
   },
   {
     "name": "GP2X Wiz",
     "slug": "gp2x-wiz",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".wiz,.gpe,.bin,.zip",
+    "description": "The GP2X Wiz is a handheld game console by GamePark Holdings."
   },
   {
     "name": "GP32",
     "slug": "gp32",
-    "sort_order": 1000
-  },
-  {
-    "name": "GVM",
-    "slug": "gvm",
-    "sort_order": 1000
-  },
-  {
-    "name": "Handheld Electronic LCD",
-    "slug": "handheld-electronic-lcd",
-    "sort_order": 1000
-  },
-  {
-    "name": "HD DVD Player",
-    "slug": "hd-dvd-player",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".smc,.fpk,.gxb,.bin,.zip",
+    "description": "The GP32 (GamePark 32) is a ARM-based handheld game console developed by the South Korean company Game Park. It was released on November 23 2001 in South Korea and distributed in some parts of Europe."
   },
   {
     "name": "Heath/Zenith H8/H89",
     "slug": "heathzenith",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".hdv,.h37,.td0,.dsk,.bin,.rom",
+    "description": "Heathkit's H8 is an Intel 8080A-based microcomputer sold in kit form starting in 1977. The H8 is similar to the S-100 bus computers of the era, and like those machines is often used with the CP/M operating system on floppy disk."
   },
   {
     "name": "Heathkit H11",
     "slug": "heathkit-h11",
-    "sort_order": 1000
-  },
-  {
-    "name": "Hector HRX",
-    "slug": "hrx",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.rk,.dsk",
+    "description": "The Heathkit H11 Computer is an early kit-format personal computer introduced in 1978. It is essentially a Digital Equipment PDP-11 in a small-form-factor case, designed by Heathkit."
   },
   {
     "name": "Hitachi S1",
     "slug": "hitachi-s1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Hitachi S1 is a vintage computer platform."
   },
   {
     "name": "HP 2100",
     "slug": "hp2100",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.dsk",
+    "description": "The HP 2100 is a series of 16-bit minicomputers that were produced by Hewlett-Packard (HP) from the mid-1960s to early 1990s."
   },
   {
     "name": "HP 3000",
     "slug": "hp3000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The HP 3000 series is a family of 16-bit and 32-bit minicomputers from Hewlett-Packard."
   },
   {
     "name": "HP 9800",
     "slug": "hp-9800",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "The HP 9800 is a family of what were initially called programmable calculators and later desktop computers that were made by Hewlett-Packard, replacing their first calculator, the HP 9100."
   },
   {
     "name": "HP Programmable Calculator",
     "slug": "hp-programmable-calculator",
-    "sort_order": 1000
-  },
-  {
-    "name": "Hugo",
-    "slug": "hugo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "HP calculators are various calculators manufactured by the Hewlett-Packard company over the years. Their desktop models included the HP 9800 series, while their handheld models started with the HP-35."
   },
   {
     "name": "Hyper Neo Geo 64",
     "slug": "hyper-neo-geo-64",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.zip,.iso",
+    "description": "The Hyper Neo Geo 64 is an arcade system board created by SNK and released in 1997. Planned as a successor of the popular Neo Geo, it never managed to match its success."
   },
   {
     "name": "HyperScan",
     "slug": "hyperscan",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The HyperScan is a home video game console developed by the toy company Mattel. The console uniquely includes a 13.56 MHz radio-frequency identification (RFID) scanner that reads and writes to special IntelliCards which activate features in, and save data from, the games."
   },
   {
     "name": "IBM 5100",
     "slug": "ibm-5100",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "The IBM 5100 Portable Computer is one of the first portable computers, announced by IBM's General Systems Division on September 9, 1975, six years before the IBM Personal Computer, and eight years before the first successful IBM compatible portable computer, the Compaq Portable."
   },
   {
     "name": "IBM PCjr",
     "slug": "pc-jr",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".img,.dsk,.bin,.rom,.cas,.jar",
+    "description": "The IBM PCjr is an early home computer by IBM."
   },
   {
     "name": "Ideal-Computer",
     "slug": "ideal-computer",
-    "sort_order": 1000
-  },
-  {
-    "name": "iiRcade",
-    "slug": "iircade",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The Ideal-Computer is a vintage home computer platform."
   },
   {
     "name": "Imlac PDS-1",
     "slug": "imlac-pds1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "IMLAC Corporation was an American electronics company in Needham, Massachusetts, that manufactured graphical display systems, mainly the PDS-1 and PDS-4, in the late 1960s and 1970s."
   },
   {
     "name": "Intel 8008",
     "slug": "intel-8008",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Intel 8008 (\"eight-thousand-eight\" or \"eighty-oh-eight\") is an early 8-bit microprocessor capable of addressing 16 KB of memory, introduced in April 1972."
   },
   {
     "name": "Intel 8080",
     "slug": "intel-8080",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Intel 8080 is an 8-bit microprocessor produced by Intel, first released in April 1974. It served as the successor to the 8008, despite not being binary compatible with it."
   },
   {
     "name": "Intel 8086 / 8088",
     "slug": "intel-8086",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.com,.exe",
+    "description": "The Intel 8086 (\"eighty-eighty-six\", also called the iAPX 86) is a 16-bit microprocessor introduced by Intel in June 1978."
   },
   {
     "name": "Intellivision",
@@ -1063,234 +1086,179 @@
     ]
   },
   {
-    "name": "Intellivision Amico",
-    "slug": "intellivision-amico",
-    "sort_order": 1000
-  },
-  {
     "name": "Interact Model One",
     "slug": "interact-model-one",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Interact Home Computer (also called The Interact Family Computer) is a 1978 American home computer made by Interact Electronics, Inc., of Ann Arbor, Michigan."
   },
   {
     "name": "Interton VC 4000",
     "slug": "interton-vc-4000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Interton Video Computer 4000 (officially abbreviated as Interton VC 4000) is an 8-bit ROM cartridge-based second-generation home video game console that was released in Germany, England, France, Spain, Austria, the Netherlands and Australia in 1978 by German hearing aid manufacturer Interton."
   },
   {
     "name": "Interton Video 2000",
     "slug": "interton-video-2000",
-    "sort_order": 1000
-  },
-  {
-    "name": "iOS",
-    "slug": "ios",
-    "sort_order": 1000
-  },
-  {
-    "name": "iPad",
-    "slug": "ipad",
-    "sort_order": 1000
-  },
-  {
-    "name": "iPod Classic",
-    "slug": "ipod-classic",
-    "sort_order": 1000
-  },
-  {
-    "name": "J2ME",
-    "slug": "j2me",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Interton Video 2000 is a extremely rare first-generation home video game console released in 1975 by Interton in Germany."
   },
   {
     "name": "Jolt",
     "slug": "jolt",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "Jolt is a vintage computer platform."
   },
   {
     "name": "Jupiter Ace",
     "slug": "jupiter-ace",
-    "sort_order": 1000
-  },
-  {
-    "name": "KaiOS",
-    "slug": "kaios",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".tap,.sna,.z80,.bin,.rom",
+    "description": "The Jupiter Ace was a British home computer by Jupiter Cantab, released in 1982. Like many other home computers of the era, it utilized the Zilog Z80 microprocessor."
   },
   {
     "name": "KIM-1",
     "slug": "kim-1",
-    "sort_order": 1000
-  },
-  {
-    "name": "Kindle Classic",
-    "slug": "kindle",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.txt,.hex,.rom",
+    "description": "The KIM-1, short for Keyboard Input Monitor, is a small 6502-based single-board computer developed and produced by MOS Technology, Inc."
   },
   {
     "name": "Laser 200",
     "slug": "laser200",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.rom",
+    "description": "The Laser 200 and 210 are 8-bit home computers manufactured by Video Technology (VTech) and released in 1983. They were aimed at the entry-level market and first-time users."
   },
   {
     "name": "LaserActive",
     "slug": "laseractive",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The LaserActive (Japanese: レーザーアクティブ, Hepburn: Rēzā Akutibu) is a hybrid LaserDisc player and home video game console released by Pioneer Corporation in 1993."
   },
   {
     "name": "LeapFrog Explorer",
     "slug": "leapfrog-explorer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.leap,.lft",
+    "description": "The Leapster Learning Game System, formerly known as the Leapster Multimedia Learning System, is an educational handheld game console manufactured and sold by LeapFrog Enterprises, aimed at children ages 4 to 10 (preschool to fifth grade)."
   },
   {
     "name": "Leapster",
     "slug": "leapster",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.lfs",
+    "description": "The Leapster Learning Game System, formerly known as the Leapster Multimedia Learning System, is an educational handheld game console manufactured and sold by LeapFrog Enterprises, aimed at children ages 4 to 10 (preschool to fifth grade)."
   },
   {
     "name": "Leapster Explorer/LeadPad Explorer",
     "slug": "leapster-explorer-slash-leadpad-explorer",
-    "sort_order": 1000
-  },
-  {
-    "name": "LeapTV",
-    "slug": "leaptv",
-    "sort_order": 1000
-  },
-  {
-    "name": "Legacy Computer",
-    "slug": "legacy-computer",
-    "sort_order": 1000
-  },
-  {
-    "name": "Legacy Mobile Device",
-    "slug": "mobile",
-    "sort_order": 1000
-  },
-  {
-    "name": "Linux",
-    "slug": "linux",
-    "sort_order": 1000
-  },
-  {
-    "name": "Luna",
-    "slug": "luna",
-    "sort_order": 1000
-  },
-  {
-    "name": "Mac",
-    "slug": "mac",
-    "sort_order": 1000
-  },
-  {
-    "name": "Maemo",
-    "slug": "maemo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.leap,.lft",
+    "description": "The Leapster Learning Game System, formerly known as the Leapster Multimedia Learning System, is an educational handheld game console manufactured and sold by LeapFrog Enterprises, aimed at children ages 4 to 10 (preschool to fifth grade)."
   },
   {
     "name": "Magnavox Odyssey",
     "slug": "odyssey",
-    "sort_order": 1000
-  },
-  {
-    "name": "Mainframe",
-    "slug": "mainframe",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Magnavox Odyssey is the first commercial home video game console. The hardware was designed by a small team led by Ralph H."
   },
   {
     "name": "Matsushita/Panasonic JR",
     "slug": "matsushitapanasonic-jr",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.rom",
+    "description": "The National JR-200- also known as the Panasonic Personal Computer JR-200U in some markets- was a simple, relatively early, 8-bit home computer released in 1983 by Matsushita (now known as Panasonic)."
   },
   {
     "name": "Mattel Aquarius",
     "slug": "aquarius",
-    "sort_order": 1000
-  },
-  {
-    "name": "MeeGo",
-    "slug": "meego",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.rom",
+    "description": "The Aquarius is a home computer designed by Radofin and released by Mattel Electronics in 1983. Based on the Zilog Z80 microprocessor, the system has a rubber chiclet keyboard, 4 kB of RAM, and a subset of Microsoft BASIC in ROM."
   },
   {
     "name": "Mega Duck/Cougar Boy",
     "slug": "mega-duck-slash-cougar-boy",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Mega Duck WG-108 (also known as Cougar Boy) is a handheld game console that was developed and manufactured by Hong Kong–based Welback Holdings through its Timlex International division, and released in 1993."
   },
   {
     "name": "Memotech MTX",
     "slug": "memotech-mtx",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mtx,.run,.cas,.tap,.dsk,.bin",
+    "description": "The Memotech MTX500 and MTX512 are a range of 8-bit Zilog Z80A based home computers released by the British company Memotech in 1983 and sold mainly in the UK, France, Germany and Scandinavia."
   },
   {
     "name": "Memotech MTX512",
     "slug": "mtx512",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mtx,.run,.cas,.tap,.dsk,.bin",
+    "description": "The Memotech MTX500 and MTX512 are a range of 8-bit Zilog Z80A based home computers released by the British company Memotech in 1983 and sold mainly in the UK, France, Germany and Scandinavia."
   },
   {
     "name": "Meritum",
     "slug": "meritum",
-    "sort_order": 1000
-  },
-  {
-    "name": "Meta Quest 2",
-    "slug": "meta-quest-2",
-    "sort_order": 1000
-  },
-  {
-    "name": "Meta Quest 3",
-    "slug": "meta-quest-3",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.dsk,.tap",
+    "description": "Mera–Elzab Meritum is a family of Polish personal computers based on TRS-80 Model I with BASIC Level II. Manufactured in the 1980s by Mera–Elzab in cooperation with ITM company."
   },
   {
     "name": "Microbee",
     "slug": "microbee",
-    "sort_order": 1000
-  },
-  {
-    "name": "Microcomputer",
-    "slug": "microcomputer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bee,.cas,.bin,.rom,.dsk",
+    "description": "MicroBee (or Micro Bee) was a series of networkable home computers by Applied Technology, which became publicly listed company MicroBee Systems Limited soon after its release."
   },
   {
     "name": "Microsoft MSX2+",
     "slug": "msx2plus",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".rom,.mx2,.dsk,.cas,.bin",
+    "description": "MSX is a standardized home computer and video game system architecture, announced by ASCII Corporation on June 16, 1983."
   },
   {
     "name": "Microtan 65",
     "slug": "microtan-65",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas",
+    "description": "The Tangerine Microtan 65 (sometimes abbreviated M65) was a 6502-based single board microcomputer, first sold in 1979, that could be expanded into what was, for its day, a comprehensive and powerful system."
   },
   {
     "name": "Microvision",
     "slug": "microvision",
-    "sort_order": 1000
-  },
-  {
-    "name": "Mophun",
-    "slug": "mophun",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Microvision (aka Milton Bradley Microvision or MB Microvision) is the first handheld game console that used interchangeable cartridges and in that sense is reprogrammable."
   },
   {
     "name": "MOS Technology 6502",
     "slug": "mos-technology-6502",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex,.rom",
+    "description": "The MOS Technology 6502 (\"sixty-five-oh-two\") is an 8-bit microprocessor that was designed by a small team led by Chuck Peddle at MOS Technology and was launched in September 1975."
   },
   {
     "name": "Motorola 6800",
     "slug": "motorola-6800",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex,.rom",
+    "description": "The 6800 (\"sixty-eight hundred\") is an 8-bit microprocessor designed and first manufactured by Motorola in 1974. The MC6800 microprocessor was part of the M6800 Microcomputer System (later dubbed 68xx) that also included serial and parallel interface ICs, RAM, ROM and other support chips."
   },
   {
     "name": "Motorola 68k",
     "slug": "motorola-68k",
-    "sort_order": 1000
-  },
-  {
-    "name": "MRE",
-    "slug": "mre",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex,.rom",
+    "description": "The Motorola 68000 (\"sixty-eight-thousand\", also called 68k or m68k) is a 16/32-bit microprocessor introduced by Motorola in 1979."
   },
   {
     "name": "MSX",
@@ -1305,7 +1273,9 @@
   {
     "name": "MSX Turbo R",
     "slug": "msx-turbo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".rom,.dsk,.cas,.bin",
+    "description": "MSX is a standardized home computer and video game system architecture, announced by ASCII Corporation on June 16, 1983."
   },
   {
     "name": "MSX2",
@@ -1318,34 +1288,32 @@
     "description": "Second-generation MSX standard."
   },
   {
-    "name": "MUGEN",
-    "slug": "mugen",
-    "sort_order": 1000
-  },
-  {
     "name": "N-Gage",
     "slug": "ngage",
-    "sort_order": 1000
-  },
-  {
-    "name": "N-Gage (service)",
-    "slug": "ngage2",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".sis,.sisx,.jar,.bin",
+    "description": "The N-Gage is a mobile device combining features of a cellular phone and a handheld game system developed by Nokia, released on 7 October 2003."
   },
   {
     "name": "Namco System 22",
     "slug": "system-32",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z,.bin",
+    "description": "Namco System 22 is an arcade system board."
   },
   {
     "name": "Nascom",
     "slug": "nascom",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".nas,.cas,.tap,.dsk,.bin",
+    "description": "The Nascom 1 and 2 were single-board computer kits issued in the United Kingdom in 1977 and 1979, respectively, based on the Zilog Z80 and including a keyboard and video interface, a serial port that could be used to store data on a tape cassette using a proprietary standard (tone for mark, no tone for space), and…"
   },
   {
     "name": "NEC PC-6000 Series",
     "slug": "nec-pc-6000-series",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk,.rom,.p6,.p66",
+    "description": "The PC-6000 series is a series of 8-bit home computers introduced in November 1981 by NEC Home Electronics. There are several models in this series, such as the PC-6001, the PC-6001 MK2 and the PC-6001 MK2 SR."
   },
   {
     "name": "Neo Geo AES",
@@ -1404,24 +1372,25 @@
     "description": "Colour version of the Neo Geo Pocket."
   },
   {
-    "name": "Neo Geo X",
-    "slug": "neo-geo-x",
-    "sort_order": 1000
-  },
-  {
     "name": "New Nintendo 3DS",
     "slug": "new-nintendo-3ds",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".3ds,.cia,.cci,.cxi,.app",
+    "description": "The New Nintendo 3DS is a foldable dual-screen handheld game console developed and marketed by Nintendo. Part of the Nintendo 3DS family, it is a revision of the hardware rather than a full redesign."
   },
   {
     "name": "NewBrain",
     "slug": "newbrain",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk,.tap",
+    "description": "The Grundy NewBrain was a line of microcomputers launched in 1982 by Grundy Business Systems Ltd of Teddington and Cambridge, England."
   },
   {
     "name": "Newton",
     "slug": "newton",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".pkg,.bin,.rex",
+    "description": "The Newton is a series of personal digital assistants (PDAs) developed and marketed by Apple Computer, Inc. from 1993 to 1998."
   },
   {
     "name": "Nintendo 3DS",
@@ -1452,7 +1421,9 @@
   {
     "name": "Nintendo 64DD",
     "slug": "64dd",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".ndd,.z64,.n64,.v64,.dsk",
+    "description": "The 64DD is a electronic device developed by Nintendo to expand the capabilities of the Nintendo 64 with rewritable magnetic disks and online connectivity."
   },
   {
     "name": "Nintendo DS",
@@ -1472,7 +1443,9 @@
   {
     "name": "Nintendo DSi",
     "slug": "nintendo-dsi",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".nds,.dsi,.bin",
+    "description": "The Nintendo DSi is a foldable dual-screen handheld game console developed and marketed by Nintendo. The console was released in Japan on November 1, 2008, and worldwide beginning in April 2009."
   },
   {
     "name": "Nintendo Entertainment System",
@@ -1513,44 +1486,25 @@
     "description": "Hybrid home/handheld console."
   },
   {
-    "name": "Nintendo Switch 2",
-    "slug": "switch-2",
-    "sort_order": 1000
-  },
-  {
     "name": "North Star",
     "slug": "northstar",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.dsk,.cas,.ns",
+    "description": "The North Star Horizon was a popular 8-bit S-100 bus computer introduced in October 1977. Like most S-100 machines of the era, it was built around the Zilog Z80A microprocessor, and typically ran the CP/M operating system."
   },
   {
     "name": "Noval 760",
     "slug": "noval-760",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The Noval 760 (also known as the Noval 760P) was a home computer developed by Noval, Inc., a subsidiary of Gremlin Industries, in 1977."
   },
   {
     "name": "Nuon",
     "slug": "nuon",
-    "sort_order": 1000
-  },
-  {
-    "name": "Oculus Go",
-    "slug": "oculus-go",
-    "sort_order": 1000
-  },
-  {
-    "name": "Oculus Quest",
-    "slug": "oculus-quest",
-    "sort_order": 1000
-  },
-  {
-    "name": "Oculus Rift",
-    "slug": "oculus-rift",
-    "sort_order": 1000
-  },
-  {
-    "name": "Oculus VR",
-    "slug": "oculus-vr",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.rom,.bin,.iso,.cue",
+    "description": "The Nuon is a DVD player platform with enhanced game capabilities."
   },
   {
     "name": "Odyssey 2",
@@ -1569,82 +1523,65 @@
   {
     "name": "Ohio Scientific",
     "slug": "ohio-scientific",
-    "sort_order": 1000
-  },
-  {
-    "name": "OnLive Game System",
-    "slug": "onlive-game-system",
-    "sort_order": 1000
-  },
-  {
-    "name": "OOParts",
-    "slug": "ooparts",
-    "sort_order": 1000
-  },
-  {
-    "name": "OpenBOR",
-    "slug": "openbor",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.tap,.dsk,.rom",
+    "description": "Ohio Scientific, Inc. (OSI, originally Ohio Scientific Instruments, Inc.), was a privately owned American computer company based in the Akron metropolitan area that built and marketed computer systems, expansions, and software from 1975 to 1986."
   },
   {
     "name": "Orao",
     "slug": "orao",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".tap,.bin,.rom",
+    "description": "Orao (en. Eagle) was an 8-bit computer developed by PEL Varaždin in 1984. Its marketing and distribution was done by Velebit Informatika."
   },
   {
     "name": "Oric",
     "slug": "oric",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.tap,.tzp,.bin,.rom",
+    "description": "Oric was a brand of home computers sold in the 1980s by Tangerine Computer Systems. Tangerine was based in the United Kingdom and sold their computers primarily in Europe."
   },
   {
     "name": "Oric Atmos",
     "slug": "atmos",
-    "sort_order": 1000
-  },
-  {
-    "name": "OS/2",
-    "slug": "os2",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.tap,.tzp,.bin,.rom",
+    "description": "Oric was a brand of home computers sold in the 1980s by Tangerine Computer Systems. Tangerine was based in the United Kingdom and sold their computers primarily in Europe."
   },
   {
     "name": "Othello Multivision",
     "slug": "multivision",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The SG-1000 is a home video game console manufactured by Sega. It was Sega's first entry into the home video game hardware business."
   },
   {
     "name": "Ouya",
     "slug": "ouya",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".apk,.obb,.zip",
+    "description": "The Ouya ( OO-yə), stylized as OUYA, is an Android-based microconsole developed by Ouya Inc. Julie Uhrman founded the project in 2012, bringing in designer Yves Béhar to collaborate on its design and Muffi Ghadiali as VP of Product Management."
   },
   {
     "name": "Palm OS",
     "slug": "palm-os",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".prc,.pdb,.pqa,.zip",
+    "description": "Palm OS (later versions of which were also known as Garnet OS) is a discontinued mobile operating system initially developed by Palm, Inc., for personal digital assistants (PDAs) in 1996."
   },
   {
     "name": "Palmtex",
     "slug": "palmtex",
-    "sort_order": 1000
-  },
-  {
-    "name": "Panasonic Jungle",
-    "slug": "panasonic-jungle",
-    "sort_order": 1000
-  },
-  {
-    "name": "Panasonic M2",
-    "slug": "panasonic-m2",
-    "sort_order": 1000
-  },
-  {
-    "name": "Pandora",
-    "slug": "pandora",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Palmtex Portable Videogame System (PVS), later renamed and released as the Super Micro and distributed under the Home Computer Software name, is a handheld game console developed and manufactured by Palmtex, released in 1984."
   },
   {
     "name": "PC Booter",
     "slug": "pc-booter",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".img,.ima,.dsk,.bin,.exe,.com",
+    "description": "A self-booting disk is a floppy disk for home computers or personal computers that starts up directly into a standalone application when the system is turned on or restarted."
   },
   {
     "name": "PC Engine SuperGrafx",
@@ -1659,62 +1596,86 @@
   {
     "name": "PC-50X Family",
     "slug": "pc-50x-family",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "PC-50X is a family of cartridge-based Pong consoles based on General Instrument chips."
   },
   {
     "name": "PC-6001",
     "slug": "pc-6001",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.bin,.rom,.dsk",
+    "description": "The PC-6000 series is a series of 8-bit home computers introduced in November 1981 by NEC Home Electronics. There are several models in this series, such as the PC-6001, the PC-6001 MK2 and the PC-6001 MK2 SR."
   },
   {
     "name": "PC-8000",
     "slug": "pc-8000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.n80,.cas,.bin,.rom",
+    "description": "The PC-8000 series (Japanese: PC-8000シリーズ, Hepburn: Pī-Shī Hassen Shirīzu) is a line of personal computers developed for the Japanese market by NEC."
   },
   {
     "name": "PC-8800 Series",
     "slug": "pc-8800-series",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".d88,.d77,.dsk,.tap,.cmt,.bin,.rom",
+    "description": "The PC-8800 series (Japanese: PC-8800シリーズ, Hepburn: Pī Shī Hassen Happyaku Shirīzu), commonly shortened to PC-88, are a brand of Zilog Z80-based 8-bit home computers released by NEC in 1981 and primarily sold in Japan."
   },
   {
     "name": "PC-9800 Series",
     "slug": "pc-9800-series",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".d88,.d77,.fdi,.hdi,.hdd,.dsk,.bin,.cue,.iso",
+    "description": "The PC-9800 series, commonly shortened to PC-98 or simply 98 (キューハチ, Kyū-hachi), is a lineup of Japanese 16-bit and 32-bit personal computers manufactured by NEC from 1982 to 2003."
   },
   {
     "name": "PC-FX",
     "slug": "pc-fx",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The PC-FX is a 32-bit home video game console co-developed by NEC and Hudson Soft. Released in December 1994, it is based on the NEC V810 CPU and CD-ROM, and was intended as the successor to the PC Engine (known overseas as the TurboGrafx-16)."
   },
   {
     "name": "PDP-1",
     "slug": "pdp1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The PDP-1 (Programmed Data Processor-1) is the first computer in Digital Equipment Corporation's PDP series and was first produced in 1959."
   },
   {
     "name": "PDP-10",
     "slug": "pdp10",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "Digital Equipment Corporation (DEC)'s PDP-10, later marketed as the DECsystem-10, is a mainframe computer family manufactured from 1966, delivered from December 1967, and discontinued in 1983."
   },
   {
     "name": "PDP-11",
     "slug": "pdp11",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.rk,.dsk",
+    "description": "The PDP-11 is a series of 16-bit minicomputers originally sold by Digital Equipment Corporation (DEC) from 1970 into the late 1990s, one of a set of products in the Programmed Data Processor (PDP) series."
   },
   {
     "name": "PDP-7",
     "slug": "pdp-7",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The PDP-7 is an 18-bit minicomputer produced by Digital Equipment Corporation as part of the PDP series. Introduced in 1964, shipped starting in 1965, it was the first to use their Flip-Chip technology."
   },
   {
     "name": "PDP-8",
     "slug": "pdp-8",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.rk,.dsk",
+    "description": "The PDP-8 is a family of 12-bit minicomputers that was produced by Digital Equipment Corporation (DEC). Launched in 1965, it was the first minicomputer to sell for under $20,000, and the $25,000 mark for a complete system would later be a defining characteristic of the minicomputer class."
   },
   {
     "name": "Pebble",
     "slug": "pebble",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".pbw,.bin",
+    "description": "Pebble is a series of smartwatches sold by Pebble Technology Corporation of Palo Alto, California from 2013 until 2016, and by Core Devices since 2025."
   },
   {
     "name": "Philips CD-i",
@@ -1733,42 +1694,44 @@
   {
     "name": "Philips VG 5000",
     "slug": "philips-vg-5000",
-    "sort_order": 1000
-  },
-  {
-    "name": "Photo CD",
-    "slug": "photocd",
-    "sort_order": 1000
-  },
-  {
-    "name": "PICO",
-    "slug": "pico",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.rom",
+    "description": "The VG5000μ is a computer created by Philips in 1984. It was manufactured in Le Mans by Radiotechnique (RTS) and marketed under the Philips, Radiola and Schneider brands."
   },
   {
     "name": "Pinball",
     "slug": "pinball",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.zip,.7z",
+    "description": "Pinball games are a family of games in which a ball is propelled into a specially designed table where it bounces off various obstacles, scoring points either en-route or when it comes to rest."
   },
   {
     "name": "Pippin",
     "slug": "pippin",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Pippin (Japanese: ピピンアットマーク; stylized as PiPP!N) is a defunct open multimedia technology platform, designed by Apple Computer."
   },
   {
     "name": "PLATO",
     "slug": "plato",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "PLATO (Programmed Logic for Automatic Teaching Operations), also known as Project Plato and Project PLATO, was the first generalized computer-assisted instruction system."
   },
   {
     "name": "Playdate",
     "slug": "playdate",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".pdx,.bin,.zip",
+    "description": "The Playdate is a handheld video game console developed by Panic Inc. The device features a mechanical crank and a black-and-white screen."
   },
   {
     "name": "Playdia",
     "slug": "playdia",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Playdia (プレイディア, Pureidia) (developed under the codename \"BA-X\") is a fifth-generation home video game console released exclusively in Japan in 1994 at the initial price of ¥24,800."
   },
   {
     "name": "PlayStation",
@@ -1823,16 +1786,6 @@
     "description": "Sony's eighth-generation home console."
   },
   {
-    "name": "PlayStation 5",
-    "slug": "ps5",
-    "sort_order": 1000
-  },
-  {
-    "name": "PlayStation Now",
-    "slug": "playstation-now",
-    "sort_order": 1000
-  },
-  {
     "name": "PlayStation Portable",
     "slug": "psp",
     "manufacturer": "Sony",
@@ -1861,99 +1814,88 @@
     ]
   },
   {
-    "name": "PlayStation VR",
-    "slug": "psvr",
-    "sort_order": 1000
-  },
-  {
-    "name": "PlayStation VR2",
-    "slug": "psvr2",
-    "sort_order": 1000
-  },
-  {
-    "name": "Plex Arcade",
-    "slug": "plex-arcade",
-    "sort_order": 1000
-  },
-  {
-    "name": "Plug & Play",
-    "slug": "plug-and-play",
-    "sort_order": 1000
-  },
-  {
     "name": "PocketStation",
     "slug": "pocketstation",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.exe,.pss,.zip",
+    "description": "The PocketStation is a memory card peripheral by Sony Computer Entertainment for the PlayStation home video game console."
   },
   {
     "name": "Pokitto",
     "slug": "pokitto",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.pop,.pok",
+    "description": "Pokitto is a DIY handheld game console platform."
   },
   {
     "name": "Pokémon mini",
     "slug": "pokemon-mini",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".min,.bin,.rom",
+    "description": "The Pokémon Mini (stylized as Pokémon mini) is a handheld game console designed and manufactured by Nintendo in Hardware collaboration with The Pokémon Company."
   },
   {
     "name": "Poly-88",
     "slug": "poly-88",
-    "sort_order": 1000
-  },
-  {
-    "name": "Polymega",
-    "slug": "polymega",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.tap",
+    "description": "PolyMorphic Systems was a manufacturer of microcomputer boards and systems based on the S-100 bus. Their products included the Poly 88 and the floppy disk-based System 8813."
   },
   {
     "name": "R-Zone",
     "slug": "r-zone",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The R-Zone is a portable game console (originally head-worn, later handheld) developed and manufactured by Tiger Electronics."
   },
   {
     "name": "RCA Studio II",
     "slug": "rca-studio-ii",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The RCA Studio II is a home video game console made by RCA that debuted in January 1977. The graphics of Studio II games were black and white and resembled those of earlier Pong consoles and their clones."
   },
   {
     "name": "Research Machines 380Z",
     "slug": "research-machines-380z",
-    "sort_order": 1000
-  },
-  {
-    "name": "Roku",
-    "slug": "roku",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "The Research Machines 380Z (often called the RML 380Z or RM 380Z) was an early 8-bit microcomputer produced by Research Machines in Oxford, England, from 1977 to 1985."
   },
   {
     "name": "SAM Coupé",
     "slug": "sam-coupe",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.sdf,.mgt,.sna,.tap,.bin,.rom",
+    "description": "The SAM Coupé (pronounced /sæm ku:peɪ/ from its original British English branding) is an 8-bit British home computer manufactured by Miles Gordon Technology (MGT), based in Swansea in the United Kingdom and released in December 1989."
   },
   {
     "name": "Satellaview",
     "slug": "satellaview",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bs,.sfc,.smc,.fig,.swc",
+    "description": "The Satellaview is a satellite modem peripheral for the Super Famicom, produced by Nintendo as part of the fourth generation of video game consoles."
   },
   {
     "name": "SC/MP",
     "slug": "scmp",
-    "sort_order": 1000
-  },
-  {
-    "name": "ScummVM",
-    "slug": "scummvm",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "National Semiconductor's SC/MP (pronounced scamp) for Simple Cost-effective Micro Processor, is an early 8-bit microprocessor which became available in April 1976."
   },
   {
     "name": "SD-200/270/290",
     "slug": "sd-200270290",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The SD-200/270/290 are vintage computer systems."
   },
   {
     "name": "SDS Sigma 7",
     "slug": "sdssigma7",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The SDS Sigma series is a series of third generation computers that were introduced by Scientific Data Systems of the United States in 1966."
   },
   {
     "name": "Sega 32X",
@@ -1971,7 +1913,9 @@
   {
     "name": "Sega Advanced Pico Beena",
     "slug": "beena",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Sega Pico, also known as Kids Computer Pico, is an educational video game console by Sega Toys. The Pico was released in June 1993 in Japan and November 1994 in North America and Europe."
   },
   {
     "name": "Sega CD",
@@ -1990,12 +1934,16 @@
   {
     "name": "Sega CD 32X",
     "slug": "segacd32",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd,.32x",
+    "description": "The 32X is an add-on for the Sega Genesis video game console. Codenamed \"Project Mars\", it was designed to expand the power of the Genesis and serve as a transitional console into the 32-bit era until the release of the Sega Saturn."
   },
   {
     "name": "Sega Dreamcast VMU",
     "slug": "vmu",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".vms,.vmi,.dci,.bin",
+    "description": "The Visual Memory Unit (VMU), also referred to as the Visual Memory System (ビジュアルメモリ, Bijuaru Memori) (VMS) in Japan, is the primary memory card produced by Sega for the Dreamcast home video game console."
   },
   {
     "name": "Sega Game Gear",
@@ -2013,7 +1961,9 @@
   {
     "name": "Sega Hikaru",
     "slug": "hikaru",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega Master System/Mark III",
@@ -2047,17 +1997,23 @@
   {
     "name": "Sega Model 1",
     "slug": "model1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega Model 2",
     "slug": "model2",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega Model 3",
     "slug": "model3",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega Pico",
@@ -2082,22 +2038,30 @@
   {
     "name": "Sega SC-3000",
     "slug": "sc3000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".sg,.bin,.rom",
+    "description": "The SG-1000 is a home video game console manufactured by Sega. It was Sega's first entry into the home video game hardware business."
   },
   {
     "name": "Sega ST-V",
     "slug": "stv",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega System 16",
     "slug": "system16",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "Sega System 32",
     "slug": "system32",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Sega is a video game developer, publisher, and hardware development company headquartered in Tokyo, Japan, with multiple offices around the world."
   },
   {
     "name": "SG-1000",
@@ -2112,112 +2076,142 @@
   {
     "name": "Sharp MZ-2200",
     "slug": "sharp-mz-2200",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mzt,.mzf,.dsk,.bin,.rom",
+    "description": "The Sharp MZ is a series of personal computers sold in Japan and Europe (particularly Germany and Great Britain) by Sharp beginning in 1978."
   },
   {
     "name": "Sharp MZ-80B/2000/2500",
     "slug": "sharp-mz-80b20002500",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mzt,.mzf,.dsk,.bin,.rom",
+    "description": "The Sharp MZ is a series of personal computers sold in Japan and Europe (particularly Germany and Great Britain) by Sharp beginning in 1978."
   },
   {
     "name": "Sharp MZ-80K/700/800/1500",
     "slug": "sharp-mz-80k7008001500",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mzt,.mzf,.dsk,.bin,.rom",
+    "description": "The Sharp MZ is a series of personal computers sold in Japan and Europe (particularly Germany and Great Britain) by Sharp beginning in 1978."
   },
   {
     "name": "Sharp X1",
     "slug": "x1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".d88,.d77,.2d,.2hd,.t88,.cas,.bin,.rom",
+    "description": "The X1 (エックスワン, Ekkusuwan), sometimes called the Sharp X1 or CZ-800C, is a series of home computers released by Sharp Corporation from 1982 to 1987."
   },
   {
     "name": "Sharp X68000",
     "slug": "sharp-x68000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".hdf,.hds,.xdf,.d88,.d77,.img,.iso,.zip",
+    "description": "The X68000 (Japanese: エックス ろくまんはっせん, Hepburn: Ekkusu Rokuman Hassen) is a home computer created by Sharp Corporation. It was first released in 1987 and sold only in Japan."
   },
   {
     "name": "Sharp Zaurus",
     "slug": "sharp-zaurus",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".ipk,.apk,.bin",
+    "description": "Sharp Zaurus is a series of personal digital assistants (PDAs) made by Sharp Corporation. The Zaurus was the most popular PDA during the 1990s in Japan and was based on a proprietary operating system."
   },
   {
     "name": "Signetics 2650",
     "slug": "signetics-2650",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Signetics 2650 was an 8-bit microprocessor introduced in July 1975. According to Adam Osborne's book An Introduction to Microprocessors Vol 2: Some Real Products, it was \"the most minicomputer-like\" of the microprocessors available at the time."
   },
   {
     "name": "Sinclair QL",
     "slug": "sinclair-ql",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".mdv,.qls,.zip,.bin,.rom",
+    "description": "The Sinclair QL (for Quantum Leap) is a personal computer launched by Sinclair Research in 1984, as an upper-end counterpart to the ZX Spectrum."
   },
   {
     "name": "Sinclair ZX81",
     "slug": "zx81",
-    "sort_order": 1000
-  },
-  {
-    "name": "SK-VM",
-    "slug": "sk-vm",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".p,.o,.81,.tzx,.tap,.zip,.bin,.rom",
+    "description": "The ZX81 is a home computer developed by Sinclair Research and manufactured in Dundee, Scotland, by Timex Corporation. It was launched in the United Kingdom in March 1981 as the successor to Sinclair's ZX80 and designed to be a low-cost introduction to home computing for the general public."
   },
   {
     "name": "SMC-777",
     "slug": "smc-777",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.bin,.rom,.cas",
+    "description": "The Sony SMC-777 is an 8-bit home computer."
   },
   {
     "name": "Socrates",
     "slug": "socrates",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.cas",
+    "description": "The VTech Socrates is an 8-bit educational home video game console manufactured and released in 1988 by VTech. The console features the titular robot character Socrates, named after the Greek philosopher."
   },
   {
     "name": "Sol-20",
     "slug": "sol-20",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.cas,.dsk,.rom",
+    "description": "The Sol-20 was among the first fully assembled microcomputers with a built-in keyboard and television output, what would later be known as a home computer."
   },
   {
     "name": "Sony PSP Minis",
     "slug": "psp-minis",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.pbp,.iso,.cso,.chd",
+    "description": "The PlayStation Portable (PSP) is a handheld game console developed and marketed by Sony Computer Entertainment. It was first released in Japan on December 12, 2004, in North America on March 24, 2005, and in PAL regions on September 1, 2005."
   },
   {
     "name": "Sord M5",
     "slug": "sord-m5",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.bin,.rom",
+    "description": "The Sord M5 is a home computer launched by Sord Computer Corporation in 1982. Primarily the Sord M5 competed in the Japanese home computer market."
   },
   {
     "name": "Spectravideo",
     "slug": "spectravideo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.dsk,.bin,.rom,.tap",
+    "description": "Spectravideo International Limited (SVI) (printed as Spectra Video, with the space, in game manuals) was an American computer manufacturer and software house."
   },
   {
     "name": "SRI-500/1000",
     "slug": "sri-5001000",
-    "sort_order": 1000
-  },
-  {
-    "name": "SteamVR",
-    "slug": "steam-vr",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "The SRI-500/1000 are vintage computer systems."
   },
   {
     "name": "Sufami Turbo",
     "slug": "sufami-turbo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".sfc,.smc,.fig,.swc,.bin",
+    "description": "The SuFami Turbo (スーファミターボ) is a peripheral released in 1996 by Bandai for the Nintendo Super Famicom system."
   },
   {
     "name": "Super A'Can",
     "slug": "super-acan",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Super A'can is a home video game console released in 1995 exclusively in Taiwan by Funtech/Dunhuang Technology and People's Republic of China by Sino Wealth Electronic Ltd."
   },
   {
     "name": "Super Famicom",
     "slug": "sfam",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".sfc,.smc,.fig,.swc",
+    "description": "The Super Nintendo Entertainment System (Super NES or SNES) is a home video game console developed and marketed by Nintendo."
   },
   {
     "name": "Super NES CD-ROM System",
     "slug": "super-nes-cd-rom-system",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cue,.bin,.iso,.chd",
+    "description": "The Super NES CD-ROM, or SNES CD, was a proposed video game platform developed by Nintendo via joint ventures with Sony and Philips that would have added compact disc (CD) support for the cartridge-based Super Nintendo Entertainment System (SNES)."
   },
   {
     "name": "Super Nintendo Entertainment System",
@@ -2237,177 +2231,205 @@
   {
     "name": "Super Vision 8000",
     "slug": "super-vision-8000",
-    "sort_order": 1000
-  },
-  {
-    "name": "Sure Shot HD",
-    "slug": "sure-shot-hd",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Bandai Super Vision 8000, also known as the TV Jack 8000, is a home video game console released by Bandai in 1979 belonging to the second generation."
   },
   {
     "name": "SwanCrystal",
     "slug": "swancrystal",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".ws,.wsc,.bin,.rom",
+    "description": "The SwanCrystal is a revised model of the WonderSwan Color handheld."
   },
   {
     "name": "SWTPC 6800",
     "slug": "swtpc-6800",
-    "sort_order": 1000
-  },
-  {
-    "name": "Symbian",
-    "slug": "symbian",
-    "sort_order": 1000
-  },
-  {
-    "name": "TADS",
-    "slug": "tads",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.dsk",
+    "description": "The SWTPC 6800 Computer System, simply referred to as SWTPC 6800, is an early microcomputer developed by the Southwest Technical Products Corporation and introduced in 1975."
   },
   {
     "name": "Taito Type X",
     "slug": "type-x",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z,.iso",
+    "description": "The Taito Type X is an arcade system board released in 2004 by game developer and publisher Taito."
   },
   {
     "name": "Taito X-55",
     "slug": "taito-x-55",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "Taito X-55 is an arcade system board platform."
   },
   {
     "name": "Tandy Vis",
     "slug": "tandy-vis",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas,.dsk",
+    "description": "The Tandy Video Information System is an educational console platform."
   },
   {
     "name": "Tapwave Zodiac",
     "slug": "zod",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".z64,.bin,.zip",
+    "description": "The Tapwave Zodiac was a mobile entertainment console and personal digital assistant. Tapwave announced the system in May 2003 and began shipping in October of that same year."
   },
   {
     "name": "Tatung Einstein",
     "slug": "tatung-einstein",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.cas,.tap,.bin,.rom",
+    "description": "The Tatung Einstein is an eight-bit home/personal computer produced by Taiwanese corporation Tatung, designed in Bradford, England at Tatung's research laboratories and assembled in Bridgnorth and Telford, England."
   },
   {
     "name": "Tektronix 4050",
     "slug": "tektronix-4050",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.dsk",
+    "description": "The Tektronix 4050 is a series of three desktop computers produced by Tektronix in the late 1970s through the early 1980s."
   },
   {
     "name": "Tele-Spiel ES-2201",
     "slug": "tele-spiel",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "Tele-Spiel is an early series of home video game consoles by Philips."
   },
   {
     "name": "Telstar Arcade",
     "slug": "telstar-arcade",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Coleco Telstar Arcade, commonly abbreviated as Telstar Arcade, is a first-generation home video game console that was released in 1977 in Japan, North America and Europe by Coleco."
   },
   {
     "name": "Terebikko / See 'n Say Video Phone",
     "slug": "terebikko-slash-see-n-say-video-phone",
-    "sort_order": 1000
-  },
-  {
-    "name": "Terminal",
-    "slug": "terminal",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Terebikko (Japanese: てれびっこ) is an interactive VHS console game system released in Japan by Bandai in 1988. Titles released included a wide variety of known franchises, such as Super Mario World, Dragon Ball Z, and many more."
   },
   {
     "name": "Texas Instruments TI-82",
     "slug": "ti-82",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".82p,.82g,.8xp,.8xg,.bin",
+    "description": "The TI-82 is a graphing calculator platform by Texas Instruments."
   },
   {
     "name": "Texas Instruments TI-83",
     "slug": "ti-83",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".83p,.83g,.8xp,.8xg,.bin",
+    "description": "The TI-83 is a graphing calculator platform by Texas Instruments."
   },
   {
     "name": "Texas Instruments TI-99",
     "slug": "ti-99",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.rpk,.wav,.cas,.dsk",
+    "description": "The TI-99/4A is a home computer released by Texas Instruments (TI) in 1981. It is an improved, lower priced, and more commercially successful version of the 1979 TI-99/4."
   },
   {
     "name": "Thomson MO5",
     "slug": "thomson-mo5",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin",
+    "description": "The Thomson MO5 is a home computer introduced in France in June 1984 to compete against systems such as the ZX Spectrum and Commodore 64."
   },
   {
     "name": "Thomson TO",
     "slug": "thomson-to",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin",
+    "description": "The Thomson TO7, also called Thomson 9000 is a home computer introduced by Thomson SA in November 1982, with an original retail price of 3750 FF."
   },
   {
     "name": "TI Programmable Calculator",
     "slug": "ti-programmable-calculator",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.cas",
+    "description": "The TI-59 is an early programmable calculator, that was manufactured by Texas Instruments from 1977. It is the successor to the TI SR-52, quadrupling the number of \"program steps\" of storage, and adding \"ROM Program Modules\" (an insertable ROM chip, capable of holding 5000 program steps)."
   },
   {
     "name": "TI-99/4A",
     "slug": "ti-994a",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.rpk,.wav,.cas,.dsk",
+    "description": "The TI-99/4A is a home computer released by Texas Instruments (TI) in 1981. It is an improved, lower priced, and more commercially successful version of the 1979 TI-99/4."
   },
   {
     "name": "Tiki 100",
     "slug": "tiki-100",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.bin,.tap,.cas",
+    "description": "Tiki-100 was a desktop home/personal computer manufactured by Tiki Data of Oslo, Norway. The computer was launched in the spring of 1984 under the original name Kontiki-100, and was first and foremost intended for the emerging educational sector, especially for primary schools."
   },
   {
     "name": "TIM",
     "slug": "tim",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "TIM is a vintage computer platform."
   },
   {
     "name": "Timex Sinclair 2068",
     "slug": "timex-sinclair-2068",
-    "sort_order": 1000
-  },
-  {
-    "name": "Tizen",
-    "slug": "tizen",
-    "sort_order": 1000
-  },
-  {
-    "name": "Tomahawk F1",
-    "slug": "tomahawk-f1",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".tap,.tzx,.z80,.sna,.dsk,.bin,.rom",
+    "description": "The Timex Sinclair 2068 (T/S 2068), released in November 1983, was Timex Sinclair's third and last home computer for the United States market."
   },
   {
     "name": "Tomy Tutor",
     "slug": "tomy-tutor",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.cas",
+    "description": "The Tomy Tutor, originally sold in Japan as the Pyūta (ぴゅう太) and in the UK as the Grandstand Tutor, is a home computer produced by the Japanese toymaker Tomy."
   },
   {
     "name": "Tomy Tutor / Pyuta / Grandstand Tutor",
     "slug": "tomy-tutor-slash-pyuta-slash-grandstand-tutor",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.cas",
+    "description": "The Tomy Tutor, originally sold in Japan as the Pyūta (ぴゅう太) and in the UK as the Grandstand Tutor, is a home computer produced by the Japanese toymaker Tomy."
   },
   {
     "name": "Triton",
     "slug": "triton",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "Triton is a vintage computer platform."
   },
   {
     "name": "TRS-80",
     "slug": "trs-80",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.dmk,.jv1,.jv3,.cas,.cmd,.bas,.bin,.rom",
+    "description": "The TRS-80 Micro Computer System (TRS-80, colloquially known as the \"Trash-80\", later renamed the TRS-80 Model I to distinguish it from its successors) is a desktop microcomputer developed by American company Tandy Corporation and sold through their Radio Shack stores."
   },
   {
     "name": "TRS-80 Color Computer",
     "slug": "trs-80-color-computer",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".dsk,.cas,.bin,.rom,.ccc",
+    "description": "The TRS-80 Color Computer, later marketed as the Tandy Color Computer, is a series of home computers developed and sold by Tandy Corporation."
   },
   {
     "name": "TRS-80 MC-10",
     "slug": "trs-80-mc-10",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".cas,.bin,.rom",
+    "description": "The TRS-80 MC-10 is an entry-level home computer by Tandy."
   },
   {
     "name": "TRS-80 Model 100",
     "slug": "trs-80-model-100",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".ba,.do,.bin,.rom",
+    "description": "The TRS-80 Model 100 is a notebook-sized portable computer introduced in April 1983. It was the first commercially successful notebook computer, as well as one of the first notebook computers ever released."
   },
   {
     "name": "TurboGrafx-16/PC Engine",
@@ -2438,34 +2460,39 @@
     ]
   },
   {
-    "name": "tvOS",
-    "slug": "tvos",
-    "sort_order": 1000
-  },
-  {
     "name": "Uzebox",
     "slug": "uzebox",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".u62,.uze,.hex,.bin,.zip",
+    "description": "Uzebox is an open-source retro game console platform."
   },
   {
     "name": "V.Flash",
     "slug": "vflash",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The V.Flash Home Edutainment System, also known as V.Smile Pro in Europe, is a seventh-generation educational home video game console and spinoff from the V.Smile series of video game consoles developed by VTech and Koto Laboratory."
   },
   {
     "name": "V.Smile",
     "slug": "vsmile",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "VTech V.Smile is an educational video game console for children."
   },
   {
     "name": "VC 4000",
     "slug": "vc-4000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Interton Video Computer 4000 (officially abbreviated as Interton VC 4000) is an 8-bit ROM cartridge-based second-generation home video game console that was released in Germany, England, France, Spain, Austria, the Netherlands and Australia in 1978 by German hearing aid manufacturer Interton."
   },
   {
     "name": "Vector-06C",
     "slug": "06c",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.adm,.dsk,.rom",
+    "description": "Vector-06C (Russian: Вектор-06Ц) is a home computer with unique graphics capabilities that was designed and mass-produced in USSR in the late 1980s."
   },
   {
     "name": "Vectrex",
@@ -2480,17 +2507,23 @@
   {
     "name": "Versatile",
     "slug": "versatile",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "Versatile is a retro game platform."
   },
   {
     "name": "VideoBrain",
     "slug": "videobrain",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The VideoBrain Family Computer (model 101) is an 8-bit home computer manufactured by Umtech Incorporated, starting in 1977."
   },
   {
     "name": "Videopac+ G7400",
     "slug": "videopac-g7400",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Philips Videopac+ G7400 is a third-generation home video game console released only in Europe in limited quantities in 1983."
   },
   {
     "name": "Virtual Boy",
@@ -2503,49 +2536,32 @@
     "description": "Nintendo's short-lived stereoscopic console."
   },
   {
-    "name": "Virtual Console",
-    "slug": "vc",
-    "sort_order": 1000
-  },
-  {
     "name": "VIS",
     "slug": "vis",
-    "sort_order": 1000
-  },
-  {
-    "name": "visionOS",
-    "slug": "visionos",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap",
+    "description": "VIS is a retro game platform."
   },
   {
     "name": "Visual Memory Unit / Visual Memory System",
     "slug": "visual-memory-unit-slash-visual-memory-system",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".vms,.vmi,.dci,.bin",
+    "description": "The Visual Memory Unit (VMU), also referred to as the Visual Memory System (ビジュアルメモリ, Bijuaru Memori) (VMS) in Japan, is the primary memory card produced by Sega for the Dreamcast home video game console."
   },
   {
     "name": "Wang 2200",
     "slug": "wang2200",
-    "sort_order": 1000
-  },
-  {
-    "name": "WASM-4",
-    "slug": "wasm-4",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.tap,.dsk",
+    "description": "The Wang 2200 was an all-in-one minicomputer released by Wang Laboratories in May 1973. Unlike some other desktop computers, such as the HP 9830, it had a cathode-ray tube (CRT) in a cabinet that also included an integrated computer-controlled cassette tape storage unit and keyboard."
   },
   {
     "name": "Watara/QuickShot Supervision",
     "slug": "supervision",
-    "sort_order": 1000
-  },
-  {
-    "name": "watchOS",
-    "slug": "watchos",
-    "sort_order": 1000
-  },
-  {
-    "name": "webOS",
-    "slug": "webos",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom,.sv",
+    "description": "The Watara Supervision, also known as the QuickShot Supervision in the UK, is a monochrome handheld game console, originating from Asia, and introduced in 1992 as a cut-price competitor for Nintendo's Game Boy."
   },
   {
     "name": "Wii",
@@ -2566,41 +2582,6 @@
     "extensions": ".wud,.wux,.rpx,.iso",
     "sort_order": 60,
     "description": "Nintendo's HD console with a tablet-style GamePad."
-  },
-  {
-    "name": "Windows",
-    "slug": "win",
-    "sort_order": 1000
-  },
-  {
-    "name": "Windows 3\\.x",
-    "slug": "win3x",
-    "sort_order": 1000
-  },
-  {
-    "name": "Windows Apps",
-    "slug": "windows-apps",
-    "sort_order": 1000
-  },
-  {
-    "name": "Windows Mixed Reality",
-    "slug": "windows-mixed-reality",
-    "sort_order": 1000
-  },
-  {
-    "name": "Windows Mobile",
-    "slug": "windows-mobile",
-    "sort_order": 1000
-  },
-  {
-    "name": "Windows Phone",
-    "slug": "winphone",
-    "sort_order": 1000
-  },
-  {
-    "name": "WIPI",
-    "slug": "wipi",
-    "sort_order": 1000
   },
   {
     "name": "WonderSwan",
@@ -2625,12 +2606,16 @@
   {
     "name": "WoW Action Max",
     "slug": "action-max",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The Action Max is a light-gun video game console."
   },
   {
     "name": "XaviXPORT",
     "slug": "xavixport",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.rom",
+    "description": "The XaviXPORT, sold as the Domyos Interactive System in Europe in Decathlon stores, is a fitness-based home video game console developed by Japanese company SSD Company Limited and released in the United States in 2004 during the sixth generation of video game consoles."
   },
   {
     "name": "Xbox",
@@ -2656,75 +2641,39 @@
     ]
   },
   {
-    "name": "Xbox Cloud Gaming",
-    "slug": "xboxcloudgaming",
-    "sort_order": 1000
-  },
-  {
-    "name": "Xbox One",
-    "slug": "xboxone",
-    "manufacturer": "Microsoft",
-    "generation": 8,
-    "release_year": 2013,
-    "extensions": ".iso",
-    "sort_order": 310,
-    "description": "Microsoft's eighth-generation console.",
-    "aliases": [
-      "Xbox One"
-    ]
-  },
-  {
-    "name": "Xbox Series X/S",
-    "slug": "series-x-s",
-    "manufacturer": "Microsoft",
-    "generation": 9,
-    "release_year": 2020,
-    "extensions": ".iso",
-    "sort_order": 320,
-    "description": "Microsoft's current-generation consoles.",
-    "aliases": [
-      "Xbox Series X/S"
-    ]
-  },
-  {
     "name": "Xerox Alto",
     "slug": "xerox-alto",
-    "sort_order": 1000
-  },
-  {
-    "name": "Z-machine",
-    "slug": "z-machine",
-    "sort_order": 1000
-  },
-  {
-    "name": "Zeebo",
-    "slug": "zeebo",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.dsk,.tap",
+    "description": "The Xerox Alto is a computer system developed at Xerox PARC (Palo Alto Research Center) in the 1970s. It is considered one of the first workstations or personal computers, and its development pioneered many aspects of modern computing."
   },
   {
     "name": "Zilog Z80",
     "slug": "z80",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex,.rom",
+    "description": "The Zilog Z80 is an 8-bit microprocessor designed by Zilog, first released in 1976; it played an important role in the evolution of early personal computing."
   },
   {
     "name": "Zilog Z8000",
     "slug": "zilog-z8000",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".bin,.hex,.rom",
+    "description": "The Zilog Z8000 is a 16-bit microprocessor architecture designed by Zilog and introduced in early 1979. Two chips were initially released, differing only in the width of the address bus; the Z8001 had a 23-bit bus while the Z8002 had a 16-bit bus."
   },
   {
     "name": "ZiNc",
     "slug": "zinc",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".zip,.7z",
+    "description": "ZiNc is an arcade emulator platform."
   },
   {
     "name": "Zodiac",
     "slug": "zodiac",
-    "sort_order": 1000
-  },
-  {
-    "name": "Zune",
-    "slug": "zune",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".prc,.pdb,.zip,.bin",
+    "description": "The Tapwave Zodiac was a mobile entertainment console and personal digital assistant. Tapwave announced the system in May 2003 and began shipping in October of that same year."
   },
   {
     "name": "ZX Spectrum",
@@ -2742,11 +2691,15 @@
   {
     "name": "ZX Spectrum Next",
     "slug": "zx-spectrum-next",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".nex,.tap,.tzx,.z80,.sna,.dsk,.bin,.rom",
+    "description": "The ZX Spectrum Next is an 8-bit home computer, initially released in 2017, which is compatible with software and hardware for the 1982 ZX Spectrum."
   },
   {
     "name": "ZX80",
     "slug": "zx80",
-    "sort_order": 1000
+    "sort_order": 1000,
+    "extensions": ".o,.80,.p,.tzx,.tap,.bin,.rom",
+    "description": "The Sinclair ZX80 is a home computer launched on 29 January 1980 by Science of Cambridge Ltd. (later to be better known as Sinclair Research)."
   }
 ]

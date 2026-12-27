@@ -27,12 +27,23 @@ class PlatformCatalogTests(TestCase):
             self.assertEqual(ngettext("game", "games", 3051), "juegos")
 
     def test_romm_catalog_is_loaded_by_migrations(self):
-        self.assertGreaterEqual(Platform.objects.count(), 450)
+        from apps.platforms.catalog import load_catalog
+
+        self.assertGreaterEqual(Platform.objects.count(), 335)
         nes = Platform.objects.get(slug="nes")
         self.assertEqual(nes.name, "Nintendo Entertainment System")
         self.assertEqual(nes.folder_name, "nes")
         self.assertFalse(nes.managed)
         self.assertTrue(nes.icon)
+        self.assertFalse(Platform.objects.filter(slug="android").exists())
+        self.assertFalse(Platform.objects.filter(slug="playstation-now").exists())
+        self.assertEqual(
+            Platform.objects.exclude(extensions="").count(),
+            Platform.objects.count(),
+        )
+        entries = load_catalog()
+        self.assertTrue(all(entry.get("description") for entry in entries))
+        self.assertTrue(all(entry.get("icon") for entry in entries))
 
     def test_custom_platform_creation_is_not_available(self):
         with self.assertRaises(NoReverseMatch):

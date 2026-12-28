@@ -336,6 +336,44 @@ class Game(models.Model):
         return next((f for f in files if f.is_primary), files[0])
 
 
+class ExcludedGame(models.Model):
+    """A game the user deleted so source syncs do not recreate it.
+
+    The row stores the catalogue identity needed to recognise the same game
+    on later DAT/RomM updates. Removing the row lets the next sync add the
+    game back to the catalogue.
+    """
+
+    platform = models.ForeignKey(
+        "platforms.Platform",
+        on_delete=models.CASCADE,
+        related_name="excluded_games",
+    )
+    title = models.CharField(max_length=255)
+    variant_group = models.CharField(max_length=255, blank=True)
+    short_name = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["title"]
+        verbose_name = "excluded game"
+        verbose_name_plural = "excluded games"
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "platform",
+                    "title",
+                    "variant_group",
+                    "short_name",
+                ],
+                name="unique_excluded_game_per_platform",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.title
+
+
 class GameRommLink(models.Model):
     """One RomM ROM version linked to a Preservarr catalogue game."""
 

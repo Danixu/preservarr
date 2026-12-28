@@ -113,6 +113,33 @@ class ArcadeCatalogueTests(TestCase):
             Game.objects.filter(platform=self.platform).count(), 3
         )
 
+    def test_deleted_arcade_game_is_not_recreated(self):
+        from apps.games.exclusions import exclude_games
+
+        self._import()
+        pacman = Game.objects.get(
+            platform=self.platform, short_name="pacman"
+        )
+        exclude_games([pacman])
+        pacman.delete()
+
+        result = sync_games_from_dat(self.platform)
+
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, short_name="pacman"
+            ).exists()
+        )
+        self.assertEqual(
+            set(
+                Game.objects.filter(platform=self.platform).values_list(
+                    "short_name", flat=True
+                )
+            ),
+            {"puckman", "galaga"},
+        )
+
     def test_arcade_ignores_1g1r_and_version_grouping(self):
         from apps.core.models import AppSetting
 

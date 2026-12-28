@@ -232,10 +232,16 @@ def _find_or_create_game(
             game.save(update_fields=["romm_id"])
         return game, False
 
+    title = titles[0] if titles else f"RomM {romm_id}"
+    from apps.games.exclusions import exclusion_index
+
+    excluded = exclusion_index(platform)
+    if any(excluded.matches(title=candidate) for candidate in (*titles, title)):
+        return None, False
+
     if not create or dry_run:
         return None, True
 
-    title = titles[0] if titles else f"RomM {romm_id}"
     region = map_region(" ".join(str(item) for item in rom.get("regions") or []))
     game = Game.objects.create(
         title=title,

@@ -1700,6 +1700,77 @@ game (
             },
         )
 
+    def test_deleted_game_is_skipped_on_dat_update_and_restorable(self):
+        from apps.games.exclusions import exclude_games
+
+        dat_path = self._write("test.dat", TEXT_DAT)
+        import_dat_file(self.platform, dat_path)
+        game = Game.objects.get(
+            platform=self.platform, title="Chrono Trigger"
+        )
+        exclude_games([game])
+        game.delete()
+
+        result = sync_games_from_dat(self.platform)
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, title="Chrono Trigger"
+            ).exists()
+        )
+
+        # A new DAT import must keep respecting the exclusion too.
+        import_dat_file(self.platform, self._write("test2.dat", TEXT_DAT))
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform, title="Chrono Trigger"
+            ).exists()
+        )
+
+        from apps.games.models import ExcludedGame
+
+        ExcludedGame.objects.filter(
+            platform=self.platform, title="Chrono Trigger"
+        ).delete()
+        result = sync_games_from_dat(self.platform)
+        self.assertEqual(result["created"], 1)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform, title="Chrono Trigger"
+            ).exists()
+        )
+
+    def test_deleted_game_is_skipped_without_grouping(self):
+        from apps.games.exclusions import exclude_games
+
+        self.platform.group_variants = False
+        self.platform.group_game_versions = False
+        self.platform.save(
+            update_fields=["group_variants", "group_game_versions"]
+        )
+        import_dat_file(self.platform, self._write("raw.dat", TEXT_DAT))
+        game = Game.objects.get(
+            platform=self.platform,
+            title="Super Mario World (USA)",
+        )
+        exclude_games([game])
+        game.delete()
+
+        result = sync_games_from_dat(self.platform)
+        self.assertEqual(result["created"], 0)
+        self.assertFalse(
+            Game.objects.filter(
+                platform=self.platform,
+                title="Super Mario World (USA)",
+            ).exists()
+        )
+        self.assertTrue(
+            Game.objects.filter(
+                platform=self.platform,
+                title="Super Mario World (Japan)",
+            ).exists()
+        )
+
     def test_sync_games_preserves_existing_status(self):
         dat_path = self._write("test.dat", TEXT_DAT)
         import_dat_file(self.platform, dat_path)

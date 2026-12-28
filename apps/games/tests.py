@@ -1347,6 +1347,57 @@ class GameViewTests(TestCase):
             reverse("games:platform", args=[self.platform.pk]),
         )
         self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
+        from apps.games.models import ExcludedGame
+
+        self.assertTrue(
+            ExcludedGame.objects.filter(
+                platform=self.platform, title=self.game.title
+            ).exists()
+        )
+
+    def test_bulk_delete_games_are_excluded(self):
+        from apps.games.models import ExcludedGame
+
+        other = Game.objects.create(
+            title="Bulk Excluded", platform=self.platform
+        )
+        self.client.post(
+            reverse("games:bulk_delete"),
+            {"ids": [self.game.pk, other.pk]},
+        )
+        self.assertEqual(
+            set(
+                ExcludedGame.objects.filter(
+                    platform=self.platform
+                ).values_list("title", flat=True)
+            ),
+            {self.game.title, other.title},
+        )
+
+    def test_deleted_games_page_lists_and_restores_exclusions(self):
+        from apps.games.models import ExcludedGame
+
+        ExcludedGame.objects.create(
+            platform=self.platform, title=self.game.title
+        )
+        self.game.delete()
+        response = self.client.get(
+            reverse("games:excluded", args=[self.platform.pk])
+        )
+        self.assertContains(response, "Super Mario World")
+
+        excluded = ExcludedGame.objects.get(platform=self.platform)
+        response = self.client.post(
+            reverse(
+                "games:excluded_restore",
+                args=[self.platform.pk, excluded.pk],
+            )
+        )
+        self.assertRedirects(
+            response,
+            reverse("games:excluded", args=[self.platform.pk]),
+        )
+        self.assertFalse(ExcludedGame.objects.filter(pk=excluded.pk).exists())
 
     @patch("apps.games.views.start_library_scan")
     def test_platform_refresh_button_scans_disk(self, start_scan):

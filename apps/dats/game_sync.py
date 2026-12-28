@@ -181,6 +181,9 @@ def _sync_arcade_games(
     """
     if machines is None:
         machines = _arcade_machines(dat_file, extra_dat_files)
+    from apps.games.exclusions import exclusion_index
+
+    excluded = exclusion_index(platform)
     dat_entries = 0
     for source in _arcade_dats(dat_file, extra_dat_files):
         dat_entries += source.entries.count()
@@ -248,6 +251,8 @@ def _sync_arcade_games(
         title = (
             (machine.description or "").strip() or short_name
         )
+        if excluded.matches(title=title, short_name=short_name):
+            continue
         matched_names.add(short_name)
         game = take_game(existing_by_short.get(short_name))
         if game is None:
@@ -458,6 +463,9 @@ def sync_games_from_dat(
             )
 
     rules = CatalogueRules.for_platform(platform)
+    from apps.games.exclusions import exclusion_index
+
+    excluded = exclusion_index(platform, rules)
     entries = []
     seen_names: set[str] = set()
     for source_dat in [dat_file, *extra_dat_files]:
@@ -539,6 +547,8 @@ def sync_games_from_dat(
             title = release_clean_title(
                 rep, rules, keep_region=keep_region
             )
+            if excluded.matches(title=title, family=family):
+                continue
             region = release_region(
                 rep.name,
                 getattr(rep, "region", "") or "",
@@ -663,6 +673,13 @@ def sync_games_from_dat(
             if entry.name in seen:
                 continue
             seen.add(entry.name)
+            if excluded.matches(
+                title=entry.name,
+                family=family_key(
+                    entry.name, entry.variant_group, rules
+                ),
+            ):
+                continue
             candidates = existing_by_title.get(entry.name, [])
             game = next(
                 (

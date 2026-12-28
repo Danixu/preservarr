@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block page_breadcrumb %}
+  <a class="back-link" href="{% url 'games:platform' platform.pk %}" title="{% blocktrans with name=platform.name %}Back to {{ name }}{% endblocktrans %}">
+    {% include "includes/icon.html" with name="arrow-left" %}
+    <span>{{ platform.name }}</span>
+  </a>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="section-title">
+    <h2>{% trans "Deleted games" %}</h2>
+    <p class="muted">{% trans "These games were deleted from the catalogue. DAT updates ignore them until you restore them." %}</p>
+  </div>
+  {% if object_list %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{% trans "Game" %}</th>
+          <th>{% trans "Region / variant" %}</th>
+          <th class="actions-col"><span class="sr-only">{% trans "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for excluded in object_list %}
+        <tr>
+          <td>{{ excluded.title }}</td>
+          <td class="muted">{{ excluded.variant_group|default:"—" }}</td>
+          <td class="actions-col">
+            {% if can_edit %}
+            <form method="post" action="{% url 'games:excluded_restore' platform.pk excluded.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn btn-primary btn-sm" type="submit">{% trans "Restore" %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if is_paginated %}
+  <nav class="pagination">
+    <span>{% blocktrans with page=page_obj.number pages=paginator.num_pages count=paginator.count %}Page {{ page }} of {{ pages }} · {{ count }} games{% endblocktrans %}</span>
+    <div class="pages">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <h3>{% trans "No deleted games" %}</h3>
+    <p>{% trans "Games you delete from this platform will appear here so you can restore them later." %}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

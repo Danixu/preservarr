@@ -489,6 +489,7 @@ class PlatformGamesView(PageMixin, ListView):
                 "scan_job": active_job(
                     self.platform, BackgroundJob.Kind.SCAN
                 ),
+                "excluded_count": self.platform.excluded_games.count(),
                 "page_title": self.platform.name,
                 "page_subtitle": _("Browse the platform catalogue"),
             }
@@ -1832,17 +1833,20 @@ class GameBulkDeleteView(View):
     http_method_names = ["post"]
 
     def post(self, request):
+        from apps.games.exclusions import exclude_games
+
         ids = [
             int(value)
             for value in request.POST.getlist("ids")
             if str(value).isdigit()
         ]
-        games = Game.objects.filter(pk__in=ids)
-        count = games.count()
+        games = list(Game.objects.filter(pk__in=ids))
+        count = len(games)
         if not count:
             messages.info(request, _("Select at least one game."))
         else:
-            games.delete()
+            exclude_games(games)
+            Game.objects.filter(pk__in=[game.pk for game in games]).delete()
             invalidate_catalogue_cache()
             messages.success(
                 request,
@@ -1869,10 +1873,92 @@ class GameDeleteView(PreservarrDeleteView):
     page_title = gettext_lazy("Delete game")
     success_message = gettext_lazy("Game deleted.")
 
+    def form_valid(self, form):
+        from apps.games.exclusions import exclude_games
+
+        exclude_games([self.object])
+        return super().form_valid(form)
+
     def get_success_url(self):
         if self.object.platform_id:
             return reverse("games:platform", args=[self.object.platform_id])
         return reverse("games:list")
+
+
+class PlatformExcludedGamesView(PageMixin, ListView):
+    """Deleted games that future DAT updates will skip."""
+
+    model = None
+    template_name = "games/excluded_games.html"
+    nav = "games"
+    paginate_by = 100
+    page_title = gettext_lazy("Deleted games")
+
+    def dispatch(self, request, *args, **kwargs):
+        from apps.platforms.models import Platform
+
+        self.platform = get_object_or_404(
+            Platform, pk=kwargs["pk"], managed=True
+        )
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_queryset(self):
+        from apps.games.models import ExcludedGame
+
+        return ExcludedGame.objects.filter(
+            platform=self.platform
+        ).order_by("title", "pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "platform": self.platform,
+                "page_title": _("Deleted games"),
+                "page_subtitle": _(
+                    "Games removed from the catalogue that DAT updates skip"
+                ),
+            }
+        )
+        return context
+
+
+class PlatformExcludedGameRestoreView(View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk, excluded_pk):
+        from apps.games.exclusions import restore_excluded_game
+        from apps.games.models import ExcludedGame
+        from apps.platforms.models import Platform
+
+        platform = get_object_or_404(Platform, pk=pk, managed=True)
+        exclusion = get_object_or_404(
+            ExcludedGame, pk=excluded_pk, platform=platform
+        )
+        title = exclusion.title
+        result = restore_excluded_game(exclusion)
+        if result.get("created"):
+            messages.success(
+                request,
+                _("Restored %(game)s to the catalogue.") % {"game": title},
+            )
+        else:
+            messages.success(
+                request,
+                _(
+                    "Removed %(game)s from the deleted list. It will be "
+                    "added again when the DAT is updated."
+                )
+                % {"game": title},
+            )
+        target = request.POST.get("next")
+        if target and url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(target)
+        return redirect("games:excluded", pk=platform.pk)
 
 
 class GameMonitorToggleView(View):

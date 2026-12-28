@@ -19,6 +19,16 @@ urlpatterns = [
         name="platform_events",
     ),
     path(
+        "platform/<int:pk>/excluded/",
+        views.PlatformExcludedGamesView.as_view(),
+        name="excluded",
+    ),
+    path(
+        "platform/<int:pk>/excluded/<int:excluded_pk>/restore/",
+        views.PlatformExcludedGameRestoreView.as_view(),
+        name="excluded_restore",
+    ),
+    path(
         "platform/<int:pk>/auto-search/",
         views.PlatformAutoSearchView.as_view(),
         name="platform_auto_search",

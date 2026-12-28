@@ -67,5 +67,5 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 
 - [x] Confirmado que no hay más DATs con bloques multi-ROM como PureDOS. Los oficiales nuevos de `psp-minis` (`.pkg`+`.rap`) y `nintendo-dsi` (`.bin`+footer/BIOS) tienen bloques multi-ROM, pero son alternativas/metadatos de licencia o BIOS, no sets multi-fichero de juego.
 - [x] `PICO-8` `Fare Well` tiene dos `<rom>` en un bloque, pero es un artefacto del DAT, no un set multi-fichero.
-- [ ] Casos especiales reales sin marcador de parte: paquetes partidos de PS3 PSN (`_bg_1`/`_bg_2`) y algunos DLC de PSVita con varios `.pkg` bajo el mismo nombre. Solo detectarlos si se define una regla explícita.
+- [x] Casos sin marcador de parte (paquetes de PS3 PSN con `_bg_1`/`_bg_2` y DLC de PSVita con varios `.pkg` bajo el mismo nombre): varios ficheros con el mismo nombre son versiones/variantes del mismo juego, no un set multi-fichero. No se añade ninguna regla especial; la completitud genérica se mantiene.
 - [x] No cambiar la completitud genérica basada en marcadores de título.

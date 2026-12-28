@@ -25,6 +25,7 @@ class Command(BaseCommand):
                 "libretro",
                 "mame",
                 "tosec",
+                "puredos",
             ],
             help="Source label stored with the imported DAT.",
         )

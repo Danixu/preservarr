@@ -6,6 +6,32 @@ import re
 import unicodedata
 
 TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
+_PUREDOS_NAME_RE = re.compile(
+    r"^(?P<base>.+?)\s+\((?P<year>\d{4})\)(?P<tail>.*?)"
+    r"\.(?:dosz|dosx)$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def pure_dos_parts(value: str) -> tuple[str, str] | None:
+    """Split a PureDOS package name into its game title and metadata tail.
+
+    PureDOS DAT names use the ``Title (Year) (Company) (Variant).dosz``
+    convention.  The year and everything after it describe the package
+    (company, region, language, installation media and so on), not the game
+    title, so catalogue titles and family keys are based on the leading title.
+    """
+    if not isinstance(value, str):
+        return None
+    match = _PUREDOS_NAME_RE.match(value.strip())
+    if not match:
+        return None
+    return match.group("base").strip(), match.group("tail")
+
+
+def _pure_dos_base(value: str) -> str:
+    parts = pure_dos_parts(value)
+    return parts[0] if parts else value
 
 
 def _fold_title(value: str) -> str:
@@ -120,8 +146,9 @@ def release_part_marker(value: str) -> str:
     equivalent compound markers compare equal. Titles such as ``Side Arms``
     are not mistaken for part markers.
     """
+    value = _pure_dos_base(value or "")
     markers = set()
-    for match in _PART_TAG_RE.finditer(value or ""):
+    for match in _PART_TAG_RE.finditer(value):
         marker = _part_marker_inner(match.group(1))
         if marker:
             markers.add(marker)
@@ -158,7 +185,7 @@ def _strip_plain_part_tags(value: str) -> str:
 
 def normalize_exact_title(value: str) -> str:
     """Case/punctuation-insensitive key that keeps tags and part markers."""
-    return _normalize_words(value)
+    return _normalize_words(_pure_dos_base(value))
 
 
 def game_sort_title(title: str) -> str:
@@ -425,7 +452,7 @@ def normalize_dat_title(value: str) -> str:
     are kept because they can identify a genuinely different release, such as
     the Namco and Tengen versions of Ms. Pac-Man.
     """
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     value = TAG_RE.sub(_strip_flag_tags, value)
     return _normalize_words(value)
 
@@ -440,7 +467,7 @@ def normalize_clone_title(value: str) -> str:
     matches the right disc/side without merging different parts. Content
     labels such as ``(Evolution Disc)`` are technical tags and are ignored.
     """
-    folded = _fold_title(value)
+    folded = _fold_title(_pure_dos_base(value))
     markers: list[str] = []
 
     def replace(match: re.Match) -> str:
@@ -513,7 +540,7 @@ def _strip_region_language_tags(match: re.Match) -> str:
 
 def normalize_loose_title(value: str) -> str:
     """Loose title key: strip every tag, keeping only the base words."""
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     value = TAG_RE.sub(" ", value)
     return _normalize_words(value)
 
@@ -525,7 +552,7 @@ def normalize_regional_title(value: str) -> str:
     edition qualifiers are kept so the separate version filter can decide
     which build of the selected region to keep.
     """
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     value = TAG_RE.sub(_strip_region_language_tags, value)
     return _normalize_words(value)
 
@@ -538,7 +565,7 @@ def normalize_variant_title(value: str) -> str:
     release collapse together while ``(Retro-Bit Generations)`` or
     ``(Namco)`` versus ``(Tengen)`` stay separate.
     """
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     value = TAG_RE.sub(_strip_variant_tags, value)
     return _normalize_words(value)
 
@@ -613,7 +640,7 @@ def normalize_build_title(value: str) -> str:
     Used when version grouping is active but regional grouping is disabled, so
     a European prototype never merges with the American retail release.
     """
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     return _normalize_words(TAG_RE.sub(_strip_build_tags, value))
 
 
@@ -624,7 +651,7 @@ def normalize_release_title(value: str) -> str:
     edition qualifiers remain, so ``Ms. Pac-Man (Namco)`` and
     ``Ms. Pac-Man (Tengen)`` stay separate.
     """
-    value = _strip_plain_part_tags(_fold_title(value))
+    value = _strip_plain_part_tags(_fold_title(_pure_dos_base(value)))
     return _normalize_words(TAG_RE.sub(_strip_release_tags, value))
 
 
@@ -639,6 +666,25 @@ def clean_title(value: str, *, keep_region: bool = False) -> str:
     kept as separate games, pass ``keep_region=True`` so the display title
     still distinguishes them.
     """
+
+    puredos = pure_dos_parts(value)
+    if puredos is not None:
+        base, tail = puredos
+        if keep_region:
+            labels = []
+            for match in TAG_RE.finditer(tail):
+                for part in match.group(0)[1:-1].split(","):
+                    label = part.strip()
+                    if not label or label in labels:
+                        continue
+                    flag = label.casefold()
+                    if flag in _REGION_FLAGS or flag in _LANGUAGE_FLAGS:
+                        labels.append(label)
+            if labels:
+                base = f"{base} " + " ".join(
+                    f"({label})" for label in labels
+                )
+        value = base
 
     def replace(match: re.Match) -> str:
         if match.group(0).startswith("["):

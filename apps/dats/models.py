@@ -11,6 +11,7 @@ class DatFile(models.Model):
         LIBRETRO = "libretro", _("Libretro")
         MAME = "mame", _("MAME")
         TOSEC = "tosec", _("TOSEC")
+        PUREDOS = "puredos", _("PureDOS")
         MANUAL = "manual", _("Manual")
 
     class Role(models.TextChoices):

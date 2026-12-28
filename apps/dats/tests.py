@@ -2410,6 +2410,34 @@ class DatSyncTests(TestCase):
         self.assertEqual(dat_file.entry_count, 10)
         self.assertIsNotNone(dat_file.checked_at)
 
+    def test_dos_uses_puredos_multi_file_sources(self):
+        dos = source_for("dos")
+        self.assertIsNotNone(dos)
+        self.assertEqual(dos.source, "puredos")
+        self.assertTrue(dos.is_primary)
+        self.assertEqual(
+            dos.dat_url,
+            "https://raw.githubusercontent.com/PureDOS/DAT/main/"
+            "PureDOSDAT.xml",
+        )
+
+        extras = extra_sources_for("dos")
+        self.assertTrue(extras)
+        self.assertTrue(all(source.source == "puredos" for source in extras))
+        self.assertTrue(all(not source.is_primary for source in extras))
+        self.assertTrue(
+            all(
+                source.dat_url.startswith(
+                    "https://raw.githubusercontent.com/PureDOS/DAT/main/"
+                )
+                for source in extras
+            )
+        )
+        self.assertTrue(
+            {"Digital variants", "Installation media", "Freeware", "Mods"}
+            <= {source.label for source in extras}
+        )
+
     def test_platforms_can_have_extra_dat_sources(self):
         psp = extra_sources_for("psp")
         self.assertTrue(psp)
@@ -2629,6 +2657,93 @@ class TOSECTitleGroupingTests(TestCase):
             self.assertIsNone(
                 index.match_dat_entry(variant), variant
             )
+
+    def test_puredos_names_use_clean_title_and_group_variants(self):
+        from apps.games.catalogue import CatalogueRules, family_key
+        from apps.games.titles import (
+            normalize_loose_title,
+            normalize_release_title,
+        )
+
+        base = "Monkey Island 2 - LeChuck's Revenge (1992) (Lucasfilm Games).dosz"
+        variant = (
+            "Monkey Island 2 - LeChuck's Revenge (1992) "
+            "(Lucasfilm Games) (Installation, Germany).dosz"
+        )
+        rules = CatalogueRules(
+            group_variants=True,
+            group_versions=True,
+            priority=("usa", "europe", "world", "japan"),
+        )
+        self.assertEqual(
+            clean_title(base),
+            "Monkey Island 2 - LeChuck's Revenge",
+        )
+        self.assertEqual(
+            clean_title(variant, keep_region=True),
+            "Monkey Island 2 - LeChuck's Revenge (Germany)",
+        )
+        self.assertEqual(
+            normalize_release_title(base),
+            normalize_release_title(variant),
+        )
+        self.assertEqual(
+            normalize_loose_title(base),
+            normalize_loose_title(variant),
+        )
+        self.assertEqual(
+            family_key(base, "", rules),
+            family_key(variant, "", rules),
+        )
+
+    def test_puredos_dat_keeps_every_file_of_a_game(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(DATA_DIR=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        platform = Platform.objects.get(slug="dos")
+        Game.objects.filter(platform=platform).delete()
+        DatFile.objects.filter(platform=platform).delete()
+        dat_path = Path(tmp.name) / "PureDOSDAT.xml"
+        dat_path.write_text(
+            """<?xml version="1.0"?>
+<datafile>
+  <header>
+    <name>Pure DOS DAT</name>
+    <version>2026-12-28</version>
+  </header>
+  <game name="Bubble Bobble (1987) (Taito).dosz">
+    <description>Bubble Bobble</description>
+    <rom name="BOB.EXE" size="100" crc="AAAAAAAA"/>
+    <rom name="DATA.DAT" size="200" crc="BBBBBBBB"/>
+  </game>
+  <game name="Bubble Bobble (1987) (Taito) (Installation, Germany).dosz">
+    <description>Bubble Bobble</description>
+    <rom name="INSTALL.EXE" size="300" crc="CCCCCCCC"/>
+  </game>
+</datafile>
+""",
+            encoding="utf-8",
+        )
+
+        import_dat_file(platform, dat_path, source="puredos")
+
+        games = Game.objects.filter(platform=platform)
+        self.assertEqual(games.count(), 1)
+        self.assertEqual(games.get().title, "Bubble Bobble")
+        dat_file = DatFile.objects.get(platform=platform, is_primary=True)
+        self.assertEqual(dat_file.source, DatFile.Source.PUREDOS)
+        self.assertEqual(dat_file.entry_count, 3)
+        self.assertEqual(
+            set(
+                DatGame.objects.filter(dat=dat_file).values_list(
+                    "rom_name", flat=True
+                )
+            ),
+            {"BOB.EXE", "DATA.DAT", "INSTALL.EXE"},
+        )
 
     def test_clean_title_keeps_edition_qualifiers(self):
         self.assertEqual(

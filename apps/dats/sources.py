@@ -21,6 +21,9 @@ RETOOL_CLONE_BASE = (
     "https://raw.githubusercontent.com/unexpectedpanda/"
     "retool-clonelists-metadata/main/clonelists/"
 )
+PUREDOS_DAT_BASE = (
+    "https://raw.githubusercontent.com/PureDOS/DAT/main/"
+)
 
 
 @dataclass(frozen=True)
@@ -31,10 +34,13 @@ class DatSource:
     role: str = "primary"
     label: str = ""
     is_primary: bool = True
+    base_url: str = LIBRETRO_DAT_BASE
 
     @property
     def dat_url(self) -> str:
-        return LIBRETRO_DAT_BASE + self.dat_path.replace(" ", "%20")
+        if "://" in self.dat_path:
+            return self.dat_path
+        return self.base_url + self.dat_path.replace(" ", "%20")
 
     @property
     def clone_list_url(self) -> str:
@@ -66,6 +72,24 @@ def _tosec(filename: str) -> DatSource:
 def _libretro(filename: str) -> DatSource:
     """DAT maintained directly by the Libretro database repository."""
     return DatSource(f"dat/{filename}.dat", "libretro")
+
+
+def _puredos(
+    filename: str,
+    *,
+    role: str = "primary",
+    label: str = "",
+    is_primary: bool = True,
+) -> DatSource:
+    """DAT published by the PureDOS project (multi-file DOS packages)."""
+    return DatSource(
+        filename,
+        "puredos",
+        role=role,
+        label=label,
+        is_primary=is_primary,
+        base_url=PUREDOS_DAT_BASE,
+    )
 
 
 DAT_SOURCES: dict[str, DatSource] = {
@@ -201,7 +225,10 @@ DAT_SOURCES: dict[str, DatSource] = {
     # DATs maintained directly by the Libretro database.
     "zx81": _libretro("Sinclair - ZX 81"),
     "enterprise": _libretro("Enterprise - 128"),
-    "dos": _libretro("DOS"),
+    # DOS games are multi-file DOSZ packages, like MAME sets. The Libretro
+    # DOS.dat only lists one launchable file per entry, so PureDOS is used
+    # instead to keep every expected file of each game.
+    "dos": _puredos("PureDOSDAT.xml"),
     "scummvm": _libretro("ScummVM"),
     "uzebox": _libretro("Uzebox"),
     "wasm-4": _libretro("WASM-4"),
@@ -216,6 +243,50 @@ DAT_SOURCES: dict[str, DatSource] = {
 
 
 EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
+    "dos": [
+        _puredos(
+            "PureDOSDAT_Variants_Digital.xml",
+            role="digital",
+            label="Digital variants",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Variants_Install.xml",
+            role="extras",
+            label="Installation media",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Variants_Language.xml",
+            role="extras",
+            label="Language variants",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Variants_Misc.xml",
+            role="extras",
+            label="Misc variants",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Freeware.xml",
+            role="extras",
+            label="Freeware",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Mods.xml",
+            role="extras",
+            label="Mods",
+            is_primary=False,
+        ),
+        _puredos(
+            "PureDOSDAT_Adult.xml",
+            role="extras",
+            label="Adult",
+            is_primary=False,
+        ),
+    ],
     "nds": [
         DatSource(
             "metadat/no-intro/Nintendo - Nintendo DS (Download Play).dat",

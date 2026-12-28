@@ -134,7 +134,14 @@ DAT_SOURCES: dict[str, DatSource] = {
     "gbc": _no_intro("Nintendo - Game Boy Color"),
     "gba": _no_intro("Nintendo - Game Boy Advance"),
     "nds": _no_intro("Nintendo - Nintendo DS"),
-    "3ds": _no_intro("Nintendo - Nintendo 3DS"),
+    # Official No-Intro 3DS cartridge snapshots (Decrypted as primary). The
+    # old Libretro Digital extras were stale and one was assigned to the
+    # wrong platform; the official Digital (Deprecated) catalogue still has
+    # full playable .3ds/.cia dumps, while the CDN catalogues only have chunks.
+    "3ds": _retrodistro_snapshot(
+        "fef1ced6cfdb482b617c1a52dc81f6ff9062d170735c43496dc0b5bfcd6e8022",
+        "no-intro",
+    ),
     "virtualboy": _no_intro("Nintendo - Virtual Boy"),
     "genesis": _no_intro("Sega - Mega Drive - Genesis"),
     "sega32": _no_intro("Sega - 32X"),
@@ -213,10 +220,7 @@ DAT_SOURCES: dict[str, DatSource] = {
     "vc-4000": _no_intro("Interton - VC 4000"),
     "leapster": _no_intro("LeapFrog - Leapster Learning Game System"),
     "odyssey-2": _no_intro("Magnavox - Odyssey2"),
-    "j2me": _no_intro("Mobile - J2ME"),
     "palm-os": _no_intro("Mobile - Palm OS"),
-    "symbian": _no_intro("Mobile - Symbian"),
-    "zeebo": _no_intro("Mobile - Zeebo"),
     "64dd": _no_intro("Nintendo - Nintendo 64DD"),
     # Libretro's "Nintendo - Nintendo DSi" file is actually the old
     # DSiWare (Digital) catalogue. Use the official DSi cartridge DAT as the
@@ -225,10 +229,12 @@ DAT_SOURCES: dict[str, DatSource] = {
         "ed51ae1a534e96a5d600a10b638acc0cb0e782691192b2d003e941f72fa0bfa2",
         "no-intro",
     ),
-    "new-nintendo-3ds": _no_intro("Nintendo - New Nintendo 3DS"),
+    "new-nintendo-3ds": _retrodistro_snapshot(
+        "3e54eb4bf536cac030dfa1e2cac3dfbceac2b9a056dd587d1e5b0fb62eb2958f",
+        "no-intro",
+    ),
     "satellaview": _no_intro("Nintendo - Satellaview"),
     "sufami-turbo": _no_intro("Nintendo - Sufami Turbo"),
-    "e-reader-slash-card-e-reader": _no_intro("Nintendo - e-Reader"),
     "pokemon-mini": _no_intro("Nintendo - Pokemon Mini"),
     "rca-studio-ii": _no_intro("RCA - Studio II"),
     "beena": _no_intro("Sega - Beena"),
@@ -273,9 +279,7 @@ DAT_SOURCES: dict[str, DatSource] = {
     # DOS.dat only lists one launchable file per entry, so PureDOS is used
     # instead to keep every expected file of each game.
     "dos": _puredos("PureDOSDAT.xml"),
-    "scummvm": _libretro("ScummVM"),
     "uzebox": _libretro("Uzebox"),
-    "wasm-4": _libretro("WASM-4"),
     # Libretro's PlayStation Minis DAT is a one-entry stub; the official
     # No-Intro Minis catalogue covers the full PSN Minis library.
     "psp-minis": _retrodistro_snapshot(
@@ -296,10 +300,7 @@ DAT_SOURCES: dict[str, DatSource] = {
         "redump",
         clone_list="Nintendo - Wii U (Redump).json",
     ),
-    "z-machine": _libretro("Infocom - Z-Machine"),
-    "handheld-electronic-lcd": _libretro("Handheld Electronic Game"),
     "neogeomvs": _libretro("SNK - Neo Geo"),
-    "pico": _libretro("PICO-8"),
 }
 
 
@@ -375,18 +376,30 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
         ),
     ],
     "3ds": [
-        DatSource(
-            "metadat/no-intro/Nintendo - Nintendo 3DS (Digital).dat",
+        _retrodistro_snapshot(
+            "9f1fd44dfa1fd967eff05e46803f9eaaf38d99c9a5830ff2b078bbee239197a3",
+            "no-intro",
+            role="extras",
+            label="Encrypted",
+            is_primary=False,
+        ),
+        _retrodistro_snapshot(
+            "7660c3be977a2cb5a837b4e146341b616202cb74910f47a3d5f15c9f37c3d170",
             "no-intro",
             role="digital",
             label="Digital",
             is_primary=False,
         ),
-        DatSource(
-            "metadat/no-intro/Nintendo - New Nintendo 3DS (Digital).dat",
+    ],
+    # New 3DS Digital (Deprecated) is not mapped: 107 of its 124 games only
+    # have non-playable TMD/content-chunk entries, with just 17 full
+    # .cia/.3ds files.
+    "new-nintendo-3ds": [
+        _retrodistro_snapshot(
+            "30433fb356f89af6e17a6bdd9b7ddd44bea4c4df448eccdf1975bea427e0f5ae",
             "no-intro",
-            role="digital",
-            label="New Nintendo 3DS Digital",
+            role="extras",
+            label="Encrypted",
             is_primary=False,
         ),
     ],

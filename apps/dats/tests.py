@@ -19,6 +19,7 @@ from apps.dats.parsers import (
     parse_dat,
 )
 from apps.dats.sources import (
+    DAT_SOURCES,
     DatSource,
     extra_sources_for,
     source_for,
@@ -2394,10 +2395,6 @@ class DatSyncTests(TestCase):
         self.assertIsNotNone(msx2plus)
         self.assertEqual(msx2plus.source, "no-intro")
 
-        pico = source_for("pico")
-        self.assertIsNotNone(pico)
-        self.assertEqual(pico.source, "libretro")
-        self.assertTrue(pico.dat_url.endswith("/dat/PICO-8.dat"))
 
     def test_psp_minis_and_nintendo_dsi_use_official_no_intro_sources(self):
         minis = source_for("psp-minis")
@@ -2479,6 +2476,44 @@ class DatSyncTests(TestCase):
             "Nintendo%20-%20Nintendo%20Switch.dat",
         )
         self.assertEqual(extra_sources_for("switch"), [])
+
+    def test_3ds_and_new_3ds_use_official_no_intro_sources(self):
+        for slug, primary_sha, extras in [
+            (
+                "3ds",
+                "fef1ced6cfdb482b617c1a52dc81f6ff9062d170735c43496dc0b5bfcd6e8022",
+                {("extras", "Encrypted"), ("digital", "Digital")},
+            ),
+            (
+                "new-nintendo-3ds",
+                "3e54eb4bf536cac030dfa1e2cac3dfbceac2b9a056dd587d1e5b0fb62eb2958f",
+                {("extras", "Encrypted")},
+            ),
+        ]:
+            source = source_for(slug)
+            self.assertIsNotNone(source)
+            self.assertEqual(source.source, "no-intro")
+            self.assertTrue(source.is_primary)
+            self.assertTrue(
+                source.dat_url.endswith(primary_sha)
+            )
+            extras_for_slug = extra_sources_for(slug)
+            self.assertEqual(
+                {(item.role, item.label) for item in extras_for_slug},
+                extras,
+            )
+            self.assertTrue(
+                all(not item.is_primary for item in extras_for_slug)
+            )
+            self.assertTrue(
+                all(item.source == "no-intro" for item in extras_for_slug)
+            )
+
+    def test_primary_sources_only_target_catalog_platforms(self):
+        from apps.platforms.catalog import load_catalog
+
+        catalog_slugs = {entry["slug"] for entry in load_catalog()}
+        self.assertLessEqual(set(DAT_SOURCES), catalog_slugs)
 
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(

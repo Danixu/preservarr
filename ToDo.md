@@ -8,7 +8,7 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 - [x] PS3: añadida fuente extra No-Intro `Sony - PlayStation 3 (PSN).dat`.
 - [x] PSP: añadida extensión `.pbp`.
 - [x] PSVita: añadida extensión `.pkg`.
-- [x] Revisadas las 339 plataformas del catálogo, 125 slugs con DAT primario (116 en catálogo + 9 huérfanos), 136 URLs de DAT y 16 fuentes extra.
+- [x] Revisadas las 339 plataformas del catálogo: 116 slugs con DAT primario (todos en el catálogo, sin huérfanos), 136 URLs de DAT y 20 fuentes extra en 9 plataformas.
 - [x] Comprobado que solo PureDOS tiene bloques `<game>` con varios `<rom>`/`<disk>`; el resto de duplicados son alternativas, revisiones o formatos distintos.
 
 ## Punto 1: extensiones incompletas respecto al DAT
@@ -58,10 +58,10 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 - [x] `nintendo-dsi`: sustituido el primario mal etiquetado (era `Digital`) por el DAT oficial No-Intro de cartucho `DSi (Decrypted)` (70 juegos / 80 entradas `.dsi` y `.bin`). Mantenidos `Digital` (1068 juegos DSiWare) y `Encrypted` (69 juegos) como extras. Datos servidos desde el mirror público de Retro Distro con URLs inmutables por SHA-256.
 - [x] `wiiu`: sustituido el primario GameTDB (`.wua` sin hashes y `.wux` duplicando hashes de Redump) por el DAT oficial Redump Wii U (543 `.iso` jugables con hashes). Descartado el extra Digital/NUS: son 3.366 ficheros de contenido (`.h3`, numéricos, sin extensión), no juegos jugables. Sin fuentes extra.
 - [x] `xbox360`: primario sustituido por snapshot oficial Redump actual (3751 juegos / 3761 entradas, 3741 `.iso` jugables y 10 discos `.cue`/`.bin` de instalación/actualización que no se añaden como extensiones). Descartados los extras Games on Demand (vacío), Title Updates (no jugable) y Digital (34.434 ficheros de contenido hexadecimales/sin extensión, no `.iso`/`.god`); migración elimina los extras obsoletos.
-- [ ] `3ds` / `new-nintendo-3ds`: la extra New Nintendo 3DS Digital está asignada a `3ds`, con 107/119 entradas `tmd` sin extensión; `new-nintendo-3ds` no tiene extra digital y su primario solo tiene 10 `.3ds`.
+- [x] `3ds` / `new-nintendo-3ds`: sustituidos los primarios Libretro por los oficiales No-Intro `3DS (Decrypted)` (2186 entradas: 2184 `.3ds` y 2 BIOS `.bin` que no se añaden como extensión) y `New 3DS (Decrypted)` (11 `.3ds`). Añadidos extras `Encrypted` en ambas; en `3ds` también `Digital` (catálogo oficial Deprecated, 977 `.3ds`/`.cia` jugables). Eliminados los extras antiguos caducados y el `New 3DS Digital` mal asignado a `3ds`; `New 3DS Digital (Deprecated)` no se mapea porque 107 de sus 124 juegos solo tienen TMD/chunks no jugables y solo 17 tienen `.cia`/`.3ds` completos. Migración limpia los extras obsoletos.
 - [x] `switch`: corregida la ruta al GameTDB actual (`metadat/gametdb/Nintendo - Nintendo Switch.dat`, 5065 `.xci`, 785 sin CRC por falta de volcado). No hay DAT público fiable de `.nsp`: los catálogos No-Intro de Switch son login-only y parciales. Se mantiene `.nsp` como extensión jugable aunque no sea verificable con DAT; sin extras.
-- [ ] 9 fuentes primarias huérfanas sin entrada en el catálogo: `j2me`, `symbian`, `zeebo`, `e-reader-slash-card-e-reader`, `scummvm`, `wasm-4`, `z-machine`, `handheld-electronic-lcd`, `pico`. Decidir entre añadir plataformas al catálogo o eliminar las fuentes.
-- [ ] 223 plataformas del catálogo sin fuente DAT (`arcade` usa MAME; el resto son sistemas menores sin DAT público o pendientes de importación manual).
+- [x] 9 fuentes primarias huérfanas sin entrada en el catálogo (`j2me`, `symbian`, `zeebo`, `e-reader-slash-card-e-reader`, `scummvm`, `wasm-4`, `z-machine`, `handheld-electronic-lcd`, `pico`): eliminadas del mapa. No tienen plataforma RomM gestionable y no deben mantenerse como fuentes muertas; test añadido para garantizar que todo `DAT_SOURCES` apunta a una plataforma del catálogo.
+- [x] 223 plataformas del catálogo sin fuente DAT: auditadas y cerradas sin fuente automática. `arcade` usa la fuente versionada de MAME; otras solo tienen catálogos TOSEC fragmentados por medio/categoría o variantes No-Intro de volcado específicas (flux/WOZ/A2R), que no encajan como fuente primaria única sin combinar DATs; se mantienen para importación manual si el usuario consigue un DAT adecuado.
 
 ## Punto 3: detector / partidas multi-fichero
 

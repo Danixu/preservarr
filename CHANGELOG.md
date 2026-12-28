@@ -5,6 +5,20 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.24.1] - 2026-12-28
+
+### Fixed
+
+- The platform catalogue page no longer runs an extra query for the deleted
+  games count; it is annotated on the platform query so the page stays within
+  the query-count regression guard.
+
+### Changed
+
+- CI test and security workflows no longer run on every commit or pull
+  request. Tests run on release tags and manual dispatch; security runs on
+  release tags, the weekly schedule and manual dispatch.
+
 ## [0.24.0] - 2026-12-28
 
 ### Added

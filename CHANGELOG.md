@@ -5,6 +5,44 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] - 2026-12-28
+
+### Added
+
+- DOS now uses the PureDOS multi-file DAT catalogues (`PureDOSDAT.xml` plus
+  Digital, Installation, Language, Misc, Freeware, Mods and Adult variants), so
+  every expected file of a DOS game package is tracked instead of a single
+  launchable entry.
+- Added the No-Intro PlayStation 3 (PSN) supplemental DAT catalogue.
+- Added platform extensions and migrations for PS3/PSP/PS Vita containers and
+  for formats exposed by the reviewed DAT sources (`.pkg`, `.pbp`, `.wad`,
+  `.qd`, `.sgx`, `.tgc`, `.nib`, `.g64`, and other previously missing formats).
+- Added official No-Intro/Redump sources for PSP Minis, Nintendo DSi, Wii U,
+  Xbox 360, Nintendo 3DS and New Nintendo 3DS, plus current GameTDB paths for
+  Switch and Xbox 360/Wii U source cleanup migrations.
+
+### Changed
+
+- Refreshed Python dependency minimums and merged the Dependabot updates:
+  Django 5.2.20, django-filter 26.2, py7zr 1.1.5, python-dotenv 1.2.5,
+  psycopg 3.3.11, rcssmin/rjsmin 1.3.0, webauthn 3.1.0 and pip-audit 2.10.1.
+- Replaced the stale Libretro PlayStation Minis stub with the official
+  No-Intro Decrypted Minis catalogue (553 games) and its Encrypted (PKG)
+  supplemental catalogue.
+- Replaced the mislabeled Nintendo DSi Digital primary with the official DSi
+  cartridge DATs and kept DSiWare Digital/Encrypted as supplemental sources.
+- Migrated Wii U and Xbox 360 to current official Redump disc catalogues and
+  removed non-playable NUS/content-chunk extras.
+- Migrated Nintendo 3DS and New Nintendo 3DS to current official No-Intro
+  cartridge DATs, keeping only playable digital catalogues and removing stale
+  or misassigned extras.
+- Aligned platform extensions with their DAT formats and removed orphan DAT
+  sources that had no corresponding catalogue platform.
+
+### Removed
+
+- Deleted the temporary `ToDo.md` and `TODO.md` tracking files.
+
 ## [0.23.0] - 2026-12-28
 
 ### Added

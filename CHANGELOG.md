@@ -5,6 +5,20 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] - 2026-12-28
+
+### Added
+
+- Games deleted by the user are recorded in a per-platform exclusion list so
+  DAT updates and RomM syncs do not add them back. A new **Deleted games** page
+  on each platform lists the excluded games and allows restoring them to the
+  catalogue.
+
+### Removed
+
+- Deleted the standalone `platforms.md` reference file, which is not part of
+  the application.
+
 ## [0.22.0] - 2026-12-28
 
 ### Added

@@ -1,0 +1,71 @@
+# Revisión de plataformas / DATs
+
+Estado de la revisión completa de plataformas (solo lectura sobre DATs descargados en `/tmp/dats-all` y `/tmp/dats-review`).
+
+## Hecho
+
+- [x] MS-DOS migrado a PureDOS (`PureDOSDAT.xml` + extras), commit `6e1eaa4`.
+- [x] PS3: añadida fuente extra No-Intro `Sony - PlayStation 3 (PSN).dat`.
+- [x] PSP: añadida extensión `.pbp`.
+- [x] PSVita: añadida extensión `.pkg`.
+- [x] Revisadas las 339 plataformas del catálogo, 125 slugs con DAT primario (116 en catálogo + 9 huérfanos), 136 URLs de DAT y 16 fuentes extra.
+- [x] Comprobado que solo PureDOS tiene bloques `<game>` con varios `<rom>`/`<disk>`; el resto de duplicados son alternativas, revisiones o formatos distintos.
+
+## Punto 1: extensiones incompletas respecto al DAT
+
+### Impacto alto / claro
+
+- [ ] `fds`: añadir `.qd` (289/680 entradas).
+- [ ] `c64`: añadir `.nib`, `.g64`, `.bin` (1.547 `.nib`, 25 `.bin`, 1 `.g64`).
+- [ ] `supergrafx`: añadir `.sgx` (5/5 entradas).
+- [ ] `pocket-challenge-v2`: añadir `.pc2` (75/75).
+- [ ] `game-dot-com`: añadir `.tgc` (23/23).
+- [ ] `sufami-turbo`: añadir `.st` (13/13).
+- [ ] `sega-pico`: dejar extensiones exactamente en `.md,.bin,.gen,.pco` (quitar `.iso`: solo cartuchos).
+- [ ] `wii`: añadir `.wad` para la fuente extra Digital (2.936 entradas).
+- [ ] `lynx`: añadir `.lyx` y `.bll` (321 `.lyx`, 78 `.bll` de 617).
+- [ ] `jaguar`: añadir `.abs` y `.cof`.
+- [ ] `zxs`: añadir formatos comunes del DAT TOSEC (`.scl`, `.trd`, `.mgt`, `.d80`, `.d40`, `.opd`, `.szx`, `.rom`, `.img`, `.csw`, `.fdi`, `.slt`, `.sp`, `.spg`, `.mdr`, `.ipf`, `.dck`, `.udi`).
+- [ ] `appleii`: añadir extensiones del DAT (`.a2r`, `.2mg`, `.edd`, `.aif`, `.bin`, `.d13`, `.fdi`, `.shk`, `.wav`).
+- [ ] `acpc`: añadir `.cpr`, `.bin`, `.rom` (y valorar `.wav`, `.raw`, `.tzx`, `.hxcstream`; `.mp3` es audio).
+- [ ] `thomson-mo5` y `thomson-to`: añadir `.m5`, `.m7`, `.k5`, `.sap`, `.qd`, `.sd`, `.wav`.
+- [ ] `pc-8800-series`: añadir `.hfe`, `.scp`, `.t88`, `.cas`, `.wav`.
+- [ ] `enterprise`: añadir `.dtf`, `.bas`.
+- [ ] `vic-20`: añadir `.a0`, `.20`, `.40`, `.60`, `.bin` (convención No-Intro).
+- [ ] `dc`: añadir `.bin` (todas las entradas Redump son pistas `.bin`; el resto de Redump ya acepta `.bin`).
+- [ ] `gamegear`: añadir `.sms` (25 entradas).
+
+### Impacto menor / casos límite
+
+- [ ] `snes` y `sfam`: añadir `.bin` (12 entradas).
+- [ ] `n64`: añadir `.bin`, `.cmd` (6 y 1 entradas).
+- [ ] `nds`: añadir `.bcn`, `.bin`, `.ids` (55, 23 y 5 entradas).
+- [ ] `sg1000` y `sc3000`: añadir `.sf` (3 entradas).
+- [ ] `atari800`, `atari-xegs`, `atari8bit`: añadir `.atx`, `.raw` (y `.bin` en `atari8bit`).
+- [ ] `palm-os`: añadir `.bin`, `.cfl`, `.dat`, `.bmp`, `.scc`, `.tga`, `.trt`.
+- [ ] `x1`: añadir `.wav`.
+- [ ] `epoch-super-cassette-vision`: añadir `.1` (convención del DAT).
+- [ ] `epoch-cassette-vision`: `.bin777` es una anomalía del DAT TOSEC; revisar antes de añadir.
+
+### No cambiar
+
+- `nes` / `famicom`: las 6.648 entradas `.unh` son headerless y están excluidas a propósito.
+- `ps3`, `psvita`, `psp`: ya corregidos; `.edat`, `.ptf`, `.sfo`, etc. son DLC/temas/ficheros internos.
+
+## Punto 2: fuentes DAT que necesitan revisión o sustitución
+
+- [ ] `psp-minis`: el DAT de Libretro tiene 1 sola entrada (`Zenonia.cso`); buscar fuente mejor (PSP PSN / Minis).
+- [ ] `nintendo-dsi`: DAT primario con 946/1068 nombres numéricos de contenido (`00000000`...); solo 117 `.nds` aprovechables.
+- [ ] `wiiu`: extra Digital son 3.366 ficheros de contenido NUS (`.h3`, numéricos, sin extensión); el primario solo tiene 492 `.wux` y no cubre `.wud`/`.rpx`/`.iso`.
+- [ ] `xbox360`: extra Games on Demand vacío (0 entradas); Title Updates (1.164) y Digital (5.567) usan nombres hexadecimales/sin extensión que no encajan con `.iso`/`.god`.
+- [ ] `3ds` / `new-nintendo-3ds`: la extra New Nintendo 3DS Digital está asignada a `3ds`, con 107/119 entradas `tmd` sin extensión; `new-nintendo-3ds` no tiene extra digital y su primario solo tiene 10 `.3ds`.
+- [ ] `switch`: el primario solo contiene `.xci` (5.056), ninguna `.nsp` aunque la plataforma la acepta; 776 entradas sin CRC.
+- [ ] 9 fuentes primarias huérfanas sin entrada en el catálogo: `j2me`, `symbian`, `zeebo`, `e-reader-slash-card-e-reader`, `scummvm`, `wasm-4`, `z-machine`, `handheld-electronic-lcd`, `pico`. Decidir entre añadir plataformas al catálogo o eliminar las fuentes.
+- [ ] 223 plataformas del catálogo sin fuente DAT (`arcade` usa MAME; el resto son sistemas menores sin DAT público o pendientes de importación manual).
+
+## Punto 3: detector / partidas multi-fichero
+
+- [x] Confirmado que no hay más DATs con bloques multi-ROM como PureDOS.
+- [x] `PICO-8` `Fare Well` tiene dos `<rom>` en un bloque, pero es un artefacto del DAT, no un set multi-fichero.
+- [ ] Casos especiales reales sin marcador de parte: paquetes partidos de PS3 PSN (`_bg_1`/`_bg_2`) y algunos DLC de PSVita con varios `.pkg` bajo el mismo nombre. Solo detectarlos si se define una regla explícita.
+- [x] No cambiar la completitud genérica basada en marcadores de título.

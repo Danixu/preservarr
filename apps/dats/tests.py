@@ -2381,7 +2381,7 @@ class DatSyncTests(TestCase):
         self.assertEqual(switch.source, "libretro")
         self.assertTrue(
             switch.dat_url.endswith(
-                "/dat/Nintendo%20-%20Nintendo%20Switch.dat"
+                "/metadat/gametdb/Nintendo%20-%20Nintendo%20Switch.dat"
             )
         )
 
@@ -2450,6 +2450,36 @@ class DatSyncTests(TestCase):
         )
         self.assertEqual(extra_sources_for("wiiu"), [])
 
+    def test_xbox360_uses_redump_disc_source_without_content_extras(self):
+        xbox360 = source_for("xbox360")
+        self.assertIsNotNone(xbox360)
+        self.assertEqual(xbox360.source, "redump")
+        self.assertTrue(xbox360.is_primary)
+        self.assertEqual(
+            xbox360.dat_url,
+            "https://catalogs.retrodistro.com/v1/dat/"
+            "8a532f918146e3aebeb7043ecad2c293f77af93677b3639dcbd130864a70fcbe",
+        )
+        self.assertEqual(
+            xbox360.clone_list_url,
+            "https://raw.githubusercontent.com/unexpectedpanda/"
+            "retool-clonelists-metadata/main/clonelists/"
+            "Microsoft%20-%20Xbox%20360%20(Redump).json",
+        )
+        self.assertEqual(extra_sources_for("xbox360"), [])
+
+    def test_switch_uses_current_gametdb_path(self):
+        switch = source_for("switch")
+        self.assertIsNotNone(switch)
+        self.assertEqual(switch.source, "libretro")
+        self.assertEqual(
+            switch.dat_url,
+            "https://raw.githubusercontent.com/libretro/libretro-database/"
+            "master/metadat/gametdb/"
+            "Nintendo%20-%20Nintendo%20Switch.dat",
+        )
+        self.assertEqual(extra_sources_for("switch"), [])
+
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(
             platform=self.platform,
@@ -2497,9 +2527,6 @@ class DatSyncTests(TestCase):
             {"digital", "extras", "music", "video"},
         )
         self.assertTrue(all(not source.is_primary for source in psp))
-
-        xbox = extra_sources_for("xbox360")
-        self.assertTrue(any(source.role == "updates" for source in xbox))
 
         ps3 = extra_sources_for("ps3")
         self.assertEqual(len(ps3), 1)

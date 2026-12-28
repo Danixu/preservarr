@@ -80,6 +80,11 @@ def _libretro(filename: str) -> DatSource:
     return DatSource(f"dat/{filename}.dat", "libretro")
 
 
+def _gametdb(filename: str) -> DatSource:
+    """GameTDB DAT republished under metadat/ by the Libretro database."""
+    return DatSource(f"metadat/gametdb/{filename}.dat", "libretro")
+
+
 def _retrodistro_snapshot(
     checksum: str,
     source: str,
@@ -145,7 +150,14 @@ DAT_SOURCES: dict[str, DatSource] = {
     "psp": _redump("Sony - PlayStation Portable"),
     "psvita": _no_intro("Sony - PlayStation Vita"),
     "xbox": _redump("Microsoft - Xbox"),
-    "xbox360": _redump("Microsoft - Xbox 360"),
+    # Use a current official Redump snapshot. The No-Intro Xbox 360
+    # catalogues only contain digital content chunks and title updates, not
+    # playable disc or GOD images, so no supplemental sources are mapped.
+    "xbox360": _retrodistro_snapshot(
+        "8a532f918146e3aebeb7043ecad2c293f77af93677b3639dcbd130864a70fcbe",
+        "redump",
+        clone_list="Microsoft - Xbox 360 (Redump).json",
+    ),
     "atari2600": _no_intro("Atari - 2600"),
     "atari5200": _no_intro("Atari - 5200"),
     "atari7800": _no_intro("Atari - 7800"),
@@ -270,7 +282,10 @@ DAT_SOURCES: dict[str, DatSource] = {
         "b9ef68ecfca57fe58c33bfd132791e81cec9388ef4ff0ceb92551d733f4ea3e6",
         "no-intro",
     ),
-    "switch": _libretro("Nintendo - Nintendo Switch"),
+    # No-Intro's Switch catalogues are login-only and partial. GameTDB is the
+    # public catalogue of playable cartridge dumps (.xci); it now lives under
+    # metadat/gametdb in the Libretro database repository.
+    "switch": _gametdb("Nintendo - Nintendo Switch"),
     # Libretro only had a GameTDB file here (now moved and mostly hashless
     # WUA names). Use the official Redump Wii U disc DAT instead: it has
     # hashes for every playable full-disc ISO image. The old Digital/NUS
@@ -383,29 +398,6 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
             label="Digital",
             is_primary=False,
         )
-    ],
-    "xbox360": [
-        DatSource(
-            "metadat/no-intro/Microsoft - XBOX 360 (Games on Demand).dat",
-            "no-intro",
-            role="digital",
-            label="Games on Demand",
-            is_primary=False,
-        ),
-        DatSource(
-            "metadat/no-intro/Microsoft - XBOX 360 (Title Updates).dat",
-            "no-intro",
-            role="updates",
-            label="Title Updates",
-            is_primary=False,
-        ),
-        DatSource(
-            "metadat/no-intro/Microsoft - Xbox 360 (Digital).dat",
-            "no-intro",
-            role="digital",
-            label="Digital",
-            is_primary=False,
-        ),
     ],
     "psp-minis": [
         _retrodistro_snapshot(

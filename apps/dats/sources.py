@@ -5,6 +5,11 @@ repository (CC BY-SA 4.0), which republishes No-Intro and Redump DATs.  It uses
 plain raw.githubusercontent.com URLs, so conditional requests are cheap and no
 account or scraping is required.
 
+Catalogues that Libretro does not carry (or only carries a stale/mislabeled
+copy of) come from the public Retro Distro catalog mirror, which republishes
+the official No-Intro DATs.  Its ``/v1/dat/<sha256>`` URLs are immutable
+snapshots of the official files.
+
 Parent/clone groups come from the BSD-licensed Retool clone-list metadata,
 which is also public and updated regularly.  When an official No-Intro P/C XML
 is imported manually, its own ``cloneof``/``romof`` attributes take precedence.
@@ -24,6 +29,7 @@ RETOOL_CLONE_BASE = (
 PUREDOS_DAT_BASE = (
     "https://raw.githubusercontent.com/PureDOS/DAT/main/"
 )
+RETRODISTRO_DAT_BASE = "https://catalogs.retrodistro.com/v1/dat/"
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,25 @@ def _tosec(filename: str) -> DatSource:
 def _libretro(filename: str) -> DatSource:
     """DAT maintained directly by the Libretro database repository."""
     return DatSource(f"dat/{filename}.dat", "libretro")
+
+
+def _no_intro_snapshot(
+    checksum: str,
+    *,
+    role: str = "primary",
+    label: str = "",
+    is_primary: bool = True,
+    clone_list: str = "",
+) -> DatSource:
+    """Official No-Intro DAT snapshot from the Retro Distro mirror."""
+    return DatSource(
+        f"{RETRODISTRO_DAT_BASE}{checksum}",
+        "no-intro",
+        clone_list=clone_list,
+        role=role,
+        label=label,
+        is_primary=is_primary,
+    )
 
 
 def _puredos(
@@ -180,7 +205,12 @@ DAT_SOURCES: dict[str, DatSource] = {
     "symbian": _no_intro("Mobile - Symbian"),
     "zeebo": _no_intro("Mobile - Zeebo"),
     "64dd": _no_intro("Nintendo - Nintendo 64DD"),
-    "nintendo-dsi": _no_intro("Nintendo - Nintendo DSi"),
+    # Libretro's "Nintendo - Nintendo DSi" file is actually the old
+    # DSiWare (Digital) catalogue. Use the official DSi cartridge DAT as the
+    # primary source and keep Digital and Encrypted as supplemental sources.
+    "nintendo-dsi": _no_intro_snapshot(
+        "ed51ae1a534e96a5d600a10b638acc0cb0e782691192b2d003e941f72fa0bfa2"
+    ),
     "new-nintendo-3ds": _no_intro("Nintendo - New Nintendo 3DS"),
     "satellaview": _no_intro("Nintendo - Satellaview"),
     "sufami-turbo": _no_intro("Nintendo - Sufami Turbo"),
@@ -232,7 +262,11 @@ DAT_SOURCES: dict[str, DatSource] = {
     "scummvm": _libretro("ScummVM"),
     "uzebox": _libretro("Uzebox"),
     "wasm-4": _libretro("WASM-4"),
-    "psp-minis": _libretro("Sony - PlayStation Minis"),
+    # Libretro's PlayStation Minis DAT is a one-entry stub; the official
+    # No-Intro Minis catalogue covers the full PSN Minis library.
+    "psp-minis": _no_intro_snapshot(
+        "b9ef68ecfca57fe58c33bfd132791e81cec9388ef4ff0ceb92551d733f4ea3e6"
+    ),
     "switch": _libretro("Nintendo - Nintendo Switch"),
     "wiiu": _libretro("Nintendo - Wii U"),
     "z-machine": _libretro("Infocom - Z-Machine"),
@@ -296,6 +330,21 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
             is_primary=False,
         )
     ],
+    "nintendo-dsi": [
+        _no_intro_snapshot(
+            "4ec702836a24f5038278c5d8cc283a4f1276c1eed5f2bffa333196c1f04239d3",
+            role="extras",
+            label="Encrypted",
+            is_primary=False,
+        ),
+        _no_intro_snapshot(
+            "081123b3d4ccf760b22bfe95240717443a99db5ecc83d020b0a81fc1895b47e7",
+            role="digital",
+            label="Digital",
+            is_primary=False,
+            clone_list="Nintendo - Nintendo DSi (No-Intro).json",
+        ),
+    ],
     "3ds": [
         DatSource(
             "metadat/no-intro/Nintendo - Nintendo 3DS (Digital).dat",
@@ -352,6 +401,14 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
             label="Digital",
             is_primary=False,
         ),
+    ],
+    "psp-minis": [
+        _no_intro_snapshot(
+            "1e5b0fc940088d533a9c9f7ca98406841ae4675cdb692bd524ca7a3c95860fb4",
+            role="extras",
+            label="Encrypted (PKG)",
+            is_primary=False,
+        )
     ],
     "ps3": [
         DatSource(

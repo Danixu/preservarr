@@ -2161,7 +2161,7 @@
     "name": "Sony PSP Minis",
     "slug": "psp-minis",
     "sort_order": 1000,
-    "extensions": ".zip,.pbp,.iso,.cso,.chd",
+    "extensions": ".zip,.pbp,.iso,.cso,.chd,.pkg",
     "description": "The PlayStation Portable (PSP) is a handheld game console developed and marketed by Sony Computer Entertainment. It was first released in Japan on December 12, 2004, in North America on March 24, 2005, and in PAL regions on September 1, 2005."
   },
   {

@@ -2399,6 +2399,39 @@ class DatSyncTests(TestCase):
         self.assertEqual(pico.source, "libretro")
         self.assertTrue(pico.dat_url.endswith("/dat/PICO-8.dat"))
 
+    def test_psp_minis_and_nintendo_dsi_use_official_no_intro_sources(self):
+        minis = source_for("psp-minis")
+        self.assertIsNotNone(minis)
+        self.assertEqual(minis.source, "no-intro")
+        self.assertTrue(minis.is_primary)
+        self.assertTrue(
+            minis.dat_url.startswith(
+                "https://catalogs.retrodistro.com/v1/dat/"
+            )
+        )
+        minis_extras = extra_sources_for("psp-minis")
+        self.assertEqual(
+            {(source.role, source.label) for source in minis_extras},
+            {("extras", "Encrypted (PKG)")},
+        )
+        self.assertTrue(all(not source.is_primary for source in minis_extras))
+
+        dsi = source_for("nintendo-dsi")
+        self.assertIsNotNone(dsi)
+        self.assertEqual(dsi.source, "no-intro")
+        self.assertTrue(dsi.is_primary)
+        self.assertTrue(
+            dsi.dat_url.startswith(
+                "https://catalogs.retrodistro.com/v1/dat/"
+            )
+        )
+        dsi_extras = extra_sources_for("nintendo-dsi")
+        self.assertEqual(
+            {(source.role, source.label) for source in dsi_extras},
+            {("extras", "Encrypted"), ("digital", "Digital")},
+        )
+        self.assertTrue(all(not source.is_primary for source in dsi_extras))
+
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(
             platform=self.platform,

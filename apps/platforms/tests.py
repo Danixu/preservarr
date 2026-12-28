@@ -55,6 +55,9 @@ class PlatformCatalogTests(TestCase):
         self.assertIn(".wad", Platform.objects.get(slug="wii").extensions.split(","))
         self.assertIn(".qd", Platform.objects.get(slug="fds").extensions.split(","))
         self.assertIn(
+            ".pkg", Platform.objects.get(slug="psp-minis").extensions.split(",")
+        )
+        self.assertIn(
             ".lyx", Platform.objects.get(slug="lynx").extensions.split(",")
         )
         self.assertIn(

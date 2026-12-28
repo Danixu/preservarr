@@ -54,8 +54,8 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 
 ## Punto 2: fuentes DAT que necesitan revisión o sustitución
 
-- [ ] `psp-minis`: el DAT de Libretro tiene 1 sola entrada (`Zenonia.cso`); buscar fuente mejor (PSP PSN / Minis).
-- [ ] `nintendo-dsi`: DAT primario con 946/1068 nombres numéricos de contenido (`00000000`...); solo 117 `.nds` aprovechables.
+- [x] `psp-minis`: sustituido el stub de Libretro (1 entrada) por el DAT oficial No-Intro `Minis (Decrypted)` (553 `.iso`). Añadido extra `Encrypted (PKG)` (553 `.pkg` + `.rap` de licencia) y extensión `.pkg`; los `.rap` no se aceptan como ficheros de juego.
+- [x] `nintendo-dsi`: sustituido el primario mal etiquetado (era `Digital`) por el DAT oficial No-Intro de cartucho `DSi (Decrypted)` (70 juegos / 80 entradas `.dsi` y `.bin`). Mantenidos `Digital` (1068 juegos DSiWare) y `Encrypted` (69 juegos) como extras. Datos servidos desde el mirror público de Retro Distro con URLs inmutables por SHA-256.
 - [ ] `wiiu`: extra Digital son 3.366 ficheros de contenido NUS (`.h3`, numéricos, sin extensión); el primario solo tiene 492 `.wux` y no cubre `.wud`/`.rpx`/`.iso`.
 - [ ] `xbox360`: extra Games on Demand vacío (0 entradas); Title Updates (1.164) y Digital (5.567) usan nombres hexadecimales/sin extensión que no encajan con `.iso`/`.god`.
 - [ ] `3ds` / `new-nintendo-3ds`: la extra New Nintendo 3DS Digital está asignada a `3ds`, con 107/119 entradas `tmd` sin extensión; `new-nintendo-3ds` no tiene extra digital y su primario solo tiene 10 `.3ds`.
@@ -65,7 +65,7 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 
 ## Punto 3: detector / partidas multi-fichero
 
-- [x] Confirmado que no hay más DATs con bloques multi-ROM como PureDOS.
+- [x] Confirmado que no hay más DATs con bloques multi-ROM como PureDOS. Los oficiales nuevos de `psp-minis` (`.pkg`+`.rap`) y `nintendo-dsi` (`.bin`+footer/BIOS) tienen bloques multi-ROM, pero son alternativas/metadatos de licencia o BIOS, no sets multi-fichero de juego.
 - [x] `PICO-8` `Fare Well` tiene dos `<rom>` en un bloque, pero es un artefacto del DAT, no un set multi-fichero.
 - [ ] Casos especiales reales sin marcador de parte: paquetes partidos de PS3 PSN (`_bg_1`/`_bg_2`) y algunos DLC de PSVita con varios `.pkg` bajo el mismo nombre. Solo detectarlos si se define una regla explícita.
 - [x] No cambiar la completitud genérica basada en marcadores de título.

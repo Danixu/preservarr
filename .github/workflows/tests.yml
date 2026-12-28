@@ -2,7 +2,9 @@ name: Tests
 
 on:
   push:
-  pull_request:
+    tags:
+      - "*"
+  workflow_dispatch:
 
 permissions:
   contents: read

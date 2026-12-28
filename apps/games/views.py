@@ -145,7 +145,13 @@ class PlatformGamesView(PageMixin, ListView):
     nav = "games"
 
     def dispatch(self, request, *args, **kwargs):
-        self.platform = get_object_or_404(Platform, pk=kwargs["pk"], managed=True)
+        self.platform = get_object_or_404(
+            Platform.objects.annotate(
+                excluded_count=Count("excluded_games")
+            ),
+            pk=kwargs["pk"],
+            managed=True,
+        )
         # The catalogue listing always reflects the active 1G1R and version
         # filters, including owned games that storage keeps for safety.
         self._catalogue_ids = cached_filtered_game_ids(self.platform)
@@ -489,7 +495,7 @@ class PlatformGamesView(PageMixin, ListView):
                 "scan_job": active_job(
                     self.platform, BackgroundJob.Kind.SCAN
                 ),
-                "excluded_count": self.platform.excluded_games.count(),
+                "excluded_count": self.platform.excluded_count,
                 "page_title": self.platform.name,
                 "page_subtitle": _("Browse the platform catalogue"),
             }

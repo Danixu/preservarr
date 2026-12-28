@@ -56,7 +56,7 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 
 - [x] `psp-minis`: sustituido el stub de Libretro (1 entrada) por el DAT oficial No-Intro `Minis (Decrypted)` (553 `.iso`). Añadido extra `Encrypted (PKG)` (553 `.pkg` + `.rap` de licencia) y extensión `.pkg`; los `.rap` no se aceptan como ficheros de juego.
 - [x] `nintendo-dsi`: sustituido el primario mal etiquetado (era `Digital`) por el DAT oficial No-Intro de cartucho `DSi (Decrypted)` (70 juegos / 80 entradas `.dsi` y `.bin`). Mantenidos `Digital` (1068 juegos DSiWare) y `Encrypted` (69 juegos) como extras. Datos servidos desde el mirror público de Retro Distro con URLs inmutables por SHA-256.
-- [ ] `wiiu`: extra Digital son 3.366 ficheros de contenido NUS (`.h3`, numéricos, sin extensión); el primario solo tiene 492 `.wux` y no cubre `.wud`/`.rpx`/`.iso`.
+- [x] `wiiu`: sustituido el primario GameTDB (`.wua` sin hashes y `.wux` duplicando hashes de Redump) por el DAT oficial Redump Wii U (543 `.iso` jugables con hashes). Descartado el extra Digital/NUS: son 3.366 ficheros de contenido (`.h3`, numéricos, sin extensión), no juegos jugables. Sin fuentes extra.
 - [ ] `xbox360`: extra Games on Demand vacío (0 entradas); Title Updates (1.164) y Digital (5.567) usan nombres hexadecimales/sin extensión que no encajan con `.iso`/`.god`.
 - [ ] `3ds` / `new-nintendo-3ds`: la extra New Nintendo 3DS Digital está asignada a `3ds`, con 107/119 entradas `tmd` sin extensión; `new-nintendo-3ds` no tiene extra digital y su primario solo tiene 10 `.3ds`.
 - [ ] `switch`: el primario solo contiene `.xci` (5.056), ninguna `.nsp` aunque la plataforma la acepta; 776 entradas sin CRC.

@@ -80,18 +80,19 @@ def _libretro(filename: str) -> DatSource:
     return DatSource(f"dat/{filename}.dat", "libretro")
 
 
-def _no_intro_snapshot(
+def _retrodistro_snapshot(
     checksum: str,
+    source: str,
     *,
     role: str = "primary",
     label: str = "",
     is_primary: bool = True,
     clone_list: str = "",
 ) -> DatSource:
-    """Official No-Intro DAT snapshot from the Retro Distro mirror."""
+    """Official DAT snapshot from the Retro Distro mirror."""
     return DatSource(
         f"{RETRODISTRO_DAT_BASE}{checksum}",
-        "no-intro",
+        source,
         clone_list=clone_list,
         role=role,
         label=label,
@@ -208,8 +209,9 @@ DAT_SOURCES: dict[str, DatSource] = {
     # Libretro's "Nintendo - Nintendo DSi" file is actually the old
     # DSiWare (Digital) catalogue. Use the official DSi cartridge DAT as the
     # primary source and keep Digital and Encrypted as supplemental sources.
-    "nintendo-dsi": _no_intro_snapshot(
-        "ed51ae1a534e96a5d600a10b638acc0cb0e782691192b2d003e941f72fa0bfa2"
+    "nintendo-dsi": _retrodistro_snapshot(
+        "ed51ae1a534e96a5d600a10b638acc0cb0e782691192b2d003e941f72fa0bfa2",
+        "no-intro",
     ),
     "new-nintendo-3ds": _no_intro("Nintendo - New Nintendo 3DS"),
     "satellaview": _no_intro("Nintendo - Satellaview"),
@@ -264,11 +266,21 @@ DAT_SOURCES: dict[str, DatSource] = {
     "wasm-4": _libretro("WASM-4"),
     # Libretro's PlayStation Minis DAT is a one-entry stub; the official
     # No-Intro Minis catalogue covers the full PSN Minis library.
-    "psp-minis": _no_intro_snapshot(
-        "b9ef68ecfca57fe58c33bfd132791e81cec9388ef4ff0ceb92551d733f4ea3e6"
+    "psp-minis": _retrodistro_snapshot(
+        "b9ef68ecfca57fe58c33bfd132791e81cec9388ef4ff0ceb92551d733f4ea3e6",
+        "no-intro",
     ),
     "switch": _libretro("Nintendo - Nintendo Switch"),
-    "wiiu": _libretro("Nintendo - Wii U"),
+    # Libretro only had a GameTDB file here (now moved and mostly hashless
+    # WUA names). Use the official Redump Wii U disc DAT instead: it has
+    # hashes for every playable full-disc ISO image. The old Digital/NUS
+    # supplemental DAT lists content chunks, not playable games, so it is not
+    # mapped.
+    "wiiu": _retrodistro_snapshot(
+        "9a57268ec15781b7b343a070b1e67ea8c16f9f0930184a6176fbcb92887b4fb1",
+        "redump",
+        clone_list="Nintendo - Wii U (Redump).json",
+    ),
     "z-machine": _libretro("Infocom - Z-Machine"),
     "handheld-electronic-lcd": _libretro("Handheld Electronic Game"),
     "neogeomvs": _libretro("SNK - Neo Geo"),
@@ -331,14 +343,16 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
         )
     ],
     "nintendo-dsi": [
-        _no_intro_snapshot(
+        _retrodistro_snapshot(
             "4ec702836a24f5038278c5d8cc283a4f1276c1eed5f2bffa333196c1f04239d3",
+            "no-intro",
             role="extras",
             label="Encrypted",
             is_primary=False,
         ),
-        _no_intro_snapshot(
+        _retrodistro_snapshot(
             "081123b3d4ccf760b22bfe95240717443a99db5ecc83d020b0a81fc1895b47e7",
+            "no-intro",
             role="digital",
             label="Digital",
             is_primary=False,
@@ -370,15 +384,6 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
             is_primary=False,
         )
     ],
-    "wiiu": [
-        DatSource(
-            "metadat/no-intro/Nintendo - Wii U (Digital).dat",
-            "no-intro",
-            role="digital",
-            label="Digital",
-            is_primary=False,
-        )
-    ],
     "xbox360": [
         DatSource(
             "metadat/no-intro/Microsoft - XBOX 360 (Games on Demand).dat",
@@ -403,8 +408,9 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
         ),
     ],
     "psp-minis": [
-        _no_intro_snapshot(
+        _retrodistro_snapshot(
             "1e5b0fc940088d533a9c9f7ca98406841ae4675cdb692bd524ca7a3c95860fb4",
+            "no-intro",
             role="extras",
             label="Encrypted (PKG)",
             is_primary=False,

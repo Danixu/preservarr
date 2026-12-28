@@ -2432,6 +2432,24 @@ class DatSyncTests(TestCase):
         )
         self.assertTrue(all(not source.is_primary for source in dsi_extras))
 
+    def test_wiiu_uses_redump_disc_source_without_nus_content_extras(self):
+        wiiu = source_for("wiiu")
+        self.assertIsNotNone(wiiu)
+        self.assertEqual(wiiu.source, "redump")
+        self.assertTrue(wiiu.is_primary)
+        self.assertEqual(
+            wiiu.dat_url,
+            "https://catalogs.retrodistro.com/v1/dat/"
+            "9a57268ec15781b7b343a070b1e67ea8c16f9f0930184a6176fbcb92887b4fb1",
+        )
+        self.assertEqual(
+            wiiu.clone_list_url,
+            "https://raw.githubusercontent.com/unexpectedpanda/"
+            "retool-clonelists-metadata/main/clonelists/"
+            "Nintendo%20-%20Wii%20U%20(Redump).json",
+        )
+        self.assertEqual(extra_sources_for("wiiu"), [])
+
     def test_dat_file_records_last_check(self):
         dat_file = DatFile.objects.create(
             platform=self.platform,

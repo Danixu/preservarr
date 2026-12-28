@@ -48,6 +48,21 @@ class PlatformCatalogTests(TestCase):
         psvita = Platform.objects.get(slug="psvita")
         self.assertIn(".pbp", psp.extensions.split(","))
         self.assertIn(".pkg", psvita.extensions.split(","))
+        self.assertEqual(
+            Platform.objects.get(slug="sega-pico").extensions,
+            ".md,.bin,.gen,.pco",
+        )
+        self.assertIn(".wad", Platform.objects.get(slug="wii").extensions.split(","))
+        self.assertIn(".qd", Platform.objects.get(slug="fds").extensions.split(","))
+        self.assertIn(
+            ".lyx", Platform.objects.get(slug="lynx").extensions.split(",")
+        )
+        self.assertIn(
+            ".scl", Platform.objects.get(slug="zxs").extensions.split(",")
+        )
+        self.assertNotIn(
+            ".iso", Platform.objects.get(slug="sega-pico").extensions.split(",")
+        )
 
     def test_custom_platform_creation_is_not_available(self):
         with self.assertRaises(NoReverseMatch):

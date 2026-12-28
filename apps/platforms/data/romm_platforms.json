@@ -122,7 +122,7 @@
     "manufacturer": "Amstrad",
     "generation": 3,
     "release_year": 1984,
-    "extensions": ".dsk,.cdt,.sna",
+    "extensions": ".dsk,.cdt,.sna,.cpr,.bin,.rom,.wav,.raw,.tzx,.hxcstream",
     "sort_order": 440,
     "description": "Amstrad's 8-bit home computer."
   },
@@ -170,7 +170,7 @@
     "manufacturer": "Apple",
     "generation": 2,
     "release_year": 1977,
-    "extensions": ".dsk,.do,.po,.nib,.woz",
+    "extensions": ".dsk,.do,.po,.nib,.woz,.2mg,.a2r,.aif,.bin,.d13,.edd,.fdi,.shk,.wav",
     "sort_order": 620,
     "description": "Apple's pioneering 8-bit home computer.",
     "aliases": [
@@ -281,7 +281,7 @@
     "manufacturer": "Atari",
     "generation": 2,
     "release_year": 1979,
-    "extensions": ".atr,.xex,.xfd,.car",
+    "extensions": ".atr,.xex,.xfd,.car,.bin,.atx,.raw",
     "sort_order": 390,
     "description": "Atari's 8-bit home computer family."
   },
@@ -289,7 +289,7 @@
     "name": "Atari 800",
     "slug": "atari800",
     "sort_order": 1000,
-    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom",
+    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom,.atx,.raw",
     "description": "The Atari 8-bit computers, formally launched as the Atari Home Computer System, are a series of home computers introduced by Atari, Inc., in 1979 with the Atari 400 and Atari 800."
   },
   {
@@ -298,7 +298,7 @@
     "manufacturer": "Atari",
     "generation": 5,
     "release_year": 1993,
-    "extensions": ".j64,.jag,.rom,.bin",
+    "extensions": ".j64,.jag,.rom,.bin,.abs,.cof",
     "sort_order": 360,
     "description": "Atari's 64-bit console."
   },
@@ -315,7 +315,7 @@
     "manufacturer": "Atari",
     "generation": 4,
     "release_year": 1989,
-    "extensions": ".lnx",
+    "extensions": ".lnx,.lyx,.bll",
     "sort_order": 370,
     "description": "Atari's colour handheld."
   },
@@ -333,7 +333,7 @@
     "name": "Atari XEGS",
     "slug": "atari-xegs",
     "sort_order": 1000,
-    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom",
+    "extensions": ".atr,.xex,.xfd,.car,.bin,.rom,.atx,.raw",
     "description": "The Atari XE Video Game System (Atari XEGS) is an industrial redesign of the Atari 65XE home computer and the final model in the Atari 8-bit computer series."
   },
   {
@@ -410,7 +410,7 @@
     "name": "Benesse Pocket Challenge V2",
     "slug": "pocket-challenge-v2",
     "sort_order": 1000,
-    "extensions": ".bin,.rom",
+    "extensions": ".bin,.rom,.pc2",
     "description": "The Benesse Pocket Challenge V2 is a Japanese educational handheld."
   },
   {
@@ -572,7 +572,7 @@
     "manufacturer": "Commodore",
     "generation": 2,
     "release_year": 1982,
-    "extensions": ".d64,.t64,.tap,.prg,.crt",
+    "extensions": ".d64,.t64,.tap,.prg,.crt,.nib,.g64,.bin",
     "sort_order": 410,
     "description": "The best-selling home computer of all time.",
     "aliases": [
@@ -610,7 +610,7 @@
     "manufacturer": "Commodore",
     "generation": 2,
     "release_year": 1980,
-    "extensions": ".prg,.tap,.crt",
+    "extensions": ".prg,.tap,.crt,.a0,.20,.40,.60,.bin",
     "sort_order": 420,
     "description": "Commodore's early home computer."
   },
@@ -717,7 +717,7 @@
     "manufacturer": "Sega",
     "generation": 6,
     "release_year": 1998,
-    "extensions": ".gdi,.cdi,.chd,.cue",
+    "extensions": ".gdi,.cdi,.chd,.cue,.bin",
     "sort_order": 190,
     "description": "Sega's final home console.",
     "aliases": [
@@ -756,7 +756,7 @@
     "name": "Enterprise",
     "slug": "enterprise",
     "sort_order": 1000,
-    "extensions": ".com,.bin,.dsk,.img,.tap,.cas",
+    "extensions": ".com,.bin,.dsk,.img,.tap,.cas,.dtf,.bas",
     "description": "The Enterprise is a Zilog Z80-based home computer announced in 1983, but due to a series of delays, was not commercially available until 1985."
   },
   {
@@ -777,7 +777,7 @@
     "name": "Epoch Super Cassette Vision",
     "slug": "epoch-super-cassette-vision",
     "sort_order": 1000,
-    "extensions": ".bin,.rom",
+    "extensions": ".bin,.rom,.1",
     "description": "The Super Cassette Vision (Japanese: スーパーカセットビジョン, Hepburn: Sūpā Kasetto Bijon) is a home video game console made by Epoch Co."
   },
   {
@@ -824,7 +824,7 @@
     "manufacturer": "Nintendo",
     "generation": 3,
     "release_year": 1986,
-    "extensions": ".fds",
+    "extensions": ".fds,.qd",
     "sort_order": 140,
     "description": "Disk-based add-on for the Famicom."
   },
@@ -922,7 +922,7 @@
     "name": "Game.com",
     "slug": "game-dot-com",
     "sort_order": 1000,
-    "extensions": ".bin,.rom",
+    "extensions": ".bin,.rom,.tgc",
     "description": "The Game.com is a fifth-generation handheld game console developed and released by Tiger Electronics on September 12, 1997."
   },
   {
@@ -1411,7 +1411,7 @@
     "manufacturer": "Nintendo",
     "generation": 5,
     "release_year": 1996,
-    "extensions": ".z64,.n64,.v64",
+    "extensions": ".z64,.n64,.v64,.bin,.cmd",
     "sort_order": 30,
     "description": "Nintendo's 64-bit console and home of many 3D genre landmarks.",
     "aliases": [
@@ -1431,7 +1431,7 @@
     "manufacturer": "Nintendo",
     "generation": 7,
     "release_year": 2004,
-    "extensions": ".nds",
+    "extensions": ".nds,.bcn,.bin,.ids",
     "sort_order": 110,
     "description": "Dual-screen handheld with touch controls.",
     "aliases": [
@@ -1566,7 +1566,7 @@
     "name": "Palm OS",
     "slug": "palm-os",
     "sort_order": 1000,
-    "extensions": ".prc,.pdb,.pqa,.zip",
+    "extensions": ".prc,.pdb,.pqa,.zip,.bin,.cfl,.dat,.bmp,.scc,.tga,.trt",
     "description": "Palm OS (later versions of which were also known as Garnet OS) is a discontinued mobile operating system initially developed by Palm, Inc., for personal digital assistants (PDAs) in 1996."
   },
   {
@@ -1589,7 +1589,7 @@
     "manufacturer": "NEC",
     "generation": 4,
     "release_year": 1989,
-    "extensions": ".pce",
+    "extensions": ".pce,.sgx",
     "sort_order": 510,
     "description": "Upgraded PC Engine model."
   },
@@ -1618,7 +1618,7 @@
     "name": "PC-8800 Series",
     "slug": "pc-8800-series",
     "sort_order": 1000,
-    "extensions": ".d88,.d77,.dsk,.tap,.cmt,.bin,.rom",
+    "extensions": ".d88,.d77,.dsk,.tap,.cmt,.bin,.rom,.hfe,.scp,.t88,.cas,.wav",
     "description": "The PC-8800 series (Japanese: PC-8800シリーズ, Hepburn: Pī Shī Hassen Happyaku Shirīzu), commonly shortened to PC-88, are a brand of Zilog Z80-based 8-bit home computers released by NEC in 1981 and primarily sold in Japan."
   },
   {
@@ -1951,7 +1951,7 @@
     "manufacturer": "Sega",
     "generation": 4,
     "release_year": 1990,
-    "extensions": ".gg",
+    "extensions": ".gg,.sms",
     "sort_order": 200,
     "description": "Colour handheld based on Master System hardware.",
     "aliases": [
@@ -2021,7 +2021,7 @@
     "manufacturer": "Sega",
     "generation": 5,
     "release_year": 1993,
-    "extensions": ".bin,.iso",
+    "extensions": ".md,.bin,.gen,.pco",
     "sort_order": 700,
     "description": "Sega's educational console for children."
   },
@@ -2039,7 +2039,7 @@
     "name": "Sega SC-3000",
     "slug": "sc3000",
     "sort_order": 1000,
-    "extensions": ".sg,.bin,.rom",
+    "extensions": ".sg,.bin,.rom,.sf",
     "description": "The SG-1000 is a home video game console manufactured by Sega. It was Sega's first entry into the home video game hardware business."
   },
   {
@@ -2069,7 +2069,7 @@
     "manufacturer": "Sega",
     "generation": 2,
     "release_year": 1983,
-    "extensions": ".sg",
+    "extensions": ".sg,.sf",
     "sort_order": 220,
     "description": "Sega's first home console."
   },
@@ -2098,7 +2098,7 @@
     "name": "Sharp X1",
     "slug": "x1",
     "sort_order": 1000,
-    "extensions": ".d88,.d77,.2d,.2hd,.t88,.cas,.bin,.rom",
+    "extensions": ".d88,.d77,.2d,.2hd,.t88,.cas,.bin,.rom,.wav",
     "description": "The X1 (エックスワン, Ekkusuwan), sometimes called the Sharp X1 or CZ-800C, is a series of home computers released by Sharp Corporation from 1982 to 1987."
   },
   {
@@ -2189,7 +2189,7 @@
     "name": "Sufami Turbo",
     "slug": "sufami-turbo",
     "sort_order": 1000,
-    "extensions": ".sfc,.smc,.fig,.swc,.bin",
+    "extensions": ".sfc,.smc,.fig,.swc,.bin,.st",
     "description": "The SuFami Turbo (スーファミターボ) is a peripheral released in 1996 by Bandai for the Nintendo Super Famicom system."
   },
   {
@@ -2203,7 +2203,7 @@
     "name": "Super Famicom",
     "slug": "sfam",
     "sort_order": 1000,
-    "extensions": ".sfc,.smc,.fig,.swc",
+    "extensions": ".sfc,.smc,.fig,.swc,.bin",
     "description": "The Super Nintendo Entertainment System (Super NES or SNES) is a home video game console developed and marketed by Nintendo."
   },
   {
@@ -2219,7 +2219,7 @@
     "manufacturer": "Nintendo",
     "generation": 4,
     "release_year": 1990,
-    "extensions": ".sfc,.smc,.fig,.swc",
+    "extensions": ".sfc,.smc,.fig,.swc,.bin",
     "sort_order": 20,
     "description": "16-bit console famous for its RPGs, platformers and Mode 7 effects.",
     "aliases": [
@@ -2337,14 +2337,14 @@
     "name": "Thomson MO5",
     "slug": "thomson-mo5",
     "sort_order": 1000,
-    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin",
+    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin,.m5,.m7,.k5,.sap,.qd,.sd,.wav",
     "description": "The Thomson MO5 is a home computer introduced in France in June 1984 to compete against systems such as the ZX Spectrum and Commodore 64."
   },
   {
     "name": "Thomson TO",
     "slug": "thomson-to",
     "sort_order": 1000,
-    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin",
+    "extensions": ".fd,.k7,.rom,.dsk,.cas,.bin,.m5,.m7,.k5,.sap,.qd,.sd,.wav",
     "description": "The Thomson TO7, also called Thomson 9000 is a home computer introduced by Thomson SA in November 1982, with an original retail price of 3750 FF."
   },
   {
@@ -2569,7 +2569,7 @@
     "manufacturer": "Nintendo",
     "generation": 7,
     "release_year": 2006,
-    "extensions": ".iso,.wbfs,.rvz",
+    "extensions": ".iso,.wbfs,.rvz,.wad",
     "sort_order": 50,
     "description": "Motion-controlled console with full backwards compatibility with the GameCube."
   },
@@ -2681,7 +2681,7 @@
     "manufacturer": "Sinclair",
     "generation": 2,
     "release_year": 1982,
-    "extensions": ".tzx,.tap,.z80,.sna,.dsk",
+    "extensions": ".tzx,.tap,.z80,.sna,.dsk,.scl,.trd,.mgt,.d80,.d40,.opd,.szx,.rom,.img,.csw,.fdi,.slt,.sp,.spg,.mdr,.ipf,.dck,.udi",
     "sort_order": 460,
     "description": "Sinclair's iconic 8-bit home computer.",
     "aliases": [

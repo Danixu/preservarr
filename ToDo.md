@@ -15,37 +15,37 @@ Estado de la revisión completa de plataformas (solo lectura sobre DATs descarga
 
 ### Impacto alto / claro
 
-- [ ] `fds`: añadir `.qd` (289/680 entradas).
-- [ ] `c64`: añadir `.nib`, `.g64`, `.bin` (1.547 `.nib`, 25 `.bin`, 1 `.g64`).
-- [ ] `supergrafx`: añadir `.sgx` (5/5 entradas).
-- [ ] `pocket-challenge-v2`: añadir `.pc2` (75/75).
-- [ ] `game-dot-com`: añadir `.tgc` (23/23).
-- [ ] `sufami-turbo`: añadir `.st` (13/13).
-- [ ] `sega-pico`: dejar extensiones exactamente en `.md,.bin,.gen,.pco` (quitar `.iso`: solo cartuchos).
-- [ ] `wii`: añadir `.wad` para la fuente extra Digital (2.936 entradas).
-- [ ] `lynx`: añadir `.lyx` y `.bll` (321 `.lyx`, 78 `.bll` de 617).
-- [ ] `jaguar`: añadir `.abs` y `.cof`.
-- [ ] `zxs`: añadir formatos comunes del DAT TOSEC (`.scl`, `.trd`, `.mgt`, `.d80`, `.d40`, `.opd`, `.szx`, `.rom`, `.img`, `.csw`, `.fdi`, `.slt`, `.sp`, `.spg`, `.mdr`, `.ipf`, `.dck`, `.udi`).
-- [ ] `appleii`: añadir extensiones del DAT (`.a2r`, `.2mg`, `.edd`, `.aif`, `.bin`, `.d13`, `.fdi`, `.shk`, `.wav`).
-- [ ] `acpc`: añadir `.cpr`, `.bin`, `.rom` (y valorar `.wav`, `.raw`, `.tzx`, `.hxcstream`; `.mp3` es audio).
-- [ ] `thomson-mo5` y `thomson-to`: añadir `.m5`, `.m7`, `.k5`, `.sap`, `.qd`, `.sd`, `.wav`.
-- [ ] `pc-8800-series`: añadir `.hfe`, `.scp`, `.t88`, `.cas`, `.wav`.
-- [ ] `enterprise`: añadir `.dtf`, `.bas`.
-- [ ] `vic-20`: añadir `.a0`, `.20`, `.40`, `.60`, `.bin` (convención No-Intro).
-- [ ] `dc`: añadir `.bin` (todas las entradas Redump son pistas `.bin`; el resto de Redump ya acepta `.bin`).
-- [ ] `gamegear`: añadir `.sms` (25 entradas).
+- [x] `fds`: añadir `.qd` (289/680 entradas).
+- [x] `c64`: añadir `.nib`, `.g64`, `.bin` (1.547 `.nib`, 25 `.bin`, 1 `.g64`).
+- [x] `supergrafx`: añadir `.sgx` (5/5 entradas).
+- [x] `pocket-challenge-v2`: añadir `.pc2` (75/75).
+- [x] `game-dot-com`: añadir `.tgc` (23/23).
+- [x] `sufami-turbo`: añadir `.st` (13/13).
+- [x] `sega-pico`: dejar extensiones exactamente en `.md,.bin,.gen,.pco` (quitar `.iso`: solo cartuchos).
+- [x] `wii`: añadir `.wad` para la fuente extra Digital (2.936 entradas).
+- [x] `lynx`: añadir `.lyx` y `.bll` (321 `.lyx`, 78 `.bll` de 617).
+- [x] `jaguar`: añadir `.abs` y `.cof`.
+- [x] `zxs`: añadir formatos comunes del DAT TOSEC (`.scl`, `.trd`, `.mgt`, `.d80`, `.d40`, `.opd`, `.szx`, `.rom`, `.img`, `.csw`, `.fdi`, `.slt`, `.sp`, `.spg`, `.mdr`, `.ipf`, `.dck`, `.udi`).
+- [x] `appleii`: añadir extensiones del DAT (`.a2r`, `.2mg`, `.edd`, `.aif`, `.bin`, `.d13`, `.fdi`, `.shk`, `.wav`).
+- [x] `acpc`: añadidos `.cpr`, `.bin`, `.rom`, `.wav`, `.raw`, `.tzx`, `.hxcstream` (`.mp3` es audio y se omite).
+- [x] `thomson-mo5` y `thomson-to`: añadir `.m5`, `.m7`, `.k5`, `.sap`, `.qd`, `.sd`, `.wav`.
+- [x] `pc-8800-series`: añadir `.hfe`, `.scp`, `.t88`, `.cas`, `.wav`.
+- [x] `enterprise`: añadir `.dtf`, `.bas`.
+- [x] `vic-20`: añadir `.a0`, `.20`, `.40`, `.60`, `.bin` (convención No-Intro).
+- [x] `dc`: añadir `.bin` (todas las entradas Redump son pistas `.bin`; el resto de Redump ya acepta `.bin`).
+- [x] `gamegear`: añadir `.sms` (25 entradas).
 
 ### Impacto menor / casos límite
 
-- [ ] `snes` y `sfam`: añadir `.bin` (12 entradas).
-- [ ] `n64`: añadir `.bin`, `.cmd` (6 y 1 entradas).
-- [ ] `nds`: añadir `.bcn`, `.bin`, `.ids` (55, 23 y 5 entradas).
-- [ ] `sg1000` y `sc3000`: añadir `.sf` (3 entradas).
-- [ ] `atari800`, `atari-xegs`, `atari8bit`: añadir `.atx`, `.raw` (y `.bin` en `atari8bit`).
-- [ ] `palm-os`: añadir `.bin`, `.cfl`, `.dat`, `.bmp`, `.scc`, `.tga`, `.trt`.
-- [ ] `x1`: añadir `.wav`.
-- [ ] `epoch-super-cassette-vision`: añadir `.1` (convención del DAT).
-- [ ] `epoch-cassette-vision`: `.bin777` es una anomalía del DAT TOSEC; revisar antes de añadir.
+- [x] `snes` y `sfam`: añadir `.bin` (12 entradas).
+- [x] `n64`: añadir `.bin`, `.cmd` (6 y 1 entradas).
+- [x] `nds`: añadir `.bcn`, `.bin`, `.ids` (55, 23 y 5 entradas).
+- [x] `sg1000` y `sc3000`: añadir `.sf` (3 entradas).
+- [x] `atari800`, `atari-xegs`, `atari8bit`: añadir `.atx`, `.raw` (y `.bin` en `atari8bit`).
+- [x] `palm-os`: añadir `.bin`, `.cfl`, `.dat`, `.bmp`, `.scc`, `.tga`, `.trt`.
+- [x] `x1`: añadir `.wav`.
+- [x] `epoch-super-cassette-vision`: añadir `.1` (convención del DAT).
+- [x] `epoch-cassette-vision`: `.bin777` es una anomalía del DAT TOSEC; revisado y no se añade.
 
 ### No cambiar
 

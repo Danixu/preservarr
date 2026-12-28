@@ -44,6 +44,10 @@ class PlatformCatalogTests(TestCase):
         entries = load_catalog()
         self.assertTrue(all(entry.get("description") for entry in entries))
         self.assertTrue(all(entry.get("icon") for entry in entries))
+        psp = Platform.objects.get(slug="psp")
+        psvita = Platform.objects.get(slug="psvita")
+        self.assertIn(".pbp", psp.extensions.split(","))
+        self.assertIn(".pkg", psvita.extensions.split(","))
 
     def test_custom_platform_creation_is_not_available(self):
         with self.assertRaises(NoReverseMatch):

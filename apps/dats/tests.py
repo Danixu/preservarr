@@ -2450,6 +2450,18 @@ class DatSyncTests(TestCase):
         xbox = extra_sources_for("xbox360")
         self.assertTrue(any(source.role == "updates" for source in xbox))
 
+        ps3 = extra_sources_for("ps3")
+        self.assertEqual(len(ps3), 1)
+        self.assertEqual(ps3[0].role, "digital")
+        self.assertEqual(ps3[0].label, "PSN")
+        self.assertEqual(ps3[0].source, "no-intro")
+        self.assertTrue(
+            ps3[0].dat_url.endswith(
+                "/metadat/no-intro/Sony%20-%20PlayStation%203%20(PSN).dat"
+            )
+        )
+        self.assertFalse(ps3[0].is_primary)
+
     @patch("apps.dats.sync._request")
     @patch("apps.dats.sync.extra_sources_for")
     @patch("apps.dats.sync.source_for")

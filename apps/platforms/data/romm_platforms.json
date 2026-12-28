@@ -1791,7 +1791,7 @@
     "manufacturer": "Sony",
     "generation": 6,
     "release_year": 2004,
-    "extensions": ".iso,.cso,.chd",
+    "extensions": ".iso,.cso,.chd,.pbp",
     "sort_order": 270,
     "description": "Sony's first portable console.",
     "aliases": [
@@ -1805,7 +1805,7 @@
     "manufacturer": "Sony",
     "generation": 8,
     "release_year": 2011,
-    "extensions": ".vpk",
+    "extensions": ".vpk,.pkg",
     "sort_order": 280,
     "description": "Sony's second handheld.",
     "aliases": [

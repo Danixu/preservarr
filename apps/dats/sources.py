@@ -353,6 +353,15 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
             is_primary=False,
         ),
     ],
+    "ps3": [
+        DatSource(
+            "metadat/no-intro/Sony - PlayStation 3 (PSN).dat",
+            "no-intro",
+            role="digital",
+            label="PSN",
+            is_primary=False,
+        )
+    ],
     "psp": [
         DatSource(
             "metadat/no-intro/Sony - PlayStation Portable (PSN).dat",

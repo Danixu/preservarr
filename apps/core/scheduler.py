@@ -178,6 +178,11 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             24,
         ),
         (
+            ScheduledTask.Kind.TEMP_CLEANUP,
+            bool(getattr(settings, "PRESERVARR_TEMP_CLEANUP", True)),
+            24,
+        ),
+        (
             ScheduledTask.Kind.INTEGRITY,
             bool(getattr(settings, "PRESERVARR_INTEGRITY_SCHEDULE", False)),
             max(
@@ -274,6 +279,30 @@ def _dispatch(task: ScheduledTask) -> str:
             removed,
         ) % {"count": removed}
 
+    if task.kind == ScheduledTask.Kind.TEMP_CLEANUP:
+        from apps.core.temp_cleanup import (
+            active_import_jobs,
+            cleanup_temp_directories,
+        )
+
+        if active_import_jobs().exists():
+            return _("Deferred: import jobs are still running.")
+        removed, errors = cleanup_temp_directories(
+            remove_imports_regardless_age=True
+        )
+        message = ngettext(
+            "Removed %(count)s temporary directory.",
+            "Removed %(count)s temporary directories.",
+            len(removed),
+        ) % {"count": len(removed)}
+        if errors:
+            message = f"{message} " + ngettext(
+                "%(count)s could not be removed.",
+                "%(count)s could not be removed.",
+                len(errors),
+            ) % {"count": len(errors)}
+        return message
+
     if task.kind == ScheduledTask.Kind.METRICS:
         from apps.core.snapshots import record_snapshot
 
@@ -344,6 +373,24 @@ def run_due_tasks(now=None) -> int:
                 update_fields=["last_message", "next_run_at", "updated_at"]
             )
             continue
+        if task.kind == ScheduledTask.Kind.TEMP_CLEANUP:
+            from apps.core.temp_cleanup import active_import_jobs
+
+            if active_import_jobs(now).exists():
+                task.last_message = _(
+                    "Deferred: import jobs are still running."
+                )
+                task.next_run_at = now + timedelta(
+                    minutes=ANALYZE_RETRY_MINUTES
+                )
+                task.save(
+                    update_fields=[
+                        "last_message",
+                        "next_run_at",
+                        "updated_at",
+                    ]
+                )
+                continue
         try:
             message = _dispatch(task)
             task.last_status = ScheduledTask.Status.SUCCESS

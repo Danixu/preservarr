@@ -173,6 +173,7 @@ PRESERVARR_SQLITE_MMAP_MB = max(
 # Weekly SQLite ANALYZE refreshes the query planner statistics when no
 # background jobs are active.
 PRESERVARR_SQLITE_ANALYZE = env_bool("PRESERVARR_SQLITE_ANALYZE", True)
+PRESERVARR_TEMP_CLEANUP = env_bool("PRESERVARR_TEMP_CLEANUP", True)
 PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS = max(
     1,
     int(os.environ.get("PRESERVARR_SQLITE_ANALYZE_INTERVAL_HOURS", "168")),

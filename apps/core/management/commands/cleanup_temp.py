@@ -2,22 +2,12 @@
 
 from __future__ import annotations
 
-import shutil
-import time
 from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-TEMP_PREFIXES = (
-    "tmp",
-    "preservarr-import-",
-    "preservarr-dat-",
-    "preservarr-backup-",
-    "preservarr-restore-",
-    "preservarr-validate-",
-    "preservarr-static-",
-)
+from apps.core.temp_cleanup import cleanup_temp_directories
 
 
 class Command(BaseCommand):
@@ -50,58 +40,34 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if options["path"]:
-            bases = [Path(options["path"])]
+            base = Path(options["path"]).expanduser()
+            if not base.is_dir():
+                raise CommandError(f"Not a directory: {base}")
+            bases = [base]
         else:
             bases = [
                 Path(settings.DATA_DIR),
                 Path(settings.PRESERVARR_BACKUP_DIR),
             ]
 
-        resolved_bases = []
-        for base in bases:
-            base = base.expanduser()
-            if not base.is_dir():
-                if options["path"]:
-                    raise CommandError(f"Not a directory: {base}")
-                continue
-            try:
-                resolved = base.resolve(strict=True)
-            except OSError as exc:
-                raise CommandError(f"Cannot resolve {base}: {exc}") from exc
-            if resolved not in resolved_bases:
-                resolved_bases.append(resolved)
-
-        if not resolved_bases:
+        existing = [base for base in bases if base.is_dir()]
+        if not existing:
             raise CommandError("No directory to inspect.")
 
-        cutoff = time.time() - max(0.0, options["older_than"]) * 3600
-        candidates = []
-        for base in resolved_bases:
-            for path in base.iterdir():
-                if not path.is_dir() or path.is_symlink():
-                    continue
-                if not path.name.startswith(TEMP_PREFIXES):
-                    continue
-                try:
-                    if path.stat().st_mtime > cutoff:
-                        continue
-                except OSError:
-                    continue
-                candidates.append(path)
-
-        if not candidates:
+        removed, errors = cleanup_temp_directories(
+            bases=existing,
+            older_than_hours=options["older_than"],
+            dry_run=options["dry_run"],
+        )
+        if not removed and not errors:
             self.stdout.write("No stale temporary directories found.")
             return
-
-        for path in candidates:
+        for path in removed:
             if options["dry_run"]:
                 self.stdout.write(f"Would remove {path}")
-                continue
-            try:
-                shutil.rmtree(path)
-            except OSError as exc:
-                self.stderr.write(
-                    self.style.WARNING(f"Could not remove {path}: {exc}")
-                )
             else:
                 self.stdout.write(f"Removed {path}")
+        for path, error in errors:
+            self.stderr.write(
+                self.style.WARNING(f"Could not remove {path}: {error}")
+            )

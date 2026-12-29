@@ -1521,7 +1521,7 @@ class SchedulerTests(TestCase):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
-        self.assertEqual(len(tasks), 8)
+        self.assertEqual(len(tasks), 9)
         (
             dat_sync,
             library_scan,
@@ -1530,6 +1530,7 @@ class SchedulerTests(TestCase):
             metrics,
             sqlite_analyze,
             import_history_cleanup,
+            temp_cleanup,
             integrity,
         ) = tasks
         self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
@@ -1544,6 +1545,9 @@ class SchedulerTests(TestCase):
             import_history_cleanup.kind,
             ScheduledTask.Kind.IMPORT_HISTORY_CLEANUP,
         )
+        self.assertEqual(
+            temp_cleanup.kind, ScheduledTask.Kind.TEMP_CLEANUP
+        )
         self.assertEqual(integrity.kind, ScheduledTask.Kind.INTEGRITY)
         self.assertLess(
             dat_sync.next_run_at, library_scan.next_run_at
@@ -1556,12 +1560,17 @@ class SchedulerTests(TestCase):
             sqlite_analyze.next_run_at, import_history_cleanup.next_run_at
         )
         self.assertLess(
-            import_history_cleanup.next_run_at, integrity.next_run_at
+            import_history_cleanup.next_run_at, temp_cleanup.next_run_at
+        )
+        self.assertLess(
+            temp_cleanup.next_run_at, integrity.next_run_at
         )
         self.assertTrue(sqlite_analyze.enabled)
         self.assertEqual(sqlite_analyze.interval_hours, 168)
         self.assertTrue(import_history_cleanup.enabled)
         self.assertEqual(import_history_cleanup.interval_hours, 24)
+        self.assertTrue(temp_cleanup.enabled)
+        self.assertEqual(temp_cleanup.interval_hours, 24)
         self.assertTrue(integrity.enabled)
         self.assertGreater(
             integrity.next_run_at, timezone.now() + timedelta(days=20)
@@ -1714,6 +1723,80 @@ class SchedulerTests(TestCase):
             task.last_message,
             "Removed 3 expired import history entries.",
         )
+
+    def test_temp_cleanup_task_removes_orphaned_import_directories(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            backup_dir = Path(tmp) / "backups"
+            data_dir.mkdir()
+            backup_dir.mkdir()
+            orphan = data_dir / "preservarr-import-old"
+            orphan.mkdir()
+            other = data_dir / "preservarr-dat-recent"
+            other.mkdir()
+            now = timezone.now()
+            task = ScheduledTask.objects.create(
+                kind=ScheduledTask.Kind.TEMP_CLEANUP,
+                enabled=True,
+                interval_hours=24,
+                next_run_at=now - timedelta(minutes=1),
+            )
+
+            with override_settings(
+                DATA_DIR=data_dir,
+                PRESERVARR_BACKUP_DIR=backup_dir,
+            ):
+                processed = run_due_tasks(now)
+
+            self.assertEqual(processed, 1)
+            self.assertFalse(orphan.exists())
+            self.assertTrue(other.exists())
+
+        task.refresh_from_db()
+        self.assertEqual(task.last_status, ScheduledTask.Status.SUCCESS)
+        self.assertEqual(
+            task.last_message, "Removed 1 temporary directory."
+        )
+
+    def test_temp_cleanup_task_defers_while_import_is_active(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            backup_dir = Path(tmp) / "backups"
+            data_dir.mkdir()
+            backup_dir.mkdir()
+            orphan = data_dir / "preservarr-import-active"
+            orphan.mkdir()
+            BackgroundJob.objects.create(
+                kind=BackgroundJob.Kind.IMPORT,
+                status=BackgroundJob.Status.RUNNING,
+            )
+            now = timezone.now()
+            task = ScheduledTask.objects.create(
+                kind=ScheduledTask.Kind.TEMP_CLEANUP,
+                enabled=True,
+                interval_hours=24,
+                next_run_at=now - timedelta(minutes=1),
+            )
+
+            with override_settings(
+                DATA_DIR=data_dir,
+                PRESERVARR_BACKUP_DIR=backup_dir,
+            ):
+                processed = run_due_tasks(now)
+
+            self.assertEqual(processed, 0)
+            self.assertTrue(orphan.exists())
+
+        task.refresh_from_db()
+        self.assertIsNone(task.last_run_at)
+        self.assertEqual(task.next_run_at, now + timedelta(minutes=15))
+        self.assertIn("Deferred", task.last_message)
 
     @patch("apps.core.tasks.start_health_check")
     def test_health_task_is_queued(self, start_health_check):

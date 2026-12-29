@@ -5,6 +5,17 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Added a daily **Temporary files cleanup** scheduled task. It removes
+  orphaned `preservarr-import-*` workspaces (such as extracted ISO files left
+  by interrupted or killed imports) when no import/download jobs are running,
+  and removes older temporary directories from DAT imports, backups and
+  restores. If an import is active it defers and retries later. The
+  `cleanup_temp` management command uses the same cleanup implementation.
+
 ## [0.26.1] - 2026-12-29
 
 ### Fixed

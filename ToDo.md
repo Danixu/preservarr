@@ -1,5 +1,7 @@
 # ToDo — Cola de descargas e importación
 
+> Estado: las fases 1–3 (estados `Waiting to import`/`Importing`, cola filtrada y ordenada, y caducidad de historial) están implementadas en la versión 0.27.0. Queda pendiente únicamente la detección automática de ficheros nuevos en torrents.
+
 ## Objetivo
 
 Hacer que la cola de descargas muestre de forma limpia el estado real de cada descarga y de su importación posterior, incluyendo un estado intermedio de espera mientras el torrent ya ha terminado en qBittorrent pero todavía no ha empezado la importación.

@@ -55,7 +55,7 @@ If your host user does not have UID/GID `1000`, set `PRESERVARR_UID` and `PRESER
 docker pull danixu86/preservarr:latest
 ```
 
-You can also pull a specific release with `danixu86/preservarr:v0.24.1`.
+You can also pull a specific release with `danixu86/preservarr:v0.25.0`.
 
 ```bash
 docker run -d \
@@ -277,6 +277,10 @@ The most commonly used variables are:
 | `PRESERVARR_IMPORT_PATH` | Default import/watch folder |
 | `PRESERVARR_UID` / `PRESERVARR_GID` | Container user and group IDs |
 | `PRESERVARR_DATABASE_URL` | Optional PostgreSQL connection URL |
+| `PRESERVARR_DB_POOL` | Enable the built-in PostgreSQL connection pool (`true` by default) |
+| `PRESERVARR_DB_POOL_MIN_SIZE` / `PRESERVARR_DB_POOL_MAX_SIZE` | Per-worker pool size (defaults `1` / `8`) |
+| `PRESERVARR_DB_POOL_TIMEOUT` | Seconds to wait for a free pooled connection (default `30`) |
+| `PRESERVARR_DB_CONN_MAX_AGE` | Persistent connection age when `PRESERVARR_DB_POOL=false` (`0` closes after each use) |
 | `PRESERVARR_ADMIN_USERNAME` / `PRESERVARR_ADMIN_PASSWORD` | Initial administrator credentials |
 | `PRESERVARR_TIME_ZONE` / `PRESERVARR_LANGUAGE` | Default time zone and language |
 | `PRESERVARR_SCHEDULER` | Enable or disable the built-in scheduler |

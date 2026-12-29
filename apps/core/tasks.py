@@ -33,7 +33,7 @@ from apps.core.app_setting_cache import (
     enable_app_setting_cache,
 )
 from apps.core.context import reset_current_user, set_current_user
-from apps.core.db import close_old_connections
+from apps.core.db import close_old_connections, release_connection
 from apps.core.import_history import (
     is_persisted_import_status,
     record_import_result,
@@ -134,6 +134,51 @@ def notify(
         url=url,
         category=category,
     )
+
+
+def _log_job_result(job_id: int) -> None:
+    """Write the final report of a background task to the server log."""
+    try:
+        close_old_connections()
+        job = (
+            BackgroundJob.objects.select_related("platform")
+            .filter(pk=job_id)
+            .first()
+        )
+        if job is None or job.status not in {
+            BackgroundJob.Status.SUCCESS,
+            BackgroundJob.Status.ERROR,
+            BackgroundJob.Status.CANCELLED,
+        }:
+            return
+        message = " ".join(str(job.message or "").split())
+        if not message:
+            message = job.get_status_display()
+        if job.status == BackgroundJob.Status.ERROR:
+            logger.error(
+                "Background task %s (#%s) failed: %s",
+                job.label,
+                job.pk,
+                message,
+            )
+        elif job.status == BackgroundJob.Status.CANCELLED:
+            logger.warning(
+                "Background task %s (#%s) cancelled: %s",
+                job.label,
+                job.pk,
+                message,
+            )
+        else:
+            logger.info(
+                "Background task %s (#%s) finished: %s",
+                job.label,
+                job.pk,
+                message,
+            )
+    except Exception:  # pragma: no cover - logging must not break jobs
+        logger.debug("Could not log result for background job %s", job_id)
+    finally:
+        close_old_connections()
 
 
 def _mark_job_running(job, message, *, extra_fields=()):
@@ -661,13 +706,15 @@ def _download_sync_loop() -> None:
         except Exception:  # pragma: no cover - keep the worker alive
             logger.exception("Download sync worker failed")
         finally:
-            close_old_connections()
+            release_connection()
         try:
             active = DownloadItem.objects.exclude(
                 status__in=terminal_statuses
             ).exists()
         except Exception:  # pragma: no cover - database shutting down
             active = False
+        finally:
+            release_connection()
         wait_download_sync(active_interval if active else idle_interval)
 
 
@@ -689,7 +736,7 @@ def _webhook_loop() -> None:
         except Exception:  # pragma: no cover - keep the worker alive
             logger.exception("Webhook worker failed")
         finally:
-            close_old_connections()
+            release_connection()
         time.sleep(interval)
 
 
@@ -846,7 +893,7 @@ def _heartbeat_loop(job_id: int, stop: threading.Event) -> None:
         except Exception:
             logger.debug("Could not update heartbeat for job %s", job_id)
         finally:
-            close_old_connections()
+            release_connection()
 
 
 def _run_job(job_id: int) -> None:
@@ -858,6 +905,9 @@ def _run_job(job_id: int) -> None:
     )
     if job is None:
         return
+    logger.info(
+        "Background task %s (#%s) started", job.label, job.pk
+    )
     stop = threading.Event()
     heartbeat = threading.Thread(
         target=_heartbeat_loop,
@@ -910,6 +960,8 @@ def _run_job(job_id: int) -> None:
         heartbeat.join(timeout=2)
         _close_unfinished_job(job_id)
         _finalize_job_metrics(job_id)
+        if job.kind != BackgroundJob.Kind.DAT_SYNC:
+            _log_job_result(job_id)
 
 
 def _close_unfinished_job(job_id: int) -> None:
@@ -1053,6 +1105,7 @@ def _queue_loop() -> None:
         except Exception:  # pragma: no cover - keep the worker alive
             logger.exception("Background queue worker failed")
         finally:
+            release_connection()
             _release_slot_lock(descriptor)
 
         if job_id is None:
@@ -1555,7 +1608,7 @@ def _start_import_stall_watchdog(
                     "Could not record stalled folder import %s", job_id
                 )
             finally:
-                close_old_connections()
+                release_connection()
             return
 
     thread = threading.Thread(
@@ -2836,7 +2889,7 @@ def _run_indexer_search(job_id: int) -> None:
             except Exception as exc:  # noqa: BLE001 - keep other indexers
                 return entry, [], exc
             finally:
-                close_old_connections()
+                release_connection()
 
         workers = max(
             1,
@@ -3132,7 +3185,7 @@ def _run_platform_auto_search(job_id: int) -> None:
                     except Exception:  # noqa: BLE001 - try next indexer
                         continue
             finally:
-                close_old_connections()
+                release_connection()
             return found
 
         workers = max(
@@ -3411,6 +3464,7 @@ def _run_dat_sync(job_id: int) -> None:
         job.save(update_fields=["progress_current", "progress_total"])
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
+                _log_job_result(job_id)
                 _catalogue_reset_dat_finished(job, cancelled=True)
                 return
             if platform.pk in done:
@@ -3429,6 +3483,36 @@ def _run_dat_sync(job_id: int) -> None:
             else:
                 result = sync_platform_dat(platform)
             status = result.get("status", "error")
+            entries = int(result.get("entries") or 0)
+            created = int(result.get("games_created") or 0)
+            removed = int(result.get("games_removed") or 0)
+            if status == "error":
+                logger.error(
+                    "DAT sync %s failed: %s",
+                    platform.name,
+                    result.get("error") or "unknown error",
+                )
+            elif status == "updated":
+                logger.info(
+                    "DAT sync %s updated: %s entries, %s added, %s removed",
+                    platform.name,
+                    entries,
+                    created,
+                    removed,
+                )
+            elif status == "unchanged":
+                logger.info(
+                    "DAT sync %s unchanged: %s entries",
+                    platform.name,
+                    entries,
+                )
+            else:
+                logger.info(
+                    "DAT sync %s: %s (%s entries)",
+                    platform.name,
+                    status,
+                    entries,
+                )
             counts[status] = counts.get(status, 0) + 1
             counts["games_created"] += int(
                 result.get("games_created") or 0
@@ -3465,6 +3549,7 @@ def _run_dat_sync(job_id: int) -> None:
             job.progress_current = min(len(platforms), index)
             job.save(update_fields=["data", "progress_current"])
         if _job_cancelled(job_id):
+            _log_job_result(job_id)
             _catalogue_reset_dat_finished(job, cancelled=True)
             return
 
@@ -3557,6 +3642,7 @@ def _run_dat_sync(job_id: int) -> None:
                 "finished_at",
             ]
         )
+        _log_job_result(job_id)
         notify(
             job.user,
             _("DAT update finished"),
@@ -3573,6 +3659,7 @@ def _run_dat_sync(job_id: int) -> None:
             job.message = _("DAT update failed: %(error)s") % {"error": exc}
             job.finished_at = timezone.now()
             job.save(update_fields=["status", "message", "finished_at"])
+            _log_job_result(job_id)
             notify(
                 job.user,
                 _("DAT update failed"),
@@ -4292,6 +4379,7 @@ def _abort_catalogue_reset(reset, status: str, message: str) -> None:
     reset.message = message
     reset.finished_at = timezone.now()
     reset.save(update_fields=["status", "message", "finished_at"])
+    _log_job_result(reset.pk)
     cancelled = status == BackgroundJob.Status.CANCELLED
     notify(
         reset.user,
@@ -4464,6 +4552,7 @@ def _finalize_catalogue_reset(reset_id: int) -> None:
             "finished_at",
         ]
     )
+    _log_job_result(reset.pk)
     notify(
         reset.user,
         _("Catalogue reset finished"),
@@ -4537,6 +4626,7 @@ def _catalogue_reset_scan_finished(scan_job, *, cancelled: bool = False) -> None
                     ]
                 )
     if cancelled_message:
+        _log_job_result(reset.pk)
         notify(
             reset.user,
             _("Catalogue reset cancelled"),

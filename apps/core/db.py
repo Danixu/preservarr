@@ -11,3 +11,16 @@ def close_old_connections() -> None:
     if connection.in_atomic_block:
         return
     _close_old_connections()
+
+
+def release_connection() -> None:
+    """Close this thread's connection even if it is still fresh.
+
+    ``close_old_connections`` keeps a healthy connection until its
+    ``CONN_MAX_AGE`` expires.  Long-lived worker loops and executor threads
+    call this when an iteration finishes so they do not keep a PostgreSQL
+    session open while idle.
+    """
+    if connection.in_atomic_block:
+        return
+    connection.close()

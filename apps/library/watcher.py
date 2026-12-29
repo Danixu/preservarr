@@ -12,7 +12,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from apps.core.db import close_old_connections
+from apps.core.db import close_old_connections, release_connection
 from apps.core.models import AppSetting, BackgroundJob
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def _loop() -> None:
         except Exception:  # pragma: no cover - keep the watcher alive
             logger.exception("Watch folder check failed")
         finally:
-            close_old_connections()
+            release_connection()
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_UN)
             finally:

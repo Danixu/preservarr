@@ -168,11 +168,104 @@ def _parse_xml_machine(element, parsed: ParsedDat) -> None:
         )
 
 
+_XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
+
+
+def _sanitize_xml_entities(text: str, *, final: bool = False) -> tuple[str, str]:
+    """Escape bare ampersands so leniently-exported DATs remain well-formed.
+
+    Some upstream catalogues (for example PureDOS) put raw ``&`` characters
+    in links or descriptions instead of ``&amp;``.  Streaming parsers stop at
+    the first such token, so escape only invalid entities while preserving
+    real XML/numeric entities.  A trailing partial entity is returned as
+    pending data until the next chunk (or the end of the stream).
+    """
+    parts: list[str] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        amp = text.find("&", index)
+        if amp < 0:
+            parts.append(text[index:])
+            break
+        parts.append(text[index:amp])
+        cursor = amp + 1
+        numeric = cursor < length and text[cursor] == "#"
+        if numeric:
+            cursor += 1
+            if cursor < length and text[cursor] in "xX":
+                cursor += 1
+                start = cursor
+                while cursor < length and text[cursor] in "0123456789abcdefABCDEF":
+                    cursor += 1
+                valid_body = cursor > start
+            else:
+                start = cursor
+                while cursor < length and text[cursor].isdigit():
+                    cursor += 1
+                valid_body = cursor > start
+            entity_name = ""
+        else:
+            start = cursor
+            while cursor < length and (
+                text[cursor].isalnum() or text[cursor] in "._:-"
+            ):
+                cursor += 1
+            entity_name = text[start:cursor]
+            valid_body = bool(entity_name) and entity_name[0].isalpha()
+
+        if cursor == length and not final:
+            # Could still become a complete entity in the next chunk.
+            return "".join(parts), text[amp:]
+        if valid_body and cursor < length and text[cursor] == ";":
+            if numeric or entity_name in _XML_ENTITIES:
+                parts.append(text[amp : cursor + 1])
+                index = cursor + 1
+                continue
+        parts.append("&amp;")
+        index = amp + 1
+    return "".join(parts), ""
+
+
+class _XmlSanitizingReader:
+    """File-like wrapper that fixes invalid entities as XML is streamed."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._pending = ""
+        self._is_bytes: bool | None = None
+
+    def read(self, size: int = -1):
+        data = (
+            self._stream.read()
+            if size is None or size < 0
+            else self._stream.read(size)
+        )
+        if self._is_bytes is None and data:
+            self._is_bytes = isinstance(data, bytes)
+        if isinstance(data, bytes):
+            is_bytes = True
+            chunk = data.decode("latin-1")
+        else:
+            is_bytes = False
+            chunk = data or ""
+        if not chunk and not self._pending:
+            return data
+        clean, self._pending = _sanitize_xml_entities(
+            self._pending + chunk, final=not chunk
+        )
+        if is_bytes or self._is_bytes:
+            return clean.encode("latin-1")
+        return clean
+
+
 def _parse_xml_source(source) -> ParsedDat:
     parsed = ParsedDat()
     root = None
     header_seen = False
-    context = ET.iterparse(source, events=("start", "end"))
+    context = ET.iterparse(
+        _XmlSanitizingReader(source), events=("start", "end")
+    )
     try:
         for event, element in context:
             if root is None and event == "start":

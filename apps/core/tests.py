@@ -4,7 +4,12 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -27,6 +32,117 @@ class AuthenticatedTestCase(TestCase):
             username="tester", password="secret", is_staff=True
         )
         self.client.force_login(self.user)
+
+
+class DatabaseConnectionReleaseTests(SimpleTestCase):
+    def test_release_connection_closes_a_fresh_connection(self):
+        from apps.core import db
+
+        fake = Mock(in_atomic_block=False)
+        with patch.object(db, "connection", fake):
+            db.release_connection()
+
+        fake.close.assert_called_once_with()
+
+    def test_release_connection_skips_an_active_atomic_block(self):
+        from apps.core import db
+
+        fake = Mock(in_atomic_block=True)
+        with patch.object(db, "connection", fake):
+            db.release_connection()
+
+        fake.close.assert_not_called()
+
+
+class DatabasePoolConfigTests(SimpleTestCase):
+    @patch.dict(
+        "os.environ",
+        {
+            "PRESERVARR_DATABASE_URL": (
+                "postgresql://user:pass@db:5432/preservarr?sslmode=require"
+            ),
+            "PRESERVARR_DB_POOL": "true",
+            "PRESERVARR_DB_POOL_MIN_SIZE": "2",
+            "PRESERVARR_DB_POOL_MAX_SIZE": "6",
+            "PRESERVARR_DB_POOL_TIMEOUT": "12.5",
+            "PRESERVARR_DB_POOL_MAX_IDLE": "120",
+            "PRESERVARR_DB_POOL_MAX_LIFETIME": "600",
+            "PRESERVARR_DB_CONN_MAX_AGE": "60",
+        },
+    )
+    def test_postgres_pool_is_enabled_by_default(self):
+        from preservarr.settings import _database_config
+
+        config = _database_config()
+
+        self.assertEqual(config["ENGINE"], "django.db.backends.postgresql")
+        self.assertEqual(config["CONN_MAX_AGE"], 0)
+        self.assertEqual(config["OPTIONS"]["sslmode"], "require")
+        self.assertEqual(
+            config["OPTIONS"]["pool"],
+            {
+                "min_size": 2,
+                "max_size": 6,
+                "timeout": 12.5,
+                "max_idle": 120.0,
+                "max_lifetime": 600.0,
+            },
+        )
+
+    @patch.dict(
+        "os.environ",
+        {
+            "PRESERVARR_DATABASE_URL": (
+                "postgresql://user:pass@db:5432/preservarr?pool=true"
+            ),
+            "PRESERVARR_DB_POOL": "false",
+            "PRESERVARR_DB_CONN_MAX_AGE": "45",
+        },
+    )
+    def test_postgres_pool_can_be_disabled(self):
+        from preservarr.settings import _database_config
+
+        config = _database_config()
+
+        self.assertEqual(config["CONN_MAX_AGE"], 45)
+        self.assertNotIn("pool", config["OPTIONS"])
+
+    def test_django_backend_accepts_the_pool_options(self):
+        import copy
+
+        from django.db import connection
+        from django.db.backends.postgresql.base import DatabaseWrapper
+
+        settings_dict = copy.deepcopy(connection.settings_dict)
+        settings_dict.update(
+            {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": "preservarr",
+                "USER": "user",
+                "PASSWORD": "pass",
+                "HOST": "db",
+                "PORT": "5432",
+                "OPTIONS": {
+                    "pool": {
+                        "min_size": 1,
+                        "max_size": 2,
+                        "timeout": 5,
+                        "max_idle": 300,
+                        "max_lifetime": 3600,
+                    },
+                },
+                "CONN_MAX_AGE": 0,
+            }
+        )
+        wrapper = DatabaseWrapper(settings_dict, alias="pool_config_test")
+        try:
+            pool = wrapper.pool
+            self.assertIsNotNone(pool)
+            self.assertEqual(pool.min_size, 1)
+            self.assertEqual(pool.max_size, 2)
+            self.assertEqual(pool.timeout, 5)
+        finally:
+            wrapper.close_pool()
 
 
 class AppSettingCacheTests(TestCase):

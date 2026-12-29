@@ -1088,6 +1088,34 @@ class DatParserTests(TestCase):
         self.assertEqual(len(parsed.entries), 2)
         self.assertEqual(parsed.entries[1].cloneof, "Super Mario World (USA)")
 
+    def test_parse_xml_with_bare_ampersands(self):
+        from apps.dats.parsers import parse_dat_file
+
+        malformed = """<?xml version="1.0"?>
+<datafile>
+  <header><name>Pure DOS DAT</name></header>
+  <game name="Gizmos &amp; Gadgets (1993)">
+    <description>Gizmos & Gadgets</description>
+    <link type="media">https://example.com/?a=1&b=2&#38;c=3</link>
+    <rom name="GIZMO.EXE" size="123" crc="AABBCCDD"/>
+  </game>
+</datafile>
+"""
+        parsed = parse_dat(malformed)
+        self.assertEqual(len(parsed.entries), 1)
+        self.assertEqual(parsed.entries[0].name, "Gizmos & Gadgets (1993)")
+        self.assertEqual(parsed.entries[0].rom_name, "GIZMO.EXE")
+
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "PureDOSDAT.xml"
+            path.write_text(malformed, encoding="utf-8")
+            file_parsed = parse_dat_file(path)
+        self.assertEqual(len(file_parsed.entries), 1)
+        self.assertEqual(file_parsed.name, "Pure DOS DAT")
+
     def test_parse_clone_list(self):
         mapping = parse_clone_list(CLONE_LIST)
         self.assertEqual(mapping["super mario world"], "Super Mario World")

@@ -5,6 +5,30 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.25.0] - 2026-12-29
+
+### Added
+
+- PostgreSQL now uses Django's built-in `psycopg_pool` connection pool by
+  default (`PRESERVARR_DB_POOL=true`), reusing connections while capping
+  sessions to 1–8 connections per Gunicorn worker. New
+  `PRESERVARR_DB_POOL_*` settings control the pool size, timeout, idle time
+  and connection lifetime. Set `PRESERVARR_DB_POOL=false` to return to
+  per-thread connections; `PRESERVARR_DB_CONN_MAX_AGE` then defaults to `0`.
+
+### Fixed
+
+- Background task reports are now written to the server log (`Logs`) as well
+  as sent as notifications, including start, completion, cancellation and
+  error details. DAT syncs also log each platform's outcome and the full
+  summary/error report.
+- XML DAT parsing now tolerates unescaped ampersands in upstream catalogues
+  such as PureDOS, which previously failed DOS DAT synchronisation with
+  `not well-formed (invalid token)`.
+- PostgreSQL connections are now released when background worker iterations
+  and search executor threads finish, instead of being kept open by each
+  long-lived thread.
+
 ## [0.24.1] - 2026-12-28
 
 ### Fixed

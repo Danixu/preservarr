@@ -509,6 +509,42 @@ def _database_config() -> dict:
     options = {
         key: value for key, value in parse_qsl(parsed.query, keep_blank_values=True)
     }
+    # A URL query string cannot reliably carry a nested Django pool config,
+    # so pooling is controlled with the PRESERVARR_DB_POOL* variables.
+    options.pop("pool", None)
+    if env_bool("PRESERVARR_DB_POOL", True):
+        min_size = max(
+            0, int(os.environ.get("PRESERVARR_DB_POOL_MIN_SIZE", "1"))
+        )
+        max_size = max(
+            min_size,
+            int(os.environ.get("PRESERVARR_DB_POOL_MAX_SIZE", "8")),
+        )
+        timeout = max(
+            0.1,
+            float(os.environ.get("PRESERVARR_DB_POOL_TIMEOUT", "30")),
+        )
+        max_idle = max(
+            0.0,
+            float(os.environ.get("PRESERVARR_DB_POOL_MAX_IDLE", "300")),
+        )
+        max_lifetime = max(
+            0.0,
+            float(os.environ.get("PRESERVARR_DB_POOL_MAX_LIFETIME", "3600")),
+        )
+        options["pool"] = {
+            "min_size": min_size,
+            "max_size": max_size,
+            "timeout": timeout,
+            "max_idle": max_idle,
+            "max_lifetime": max_lifetime,
+        }
+        # Django's PostgreSQL pool requires non-persistent connections.
+        conn_max_age = 0
+    else:
+        conn_max_age = int(
+            os.environ.get("PRESERVARR_DB_CONN_MAX_AGE", "0")
+        )
     return {
         "ENGINE": engine,
         "NAME": unquote(parsed.path.lstrip("/")),
@@ -517,7 +553,7 @@ def _database_config() -> dict:
         "HOST": parsed.hostname or "",
         "PORT": str(parsed.port or ""),
         "OPTIONS": options,
-        "CONN_MAX_AGE": int(os.environ.get("PRESERVARR_DB_CONN_MAX_AGE", "60")),
+        "CONN_MAX_AGE": conn_max_age,
     }
 
 

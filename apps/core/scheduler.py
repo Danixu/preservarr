@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from apps.core.db import close_old_connections
+from apps.core.db import close_old_connections, release_connection
 from apps.core.models import BackgroundJob, ScheduledTask
 
 logger = logging.getLogger(__name__)
@@ -406,7 +406,7 @@ def _loop() -> None:
             except Exception:  # pragma: no cover - keep the scheduler alive
                 logger.exception("Scheduler iteration failed")
             finally:
-                close_old_connections()
+                release_connection()
                 _unlock(descriptor)
         time.sleep(TICK_SECONDS)
 

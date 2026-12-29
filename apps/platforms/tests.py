@@ -472,6 +472,37 @@ class PlatformCatalogTests(TestCase):
             job.message,
         )
 
+    @patch("apps.dats.sync.sync_platform_dat")
+    def test_dat_sync_errors_are_written_to_server_log(self, sync_platform):
+        from apps.core.models import BackgroundJob
+        from apps.core.tasks import _run_dat_sync
+
+        platform = Platform.objects.get(slug="dos")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+        sync_platform.return_value = {
+            "platform": platform.name,
+            "slug": platform.slug,
+            "status": "error",
+            "entries": 0,
+            "games_created": 0,
+            "games_removed": 0,
+            "error": "Invalid DAT: not well-formed (invalid token)",
+        }
+        job = BackgroundJob.objects.create(
+            kind=BackgroundJob.Kind.DAT_SYNC,
+            user=self.user,
+            status=BackgroundJob.Status.QUEUED,
+        )
+
+        with self.assertLogs("apps.core.tasks", level="ERROR") as captured:
+            _run_dat_sync(job.pk)
+
+        output = "\n".join(captured.output)
+        self.assertIn("DAT sync DOS failed", output)
+        self.assertIn("Invalid DAT: not well-formed", output)
+        self.assertIn("Errors by platform: DOS", output)
+
     def test_platform_list_has_reset_catalogue_modal(self):
         response = self.client.get(reverse("platforms:list"))
 

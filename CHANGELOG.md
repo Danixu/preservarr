@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Multi-file DOS ZIP packages are now imported as one batch: all expected
+  members are copied or repacked into a single destination archive, while
+  unexpected extra members are ignored with a warning instead of being
+  copied into the library. Exact packages use a fast whole-archive copy.
+
 ## [0.27.0] - 2026-12-29
 
 ### Added

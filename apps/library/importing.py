@@ -14,6 +14,7 @@ import zlib
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -1495,6 +1496,223 @@ def _import_arcade_source(
         _record_import_error(result, f"{source.name}: {exc}", exc)
 
 
+def _normalize_zip_member(name: str) -> str:
+    normalized = str(name or "").replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized.strip("/").casefold()
+
+
+def _package_expected_entries(platform, entry):
+    from apps.dats.models import DatGame
+
+    if entry is None or not getattr(entry, "name", ""):
+        return []
+    queryset = DatGame.objects.filter(
+        dat__platform=platform,
+        name=entry.name,
+        selected=True,
+    )
+    dat_id = getattr(entry, "dat_id", None)
+    if dat_id:
+        queryset = queryset.filter(dat_id=dat_id)
+    return list(queryset.values_list("rom_name", "size", "crc"))
+
+
+def _zip_has_multiple_files(source: Path) -> bool:
+    try:
+        with zipfile.ZipFile(source) as archive:
+            count = 0
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                count += 1
+                if count > 1:
+                    return True
+    except (OSError, zipfile.BadZipFile):
+        return False
+    return False
+
+
+def _first_zipped_game_entry(
+    source,
+    game,
+    platform,
+    verifier,
+    game_index,
+    lookup,
+    restrict_to_game,
+    get_workspace,
+):
+    for candidate in _iter_payloads(
+        source, get_workspace, platform
+    ):
+        if not candidate.exists():
+            continue
+        verification = _verify_payload(
+            verifier, candidate, candidate.suffix
+        )
+        if verification.validation == GameFile.Validation.INVALID:
+            continue
+        if getattr(verification, "catalogue_excluded", False):
+            continue
+        entry = _match_index_payload(
+            candidate, lookup.dat_index, known_crc=verification.crc32
+        )
+        if restrict_to_game and not _payload_belongs_to_game(
+            candidate, entry, game, game_index
+        ):
+            continue
+        if entry is not None:
+            return entry
+    return None
+
+
+def _import_zipped_package(
+    source: Path,
+    game,
+    platform,
+    entry,
+    destination_dir: Path,
+    result: ImportResult,
+    *,
+    mode: str = "copy",
+    activity=None,
+) -> bool:
+    """Import all expected files of a multi-file ZIP package in one batch."""
+    if source.suffix.lower() != ".zip":
+        return False
+    if platform.import_format_for(False) != "zip":
+        return False
+    expected_rows = _package_expected_entries(platform, entry)
+    if len(expected_rows) <= 1:
+        return False
+
+    package_entry = SimpleNamespace(
+        name=entry.name, rom_name=entry.name
+    )
+    stem, _member = _destination(
+        platform, source, package_entry, game
+    )
+    target = destination_dir / f"{stem}{platform.import_suffix_for(False)}"
+    if target.exists():
+        result.add_skipped(
+            target, _("The destination file already exists.")
+        )
+        return True
+
+    expected = [
+        [_normalize_zip_member(rom_name), size, (crc or "").upper(), False]
+        for rom_name, size, crc in expected_rows
+        if rom_name
+    ]
+    if not expected:
+        return False
+    try:
+        with zipfile.ZipFile(source) as archive:
+            infos = [
+                info for info in archive.infolist() if not info.is_dir()
+            ]
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise PackingError(
+            f"Could not inspect the ZIP archive: {exc}"
+        ) from exc
+    max_bytes, max_members = _import_limits()
+    if max_members and len(infos) > max_members:
+        raise PackingError(
+            "The archive contains too many files for the import limit."
+        )
+    if max_bytes and sum(info.file_size for info in infos) > max_bytes:
+        raise PackingError(
+            "The archive expands beyond the configured import size limit."
+        )
+
+    selected = []
+    extras = []
+    for info in infos:
+        key = _normalize_zip_member(info.filename)
+        crc = f"{info.CRC & 0xFFFFFFFF:08X}"
+        matched = False
+        for item in expected:
+            exp_name, exp_size, exp_crc, already = item
+            if already or exp_name != key:
+                continue
+            if exp_size is not None and int(exp_size) != info.file_size:
+                continue
+            if exp_crc and exp_crc != "00000000" and exp_crc != crc:
+                continue
+            item[3] = True
+            matched = True
+            break
+        if matched:
+            selected.append(info)
+        else:
+            extras.append(info.filename)
+
+    if extras:
+        result.warnings.append(
+            _(
+                "Ignored %(count)s unexpected file(s) from %(name)s."
+            )
+            % {"count": len(extras), "name": source.name}
+        )
+    if not selected:
+        result.add_error(
+            f"{source.name}: no expected package files were found."
+        )
+        return True
+
+    exact = (
+        not extras
+        and len(selected) == len(infos)
+        and len(expected) == len(selected)
+        and all(item[3] for item in expected)
+    )
+    if exact:
+        temp = target.with_name(target.name + ".part")
+        try:
+            with _import_activity_heartbeat(activity):
+                shutil.copy2(source, temp)
+            os.replace(temp, target)
+        except OSError as exc:
+            temp.unlink(missing_ok=True)
+            raise PackingError(str(exc)) from exc
+        result.written.append(target)
+        return True
+
+    temp = target.with_name(target.name + ".part")
+    level = max(0, min(9, platform.compression_level))
+    try:
+        with _import_activity_heartbeat(activity):
+            with zipfile.ZipFile(source) as src, zipfile.ZipFile(
+                temp,
+                "w",
+                compression=zipfile.ZIP_DEFLATED,
+                compresslevel=level,
+            ) as dst:
+                for info in selected:
+                    copied = zipfile.ZipInfo(
+                        info.filename, date_time=info.date_time
+                    )
+                    copied.compress_type = zipfile.ZIP_DEFLATED
+                    copied.external_attr = getattr(
+                        info, "external_attr", 0o600 << 16
+                    )
+                    copied.create_system = getattr(info, "create_system", 3)
+                    with src.open(info) as reader, dst.open(
+                        copied, "w"
+                    ) as writer:
+                        shutil.copyfileobj(
+                            reader, writer, length=CHUNK_SIZE
+                        )
+        os.replace(temp, target)
+    except Exception as exc:
+        temp.unlink(missing_ok=True)
+        raise PackingError(str(exc)) from exc
+    result.written.append(target)
+    return True
+
+
 def import_source(
     source: Path,
     game,
@@ -1568,9 +1786,56 @@ def import_source(
                 result=result,
             )
         else:
+            batch_handled = False
+            if (
+                source.suffix.lower() == ".zip"
+                and platform.import_format_for(False) == "zip"
+            ):
+                package_entry = resolved_entry
+                if (
+                    package_entry is None
+                    and _zip_has_multiple_files(source)
+                ):
+                    package_entry = _first_zipped_game_entry(
+                        source,
+                        game,
+                        platform,
+                        verifier,
+                        game_index,
+                        lookup,
+                        restrict_to_game,
+                        get_workspace,
+                    )
+                if package_entry is not None:
+                    try:
+                        batch_handled = _import_zipped_package(
+                            source,
+                            game,
+                            platform,
+                            package_entry,
+                            destination_dir,
+                            result,
+                            mode=mode,
+                            activity=activity,
+                        )
+                    except (
+                        PackingError,
+                        DiscImageError,
+                        StreamingError,
+                        OSError,
+                        ValueError,
+                    ) as exc:
+                        _record_import_error(
+                            result, f"{source.name}: {exc}", exc
+                        )
+                        batch_handled = True
             try:
-                payloads = _iter_payloads(
-                    source, get_workspace, platform, target=target
+                payloads = (
+                    []
+                    if batch_handled
+                    else _iter_payloads(
+                        source, get_workspace, platform, target=target
+                    )
                 )
                 for payload in payloads:
                     if not payload.exists():

@@ -7742,3 +7742,7 @@ msgid "Removed %(count)s expired download queue item."
 msgid_plural "Removed %(count)s expired download queue items."
 msgstr[0] "Se eliminó %(count)s elemento caducado de la cola de descargas."
 msgstr[1] "Se eliminaron %(count)s elementos caducados de la cola de descargas."
+
+#: apps/library/importing.py
+msgid "Ignored %(count)s unexpected file(s) from %(name)s."
+msgstr "Se ignoraron %(count)s archivo(s) inesperado(s) de %(name)s."

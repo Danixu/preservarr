@@ -2004,6 +2004,192 @@ class MultiDiscSetTests(TestCase):
         self.assertEqual(release_part_marker("Side Arms"), "")
 
 
+class DosPackageImportTests(TestCase):
+    def setUp(self):
+        import tempfile as _tempfile
+        import zlib
+
+        from apps.dats.models import DatFile, DatGame
+
+        self.tmp = _tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.incoming = self.base / "incoming"
+        self.incoming.mkdir()
+        self.override = override_settings(
+            DATA_DIR=str(self.base),
+            PRESERVARR_LIBRARY_PATH=str(self.base / "library"),
+        )
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.platform = Platform.objects.create(
+            name="DOS Batch",
+            slug="dos-batch",
+            extensions=".zip,.exe,.dat,.bin",
+            folder_name="dos-batch",
+            import_format="zip",
+            compression_level=1,
+        )
+        self.dat = DatFile.objects.create(
+            platform=self.platform, name="DOS Batch DAT"
+        )
+        self.package_name = "DOS Package.zip"
+        self.files = {
+            "GAME.EXE": b"game exe data",
+            "DATA.DAT": b"data dat",
+            "SUB\\FILE.BIN": b"nested data",
+        }
+        self.game = Game.objects.create(
+            title=self.package_name, platform=self.platform
+        )
+        for rom_name, payload in self.files.items():
+            DatGame.objects.create(
+                dat=self.dat,
+                name=self.package_name,
+                rom_name=rom_name,
+                size=len(payload),
+                crc=f"{zlib.crc32(payload) & 0xFFFFFFFF:08X}",
+            )
+
+    def _source_zip(self, extra=None):
+        import zipfile
+
+        source = self.incoming / self.package_name
+        with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+            for rom_name, payload in self.files.items():
+                archive.writestr(rom_name.replace("\\", "/"), payload)
+            for name, payload in (extra or {}).items():
+                archive.writestr(name, payload)
+        return source
+
+    def _target(self):
+        return (
+            self.base
+            / "library"
+            / "dos-batch"
+            / self.package_name
+        )
+
+    def test_dos_package_zip_imports_all_members_in_one_batch(self):
+        import zipfile
+        from unittest.mock import patch
+
+        from apps.library.folder_import import import_folder
+
+        source = self._source_zip()
+        with patch(
+            "apps.library.importing.shutil.copy2", wraps=shutil.copy2
+        ) as copy:
+            result = import_folder(self.incoming)
+
+        target = self._target()
+        self.assertEqual(result["imported"], 1)
+        self.assertFalse(result["errors"])
+        self.assertEqual(copy.call_count, 1)
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                set(archive.namelist()),
+                {"GAME.EXE", "DATA.DAT", "SUB/FILE.BIN"},
+            )
+
+    def test_dos_package_ignores_extra_files_with_warning(self):
+        import zipfile
+
+        from apps.library.folder_import import import_folder
+
+        self._source_zip(extra={"EXTRA.TXT": b"not in DAT"})
+
+        result = import_folder(self.incoming)
+
+        target = self._target()
+        self.assertEqual(result["imported"], 1)
+        self.assertTrue(
+            any("unexpected file" in item for item in result["warnings"])
+        )
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                set(archive.namelist()),
+                {"GAME.EXE", "DATA.DAT", "SUB/FILE.BIN"},
+            )
+            self.assertNotIn("EXTRA.TXT", archive.namelist())
+
+    def test_dos_package_rejects_member_with_wrong_crc(self):
+        import zipfile
+        import zlib
+
+        from apps.library.folder_import import import_folder
+
+        self.files["GAME.EXE"] = b"wrong game exe data"
+        source = self._source_zip()
+        # Restore the DAT expectation for GAME.EXE.
+        from apps.dats.models import DatGame
+
+        DatGame.objects.filter(
+            dat=self.dat, rom_name="GAME.EXE"
+        ).update(
+            size=len(b"game exe data"),
+            crc=f"{zlib.crc32(b'game exe data') & 0xFFFFFFFF:08X}",
+        )
+
+        result = import_folder(self.incoming)
+
+        target = self._target()
+        self.assertEqual(result["imported"], 1)
+        with zipfile.ZipFile(target) as archive:
+            self.assertNotIn("GAME.EXE", archive.namelist())
+            self.assertIn("DATA.DAT", archive.namelist())
+        self.assertTrue(source.exists())
+
+    def test_download_import_uses_dos_package_batch(self):
+        import zipfile
+
+        from apps.library.importing import import_source
+
+        source = self._source_zip()
+
+        result = import_source(
+            source,
+            self.game,
+            platform=self.platform,
+            scan=False,
+        )
+
+        target = self._target()
+        self.assertEqual(result.written, [target])
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(
+                set(archive.namelist()),
+                {"GAME.EXE", "DATA.DAT", "SUB/FILE.BIN"},
+            )
+
+    def test_dos_package_batch_respects_member_limit(self):
+        from apps.dats.index import DatEntry
+        from apps.library.importing import import_source
+
+        source = self._source_zip()
+        entry = DatEntry(
+            self.package_name,
+            "GAME.EXE",
+            "",
+            crc="",
+            dat_id=self.dat.pk,
+        )
+        with override_settings(PRESERVARR_MAX_ARCHIVE_MEMBERS=2):
+            result = import_source(
+                source,
+                self.game,
+                platform=self.platform,
+                resolved_entry=entry,
+                scan=False,
+            )
+
+        self.assertEqual(result.written, [])
+        self.assertTrue(
+            any("too many files" in error for error in result.errors)
+        )
+
+
 class FolderImportTests(TestCase):
     def setUp(self):
         import tempfile as _tempfile

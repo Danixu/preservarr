@@ -260,9 +260,10 @@ class PlatformDetailView(PageMixin, DetailView):
                 if primary_dat
                 else platform.dat_files.none(),
                 "has_dat_source": (
-                    uses_mame or source_for(platform.slug) is not None
+                    uses_mame or source_for(platform.slug, platform) is not None
                 ),
                 "is_mame": uses_mame,
+                "is_dos": platform.slug == "dos",
                 "mame_versions": mame_versions,
                 "mame_versions_checked_at": (
                     cached_mame_versions_checked_at() if uses_mame else ""
@@ -387,11 +388,74 @@ class PlatformUpdateView(PlatformFormContextMixin, PreservarrUpdateView):
         return Platform.objects.managed()
 
     def form_valid(self, form):
+        previous_dos_source = None
+        previous_dos_filter = None
+        if self.object.slug == "dos":
+            previous = (
+                Platform.objects.filter(pk=self.object.pk)
+                .values_list("dos_dat_source", "dos_tdc_filter_noise")
+                .first()
+            )
+            if previous is not None:
+                previous_dos_source, previous_dos_filter = previous
         response = super().form_valid(form)
         ensure_platform_root(self.object)
         from apps.library.completion import refresh_platform_completion
 
         refresh_platform_completion(self.object)
+        source_changed = (
+            self.object.slug == "dos"
+            and previous_dos_source is not None
+            and previous_dos_source != self.object.dos_dat_source
+        )
+        filter_changed = (
+            self.object.slug == "dos"
+            and previous_dos_filter is not None
+            and previous_dos_filter != self.object.dos_tdc_filter_noise
+        )
+        if source_changed or filter_changed:
+            from apps.core.tasks import start_catalogue_reset
+
+            _job, started = start_catalogue_reset(
+                self.request.user, self.object
+            )
+            if source_changed:
+                changed_message = _(
+                    "DOS DAT source changed to %(source)s. The "
+                    "%(platform)s catalogue is being rebuilt from the new "
+                    "DAT; game counts can change abruptly. ROM files on "
+                    "disk are not deleted."
+                ) % {
+                    "source": self.object.get_dos_dat_source_display(),
+                    "platform": self.object.name,
+                }
+                busy_message = _(
+                    "DOS DAT source changed to %(source)s, but a catalogue "
+                    "reset is already running. Reset the catalogue again "
+                    "when it finishes to apply the new source."
+                ) % {"source": self.object.get_dos_dat_source_display()}
+            else:
+                state = _("enabled") if self.object.dos_tdc_filter_noise else _("disabled")
+                changed_message = _(
+                    "TDC non-game filter %(state)s. The %(platform)s "
+                    "catalogue is being rebuilt from the DAT; game counts can "
+                    "change abruptly. ROM files on disk are not deleted."
+                ) % {
+                    "state": state,
+                    "platform": self.object.name,
+                }
+                busy_message = _(
+                    "TDC non-game filter %(state)s, but a catalogue reset is "
+                    "already running. Reset the catalogue again when it "
+                    "finishes to apply the change."
+                ) % {"state": state}
+            if started:
+                messages.warning(self.request, changed_message)
+            else:
+                messages.warning(self.request, busy_message)
+            if _is_ajax(self.request):
+                return JsonResponse({"ok": True})
+            return response
         from apps.core.tasks import start_catalogue_filter
 
         _job, started = start_catalogue_filter(

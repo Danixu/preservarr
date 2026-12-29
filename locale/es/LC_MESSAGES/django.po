@@ -7509,3 +7509,55 @@ msgstr[1] "Se completaron automáticamente %(count)s sets."
 
 msgid "Auto-completed %(count)s incomplete set(s)…"
 msgstr "Completando automáticamente %(count)s set(s) incompleto(s)…"
+
+#: apps/dats/models.py apps/platforms/models.py
+msgid "Total DOS Collection (TDC)"
+msgstr "Total DOS Collection (TDC)"
+
+#: apps/platforms/forms.py templates/platforms/detail.html
+msgid "DOS DAT source"
+msgstr "Fuente del DAT de DOS"
+
+#: apps/platforms/forms.py
+msgid "Total DOS Collection (TDC) is the default and has the largest catalogue; PureDOS tracks multi-file DOSZ packages; Libretro keeps one launchable file per game and has a partial catalogue. Saving a different source queues a catalogue reset and rebuild from the new DAT; game counts can change abruptly. ROM files on disk are not deleted."
+msgstr "Total DOS Collection (TDC) es la opción predeterminada y tiene el catálogo más amplio; PureDOS gestiona paquetes DOSZ de varios archivos; Libretro conserva un archivo ejecutable por juego y tiene un catálogo parcial. Guardar una fuente distinta encola un restablecimiento y una reconstrucción del catálogo desde el nuevo DAT; el número de juegos puede cambiar bruscamente. Los archivos ROM del disco no se eliminan."
+
+#: templates/platforms/detail.html
+msgid "Changing the DOS DAT source in platform settings queues a catalogue reset and rebuild from the new DAT. TDC, PureDOS and Libretro have very different catalogues, so game counts can change abruptly. ROM files on disk are not deleted."
+msgstr "Cambiar la fuente del DAT de DOS en los ajustes de la plataforma encola un restablecimiento y una reconstrucción del catálogo desde el nuevo DAT. TDC, PureDOS y Libretro tienen catálogos muy diferentes, por lo que el número de juegos puede cambiar bruscamente. Los archivos ROM del disco no se eliminan."
+
+#: apps/platforms/views.py
+msgid "DOS DAT source changed to %(source)s. The %(platform)s catalogue is being rebuilt from the new DAT; game counts can change abruptly. ROM files on disk are not deleted."
+msgstr "La fuente del DAT de DOS cambió a %(source)s. El catálogo de %(platform)s se está reconstruyendo desde el nuevo DAT; el número de juegos puede cambiar bruscamente. Los archivos ROM del disco no se eliminan."
+
+#: apps/platforms/views.py
+msgid "DOS DAT source changed to %(source)s, but a catalogue reset is already running. Reset the catalogue again when it finishes to apply the new source."
+msgstr "La fuente del DAT de DOS cambió a %(source)s, pero ya hay un restablecimiento del catálogo en curso. Vuelve a restablecer el catálogo cuando termine para aplicar la nueva fuente."
+
+#: apps/platforms/forms.py templates/platforms/detail.html
+msgid "Filter non-game TDC entries"
+msgstr "Filtrar entradas no jugables de TDC"
+
+#: apps/platforms/forms.py
+msgid "When the DOS source is Total DOS Collection (TDC), exclude packages tagged as non-games (cracks, trainers, manuals, documentation, applications, utilities, codes, maps, walkthroughs and similar extras). Changing this option queues a catalogue reset and rebuild; ROM files on disk are not deleted."
+msgstr "Cuando la fuente de DOS es Total DOS Collection (TDC), excluye los paquetes etiquetados como no jugables (cracks, trainers, manuales, documentación, aplicaciones, utilidades, códigos, mapas, guías paso a paso y extras similares). Cambiar esta opción encola un restablecimiento y una reconstrucción del catálogo; los archivos ROM del disco no se eliminan."
+
+#: templates/platforms/detail.html
+msgid "Changing the DOS DAT source or the TDC non-game filter in platform settings queues a catalogue reset and rebuild from the DAT. TDC, PureDOS and Libretro have very different catalogues, so game counts can change abruptly. ROM files on disk are not deleted."
+msgstr "Cambiar la fuente del DAT de DOS o el filtro de entradas no jugables de TDC en los ajustes de la plataforma encola un restablecimiento y una reconstrucción del catálogo desde el DAT. TDC, PureDOS y Libretro tienen catálogos muy diferentes, por lo que el número de juegos puede cambiar bruscamente. Los archivos ROM del disco no se eliminan."
+
+#: apps/platforms/views.py
+msgid "enabled"
+msgstr "activado"
+
+#: apps/platforms/views.py
+msgid "disabled"
+msgstr "desactivado"
+
+#: apps/platforms/views.py
+msgid "TDC non-game filter %(state)s. The %(platform)s catalogue is being rebuilt from the DAT; game counts can change abruptly. ROM files on disk are not deleted."
+msgstr "El filtro de entradas no jugables de TDC está %(state)s. El catálogo de %(platform)s se está reconstruyendo desde el DAT; el número de juegos puede cambiar bruscamente. Los archivos ROM del disco no se eliminan."
+
+#: apps/platforms/views.py
+msgid "TDC non-game filter %(state)s, but a catalogue reset is already running. Reset the catalogue again when it finishes to apply the change."
+msgstr "El filtro de entradas no jugables de TDC está %(state)s, pero ya hay un restablecimiento del catálogo en curso. Vuelve a restablecer el catálogo cuando termine para aplicar el cambio."

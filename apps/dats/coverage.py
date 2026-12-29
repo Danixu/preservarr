@@ -14,9 +14,8 @@ from apps.core.outbound import open_url, read_limited
 from apps.dats.mame_source import is_mame_platform
 from apps.dats.models import DatFile
 from apps.dats.sources import (
-    DAT_SOURCES,
-    EXTRA_DAT_SOURCES,
     extra_sources_for,
+    known_sources,
     source_for,
 )
 
@@ -56,11 +55,11 @@ def platform_coverage(platforms) -> list[dict]:
         extra_dat_files = [
             item for item in platform_dats if item is not dat_file
         ]
-        source = source_for(platform.slug)
+        source = source_for(platform.slug, platform)
         automatic = (
             is_mame_platform(platform)
             or source is not None
-            or bool(extra_sources_for(platform.slug))
+            or bool(extra_sources_for(platform.slug, platform))
         )
         if dat_file is not None and dat_file.source == DatFile.Source.MANUAL:
             status = "manual"
@@ -134,9 +133,7 @@ def get_unmapped_dat_files(*, refresh: bool = False) -> list[dict] | None:
         return cache.get(UNMAPPED_CACHE_KEY)
 
     tree = _fetch_tree()
-    used_paths = {source.dat_path for source in DAT_SOURCES.values()}
-    for sources in EXTRA_DAT_SOURCES.values():
-        used_paths.update(source.dat_path for source in sources)
+    used_paths = {source.dat_path for source in known_sources()}
     used_names = {PurePosixPath(path).name for path in used_paths}
     unmapped = []
     for path in _available_dat_paths(tree):

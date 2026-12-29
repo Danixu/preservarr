@@ -3,12 +3,18 @@ import shutil
 import tarfile
 import tempfile
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import (
+    SimpleTestCase,
+    TestCase,
+    TransactionTestCase,
+    override_settings,
+)
 from django.urls import reverse
 from django.utils import timezone
 
@@ -229,6 +235,22 @@ class BackupRestoreTests(BackupTestCase):
         self.assertTrue(
             (self.backup_dir / restored["safety_backup"]).is_file()
         )
+
+class PostgresConnectionResetTests(SimpleTestCase):
+    def test_restore_reset_closes_django_connections_and_pg_pools(self):
+        from apps.core import backups
+
+        postgres = Mock(vendor="postgresql")
+        sqlite = Mock(vendor="sqlite")
+        with patch.object(backups.connections, "close_all") as close_all, patch.object(
+            backups.connections, "all", return_value=[postgres, sqlite]
+        ):
+            backups._reset_postgres_connections()
+
+        close_all.assert_called_once_with()
+        postgres.close_pool.assert_called_once_with()
+        sqlite.close_pool.assert_not_called()
+
 
 class BackupDatabaseRestoreTests(TransactionTestCase):
     def setUp(self):

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import tempfile
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -43,6 +44,7 @@ from apps.dats.parsers import (
     resolve_variant_groups,
 )
 from apps.dats.sources import extra_sources_for, source_for
+from apps.dats.tdc import filter_tdc_entries
 from apps.platforms.models import Platform
 
 
@@ -107,6 +109,76 @@ def _copy_file(source: Path, path: Path) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     shutil.copyfile(source, temporary)
     temporary.replace(path)
+
+
+MAX_DAT_ARCHIVE_BYTES = 1024 * 1024 * 1024
+_DAT_ARCHIVE_SUFFIXES = (".dat", ".xml", ".txt")
+
+
+def _extract_dat_from_zip(
+    archive_path: Path, target_path: Path, max_bytes: int = MAX_DAT_ARCHIVE_BYTES
+) -> None:
+    """Extract the text DAT member from a downloaded ZIP archive safely."""
+    with zipfile.ZipFile(archive_path) as archive:
+        candidates = [
+            info
+            for info in archive.infolist()
+            if not info.is_dir()
+            and Path(info.filename).suffix.lower() in _DAT_ARCHIVE_SUFFIXES
+        ]
+        if not candidates:
+            raise ValueError("The DAT archive does not contain a DAT file.")
+        order = {suffix: index for index, suffix in enumerate(_DAT_ARCHIVE_SUFFIXES)}
+        member = min(
+            candidates,
+            key=lambda info: (
+                order[Path(info.filename).suffix.lower()],
+                info.filename.casefold(),
+            ),
+        )
+        if member.file_size > max_bytes:
+            raise ValueError("The DAT inside the archive is too large.")
+        written = 0
+        with archive.open(member) as source, target_path.open("wb") as target:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > max_bytes:
+                    raise ValueError("The DAT inside the archive is too large.")
+                target.write(chunk)
+
+
+def _parse_downloaded_dat(
+    download_path: Path, parse_path: Path
+) -> tuple[ParsedDat, Path]:
+    """Parse a downloaded DAT, extracting the text member for ZIP sources."""
+    if zipfile.is_zipfile(download_path):
+        _extract_dat_from_zip(download_path, parse_path)
+        return parse_dat_file(parse_path), parse_path
+    return parse_dat_file(download_path), download_path
+
+
+def _remove_dat_cache(platform, dat_file: DatFile) -> None:
+    """Delete cached files belonging to a DAT row that is being discarded."""
+    directory = _dat_directory().resolve()
+    candidates: list[Path] = []
+    if dat_file.local_path:
+        candidates.append(Path(dat_file.local_path))
+    if not dat_file.is_primary and dat_file.pk is not None:
+        candidates.append(clone_storage_path(platform, dat_file))
+    for path in candidates:
+        try:
+            resolved = path.resolve()
+        except OSError:
+            continue
+        if resolved.parent != directory:
+            continue
+        try:
+            resolved.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
@@ -291,11 +363,15 @@ def _sync_one_dat(
         result.update(status="manual", entries=dat_file.entry_count)
         return result
 
+    source_matches = (
+        dat_file.source == source.source
+        and dat_file.source_url == source.dat_url
+    )
     try:
         response = _request(
             source.dat_url,
-            "" if force else dat_file.etag,
-            "" if force else dat_file.last_modified,
+            "" if force or not source_matches else dat_file.etag,
+            "" if force or not source_matches else dat_file.last_modified,
         )
     except Exception as exc:
         result.update(status="error", error=str(exc))
@@ -314,7 +390,12 @@ def _sync_one_dat(
 
     content = response["content"]
     checksum = hashlib.sha256(content).hexdigest()
-    if checksum == dat_file.checksum and storage.exists():
+    if (
+        not force
+        and source_matches
+        and checksum == dat_file.checksum
+        and storage.exists()
+    ):
         dat_file.checked_at = now
         dat_file.etag = response["etag"] or dat_file.etag
         dat_file.last_modified = (
@@ -327,26 +408,39 @@ def _sync_one_dat(
         result.update(status="unchanged", entries=dat_file.entry_count)
         return result
 
-    temp_path = storage.with_suffix(".dat.tmp")
+    download_path = storage.with_name(storage.name + ".download.tmp")
+    parse_path = storage.with_name(storage.name + ".parse.tmp")
     try:
-        temp_path.write_bytes(content)
+        download_path.write_bytes(content)
         # Release the downloaded bytes before parsing the file incrementally.
         response["content"] = None
         del content
-        parsed = parse_dat_file(temp_path)
+        parsed, parsed_path = _parse_downloaded_dat(download_path, parse_path)
     except Exception as exc:
-        temp_path.unlink(missing_ok=True)
+        download_path.unlink(missing_ok=True)
+        parse_path.unlink(missing_ok=True)
         result.update(status="error", error=f"Invalid DAT: {exc}")
         return result
 
-    if include_clones:
-        _sync_clone_list(platform, dat_file, source, force)
-    apply_variant_groups(
-        parsed.entries,
-        _load_clone_mapping(platform, dat_file) if include_clones else {},
-    )
+    if source.source == "tdc":
+        parsed.entries = filter_tdc_entries(
+            parsed.entries,
+            enabled=bool(
+                getattr(platform, "dos_tdc_filter_noise", True)
+            ),
+        )
 
-    temp_path.replace(storage)
+    try:
+        if include_clones:
+            _sync_clone_list(platform, dat_file, source, force)
+        apply_variant_groups(
+            parsed.entries,
+            _load_clone_mapping(platform, dat_file) if include_clones else {},
+        )
+        parsed_path.replace(storage)
+    finally:
+        download_path.unlink(missing_ok=True)
+        parse_path.unlink(missing_ok=True)
 
     with transaction.atomic():
         dat_file.name = parsed.name or dat_file.name
@@ -384,6 +478,19 @@ def _primary_dat(platform) -> DatFile | None:
     return DatFile.objects.filter(
         platform=platform, is_primary=True
     ).first()
+
+
+def _prune_stale_dat_files(platform, active_sources) -> None:
+    """Discard supplemental DAT rows that no longer belong to the selection."""
+    active_urls = {source.dat_url for source in active_sources}
+    stale = list(
+        DatFile.objects.filter(platform=platform, is_primary=False).exclude(
+            source_url__in=active_urls
+        )
+    )
+    for dat_file in stale:
+        _remove_dat_cache(platform, dat_file)
+        dat_file.delete()
 
 
 def _mark_dat_checked(dat_file: DatFile, now) -> None:
@@ -756,11 +863,11 @@ def sync_platform_dat(
     if is_mame_platform(platform):
         return sync_mame_platform_dat(platform, force=force)
 
-    primary_source = source_for(platform.slug)
+    primary_source = source_for(platform.slug, platform)
     sources = []
     if primary_source is not None:
         sources.append(primary_source)
-    sources.extend(extra_sources_for(platform.slug))
+    sources.extend(extra_sources_for(platform.slug, platform))
     result = {
         "platform": platform.name,
         "slug": platform.slug,
@@ -786,6 +893,13 @@ def sync_platform_dat(
     )
     result.update(primary_result)
     result["extras"] = extras
+
+    if primary_source is not None and primary_result.get("status") in {
+        "updated",
+        "unchanged",
+        "manual",
+    }:
+        _prune_stale_dat_files(platform, sources)
 
     dat_files = list(
         DatFile.objects.filter(platform=platform).order_by(

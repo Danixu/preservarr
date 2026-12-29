@@ -238,6 +238,10 @@
     <section class="panel" id="dat-import">
       <div class="panel-head"><h2>{% trans "DAT catalogue" %}</h2></div>
       <div class="info-list">
+        {% if is_dos %}
+        <div class="info-row"><span class="info-label">{% trans "DOS DAT source" %}</span><span class="info-value">{{ object.get_dos_dat_source_display }}</span></div>
+        <div class="info-row"><span class="info-label">{% trans "Filter non-game TDC entries" %}</span><span class="info-value">{{ object.dos_tdc_filter_noise|yesno:"Yes,No" }}</span></div>
+        {% endif %}
         {% if dat_file %}
         <div class="info-row"><span class="info-label">{% trans "Source" %}</span><span class="info-value">{{ dat_file.get_source_display }}</span></div>
         <div class="info-row"><span class="info-label">{% trans "Name" %}</span><span class="info-value">{{ dat_file.name|default:"—" }}</span></div>
@@ -266,6 +270,9 @@
         {% endif %}
         {% endif %}
       </div>
+      {% if is_dos %}
+      <p class="muted" style="padding:0 16px 8px;">{% trans "Changing the DOS DAT source or the TDC non-game filter in platform settings queues a catalogue reset and rebuild from the DAT. TDC, PureDOS and Libretro have very different catalogues, so game counts can change abruptly. ROM files on disk are not deleted." %}</p>
+      {% endif %}
       <form method="post" action="{% url 'platforms:import_dat' object.pk %}" enctype="multipart/form-data" class="panel-body stack" style="gap:10px;">
         {% csrf_token %}
         <div class="field">

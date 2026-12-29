@@ -1,5 +1,7 @@
+import io
 import json
 import tempfile
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +15,7 @@ from apps.dats.mame_sets import (
 )
 from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
+    ParsedEntry,
     apply_variant_groups,
     normalize_clone_title,
     parse_clone_list,
@@ -25,6 +28,7 @@ from apps.dats.sources import (
     source_for,
 )
 from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.dats.tdc import filter_tdc_entries, is_tdc_noise_name
 from apps.games.models import Game
 from apps.games.titles import (
     clean_title,
@@ -60,6 +64,33 @@ game (
     name "Chrono Trigger (USA)"
     region "USA"
     rom ( name "Chrono Trigger (USA).sfc" size 4194304 crc 2D206BF7 )
+)
+"""
+
+TDC_DAT = """DOSCenter (
+\tName:The DOS Collection .dat
+\tDescription: everything we've done so far!
+\tVersion: 0.24+
+\tDate: Sunday, December 27, 2026@00:01
+\tAuthor: hargle
+\tHomepage: http://totaldoscollection.org
+\tComment: The daily build
+)
+
+game (
+\tname "Bubble Bobble (1987)(Taito) [Action].zip"
+\tfile ( name BOB.EXE size 100 date 1987/01/01 12:00:00 crc AAAAAAAA )
+\tfile ( name DATA.DAT size 200 date 1987/01/01 12:00:01 crc BBBBBBBB )
+)
+
+game (
+\tname "Bubble Bobble (1987)(Taito) [Crack].zip"
+\tfile ( name CRACK.TXT size 50 date 2014/12/06 13:35:22 crc CCCCCCCC )
+)
+
+game (
+\tname "Dune II - The Building of a Dynasty v1.07 (1992)(Virgin Games, Inc.) [Strategy].zip"
+\tfile ( name DUNE.EXE size 300 date 1992/01/01 12:00:00 crc DDDDDDDD )\n\tfile ( name (QUEEND1.DAT size 50 date 1992/01/01 12:00:01 crc EEEEEEEE )\n\tfile ( name # L"sung.txt size 60 date 1992/01/01 12:00:02 crc FFFFFFFF )
 )
 """
 
@@ -1052,6 +1083,69 @@ class DatParserTests(TestCase):
         self.assertEqual(entry.region, "USA")
         clone = parsed.entries[1]
         self.assertEqual(clone.cloneof, "Super Mario World (USA)")
+
+    def test_parse_tdc_doscenter_dat_with_file_entries(self):
+        parsed = parse_dat(TDC_DAT)
+
+        self.assertEqual(parsed.name, "The DOS Collection .dat")
+        self.assertEqual(parsed.version, "0.24+")
+        self.assertEqual(len(parsed.entries), 6)
+
+        first = parsed.entries[0]
+        self.assertEqual(
+            first.name, "Bubble Bobble (1987)(Taito) [Action].zip"
+        )
+        self.assertEqual(first.rom_name, "BOB.EXE")
+        self.assertEqual(first.size, 100)
+        self.assertEqual(first.crc, "AAAAAAAA")
+        self.assertFalse(first.is_disk)
+
+        second = parsed.entries[1]
+        self.assertEqual(second.name, first.name)
+        self.assertEqual(second.rom_name, "DATA.DAT")
+        self.assertEqual(second.size, 200)
+        self.assertEqual(second.crc, "BBBBBBBB")
+
+        crack = parsed.entries[2]
+        self.assertEqual(crack.rom_name, "CRACK.TXT")
+        self.assertEqual(crack.crc, "CCCCCCCC")
+
+        # TDC file records are unquoted and may contain spaced names,
+        # unbalanced parentheses or literal double quotes.
+        self.assertEqual(parsed.entries[3].rom_name, "DUNE.EXE")
+        self.assertEqual(parsed.entries[4].rom_name, "(QUEEND1.DAT")
+        self.assertEqual(parsed.entries[4].crc, "EEEEEEEE")
+        self.assertEqual(parsed.entries[5].rom_name, '# L"sung.txt')
+        self.assertEqual(parsed.entries[5].size, 60)
+
+    def test_tdc_noise_filter_matches_non_game_tags(self):
+        for name in (
+            "Jingle Disk (1985)(ThoughtWare) [Crack].zip",
+            "IBM Assistant Series Booklet (1985)(IBM) [Manual].zip",
+            "EPLCopy (1988)(IBM) [Documentation].zip",
+            "MuPDF for DOS [FW] (2012) [Application] [Docs].zip",
+            "COPY II - PC v1.0 (1983)(Central Point) [Utility, Disk].zip",
+            "Cheat Codes for 134 PC Games (1994)(REM) [Codes].zip",
+            "Cruise for a Corpse (1991)(Erbe) [Walkthrough].zip",
+            "4D Sports - Boxing (1991)(EA) [TSR Crack].zip",
+            "Some Trainer (1992)(Studio) [Trainer #2].zip",
+        ):
+            self.assertTrue(is_tdc_noise_name(name), name)
+        for name in (
+            "Bubble Bobble (1987)(Taito) [Action].zip",
+            "Dune II (1992)(Virgin) [Strategy].zip",
+            "Microsoft Adventure v1.00 (1981)(IBM) [Adventure].zip",
+            "Animation Creation (1983)(IBM) [Educational][!].zip",
+            "Game (1990)(Publisher) [Role-Playing (RPG), Sports].zip",
+        ):
+            self.assertFalse(is_tdc_noise_name(name), name)
+
+        entries = [
+            ParsedEntry(name="Game (1990)(Pub) [Action].zip"),
+            ParsedEntry(name="Game (1990)(Pub) [Crack].zip"),
+        ]
+        self.assertEqual(len(filter_tdc_entries(entries)), 1)
+        self.assertEqual(len(filter_tdc_entries(entries, enabled=False)), 2)
 
     def test_parse_xml_pc_dat(self):
         parsed = parse_dat(XML_DAT)
@@ -2554,18 +2648,34 @@ class DatSyncTests(TestCase):
         self.assertEqual(dat_file.entry_count, 10)
         self.assertIsNotNone(dat_file.checked_at)
 
-    def test_dos_uses_puredos_multi_file_sources(self):
-        dos = source_for("dos")
-        self.assertIsNotNone(dos)
-        self.assertEqual(dos.source, "puredos")
-        self.assertTrue(dos.is_primary)
+    def test_dos_sources_default_to_tdc_and_remain_selectable(self):
+        dos_platform = Platform.objects.get(slug="dos")
+        self.assertEqual(dos_platform.dos_dat_source, "tdc")
+
+        tdc = source_for("dos")
+        self.assertIsNotNone(tdc)
+        self.assertEqual(tdc.source, "tdc")
+        self.assertTrue(tdc.is_primary)
         self.assertEqual(
-            dos.dat_url,
+            tdc.dat_url,
+            "http://totaldoscollection.org/nugnugnug/tdc_daily.zip",
+        )
+        self.assertEqual(extra_sources_for("dos"), [])
+        self.assertEqual(source_for("dos", dos_platform).source, "tdc")
+        self.assertEqual(extra_sources_for("dos", dos_platform), [])
+
+        dos_platform.dos_dat_source = "puredos"
+        puredos = source_for("dos", dos_platform)
+        self.assertIsNotNone(puredos)
+        self.assertEqual(puredos.source, "puredos")
+        self.assertTrue(puredos.is_primary)
+        self.assertEqual(
+            puredos.dat_url,
             "https://raw.githubusercontent.com/PureDOS/DAT/main/"
             "PureDOSDAT.xml",
         )
 
-        extras = extra_sources_for("dos")
+        extras = extra_sources_for("dos", dos_platform)
         self.assertTrue(extras)
         self.assertTrue(all(source.source == "puredos" for source in extras))
         self.assertTrue(all(not source.is_primary for source in extras))
@@ -2581,6 +2691,17 @@ class DatSyncTests(TestCase):
             {"Digital variants", "Installation media", "Freeware", "Mods"}
             <= {source.label for source in extras}
         )
+
+        dos_platform.dos_dat_source = "libretro"
+        libretro = source_for("dos", dos_platform)
+        self.assertIsNotNone(libretro)
+        self.assertEqual(libretro.source, "libretro")
+        self.assertEqual(
+            libretro.dat_url,
+            "https://raw.githubusercontent.com/libretro/libretro-database/"
+            "master/dat/DOS.dat",
+        )
+        self.assertEqual(extra_sources_for("dos", dos_platform), [])
 
     def test_platforms_can_have_extra_dat_sources(self):
         psp = extra_sources_for("psp")
@@ -2682,6 +2803,117 @@ class DatSyncTests(TestCase):
         self.assertEqual(result["status"], "manual")
         self.assertEqual(result["entries"], 42)
         request.assert_not_called()
+
+    @patch("apps.dats.sync._request")
+    def test_dos_tdc_zip_sync_extracts_dat_and_prunes_stale_extras(
+        self, request
+    ):
+        dos = Platform.objects.get(slug="dos")
+        dos.dos_dat_source = "tdc"
+        dos.save(update_fields=["dos_dat_source"])
+        Game.objects.filter(platform=dos).delete()
+        DatFile.objects.filter(platform=dos).delete()
+
+        stale = DatFile.objects.create(
+            platform=dos,
+            source=DatFile.Source.PUREDOS,
+            source_url=(
+                "https://raw.githubusercontent.com/PureDOS/DAT/main/"
+                "PureDOSDAT_Freeware.xml"
+            ),
+            role=DatFile.Role.EXTRAS,
+            label="Freeware",
+            is_primary=False,
+            entry_count=1,
+        )
+        dat_directory = Path(self.tmp.name) / "dats"
+        dat_directory.mkdir(parents=True, exist_ok=True)
+        stale_path = dat_directory / f"dos.{stale.pk}.dat"
+        stale_path.write_text("stale PureDOS catalogue", encoding="utf-8")
+        stale.local_path = str(stale_path)
+        stale.save(update_fields=["local_path"])
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.writestr("tdc_daily.dat", TDC_DAT)
+        request.return_value = {
+            "content": archive.getvalue(),
+            "etag": '"tdc"',
+            "last_modified": "Mon, 28 Dec 2026 00:00:00 GMT",
+        }
+
+        result = sync_platform_dat(dos)
+
+        self.assertEqual(result["status"], "updated")
+        self.assertEqual(result["entries"], 5)
+        dat_file = DatFile.objects.get(platform=dos, is_primary=True)
+        self.assertEqual(dat_file.source, DatFile.Source.TDC)
+        self.assertEqual(
+            dat_file.source_url,
+            "http://totaldoscollection.org/nugnugnug/tdc_daily.zip",
+        )
+        self.assertEqual(dat_file.name, "The DOS Collection .dat")
+        self.assertEqual(dat_file.version, "0.24+")
+        self.assertEqual(dat_file.entry_count, 5)
+        self.assertEqual(
+            set(
+                DatGame.objects.filter(dat=dat_file).values_list(
+                    "rom_name", flat=True
+                )
+            ),
+            {
+                "BOB.EXE",
+                "DATA.DAT",
+                "DUNE.EXE",
+                "(QUEEND1.DAT",
+                '# L"sung.txt',
+            },
+        )
+        self.assertFalse(
+            DatGame.objects.filter(dat=dat_file, rom_name="CRACK.TXT").exists()
+        )
+        local_path = Path(dat_file.local_path)
+        self.assertTrue(local_path.exists())
+        self.assertTrue(
+            local_path.read_text(encoding="utf-8").startswith("DOSCenter (")
+        )
+        self.assertFalse(stale_path.exists())
+        self.assertFalse(
+            DatFile.objects.filter(pk=stale.pk).exists()
+        )
+        self.assertEqual(Game.objects.filter(platform=dos).count(), 2)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=dos, title="Bubble Bobble"
+            ).exists()
+        )
+
+        response = {
+            "content": archive.getvalue(),
+            "etag": '"tdc"',
+            "last_modified": "Mon, 28 Dec 2026 00:00:00 GMT",
+        }
+        request.reset_mock()
+        request.return_value = response
+        unchanged = sync_platform_dat(dos)
+        self.assertEqual(unchanged["status"], "unchanged")
+        self.assertEqual(unchanged["entries"], 5)
+
+        dos.dos_tdc_filter_noise = False
+        dos.save(update_fields=["dos_tdc_filter_noise"])
+        request.return_value = {
+            "content": archive.getvalue(),
+            "etag": '"tdc"',
+            "last_modified": "Mon, 28 Dec 2026 00:00:00 GMT",
+        }
+        unfiltered = sync_platform_dat(dos, force=True)
+        self.assertEqual(unfiltered["status"], "updated")
+        self.assertEqual(unfiltered["entries"], 6)
+        dat_file.refresh_from_db()
+        self.assertEqual(dat_file.entry_count, 6)
+        self.assertTrue(
+            DatGame.objects.filter(dat=dat_file, rom_name="CRACK.TXT").exists()
+        )
 
 
 TOSEC_DAT = """clrmamepro (

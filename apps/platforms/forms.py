@@ -20,7 +20,7 @@ from apps.platforms.formats import (
     available_import_formats,
     normalize_extensions,
 )
-from apps.platforms.models import Platform
+from apps.platforms.models import DOS_DAT_SOURCE_DEFAULT, Platform
 
 
 class DatImportForm(forms.Form):
@@ -126,6 +126,8 @@ class PlatformForm(StyledModelForm):
             "mame_dat_source",
             "mame_dat_url",
             "mame_chd_deep_verify",
+            "dos_dat_source",
+            "dos_tdc_filter_noise",
             "auto_detect_incomplete_sets",
             "auto_complete_missing_zip_files",
             "show_romset_badge",
@@ -146,6 +148,8 @@ class PlatformForm(StyledModelForm):
             "use_global_one_game_one_rom": _("Use global 1G1R regions"),
             "set_layout": _("Set layout (Arcade)"),
             "mame_dat_source": _("MAME DAT source"),
+            "dos_dat_source": _("DOS DAT source"),
+            "dos_tdc_filter_noise": _("Filter non-game TDC entries"),
             "auto_detect_incomplete_sets": _("Detect incomplete sets"),
             "auto_complete_missing_zip_files": _(
                 "Auto-complete sets from owned clones"
@@ -239,6 +243,32 @@ class PlatformForm(StyledModelForm):
                 "Keep it disabled for large libraries and enable it when a "
                 "deep CHD integrity check is needed."
             )
+        if "dos_dat_source" in self.fields:
+            if self.instance.slug != "dos":
+                self.fields.pop("dos_dat_source", None)
+                self.fields.pop("dos_tdc_filter_noise", None)
+            else:
+                # Older add/edit forms may omit the source field; keep its
+                # current value (or the TDC default) instead of failing
+                # validation.
+                self.fields["dos_dat_source"].required = False
+                self.fields["dos_dat_source"].help_text = _(
+                    "Total DOS Collection (TDC) is the default and has the "
+                    "largest catalogue; PureDOS tracks multi-file DOSZ "
+                    "packages; Libretro keeps one launchable file per game "
+                    "and has a partial catalogue. Saving a different source "
+                    "queues a catalogue reset and rebuild from the new DAT; "
+                    "game counts can change abruptly. ROM files on disk are "
+                    "not deleted."
+                )
+                self.fields["dos_tdc_filter_noise"].help_text = _(
+                    "When the DOS source is Total DOS Collection (TDC), "
+                    "exclude packages tagged as non-games (cracks, trainers, "
+                    "manuals, documentation, applications, utilities, codes, "
+                    "maps, walkthroughs and similar extras). Changing this "
+                    "option queues a catalogue reset and rebuild; ROM files "
+                    "on disk are not deleted."
+                )
         extensions = (
             self.data.get("extensions", "")
             if self.is_bound
@@ -289,6 +319,13 @@ class PlatformForm(StyledModelForm):
             self.cleaned_data.get("mame_dat_source")
             or self.instance.mame_dat_source
             or "progetto-snaps"
+        )
+
+    def clean_dos_dat_source(self):
+        return (
+            self.cleaned_data.get("dos_dat_source")
+            or self.instance.dos_dat_source
+            or DOS_DAT_SOURCE_DEFAULT
         )
 
     def clean_import_format(self):

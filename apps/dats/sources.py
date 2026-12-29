@@ -29,6 +29,8 @@ RETOOL_CLONE_BASE = (
 PUREDOS_DAT_BASE = (
     "https://raw.githubusercontent.com/PureDOS/DAT/main/"
 )
+TDC_DAT_URL = "http://totaldoscollection.org/nugnugnug/tdc_daily.zip"
+DOS_DAT_SOURCE_DEFAULT = "tdc"
 RETRODISTRO_DAT_BASE = "https://catalogs.retrodistro.com/v1/dat/"
 
 
@@ -121,6 +123,66 @@ def _puredos(
         is_primary=is_primary,
         base_url=PUREDOS_DAT_BASE,
     )
+
+
+def _tdc() -> DatSource:
+    """Daily Total DOS Collection archive (DOSCenter text DAT inside a ZIP)."""
+    return DatSource(TDC_DAT_URL, "tdc")
+
+
+_PUREDOS_EXTRA_SOURCES: tuple[DatSource, ...] = (
+    _puredos(
+        "PureDOSDAT_Variants_Digital.xml",
+        role="digital",
+        label="Digital variants",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Variants_Install.xml",
+        role="extras",
+        label="Installation media",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Variants_Language.xml",
+        role="extras",
+        label="Language variants",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Variants_Misc.xml",
+        role="extras",
+        label="Misc variants",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Freeware.xml",
+        role="extras",
+        label="Freeware",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Mods.xml",
+        role="extras",
+        label="Mods",
+        is_primary=False,
+    ),
+    _puredos(
+        "PureDOSDAT_Adult.xml",
+        role="extras",
+        label="Adult",
+        is_primary=False,
+    ),
+)
+
+# Each selectable DOS source owns its primary DAT and optional supplemental
+# DATs. Switching the source swaps the whole group, so a catalogue never mixes
+# rows from TDC, PureDOS and Libretro.
+DOS_DAT_SOURCES: dict[str, tuple[DatSource, tuple[DatSource, ...]]] = {
+    "tdc": (_tdc(), ()),
+    "puredos": (_puredos("PureDOSDAT.xml"), _PUREDOS_EXTRA_SOURCES),
+    "libretro": (_libretro("DOS"), ()),
+}
 
 
 DAT_SOURCES: dict[str, DatSource] = {
@@ -275,10 +337,10 @@ DAT_SOURCES: dict[str, DatSource] = {
     # DATs maintained directly by the Libretro database.
     "zx81": _libretro("Sinclair - ZX 81"),
     "enterprise": _libretro("Enterprise - 128"),
-    # DOS games are multi-file DOSZ packages, like MAME sets. The Libretro
-    # DOS.dat only lists one launchable file per entry, so PureDOS is used
-    # instead to keep every expected file of each game.
-    "dos": _puredos("PureDOSDAT.xml"),
+    # DOS defaults to the broad Total DOS Collection (TDC) daily DAT.
+    # PureDOS and Libretro remain selectable per platform through
+    # Platform.dos_dat_source and DOS_DAT_SOURCES.
+    "dos": DOS_DAT_SOURCES[DOS_DAT_SOURCE_DEFAULT][0],
     "uzebox": _libretro("Uzebox"),
     # Libretro's PlayStation Minis DAT is a one-entry stub; the official
     # No-Intro Minis catalogue covers the full PSN Minis library.
@@ -305,50 +367,6 @@ DAT_SOURCES: dict[str, DatSource] = {
 
 
 EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
-    "dos": [
-        _puredos(
-            "PureDOSDAT_Variants_Digital.xml",
-            role="digital",
-            label="Digital variants",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Variants_Install.xml",
-            role="extras",
-            label="Installation media",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Variants_Language.xml",
-            role="extras",
-            label="Language variants",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Variants_Misc.xml",
-            role="extras",
-            label="Misc variants",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Freeware.xml",
-            role="extras",
-            label="Freeware",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Mods.xml",
-            role="extras",
-            label="Mods",
-            is_primary=False,
-        ),
-        _puredos(
-            "PureDOSDAT_Adult.xml",
-            role="extras",
-            label="Adult",
-            is_primary=False,
-        ),
-    ],
     "nds": [
         DatSource(
             "metadat/no-intro/Nintendo - Nintendo DS (Download Play).dat",
@@ -463,9 +481,51 @@ EXTRA_DAT_SOURCES: dict[str, list[DatSource]] = {
 }
 
 
-def source_for(slug: str) -> DatSource | None:
+def sources_for_platform(platform) -> tuple[DatSource | None, list[DatSource]]:
+    """Return the primary and supplemental DATs selected by a platform."""
+    slug = getattr(platform, "slug", "")
+    if slug == "dos":
+        mode = getattr(platform, "dos_dat_source", "") or DOS_DAT_SOURCE_DEFAULT
+        primary, extras = DOS_DAT_SOURCES.get(
+            mode, DOS_DAT_SOURCES[DOS_DAT_SOURCE_DEFAULT]
+        )
+        return primary, list(extras)
+    return DAT_SOURCES.get(slug), list(EXTRA_DAT_SOURCES.get(slug, []))
+
+
+def source_for(slug: str, platform=None) -> DatSource | None:
+    """Return the primary DAT for a platform slug and optional instance.
+
+    Without ``platform`` the static default is returned (TDC for DOS). Callers
+    that already have a ``Platform`` must pass it so a per-platform DOS source
+    selection is honoured.
+    """
+    if platform is not None:
+        return sources_for_platform(platform)[0]
+    if slug == "dos":
+        return DOS_DAT_SOURCES[DOS_DAT_SOURCE_DEFAULT][0]
     return DAT_SOURCES.get(slug)
 
 
-def extra_sources_for(slug: str) -> list[DatSource]:
+def extra_sources_for(slug: str, platform=None) -> list[DatSource]:
+    """Return supplemental DATs for a platform's currently selected source."""
+    if platform is not None:
+        return sources_for_platform(platform)[1]
+    if slug == "dos":
+        return list(DOS_DAT_SOURCES[DOS_DAT_SOURCE_DEFAULT][1])
     return list(EXTRA_DAT_SOURCES.get(slug, []))
+
+
+def known_sources() -> list[DatSource]:
+    """Every DAT source Preservarr can request, including DOS alternatives."""
+    unique: dict[str, DatSource] = {}
+    for source in DAT_SOURCES.values():
+        unique.setdefault(source.dat_url, source)
+    for extras in EXTRA_DAT_SOURCES.values():
+        for source in extras:
+            unique.setdefault(source.dat_url, source)
+    for primary, extras in DOS_DAT_SOURCES.values():
+        unique.setdefault(primary.dat_url, primary)
+        for source in extras:
+            unique.setdefault(source.dat_url, source)
+    return list(unique.values())

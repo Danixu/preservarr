@@ -7,8 +7,9 @@ import unicodedata
 
 TAG_RE = re.compile(r"[\(\[].*?[\)\]]")
 _PUREDOS_NAME_RE = re.compile(
-    r"^(?P<base>.+?)\s+\((?P<year>\d{4})\)(?P<tail>.*?)"
-    r"\.(?:dosz|dosx)$",
+    r"^(?P<base>.+?)\s*\((?P<year>"
+    r"(?:19|20)\d{2}|(?:19|20)\d[xX]|(?:19|20)[xX]{2}"
+    r")\s*\)(?P<tail>.*?)\.(?:dosz|dosx|zip)$",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -17,9 +18,11 @@ def pure_dos_parts(value: str) -> tuple[str, str] | None:
     """Split a PureDOS package name into its game title and metadata tail.
 
     PureDOS DAT names use the ``Title (Year) (Company) (Variant).dosz``
-    convention.  The year and everything after it describe the package
-    (company, region, language, installation media and so on), not the game
-    title, so catalogue titles and family keys are based on the leading title.
+    convention, while Total DOS Collection DAT names use the similar
+    ``Title (Year)(Publisher) [Tags].zip`` convention.  The year and
+    everything after it describe the package (company, region, language,
+    installation media and so on), not the game title, so catalogue titles
+    and family keys are based on the leading title.
     """
     if not isinstance(value, str):
         return None

@@ -994,6 +994,158 @@ class PlatformCatalogTests(TestCase):
         self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
         self.assertEqual(job.data["platform_id"], platform.pk)
 
+    def test_dos_source_field_is_only_rendered_for_dos(self):
+        dos = Platform.objects.get(slug="dos")
+        dos.managed = True
+        dos.save(update_fields=["managed"])
+        snes = Platform.objects.get(slug="snes")
+        snes.managed = True
+        snes.save(update_fields=["managed"])
+
+        dos_response = self.client.get(
+            reverse("platforms:edit", args=[dos.pk])
+        )
+        self.assertContains(dos_response, "DOS DAT source")
+        self.assertContains(dos_response, 'name="dos_dat_source"')
+        self.assertContains(dos_response, "Total DOS Collection (TDC)")
+        self.assertContains(dos_response, "PureDOS")
+        self.assertContains(dos_response, "Libretro")
+        self.assertContains(dos_response, "Filter non-game TDC entries")
+        self.assertContains(dos_response, 'name="dos_tdc_filter_noise"')
+        self.assertContains(dos_response, "game counts can change abruptly")
+
+        other_response = self.client.get(
+            reverse("platforms:edit", args=[snes.pk])
+        )
+        self.assertNotContains(other_response, 'name="dos_dat_source"')
+        self.assertNotContains(other_response, "DOS DAT source")
+        self.assertNotContains(other_response, 'name="dos_tdc_filter_noise"')
+        self.assertNotContains(other_response, "Filter non-game TDC entries")
+
+    def test_editing_dos_source_queues_catalogue_reset(self):
+        from apps.core.models import BackgroundJob
+
+        platform = Platform.objects.get(slug="dos")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        response = self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "dos",
+                "extensions": ".zip,.7z",
+                "import_format": "zip",
+                "compression_level": "6",
+                "monitored": "on",
+                "group_variants": "on",
+                "dos_dat_source": "puredos",
+                "dos_tdc_filter_noise": "on",
+                "regions_order": "usa,europe",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        platform.refresh_from_db()
+        self.assertEqual(platform.dos_dat_source, "puredos")
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.data["platform_id"], platform.pk)
+        self.assertFalse(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+                platform=platform,
+            ).exists()
+        )
+        self.assertContains(response, "game counts can change abruptly")
+        self.assertContains(response, "PureDOS")
+
+    def test_saving_dos_without_source_change_only_reapplies_filters(self):
+        from apps.core.models import BackgroundJob
+
+        platform = Platform.objects.get(slug="dos")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "dos",
+                "extensions": ".zip,.7z",
+                "import_format": "zip",
+                "compression_level": "6",
+                "monitored": "on",
+                "group_variants": "on",
+                "dos_dat_source": "tdc",
+                "dos_tdc_filter_noise": "on",
+                "regions_order": "usa,europe",
+            },
+        )
+
+        platform.refresh_from_db()
+        self.assertEqual(platform.dos_dat_source, "tdc")
+        self.assertTrue(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.CATALOGUE_FILTER,
+                platform=platform,
+            ).exists()
+        )
+        self.assertFalse(
+            BackgroundJob.objects.filter(
+                kind=BackgroundJob.Kind.CATALOGUE_RESET
+            ).exists()
+        )
+
+    def test_dos_detail_shows_selected_source_and_rebuild_warning(self):
+        platform = Platform.objects.get(slug="dos")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+
+        response = self.client.get(
+            reverse("platforms:detail", args=[platform.pk])
+        )
+
+        self.assertContains(response, "DOS DAT source")
+        self.assertContains(response, "Total DOS Collection (TDC)")
+        self.assertContains(response, "Filter non-game TDC entries")
+        self.assertContains(response, "game counts can change abruptly")
+
+    def test_toggling_tdc_filter_queues_catalogue_reset(self):
+        from apps.core.models import BackgroundJob
+
+        platform = Platform.objects.get(slug="dos")
+        platform.managed = True
+        platform.save(update_fields=["managed"])
+        self.assertTrue(platform.dos_tdc_filter_noise)
+
+        response = self.client.post(
+            reverse("platforms:edit", args=[platform.pk]),
+            {
+                "folder_name": "dos",
+                "extensions": ".zip,.7z",
+                "import_format": "zip",
+                "compression_level": "6",
+                "monitored": "on",
+                "group_variants": "on",
+                "dos_dat_source": "tdc",
+                "regions_order": "usa,europe",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        platform.refresh_from_db()
+        self.assertFalse(platform.dos_tdc_filter_noise)
+        job = BackgroundJob.objects.get(
+            kind=BackgroundJob.Kind.CATALOGUE_RESET
+        )
+        self.assertEqual(job.status, BackgroundJob.Status.QUEUED)
+        self.assertEqual(job.data["platform_id"], platform.pk)
+        self.assertContains(response, "TDC non-game filter disabled")
+        self.assertContains(response, "game counts can change abruptly")
+
     def test_platform_region_override_is_saved(self):
         platform = Platform.objects.get(slug="snes")
         platform.managed = True

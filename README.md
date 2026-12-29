@@ -55,7 +55,7 @@ If your host user does not have UID/GID `1000`, set `PRESERVARR_UID` and `PRESER
 docker pull danixu86/preservarr:latest
 ```
 
-You can also pull a specific release with `danixu86/preservarr:v0.25.0`.
+You can also pull a specific release with `danixu86/preservarr:v0.26.0`.
 
 ```bash
 docker run -d \
@@ -173,6 +173,18 @@ Configure a metadata provider in **Settings** to fetch descriptions, developers,
 ### RomM synchronisation
 
 If you already use RomM, configure its URL and API key in **Settings** and use **Sync from RomM**. You can create missing games, update metadata and link local ROM files without copying or moving anything. A dry run shows what would change before applying it.
+
+### DOS
+
+DOS supports three selectable DAT catalogues from the platform settings:
+
+- **Total DOS Collection (TDC)** is the default and has the largest catalogue, including multi-file game archives, documentation and utilities.
+- **PureDOS** tracks multi-file DOSZ game packages and its supplemental variant DATs.
+- **Libretro** keeps one launchable file per game and has a partial catalogue.
+
+Switching the DOS source queues a catalogue reset and rebuild from the new DAT; game counts can change abruptly, but ROM files on disk are never deleted.
+
+For TDC, the platform settings also include a **Filter non-game TDC entries** option (enabled by default). It excludes packages tagged as non-games such as cracks, trainers, manuals, documentation, applications, utilities, codes, maps, walkthroughs and guides. Changing it queues a catalogue reset and rebuild so scans, matching and downloads use the filtered catalogue.
 
 ### Arcade / MAME
 

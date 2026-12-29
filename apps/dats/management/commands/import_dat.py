@@ -26,6 +26,7 @@ class Command(BaseCommand):
                 "mame",
                 "tosec",
                 "puredos",
+                "tdc",
             ],
             help="Source label stored with the imported DAT.",
         )

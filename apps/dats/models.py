@@ -12,6 +12,7 @@ class DatFile(models.Model):
         MAME = "mame", _("MAME")
         TOSEC = "tosec", _("TOSEC")
         PUREDOS = "puredos", _("PureDOS")
+        TDC = "tdc", _("Total DOS Collection (TDC)")
         MANUAL = "manual", _("Manual")
 
     class Role(models.TextChoices):

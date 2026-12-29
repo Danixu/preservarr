@@ -5,6 +5,34 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.26.0] - 2026-12-29
+
+### Added
+
+- DOS now lets each platform choose its DAT source: **Total DOS Collection
+  (TDC)** is the default, with **PureDOS** (including its supplemental DATs)
+  and **Libretro** available as alternatives. TDC daily ZIP archives are
+  extracted and parsed from DOSCenter text DATs, and stale supplemental DAT
+  rows are removed when switching sources.
+- Added a **Filter non-game TDC entries** option to DOS platform settings
+  (enabled by default). It excludes TDC packages tagged as cracks, trainers,
+  manuals, documentation, applications, utilities, codes, maps, walkthroughs,
+  guides and similar extras at catalogue ingestion, so they do not appear in
+  scans, matching, downloads or playlists. Changing the option queues a
+  catalogue reset and rebuild.
+
+### Changed
+
+- Changing the DOS DAT source or TDC non-game filter queues a catalogue
+  reset and shows a warning that game counts can change abruptly. ROM files
+  on disk are never deleted.
+
+### Fixed
+
+- PostgreSQL backup restore tests no longer reuse a terminated connection
+  from Django's `psycopg_pool`; restore now closes the pool before and after
+  `pg_restore`, so the follow-up migration runs on a fresh connection.
+
 ## [0.25.0] - 2026-12-29
 
 ### Added

@@ -1,6 +1,7 @@
 from django.db import models
 from django.urls import reverse
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
 
 from apps.core.utils import unique_slugify
 from apps.platforms.formats import (
@@ -25,6 +26,13 @@ MAME_DAT_SOURCE_CHOICES = (
     ("url", "Custom URL"),
     ("manual", "Manual upload"),
 )
+
+DOS_DAT_SOURCE_CHOICES = (
+    ("tdc", _("Total DOS Collection (TDC)")),
+    ("puredos", _("PureDOS")),
+    ("libretro", _("Libretro")),
+)
+DOS_DAT_SOURCE_DEFAULT = "tdc"
 
 
 class PlatformQuerySet(models.QuerySet):
@@ -194,6 +202,19 @@ class Platform(models.Model):
         help_text=(
             "Run the slower full chdman verify pass on MAME CHD images instead "
             "of only checking their header SHA1/MD5."
+        ),
+    )
+    dos_dat_source = models.CharField(
+        max_length=20,
+        choices=DOS_DAT_SOURCE_CHOICES,
+        default=DOS_DAT_SOURCE_DEFAULT,
+        help_text="Where the DOS DAT is obtained from.",
+    )
+    dos_tdc_filter_noise = models.BooleanField(
+        default=True,
+        help_text=(
+            "Exclude TDC entries tagged as non-games such as cracks, "
+            "manuals, documentation, applications, utilities and guides."
         ),
     )
     auto_detect_incomplete_sets = models.BooleanField(

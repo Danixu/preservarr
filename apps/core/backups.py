@@ -673,9 +673,25 @@ def _terminate_postgres_connections() -> None:
         )
 
 
+def _reset_postgres_connections() -> None:
+    """Close Django wrappers and discard the psycopg connection pool.
+
+    ``connections.close_all()`` only returns pooled connections to Django's
+    ``psycopg_pool``.  Terminated or server-recycled connections left in the
+    pool can then be handed out after restore, so close the pools as well.
+    """
+    connections.close_all()
+    for conn in connections.all():
+        if getattr(conn, "vendor", "") != "postgresql":
+            continue
+        close_pool = getattr(conn, "close_pool", None)
+        if close_pool is not None:
+            close_pool()
+
+
 def _restore_postgres(dump: Path) -> None:
     _terminate_postgres_connections()
-    connections.close_all()
+    _reset_postgres_connections()
     _run_pg(
         "pg_restore",
         [
@@ -690,7 +706,7 @@ def _restore_postgres(dump: Path) -> None:
             str(dump),
         ],
     )
-    connections.close_all()
+    _reset_postgres_connections()
 
 
 def _restore_database(dump: Path, manifest: dict) -> None:

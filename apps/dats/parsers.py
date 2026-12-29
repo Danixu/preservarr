@@ -318,6 +318,24 @@ def _to_int(value) -> int | None:
         return None
 
 
+def _quote_toggles(text: str, index: int, quote: bool) -> bool:
+    """Whether a double quote starts or closes a quoted value.
+
+    Some DOSCenter/Total DOS Collection file names contain a literal quote
+    inside an unquoted value (for example ``name # L"sung.txt``).  Only a
+    quote at a token boundary starts a quoted value; otherwise it is data.
+    """
+    if text[index] != '"':
+        return False
+    if index > 0 and text[index - 1] == "\\":
+        return False
+    if quote:
+        return True
+    if index == 0:
+        return True
+    return text[index - 1].isspace() or text[index - 1] in "(=:"
+
+
 def _find_block(text: str, start: int) -> tuple[str, int] | None:
     """Read a parenthesised block starting at ``start`` (after its ``(``)."""
     depth = 1
@@ -325,7 +343,7 @@ def _find_block(text: str, start: int) -> tuple[str, int] | None:
     index = start
     while index < len(text):
         char = text[index]
-        if char == '"' and (index == 0 or text[index - 1] != "\\"):
+        if char == '"' and _quote_toggles(text, index, quote):
             quote = not quote
         elif not quote:
             if char == "(":
@@ -349,10 +367,41 @@ def _parse_attributes(block: str) -> dict[str, str]:
     return attrs
 
 
-def _parse_game_body(body: str, parsed: ParsedDat) -> None:
+def _parse_doscenter_file_attributes(block: str) -> dict[str, str]:
+    """Parse a DOSCenter ``file (...)`` block.
+
+    TDC writes file names unquoted, including spaces and punctuation, and
+    places ``size``, ``date`` and ``crc`` after the name.  Split from the
+    trailing known fields so ``name SoftICE 2.8 Guide.pdf size ...`` keeps
+    the complete file name.
+    """
+    trailing = re.match(
+        r"(?is)^\s*name\s+(?P<name>.*)\s+"
+        r"size\s+(?P<size>\d+)\s+"
+        r"date\s+\S+(?:\s+\S+)?\s+"
+        r"crc\s+(?P<crc>[0-9A-Fa-f]{1,8})"
+        r"(?P<tail>.*?)\s*$",
+        block,
+    )
+    if not trailing:
+        return _parse_attributes(block)
+    attrs = {
+        "name": trailing.group("name").strip(),
+        "size": trailing.group("size"),
+        "crc": trailing.group("crc"),
+    }
+    tail = trailing.group("tail").strip()
+    if tail:
+        attrs.update(_parse_attributes(tail))
+    return attrs
+
+
+def _parse_game_body(
+    body: str, parsed: ParsedDat, *, doscenter: bool = False
+) -> None:
     # Game-level attributes are the lines before the first nested element.
     first_rom = re.search(
-        r"(?mi)^\s*(?:device_ref|rom|disk|sample|archive)\s*\(", body
+        r"(?mi)^\s*(?:device_ref|rom|disk|file|sample|archive)\s*\(", body
     )
     head = body[: first_rom.start()] if first_rom else body
     attrs = _parse_attributes(head)
@@ -407,15 +456,31 @@ def _parse_game_body(body: str, parsed: ParsedDat) -> None:
     }
 
     roms: list[tuple[bool, dict[str, str]]] = []
-    for rom_match in re.finditer(r"(?mi)^\s*(rom|disk)\s*\(", body):
-        rom_block = _find_block(body, rom_match.end())
-        if not rom_block:
-            continue
-        rom_attrs = _parse_attributes(rom_block[0])
+    for rom_match in re.finditer(r"(?mi)^\s*(rom|disk|file)\s*\(", body):
+        tag = rom_match.group(1).casefold()
+        if doscenter and tag == "file":
+            # DOSCenter file blocks are single-line records whose unquoted
+            # names may contain unbalanced parentheses such as
+            # ``name (QUEEND1.DAT size ... )``.  Use the line's final ``)``
+            # instead of parenthesis nesting for this record.
+            line_end = body.find("\n", rom_match.end())
+            if line_end < 0:
+                line_end = len(body)
+            segment = body[rom_match.end() : line_end]
+            close = segment.rfind(")")
+            if close < 0:
+                continue
+            rom_block = (segment[:close], 0)
+        else:
+            rom_block = _find_block(body, rom_match.end())
+            if not rom_block:
+                continue
+        if doscenter and tag == "file":
+            rom_attrs = _parse_doscenter_file_attributes(rom_block[0])
+        else:
+            rom_attrs = _parse_attributes(rom_block[0])
         if rom_attrs:
-            roms.append(
-                (rom_match.group(1).casefold() == "disk", rom_attrs)
-            )
+            roms.append((tag == "disk", rom_attrs))
 
     if not roms:
         parsed.entries.append(ParsedEntry(**base, serial=serial))
@@ -442,8 +507,8 @@ def _parse_game_body(body: str, parsed: ParsedDat) -> None:
 def _paren_delta(line: str) -> int:
     depth = 0
     quote = False
-    for char in line:
-        if char == '"':
+    for index, char in enumerate(line):
+        if char == '"' and _quote_toggles(line, index, quote):
             quote = not quote
         elif not quote:
             if char == "(":
@@ -453,15 +518,30 @@ def _paren_delta(line: str) -> int:
     return depth
 
 
+def _parse_doscenter_header(body: str, parsed: ParsedDat) -> None:
+    """Read the ``Key:Value`` fields of a DOSCenter DAT header."""
+    values: dict[str, str] = {}
+    for line in body.splitlines():
+        key, separator, value = line.partition(":")
+        if not separator:
+            continue
+        values[key.strip().casefold()] = value.strip()
+    parsed.name = values.get("name", "")
+    # Some DOSCenter files carry the date in ``Date``; it is still useful as
+    # the cached catalogue version when no explicit Version field is present.
+    parsed.version = values.get("version") or values.get("date", "")
+
+
 def _parse_text_lines(lines) -> ParsedDat:
     parsed = ParsedDat()
     buffer: list[str] = []
     depth = 0
     block_type = ""
+    is_doscenter = False
     for line in lines:
         if depth == 0:
             match = re.match(
-                r"(?i)^\s*(clrmamepro|mame|game|machine)\s*\(",
+                r"(?i)^\s*(clrmamepro|mame|doscenter|game|machine)\s*\(",
                 line,
             )
             if not match:
@@ -473,6 +553,15 @@ def _parse_text_lines(lines) -> ParsedDat:
                 continue
         else:
             buffer.append(line)
+            if (
+                is_doscenter
+                and block_type == "game"
+                and re.match(r"(?i)^\s*file\s*\(", line)
+            ):
+                # DOSCenter file records are single-line and may contain
+                # unbalanced parentheses in unquoted names; do not let them
+                # change the enclosing game block depth.
+                continue
             depth += _paren_delta(line)
             if depth > 0:
                 continue
@@ -482,14 +571,17 @@ def _parse_text_lines(lines) -> ParsedDat:
         end = block.rfind(")")
         if start >= 0 and end > start:
             body = block[start + 1 : end]
-            if block_type in {"clrmamepro", "mame"}:
+            if block_type == "doscenter":
+                _parse_doscenter_header(body, parsed)
+                is_doscenter = True
+            elif block_type in {"clrmamepro", "mame"}:
                 attrs = _parse_attributes(body)
                 parsed.name = attrs.get("name", "")
                 parsed.version = attrs.get("version", "")
                 if block_type == "mame":
                     parsed.is_mame = True
             else:
-                _parse_game_body(body, parsed)
+                _parse_game_body(body, parsed, doscenter=is_doscenter)
         buffer = []
         depth = 0
         block_type = ""

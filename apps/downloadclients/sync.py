@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import fcntl
 import logging
+import os
 import re
 import time
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 
@@ -245,7 +248,7 @@ def _filesystem_index(base: Path) -> tuple[dict[str, Path], dict[str, Path]]:
 
 def _source_for_item(
     item: DownloadItem,
-    torrent: dict,
+    torrent: dict | None = None,
     indexes: dict[str, tuple[dict[str, Path], dict[str, Path]]] | None = None,
 ) -> Path:
     """Resolve the selected file instead of scanning the torrent root.
@@ -254,8 +257,16 @@ def _source_for_item(
     we imported that directory we would walk thousands of unrelated files (and
     placeholder files qBittorrent leaves for unselected entries).
     """
-    base = _path_for(item, torrent)
-    if not base or base.is_file() or not item.target_file:
+    if torrent is not None:
+        base = _path_for(item, torrent)
+    else:
+        base = Path(item.content_path) if item.content_path else Path()
+    if (
+        not base
+        or str(base) in {"", "."}
+        or base.is_file()
+        or not item.target_file
+    ):
         return base
     candidate = _join_base(base, item.target_file)
     if candidate.is_file():
@@ -283,13 +294,13 @@ def _source_for_item(
 
 def import_completed(
     item: DownloadItem,
-    torrent: dict,
+    torrent: dict | None = None,
     indexes: dict[str, tuple[dict[str, Path], dict[str, Path]]] | None = None,
 ):
     if item.game_id is None or item.game.platform_id is None:
         raise ValueError("The queue item has no game or platform.")
     source = _source_for_item(item, torrent, indexes)
-    if not source.exists():
+    if not source or str(source) in {"", "."} or not source.exists():
         raise FileNotFoundError(
             f"Path {source} is not visible to Preservarr. Set the remote/local "
             "path mapping on the download client."
@@ -389,12 +400,8 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
     by_hash = {
         str(torrent.get("hash") or "").lower(): torrent for torrent in torrents
     }
-    updated = imported = failed = 0
-    rescan_platforms: set[int] = set()
+    updated = 0
     pending_client = None
-    filesystem_indexes: dict[
-        str, tuple[dict[str, Path], dict[str, Path]]
-    ] = {}
     now = timezone.now()
     for item in items:
         if item.status == DownloadItem.Status.FAILED:
@@ -508,30 +515,9 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
         ):
             item.progress = 100
             if item.imported_at is None:
-                try:
-                    result = import_completed(
-                        item, torrent, filesystem_indexes
-                    )
-                except Exception as exc:  # noqa: BLE001 - record import failure
-                    item.record_failure(
-                        exc,
-                        retryable=getattr(exc, "retryable", True),
-                        now=now,
-                    )
-                    failed += 1
-                else:
-                    item.imported_at = now
-                    item.error = ""
-                    item.retry_count = 0
-                    item.next_retry_at = None
-                    if not result.written and result.skipped:
-                        item.status = DownloadItem.Status.SKIPPED
-                        item.error = _skip_reason(result)
-                        if item.game is not None:
-                            rescan_platforms.add(item.game.platform_id)
-                    else:
-                        item.status = DownloadItem.Status.COMPLETED
-                    imported += 1
+                if item.status != DownloadItem.Status.IMPORTING:
+                    item.status = DownloadItem.Status.WAITING_IMPORT
+                item.error = ""
             elif item.status not in {
                 DownloadItem.Status.COMPLETED,
                 DownloadItem.Status.SKIPPED,
@@ -541,8 +527,9 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                 item.status = DownloadItem.Status.COMPLETED
                 item.error = ""
         else:
-            item.status = DownloadItem.Status.DOWNLOADING
-            item.error = ""
+            if item.status != DownloadItem.Status.IMPORTING:
+                item.status = DownloadItem.Status.DOWNLOADING
+                item.error = ""
         after = (
             item.status,
             item.progress,
@@ -572,12 +559,11 @@ def sync_client(client: DownloadClient, *, force: bool = False) -> dict:
                 ]
             )
             updated += 1
-    _rescan_platforms(rescan_platforms)
     return {
         "tracked": len(items),
         "updated": updated,
-        "imported": imported,
-        "failed": failed,
+        "imported": 0,
+        "failed": 0,
     }
 
 
@@ -598,6 +584,8 @@ def reconcile_game_statuses(game_ids=None) -> int:
             status__in=[
                 DownloadItem.Status.QUEUED,
                 DownloadItem.Status.DOWNLOADING,
+                DownloadItem.Status.WAITING_IMPORT,
+                DownloadItem.Status.IMPORTING,
             ]
         ).values_list("game_id", flat=True)
     )
@@ -636,6 +624,105 @@ def reconcile_game_statuses(game_ids=None) -> int:
     return changed
 
 
+@contextmanager
+def _download_import_lock():
+    path = Path(settings.DATA_DIR) / "download_import.lock"
+    descriptor = None
+    try:
+        try:
+            descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        else:
+            yield True
+    finally:
+        if descriptor is not None:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+            finally:
+                os.close(descriptor)
+
+
+def process_waiting_imports() -> dict:
+    """Import completed downloads sequentially in a separate step."""
+    result = {"imported": 0, "failed": 0, "recovered": 0}
+    with _download_import_lock() as acquired:
+        if not acquired:
+            return result
+        now = timezone.now()
+        # Under the single import lock, any IMPORTING row belongs to a
+        # previous process that died mid-import. Put it back in the queue.
+        result["recovered"] = DownloadItem.objects.filter(
+            status=DownloadItem.Status.IMPORTING
+        ).update(status=DownloadItem.Status.WAITING_IMPORT, updated_at=now)
+        items = list(
+            DownloadItem.objects.select_related(
+                "client", "game", "game__platform"
+            )
+            .filter(status=DownloadItem.Status.WAITING_IMPORT)
+            .order_by("updated_at", "pk")
+        )
+        filesystem_indexes: dict[
+            str, tuple[dict[str, Path], dict[str, Path]]
+        ] = {}
+        rescan_platforms: set[int] = set()
+        for item in items:
+            now = timezone.now()
+            claimed = DownloadItem.objects.filter(
+                pk=item.pk,
+                status=DownloadItem.Status.WAITING_IMPORT,
+            ).update(
+                status=DownloadItem.Status.IMPORTING,
+                progress=100,
+                error="",
+                updated_at=now,
+            )
+            if not claimed:
+                continue
+            item.status = DownloadItem.Status.IMPORTING
+            item.progress = 100
+            item.error = ""
+            try:
+                imported = import_completed(
+                    item, None, filesystem_indexes
+                )
+            except Exception as exc:  # noqa: BLE001 - record import failure
+                item.record_failure(
+                    exc,
+                    retryable=getattr(exc, "retryable", True),
+                    now=now,
+                )
+                result["failed"] += 1
+            else:
+                item.imported_at = timezone.now()
+                item.error = ""
+                item.retry_count = 0
+                item.next_retry_at = None
+                if not imported.written and imported.skipped:
+                    item.status = DownloadItem.Status.SKIPPED
+                    item.error = _skip_reason(imported)
+                    if item.game is not None:
+                        rescan_platforms.add(item.game.platform_id)
+                else:
+                    item.status = DownloadItem.Status.COMPLETED
+                result["imported"] += 1
+            item.save(
+                update_fields=[
+                    "status",
+                    "progress",
+                    "error",
+                    "imported_at",
+                    "retry_count",
+                    "next_retry_at",
+                    "updated_at",
+                ]
+            )
+        _rescan_platforms(rescan_platforms)
+    return result
+
+
 def sync_all(*, force: bool = False) -> dict:
     """Poll every enabled qBittorrent client."""
     totals = {"tracked": 0, "updated": 0, "imported": 0, "failed": 0}
@@ -646,9 +733,6 @@ def sync_all(*, force: bool = False) -> dict:
             implementation=DownloadClient.Implementation.QBITTORRENT,
         ).order_by("priority", "name")
     )
-    if not clients:
-        totals["errors"] = errors
-        return totals
     for client in clients:
         result = sync_client(client, force=force)
         if result.get("error"):
@@ -656,9 +740,13 @@ def sync_all(*, force: bool = False) -> dict:
             continue
         for key in totals:
             totals[key] += result.get(key, 0)
+    import_result = process_waiting_imports()
+    totals["imported"] += import_result.get("imported", 0)
+    totals["failed"] += import_result.get("failed", 0)
     reconciled = reconcile_game_statuses()
     if (
         any(totals.get(key) for key in ("updated", "imported", "failed"))
+        or import_result.get("recovered")
         or reconciled
     ):
         from apps.games.cache import invalidate_catalogue_cache
@@ -672,6 +760,7 @@ __all__ = [
     "fetch_torrents",
     "import_completed",
     "is_retryable_torrent_error",
+    "process_waiting_imports",
     "sync_all",
     "sync_client",
 ]

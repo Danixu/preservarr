@@ -14,7 +14,10 @@ from apps.downloadclients.qbittorrent import (
     QBittorrentClient,
     QBittorrentError,
 )
-from apps.downloadclients.sync import sync_client
+from apps.downloadclients.sync import (
+    process_waiting_imports,
+    sync_client,
+)
 from apps.downloadclients.views import queue_snapshot
 from apps.games.models import Game
 from apps.platforms.models import Platform
@@ -778,6 +781,11 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        self.item.refresh_from_db()
+        self.assertEqual(
+            self.item.status, DownloadItem.Status.WAITING_IMPORT
+        )
+        process_waiting_imports()
         sync_client(self.client)
 
         self.item.refresh_from_db()
@@ -807,6 +815,7 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        process_waiting_imports()
 
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
@@ -836,6 +845,7 @@ class DownloadSyncTests(TestCase):
                     next_retry_at=timezone.now() - timedelta(seconds=1)
                 )
             sync_client(self.client)
+            process_waiting_imports()
             self.item.refresh_from_db()
             self.assertEqual(
                 self.item.status, DownloadItem.Status.FAILED
@@ -929,11 +939,108 @@ class DownloadSyncTests(TestCase):
         import_source.side_effect = ValueError("File is not a zip file")
 
         sync_client(self.client)
+        process_waiting_imports()
 
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, DownloadItem.Status.FAILED)
         self.assertEqual(self.item.retry_count, 1)
         self.assertIsNotNone(self.item.next_retry_at)
+
+    @patch("apps.downloadclients.sync.import_completed")
+    def test_process_marks_item_importing_while_converting(
+        self, import_completed
+    ):
+        from types import SimpleNamespace
+
+        source = self.downloads / "Super Mario World (USA).zip"
+        source.write_bytes(b"rom")
+        self.item.status = DownloadItem.Status.WAITING_IMPORT
+        self.item.progress = 100
+        self.item.content_path = str(source)
+        self.item.save(
+            update_fields=["status", "progress", "content_path"]
+        )
+        observed = []
+
+        def run_import(item, torrent=None, indexes=None):
+            observed.append(
+                DownloadItem.objects.get(pk=item.pk).status
+            )
+            return SimpleNamespace(written=[source], skipped=[], errors=[])
+
+        import_completed.side_effect = run_import
+
+        result = process_waiting_imports()
+
+        self.assertEqual(observed, [DownloadItem.Status.IMPORTING])
+        self.assertEqual(result["imported"], 1)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+        self.assertEqual(self.item.progress, 100)
+
+    @patch("apps.downloadclients.sync.import_completed")
+    def test_process_recovers_item_left_importing_by_previous_process(
+        self, import_completed
+    ):
+        from types import SimpleNamespace
+
+        source = self.downloads / "Super Mario World (USA).zip"
+        source.write_bytes(b"rom")
+        self.item.status = DownloadItem.Status.IMPORTING
+        self.item.progress = 100
+        self.item.content_path = str(source)
+        self.item.save(
+            update_fields=["status", "progress", "content_path"]
+        )
+        import_completed.return_value = SimpleNamespace(
+            written=[source], skipped=[], errors=[]
+        )
+
+        result = process_waiting_imports()
+
+        self.assertEqual(result["recovered"], 1)
+        self.assertEqual(result["imported"], 1)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, DownloadItem.Status.COMPLETED)
+        import_completed.assert_called_once()
+
+    @patch("apps.downloadclients.sync.import_completed")
+    def test_process_does_nothing_while_import_lock_is_held(
+        self, import_completed
+    ):
+        self.item.status = DownloadItem.Status.WAITING_IMPORT
+        self.item.save(update_fields=["status"])
+        with patch(
+            "apps.downloadclients.sync._download_import_lock"
+        ) as lock:
+            lock.return_value.__enter__.return_value = False
+            lock.return_value.__exit__.return_value = False
+            result = process_waiting_imports()
+
+        self.assertEqual(result["imported"], 0)
+        self.item.refresh_from_db()
+        self.assertEqual(
+            self.item.status, DownloadItem.Status.WAITING_IMPORT
+        )
+        import_completed.assert_not_called()
+
+    def test_reconcile_keeps_game_while_waiting_or_importing(self):
+        from apps.downloadclients.sync import reconcile_game_statuses
+
+        self.game.status = Game.Status.DOWNLOADING
+        self.game.save(update_fields=["status"])
+        for status in (
+            DownloadItem.Status.WAITING_IMPORT,
+            DownloadItem.Status.IMPORTING,
+        ):
+            DownloadItem.objects.filter(pk=self.item.pk).update(
+                status=status
+            )
+            reconcile_game_statuses([self.game.pk])
+            self.game.refresh_from_db()
+            self.assertEqual(
+                self.game.status, Game.Status.DOWNLOADING, status
+            )
 
     def test_reconcile_clears_stuck_downloading_game(self):
         from apps.downloadclients.sync import reconcile_game_statuses
@@ -1211,6 +1318,7 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        process_waiting_imports()
 
         import_source.assert_called_once_with(target, self.game)
         self.item.refresh_from_db()
@@ -1250,6 +1358,7 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        process_waiting_imports()
 
         import_source.assert_called_once_with(target, self.game)
         self.item.refresh_from_db()
@@ -1288,6 +1397,7 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        process_waiting_imports()
 
         import_source.assert_called_once_with(target, self.game)
 
@@ -1313,6 +1423,13 @@ class DownloadSyncTests(TestCase):
         )
 
         result = sync_client(self.client)
+        self.item.refresh_from_db()
+        self.assertEqual(result["imported"], 0)
+        self.assertEqual(
+            self.item.status, DownloadItem.Status.WAITING_IMPORT
+        )
+
+        result = process_waiting_imports()
 
         self.item.refresh_from_db()
         self.assertEqual(result["imported"], 1)
@@ -1345,7 +1462,8 @@ class DownloadSyncTests(TestCase):
             errors=[],
         )
 
-        result = sync_client(self.client)
+        sync_client(self.client)
+        result = process_waiting_imports()
 
         self.item.refresh_from_db()
         self.assertEqual(result["imported"], 1)
@@ -1389,6 +1507,7 @@ class DownloadSyncTests(TestCase):
         )
 
         sync_client(self.client)
+        process_waiting_imports()
 
         self.item.refresh_from_db()
         self.assertEqual(

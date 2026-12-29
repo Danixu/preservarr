@@ -5,6 +5,15 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Download queue items now use explicit `Waiting to import` and `Importing`
+  states. Completed qBittorrent downloads move to `Waiting to import` first
+  and are imported in a separate sequential step, with recovery for items
+  left in `Importing` after a process restart.
+
 ## [0.26.3] - 2026-12-29
 
 ### Added

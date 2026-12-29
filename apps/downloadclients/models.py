@@ -88,6 +88,8 @@ class DownloadItem(models.Model):
     class Status(models.TextChoices):
         QUEUED = "queued", _("Queued")
         DOWNLOADING = "downloading", _("Downloading")
+        WAITING_IMPORT = "waiting_import", _("Waiting to import")
+        IMPORTING = "importing", _("Importing")
         COMPLETED = "completed", _("Completed")
         SKIPPED = "skipped", _("Skipped")
         FAILED = "failed", _("Failed")

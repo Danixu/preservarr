@@ -12,6 +12,8 @@ BADGE_MAP = {
     "enabled": "success",
     "ok": "success",
     "downloading": "info",
+    "waiting_import": "warning",
+    "importing": "accent",
     "queued": "info",
     "running": "info",
     "monitored": "info",

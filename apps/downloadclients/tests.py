@@ -546,6 +546,139 @@ class QueueRetryTests(TestCase):
         self.assertRedirects(response, reverse("downloads:queue"))
 
 
+class QueueVisibilityAndOrderTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="queue-order-user", password="secret"
+        )
+        self.browser = Client()
+        self.browser.force_login(self.user)
+        self.client_obj = DownloadClient.objects.create(
+            name="Order qBittorrent", host="localhost", port=8080
+        )
+
+    def _item(self, title, status, progress=0, **extra):
+        return DownloadItem.objects.create(
+            client=self.client_obj,
+            title=title,
+            status=status,
+            progress=progress,
+            **extra,
+        )
+
+    def test_default_queue_hides_completed_and_skipped(self):
+        self._item("Queued.zip", DownloadItem.Status.QUEUED)
+        self._item(
+            "Waiting.zip", DownloadItem.Status.WAITING_IMPORT, 100
+        )
+        self._item(
+            "Importing.zip", DownloadItem.Status.IMPORTING, 100
+        )
+        self._item(
+            "Failed.zip", DownloadItem.Status.FAILED, 50, error="boom"
+        )
+        self._item(
+            "Completed.zip", DownloadItem.Status.COMPLETED, 100
+        )
+        self._item("Skipped.zip", DownloadItem.Status.SKIPPED, 100)
+
+        response = self.browser.get(reverse("downloads:queue"))
+
+        titles = [
+            item.title for item in response.context["object_list"]
+        ]
+        self.assertEqual(
+            set(titles),
+            {"Queued.zip", "Waiting.zip", "Importing.zip", "Failed.zip"},
+        )
+
+    def test_explicit_status_filter_can_show_completed(self):
+        self._item(
+            "Completed.zip", DownloadItem.Status.COMPLETED, 100
+        )
+        response = self.browser.get(
+            reverse("downloads:queue"), {"status": "completed"}
+        )
+        self.assertEqual(
+            [
+                item.title
+                for item in response.context["object_list"]
+            ],
+            ["Completed.zip"],
+        )
+
+    def test_queue_order_puts_importing_first_and_failed_last(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        importing = self._item(
+            "Importing.zip", DownloadItem.Status.IMPORTING, 100
+        )
+        waiting = self._item(
+            "Waiting.zip", DownloadItem.Status.WAITING_IMPORT, 100
+        )
+        low = self._item(
+            "Low.zip", DownloadItem.Status.DOWNLOADING, 20
+        )
+        high = self._item(
+            "High.zip", DownloadItem.Status.DOWNLOADING, 80
+        )
+        queued = self._item(
+            "Queued.zip", DownloadItem.Status.QUEUED, 0
+        )
+        failed_old = self._item(
+            "Failed old.zip", DownloadItem.Status.FAILED, 10
+        )
+        failed_new = self._item(
+            "Failed new.zip", DownloadItem.Status.FAILED, 90
+        )
+        DownloadItem.objects.filter(pk__in=[importing.pk, waiting.pk, low.pk, high.pk, queued.pk]).update(
+            updated_at=now
+        )
+        DownloadItem.objects.filter(pk=failed_old.pk).update(
+            updated_at=now - timedelta(minutes=5)
+        )
+        DownloadItem.objects.filter(pk=failed_new.pk).update(
+            updated_at=now - timedelta(minutes=1)
+        )
+
+        response = self.browser.get(reverse("downloads:queue"))
+
+        self.assertEqual(
+            [
+                item.title
+                for item in response.context["object_list"]
+            ],
+            [
+                "Importing.zip",
+                "Waiting.zip",
+                "High.zip",
+                "Low.zip",
+                "Queued.zip",
+                "Failed new.zip",
+                "Failed old.zip",
+            ],
+        )
+
+    def test_live_snapshot_uses_the_same_order_and_statuses(self):
+        self._item(
+            "Waiting.zip", DownloadItem.Status.WAITING_IMPORT, 100
+        )
+        self._item(
+            "Importing.zip", DownloadItem.Status.IMPORTING, 100
+        )
+        request = RequestFactory().get("/downloads/queue/events/")
+
+        snapshot = queue_snapshot(request)
+
+        self.assertEqual(
+            [item["status"] for item in snapshot["items"]],
+            ["importing", "waiting_import"],
+        )
+
+
 class QueueFilterTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(

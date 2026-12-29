@@ -26,7 +26,7 @@
     <form method="get" role="search" class="queue-filters">
       <input type="search" name="q" value="{{ search_query }}" placeholder="{% trans "Search queue…" %}" aria-label="{% trans "Search queue" %}">
       <select name="status" aria-label="{% trans "Filter by status" %}">
-        <option value="">{% trans "All statuses" %}</option>
+        <option value="">{% trans "Active and failed" %}</option>
         {% for value, label in status_choices %}
         <option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>
         {% endfor %}
@@ -102,8 +102,8 @@
 
   <div class="empty-state {% if object_list %}is-hidden{% endif %}" data-queue-empty>
     <div class="empty-icon">{% include "includes/icon.html" with name="queue" %}</div>
-    <h3>{% if search_query %}No matches{% else %}The download queue is empty{% endif %}</h3>
-    <p>{% if search_query %}No queue items match “{{ search_query }}”.{% else %}Downloads sent to the download client or queued directly will appear here.{% endif %}</p>
+    <h3>{% if search_query %}{% trans "No matches" %}{% else %}{% trans "The download queue is empty." %}{% endif %}</h3>
+    <p>{% if search_query %}{% blocktrans with query=search_query %}No queue items match “{{ query }}”.{% endblocktrans %}{% else %}{% trans "Downloads sent to the download client or queued directly will appear here." %}{% endif %}</p>
   </div>
 
   <div class="pagination{% if not is_paginated %} is-hidden{% endif %}" data-queue-pagination>

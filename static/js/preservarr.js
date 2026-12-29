@@ -2470,6 +2470,8 @@ window.PreservarrReleaseSearchView = function (root, config) {
   const STATUS_BADGES = {
     queued: "badge-info",
     downloading: "badge-info",
+    waiting_import: "badge-warning",
+    importing: "badge-accent",
     completed: "badge-success",
     skipped: "badge-warning",
     failed: "badge-danger",

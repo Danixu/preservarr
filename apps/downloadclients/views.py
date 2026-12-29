@@ -3,7 +3,7 @@ import re
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -131,9 +131,7 @@ def queue_redirect(request, default="downloads:queue"):
 
 
 def queue_queryset(request):
-    queryset = DownloadItem.objects.select_related("client", "game").order_by(
-        "-added_at"
-    )
+    queryset = DownloadItem.objects.select_related("client", "game")
     query = request.GET.get("q", "").strip()
     if query:
         queryset = queryset.filter(
@@ -144,7 +142,36 @@ def queue_queryset(request):
     status = request.GET.get("status", "").strip()
     if status in DownloadItem.Status.values:
         queryset = queryset.filter(status=status)
-    return queryset
+    else:
+        queryset = queryset.exclude(
+            status__in=[
+                DownloadItem.Status.COMPLETED,
+                DownloadItem.Status.SKIPPED,
+            ]
+        )
+    status_order = Case(
+        When(status=DownloadItem.Status.IMPORTING, then=Value(0)),
+        When(status=DownloadItem.Status.WAITING_IMPORT, then=Value(1)),
+        When(status=DownloadItem.Status.DOWNLOADING, then=Value(2)),
+        When(status=DownloadItem.Status.QUEUED, then=Value(3)),
+        When(status=DownloadItem.Status.FAILED, then=Value(4)),
+        default=Value(5),
+        output_field=IntegerField(),
+    )
+    progress_order = Case(
+        When(status=DownloadItem.Status.FAILED, then=Value(0)),
+        default=F("progress"),
+        output_field=IntegerField(),
+    )
+    return queryset.annotate(
+        _queue_status_order=status_order,
+        _queue_progress_order=progress_order,
+    ).order_by(
+        "_queue_status_order",
+        "-_queue_progress_order",
+        "-updated_at",
+        "-pk",
+    )
 
 
 def queue_snapshot(request) -> dict:
@@ -218,7 +245,7 @@ class DownloadQueueListView(SearchListView):
     nav = "downloads"
     template_name = "downloads/queue.html"
     page_title = gettext_lazy("Queue")
-    page_subtitle = gettext_lazy("Active and recent downloads")
+    page_subtitle = gettext_lazy("Active downloads and imports")
     search_fields = ["title", "game__title", "client__name"]
     select_related = ["client", "game"]
     delete_url_name = "downloads:queue_delete"

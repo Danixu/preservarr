@@ -13,6 +13,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   states. Completed qBittorrent downloads move to `Waiting to import` first
   and are imported in a separate sequential step, with recovery for items
   left in `Importing` after a process restart.
+- The download queue now hides completed/skipped items by default, keeps
+  failed items visible, and orders active work with `Importing` first,
+  followed by `Waiting to import`, `Downloading` by progress, `Queued`, and
+  `Failed`. Added badges and proper localized empty states.
 
 ## [0.26.3] - 2026-12-29
 

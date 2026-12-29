@@ -7716,3 +7716,19 @@ msgstr "cabecera. Las claves de lectura solo pueden listar datos; las de escritu
 #: apps/downloadclients/models.py
 msgid "Waiting to import"
 msgstr "Espera para importar"
+
+#: apps/downloadclients/views.py templates/downloads/queue.html
+msgid "Active downloads and imports"
+msgstr "Descargas e importaciones activas"
+
+#: apps/downloadclients/views.py templates/downloads/queue.html
+msgid "Active and failed"
+msgstr "Activas y fallidas"
+
+#: apps/downloadclients/views.py templates/downloads/queue.html
+msgid "No queue items match “{{ query }}”."
+msgstr "Ningún elemento de la cola coincide con «{{ query }}»."
+
+#: apps/downloadclients/views.py templates/downloads/queue.html
+msgid "Downloads sent to the download client or queued directly will appear here."
+msgstr "Las descargas enviadas al cliente o en cola aparecerán aquí."

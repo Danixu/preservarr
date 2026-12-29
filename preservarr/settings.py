@@ -258,6 +258,11 @@ PRESERVARR_IMPORT_TIMEOUT_HOURS = max(
 PRESERVARR_IMPORT_STALL_SECONDS = max(
     1, int(os.environ.get("PRESERVARR_IMPORT_STALL_SECONDS", "900"))
 )
+# CHD creation/extraction can take hours for large DVD images on slow CPUs.
+# This limit is independent of the shorter per-block verification timeout.
+PRESERVARR_CHD_TIMEOUT = max(
+    60, int(os.environ.get("PRESERVARR_CHD_TIMEOUT", "14400"))
+)
 PRESERVARR_DAT_SYNC = env_bool("PRESERVARR_DAT_SYNC", True)
 PRESERVARR_DAT_SYNC_INTERVAL_HOURS = int(
     os.environ.get("PRESERVARR_DAT_SYNC_INTERVAL_HOURS", "24")

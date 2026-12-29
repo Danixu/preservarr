@@ -983,6 +983,57 @@ class FolderImportStallTests(TransactionTestCase):
         self.assertEqual(job.data["imported"], 2)
         self.assertEqual(job.data["duplicates"], 3)
 
+    def test_folder_import_activity_prevents_false_stall(self):
+        import tempfile
+        import time
+
+        from apps.core.tasks import _run_folder_import
+
+        with tempfile.TemporaryDirectory() as tmp:
+            job = BackgroundJob.objects.create(
+                kind=BackgroundJob.Kind.IMPORT,
+                status=BackgroundJob.Status.QUEUED,
+                data={"path": tmp, "mode": "copy"},
+            )
+
+            def slow_conversion_import(
+                path,
+                progress=None,
+                cancel_check=None,
+                on_item=None,
+                **kwargs,
+            ):
+                progress.set_message("Processing /share/ps2.iso…")
+                for _index in range(8):
+                    time.sleep(0.08)
+                    progress.touch()
+                return {
+                    "checked": 1,
+                    "imported": 1,
+                    "skipped": 0,
+                    "unmatched": 0,
+                    "failed": 0,
+                    "ready": 0,
+                    "duplicates": 0,
+                    "error": None,
+                    "errors": [],
+                    "warnings": [],
+                    "playlists": [],
+                    "dry_run": False,
+                }
+
+            with override_settings(
+                PRESERVARR_IMPORT_STALL_SECONDS=0.25
+            ), patch(
+                "apps.library.folder_import.import_folder",
+                side_effect=slow_conversion_import,
+            ):
+                _run_folder_import(job.pk)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
+        self.assertIn("Imported 1 files", job.message)
+
     def test_stalled_folder_import_reports_current_file(self):
         import tempfile
         import time

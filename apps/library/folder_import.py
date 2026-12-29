@@ -304,6 +304,11 @@ def import_folder(
         if setter is not None:
             setter(message)
 
+    def report_activity() -> None:
+        toucher = getattr(progress, "touch", None)
+        if toucher is not None:
+            toucher()
+
     auto_completed_ids: set[int] = set()
 
     def record_auto_completed(game_ids) -> None:
@@ -749,6 +754,7 @@ def import_folder(
                     cache=import_cache,
                     resolved_entry=entry,
                     selected_payload=None if arcade else payload,
+                    activity=report_activity,
                 )
             except Exception as exc:  # noqa: BLE001 - keep importing others
                 result["failed"] += 1

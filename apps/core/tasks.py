@@ -211,6 +211,11 @@ class ProgressTracker:
     def _touch(self) -> None:
         self._last_activity = time.monotonic()
 
+    def touch(self) -> None:
+        """Record import activity without changing counters or messages."""
+        with self._lock:
+            self._touch()
+
     def set_message(self, message: str) -> None:
         with self._lock:
             self._message = str(message or "")[:4000]

@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import zipfile
 import zlib
@@ -343,6 +344,43 @@ def _iter_7z_payloads(source: Path, platform, *, target: str | None = None):
         )
 
 
+ACTIVITY_HEARTBEAT_SECONDS = 10.0
+
+
+def _chd_timeout() -> int:
+    return max(
+        60, int(getattr(settings, "PRESERVARR_CHD_TIMEOUT", 14400))
+    )
+
+
+@contextmanager
+def _import_activity_heartbeat(activity):
+    """Keep the import stall watchdog informed during long packing work."""
+    if activity is None:
+        yield
+        return
+    stop = threading.Event()
+
+    def beat() -> None:
+        while not stop.wait(ACTIVITY_HEARTBEAT_SECONDS):
+            try:
+                activity()
+            except Exception:  # pragma: no cover - heartbeat must stay quiet
+                pass
+
+    thread = threading.Thread(
+        target=beat,
+        name="preservarr-import-activity",
+        daemon=True,
+    )
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join(timeout=1)
+
+
 def _disc_payloads(source: Path, workspace, platform):
     max_bytes, _max_members = _import_limits()
     extension = source.suffix.lower()
@@ -390,7 +428,7 @@ def _disc_payloads(source: Path, workspace, platform):
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=1800,
+                timeout=_chd_timeout(),
             )
         except subprocess.TimeoutExpired as exc:
             raise PackingError(
@@ -509,6 +547,7 @@ def _write_payload(
     mode: str = "copy",
     game=None,
     workspace=None,
+    activity=None,
 ) -> None:
     max_bytes, _max_members = _import_limits()
     try:
@@ -597,9 +636,11 @@ def _write_payload(
         result.written.append(target)
         return
     if fmt == "zip":
-        result.written.append(pack_zip(payload, target, member, level))
+        with _import_activity_heartbeat(activity):
+            result.written.append(pack_zip(payload, target, member, level))
     elif fmt == "7z":
-        result.written.append(pack_7z(payload, target, member, level))
+        with _import_activity_heartbeat(activity):
+            result.written.append(pack_7z(payload, target, member, level))
     elif fmt in {"cso", "zso"}:
         suffix = payload.suffix.lower()
         if suffix == f".{fmt}" and is_path:
@@ -607,7 +648,8 @@ def _write_payload(
             result.written.append(target)
         elif suffix == ".iso":
             packer = pack_cso if fmt == "cso" else pack_zso
-            result.written.append(packer(payload, target, level))
+            with _import_activity_heartbeat(activity):
+                result.written.append(packer(payload, target, level))
         else:
             raise PackingError(
                 f"{fmt.upper()} import requires an ISO source."
@@ -618,9 +660,15 @@ def _write_payload(
             result.written.append(target)
         elif payload.suffix.lower() in {".iso", ".cue"}:
             if is_path:
-                result.written.append(
-                    pack_chd(payload, target, platform.chd_codecs)
-                )
+                with _import_activity_heartbeat(activity):
+                    result.written.append(
+                        pack_chd(
+                            payload,
+                            target,
+                            platform.chd_codecs,
+                            timeout=_chd_timeout(),
+                        )
+                    )
             else:
                 # chdman requires a seekable input file, so only the CHD
                 # conversion stages the streamed ISO inside the workspace.
@@ -631,9 +679,15 @@ def _write_payload(
                 staged = _stage_payload(
                     payload, _workspace_path(workspace)
                 )
-                result.written.append(
-                    pack_chd(staged, target, platform.chd_codecs)
-                )
+                with _import_activity_heartbeat(activity):
+                    result.written.append(
+                        pack_chd(
+                            staged,
+                            target,
+                            platform.chd_codecs,
+                            timeout=_chd_timeout(),
+                        )
+                    )
         else:
             raise PackingError("CHD import requires ISO or CUE sources.")
     else:
@@ -1452,6 +1506,7 @@ def import_source(
     cache: ImportCache | None = None,
     resolved_entry=None,
     selected_payload=None,
+    activity=None,
 ) -> ImportResult:
     """Import one downloaded file or directory into the library.
 
@@ -1562,6 +1617,7 @@ def import_source(
                             mode=mode,
                             game=game,
                             workspace=get_workspace,
+                            activity=activity,
                         )
                     except (
                         PackingError,

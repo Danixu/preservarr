@@ -1522,6 +1522,48 @@ class ImportFormatTests(TestCase):
             [self.library / "snes" / "Super Mario World (USA).cso"],
         )
 
+    def test_chd_conversion_reports_activity_and_uses_configured_timeout(
+        self,
+    ):
+        import time
+
+        self.platform.extensions = ".iso"
+        self.platform.disc_import_format = "chd"
+        self.platform.save(
+            update_fields=["extensions", "disc_import_format"]
+        )
+        source = self.base / "Super Mario World (USA).iso"
+        source.write_bytes(b"\x00" * 4096)
+        captured_timeout = []
+
+        def slow_pack_chd(
+            source_path, destination, codecs=None, *, timeout=None
+        ):
+            captured_timeout.append(timeout)
+            time.sleep(0.25)
+            destination.write_bytes(b"chd")
+            return destination
+
+        activity_calls = []
+        with override_settings(
+            PRESERVARR_CHD_TIMEOUT=12345
+        ), patch(
+            "apps.library.importing.ACTIVITY_HEARTBEAT_SECONDS", 0.05
+        ), patch(
+            "apps.library.importing.pack_chd", side_effect=slow_pack_chd
+        ):
+            result = self._import(
+                source,
+                activity=lambda: activity_calls.append(True),
+            )
+
+        self.assertEqual(
+            result.written,
+            [self.library / "snes" / "Super Mario World (USA).chd"],
+        )
+        self.assertEqual(captured_timeout, [12345])
+        self.assertTrue(activity_calls)
+
     def test_chd_import_passes_the_compression_codec(self):
         from types import SimpleNamespace
 

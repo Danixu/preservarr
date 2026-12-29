@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Folder imports now keep reporting activity while packing/compressing files
+  and while `chdman` is creating CHD images, so slow PS2/DVD compression no
+  longer gets falsely marked as stalled. CHD create/extract now uses a
+  configurable `PRESERVARR_CHD_TIMEOUT` limit (4 hours by default) instead of
+  the previous 30-minute hard limit.
+
 - Replacing DAT entries no longer deletes them through Django's per-row
   `post_delete` signal receiver or inside one giant transaction. Large DATs
   such as TDC (millions of file rows) are now deleted and inserted in small

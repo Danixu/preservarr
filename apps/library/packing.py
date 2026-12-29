@@ -27,6 +27,7 @@ except ImportError:  # pragma: no cover - declared in requirements
 CSO_BLOCK_SIZE = 2048
 CSO_INDEX_MASK = 0x7FFFFFFF
 CHD_TMP_SUFFIX = ".chd-tmp"
+DEFAULT_CHD_TIMEOUT = 14400
 
 
 class PackingError(Exception):
@@ -258,7 +259,11 @@ def _pack_iso_blocks(
 
 
 def pack_chd(
-    source: Path, destination: Path, codecs=None
+    source: Path,
+    destination: Path,
+    codecs=None,
+    *,
+    timeout: int | None = None,
 ) -> Path:
     executable = shutil.which("chdman")
     if not executable:
@@ -302,13 +307,24 @@ def pack_chd(
     if codecs:
         arguments.extend(["-c", ",".join(codecs)])
     temp.unlink(missing_ok=True)
+    if timeout is None:
+        from django.conf import settings
+
+        timeout = max(
+            60,
+            int(
+                getattr(
+                    settings, "PRESERVARR_CHD_TIMEOUT", DEFAULT_CHD_TIMEOUT
+                )
+            ),
+        )
     try:
         result = subprocess.run(
             arguments,
             capture_output=True,
             text=True,
             check=False,
-            timeout=1800,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
         temp.unlink(missing_ok=True)

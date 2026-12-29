@@ -5,6 +5,22 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The single-game and bulk game deletion modals now include a checkbox to
+  also delete linked ROM files from disk. It is unchecked by default, checks
+  that every path stays inside its library root, reports missing or undeletable
+  files, and still records the game exclusion so DAT updates do not recreate
+  it.
+
+### Fixed
+
+- Synchronised the Spanish translation catalogue with the latest templates
+  and messages, translating deleted-game pages, import progress, stalled
+  import notifications, temporary cleanup and the new file-deletion options.
+
 ## [0.26.2] - 2026-12-29
 
 ### Added

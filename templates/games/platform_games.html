@@ -385,7 +385,12 @@
         <button class="modal-close" type="button" data-games-bulk-delete-close aria-label="{% trans 'Close' %}">&times;</button>
       </header>
       <div class="modal-body">
-        <p class="muted">{% trans "This removes the selected games from Preservarr. ROM files on disk are not deleted, and future DAT updates will not add them again. You can restore them from Deleted games." %}</p>
+        <p class="muted">{% trans "This removes the selected games from Preservarr. ROM files on disk are not deleted by default, and future DAT updates will not add them again. You can restore them from Deleted games." %}</p>
+        <label class="checkbox-row" style="margin-top:12px;">
+          <input type="checkbox" name="delete_files" value="1">
+          {% trans "Also delete ROM files from disk" %}
+        </label>
+        <p class="help">{% trans "This permanently deletes the linked files from the library folder and cannot be undone." %}</p>
       </div>
       <footer class="modal-footer">
         <button class="btn btn-danger" type="submit">{% trans "Delete selected" %}</button>

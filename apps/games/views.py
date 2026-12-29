@@ -1748,6 +1748,40 @@ class GameBulkStatusView(View):
         return redirect("games:list")
 
 
+def _delete_game_files_from_disk(games) -> tuple[int, int, list[str]]:
+    """Delete library files linked to ``games``; return stats and errors."""
+    files = list(
+        GameFile.objects.filter(game__in=games).select_related(
+            "root", "game"
+        )
+    )
+    deleted = 0
+    missing = 0
+    errors: list[str] = []
+    seen: set[tuple[int, str]] = set()
+    for game_file in files:
+        key = (game_file.root_id, game_file.relative_path)
+        if key in seen:
+            continue
+        seen.add(key)
+        root = Path(game_file.root.path).resolve()
+        path = game_file.full_path.resolve()
+        if not path.is_relative_to(root):
+            errors.append(
+                f"{game_file.file_name}: outside its library root"
+            )
+            continue
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            missing += 1
+        except OSError as exc:
+            errors.append(f"{game_file.file_name}: {exc}")
+        else:
+            deleted += 1
+    return deleted, missing, errors
+
+
 class GameBulkDeleteFilesView(View):
     http_method_names = ["post"]
 
@@ -1846,23 +1880,47 @@ class GameBulkDeleteView(View):
             for value in request.POST.getlist("ids")
             if str(value).isdigit()
         ]
+        delete_files = request.POST.get("delete_files") in {
+            "1",
+            "on",
+            "true",
+            "yes",
+        }
         games = list(Game.objects.filter(pk__in=ids))
         count = len(games)
         if not count:
             messages.info(request, _("Select at least one game."))
         else:
+            deleted_files = 0
+            missing_files = 0
+            file_errors: list[str] = []
+            if delete_files:
+                deleted_files, missing_files, file_errors = (
+                    _delete_game_files_from_disk(games)
+                )
             exclude_games(games)
             Game.objects.filter(pk__in=[game.pk for game in games]).delete()
             invalidate_catalogue_cache()
-            messages.success(
-                request,
-                ngettext(
-                    "Deleted %(count)s game.",
-                    "Deleted %(count)s games.",
-                    count,
+            message = ngettext(
+                "Deleted %(count)s game.",
+                "Deleted %(count)s games.",
+                count,
+            ) % {"count": count}
+            if delete_files:
+                message = f"{message} " + _(
+                    "Deleted %(deleted)s files from disk; %(missing)s were "
+                    "already missing."
+                ) % {
+                    "deleted": deleted_files,
+                    "missing": missing_files,
+                }
+            messages.success(request, message)
+            if file_errors:
+                messages.warning(
+                    request,
+                    _("Some files could not be deleted: %(errors)s")
+                    % {"errors": "; ".join(file_errors[:5])},
                 )
-                % {"count": count},
-            )
         target = request.POST.get("next")
         if target and url_has_allowed_host_and_scheme(
             target,
@@ -1882,8 +1940,40 @@ class GameDeleteView(PreservarrDeleteView):
     def form_valid(self, form):
         from apps.games.exclusions import exclude_games
 
+        delete_files = self.request.POST.get("delete_files") in {
+            "1",
+            "on",
+            "true",
+            "yes",
+        }
+        deleted_files = 0
+        missing_files = 0
+        file_errors: list[str] = []
+        if delete_files:
+            deleted_files, missing_files, file_errors = (
+                _delete_game_files_from_disk([self.object])
+            )
         exclude_games([self.object])
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if delete_files:
+            messages.info(
+                self.request,
+                _(
+                    "Deleted %(deleted)s files from disk; %(missing)s were "
+                    "already missing."
+                )
+                % {
+                    "deleted": deleted_files,
+                    "missing": missing_files,
+                },
+            )
+        if file_errors:
+            messages.warning(
+                self.request,
+                _("Some files could not be deleted: %(errors)s")
+                % {"errors": "; ".join(file_errors[:5])},
+            )
+        return response
 
     def get_success_url(self):
         if self.object.platform_id:

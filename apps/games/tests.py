@@ -1324,6 +1324,85 @@ class GameViewTests(TestCase):
         self.assertEqual(response.context["page_obj"].paginator.per_page, 30)
         self.assertContains(response, "Per page")
 
+    def test_bulk_delete_games_can_delete_linked_files(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root_path = Path(temporary.name)
+        root = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        path = root_path / "delete-me.sfc"
+        path.write_bytes(b"rom")
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path=path.name,
+            file_name=path.name,
+            validation=GameFile.Validation.VALID,
+        )
+        target = reverse("games:platform", args=[self.platform.pk])
+
+        response = self.client.post(
+            reverse("games:bulk_delete"),
+            {
+                "ids": [self.game.pk],
+                "delete_files": "1",
+                "next": target,
+            },
+            follow=True,
+        )
+
+        self.assertRedirects(response, target)
+        self.assertFalse(path.exists())
+        self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
+        self.assertContains(response, "Deleted 1 files from disk")
+
+    def test_delete_game_can_delete_linked_file(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root_path = Path(temporary.name)
+        root = RootFolder.objects.create(
+            path=str(root_path), platform=self.platform
+        )
+        path = root_path / "single-delete.sfc"
+        path.write_bytes(b"rom")
+        GameFile.objects.create(
+            root=root,
+            game=self.game,
+            relative_path=path.name,
+            file_name=path.name,
+            validation=GameFile.Validation.VALID,
+        )
+
+        response = self.client.post(
+            reverse("games:delete", args=[self.game.pk]),
+            {"delete_files": "1"},
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(path.exists())
+        self.assertFalse(Game.objects.filter(pk=self.game.pk).exists())
+        self.assertContains(response, "Deleted 1 files from disk")
+
+    def test_delete_modals_offer_file_deletion_checkbox(self):
+        platform_response = self.client.get(
+            reverse("games:platform", args=[self.platform.pk])
+        )
+        self.assertContains(
+            platform_response, 'name="delete_files"'
+        )
+        self.assertContains(
+            platform_response, "Also delete ROM files from disk"
+        )
+        detail_response = self.client.get(
+            reverse("games:detail", args=[self.game.pk])
+        )
+        self.assertContains(detail_response, 'name="delete_files"')
+        self.assertContains(
+            detail_response, "Also delete ROM files from disk"
+        )
+
     def test_bulk_delete_games_returns_to_the_platform(self):
         other = Game.objects.create(
             title="Bulk Other", platform=self.platform

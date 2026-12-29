@@ -7732,3 +7732,13 @@ msgstr "Ningún elemento de la cola coincide con «{{ query }}»."
 #: apps/downloadclients/views.py templates/downloads/queue.html
 msgid "Downloads sent to the download client or queued directly will appear here."
 msgstr "Las descargas enviadas al cliente o en cola aparecerán aquí."
+
+#: apps/core/models.py
+msgid "Download history cleanup"
+msgstr "Limpieza del historial de descargas"
+
+#: apps/core/scheduler.py
+msgid "Removed %(count)s expired download queue item."
+msgid_plural "Removed %(count)s expired download queue items."
+msgstr[0] "Se eliminó %(count)s elemento caducado de la cola de descargas."
+msgstr[1] "Se eliminaron %(count)s elementos caducados de la cola de descargas."

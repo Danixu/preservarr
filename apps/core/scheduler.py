@@ -183,6 +183,15 @@ def _task_defaults() -> list[tuple[str, bool, int]]:
             24,
         ),
         (
+            ScheduledTask.Kind.DOWNLOAD_HISTORY_CLEANUP,
+            bool(
+                getattr(
+                    settings, "PRESERVARR_DOWNLOAD_HISTORY_CLEANUP", True
+                )
+            ),
+            24,
+        ),
+        (
             ScheduledTask.Kind.INTEGRITY,
             bool(getattr(settings, "PRESERVARR_INTEGRITY_SCHEDULE", False)),
             max(
@@ -302,6 +311,16 @@ def _dispatch(task: ScheduledTask) -> str:
                 len(errors),
             ) % {"count": len(errors)}
         return message
+
+    if task.kind == ScheduledTask.Kind.DOWNLOAD_HISTORY_CLEANUP:
+        from apps.downloadclients.cleanup import prune_download_history
+
+        removed = prune_download_history()
+        return ngettext(
+            "Removed %(count)s expired download queue item.",
+            "Removed %(count)s expired download queue items.",
+            removed,
+        ) % {"count": removed}
 
     if task.kind == ScheduledTask.Kind.METRICS:
         from apps.core.snapshots import record_snapshot

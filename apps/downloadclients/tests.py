@@ -1650,6 +1650,113 @@ class DownloadSyncTests(TestCase):
         )
 
 
+class DownloadHistoryCleanupTests(TestCase):
+    def setUp(self):
+        self.client = DownloadClient.objects.create(
+            name="Cleanup qBittorrent", host="localhost", port=8080
+        )
+
+    def _item(self, title, status, *, imported_at=None, updated_at=None):
+        item = DownloadItem.objects.create(
+            client=self.client,
+            title=title,
+            status=status,
+            imported_at=imported_at,
+        )
+        if updated_at is not None:
+            DownloadItem.objects.filter(pk=item.pk).update(
+                updated_at=updated_at
+            )
+        return item
+
+    def test_prune_removes_only_old_completed_and_skipped_rows(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.downloadclients.cleanup import prune_download_history
+
+        now = timezone.now()
+        old = now - timedelta(days=120)
+        recent = now - timedelta(days=10)
+        old_completed = self._item(
+            "Old completed.zip",
+            DownloadItem.Status.COMPLETED,
+            imported_at=old,
+            updated_at=old,
+        )
+        old_skipped = self._item(
+            "Old skipped.zip",
+            DownloadItem.Status.SKIPPED,
+            imported_at=old,
+            updated_at=old,
+        )
+        old_completed_no_date = self._item(
+            "Old completed no date.zip",
+            DownloadItem.Status.COMPLETED,
+            updated_at=old,
+        )
+        recent_completed = self._item(
+            "Recent completed.zip",
+            DownloadItem.Status.COMPLETED,
+            imported_at=recent,
+            updated_at=recent,
+        )
+        old_failed = self._item(
+            "Old failed.zip",
+            DownloadItem.Status.FAILED,
+            imported_at=old,
+            updated_at=old,
+        )
+        old_waiting = self._item(
+            "Old waiting.zip",
+            DownloadItem.Status.WAITING_IMPORT,
+            imported_at=old,
+            updated_at=old,
+        )
+        old_importing = self._item(
+            "Old importing.zip",
+            DownloadItem.Status.IMPORTING,
+            imported_at=old,
+            updated_at=old,
+        )
+
+        removed = prune_download_history(now=now)
+
+        self.assertEqual(removed, 3)
+        remaining = set(
+            DownloadItem.objects.values_list("pk", flat=True)
+        )
+        self.assertNotIn(old_completed.pk, remaining)
+        self.assertNotIn(old_skipped.pk, remaining)
+        self.assertNotIn(old_completed_no_date.pk, remaining)
+        self.assertIn(recent_completed.pk, remaining)
+        self.assertIn(old_failed.pk, remaining)
+        self.assertIn(old_waiting.pk, remaining)
+        self.assertIn(old_importing.pk, remaining)
+
+    def test_prune_respects_custom_days_and_zero_disables(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.downloadclients.cleanup import (
+            download_history_cutoff,
+            prune_download_history,
+        )
+
+        now = timezone.now()
+        item = self._item(
+            "Recent completed.zip",
+            DownloadItem.Status.COMPLETED,
+            imported_at=now - timedelta(days=5),
+            updated_at=now - timedelta(days=5),
+        )
+        self.assertEqual(prune_download_history(days=3, now=now), 1)
+        self.assertFalse(DownloadItem.objects.filter(pk=item.pk).exists())
+        self.assertIsNone(download_history_cutoff(days=0, now=now))
+
+
 class SyncDownloadsCommandTests(TestCase):
     def test_sync_all_without_clients_returns_ok(self):
         from apps.downloadclients.sync import sync_all

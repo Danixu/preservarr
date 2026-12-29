@@ -1521,7 +1521,7 @@ class SchedulerTests(TestCase):
         from apps.core.scheduler import ensure_default_tasks
 
         tasks = ensure_default_tasks()
-        self.assertEqual(len(tasks), 9)
+        self.assertEqual(len(tasks), 10)
         (
             dat_sync,
             library_scan,
@@ -1531,6 +1531,7 @@ class SchedulerTests(TestCase):
             sqlite_analyze,
             import_history_cleanup,
             temp_cleanup,
+            download_history_cleanup,
             integrity,
         ) = tasks
         self.assertEqual(dat_sync.kind, ScheduledTask.Kind.DAT_SYNC)
@@ -1548,6 +1549,10 @@ class SchedulerTests(TestCase):
         self.assertEqual(
             temp_cleanup.kind, ScheduledTask.Kind.TEMP_CLEANUP
         )
+        self.assertEqual(
+            download_history_cleanup.kind,
+            ScheduledTask.Kind.DOWNLOAD_HISTORY_CLEANUP,
+        )
         self.assertEqual(integrity.kind, ScheduledTask.Kind.INTEGRITY)
         self.assertLess(
             dat_sync.next_run_at, library_scan.next_run_at
@@ -1563,7 +1568,11 @@ class SchedulerTests(TestCase):
             import_history_cleanup.next_run_at, temp_cleanup.next_run_at
         )
         self.assertLess(
-            temp_cleanup.next_run_at, integrity.next_run_at
+            temp_cleanup.next_run_at,
+            download_history_cleanup.next_run_at,
+        )
+        self.assertLess(
+            download_history_cleanup.next_run_at, integrity.next_run_at
         )
         self.assertTrue(sqlite_analyze.enabled)
         self.assertEqual(sqlite_analyze.interval_hours, 168)
@@ -1571,6 +1580,8 @@ class SchedulerTests(TestCase):
         self.assertEqual(import_history_cleanup.interval_hours, 24)
         self.assertTrue(temp_cleanup.enabled)
         self.assertEqual(temp_cleanup.interval_hours, 24)
+        self.assertTrue(download_history_cleanup.enabled)
+        self.assertEqual(download_history_cleanup.interval_hours, 24)
         self.assertTrue(integrity.enabled)
         self.assertGreater(
             integrity.next_run_at, timezone.now() + timedelta(days=20)
@@ -1722,6 +1733,31 @@ class SchedulerTests(TestCase):
         self.assertEqual(
             task.last_message,
             "Removed 3 expired import history entries.",
+        )
+
+    @patch(
+        "apps.downloadclients.cleanup.prune_download_history", return_value=2
+    )
+    def test_download_history_cleanup_task_prunes_old_rows(
+        self, prune_download_history
+    ):
+        now = timezone.now()
+        task = ScheduledTask.objects.create(
+            kind=ScheduledTask.Kind.DOWNLOAD_HISTORY_CLEANUP,
+            enabled=True,
+            interval_hours=24,
+            next_run_at=now - timedelta(minutes=1),
+        )
+
+        processed = run_due_tasks(now)
+
+        self.assertEqual(processed, 1)
+        prune_download_history.assert_called_once_with()
+        task.refresh_from_db()
+        self.assertEqual(task.last_status, ScheduledTask.Status.SUCCESS)
+        self.assertEqual(
+            task.last_message,
+            "Removed 2 expired download queue items.",
         )
 
     def test_temp_cleanup_task_removes_orphaned_import_directories(self):

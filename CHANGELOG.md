@@ -17,6 +17,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   failed items visible, and orders active work with `Importing` first,
   followed by `Waiting to import`, `Downloading` by progress, `Queued`, and
   `Failed`. Added badges and proper localized empty states.
+- Added configurable retention for terminal download queue history:
+  completed/skipped rows are purged daily after
+  `PRESERVARR_DOWNLOAD_HISTORY_DAYS` (90 days by default, `0` disables it),
+  while active, waiting, importing and failed rows are kept.
 
 ## [0.26.3] - 2026-12-29
 

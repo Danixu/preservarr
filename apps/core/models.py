@@ -654,6 +654,10 @@ class ScheduledTask(models.Model):
             _("Import history cleanup"),
         )
         TEMP_CLEANUP = "temp_cleanup", _("Temporary files cleanup")
+        DOWNLOAD_HISTORY_CLEANUP = (
+            "download_history_cleanup",
+            _("Download history cleanup"),
+        )
         INTEGRITY = "integrity", _("Library integrity")
 
     class Status(models.TextChoices):

@@ -211,6 +211,12 @@ PRESERVARR_SCAN_HISTORY_DAYS = int(
 PRESERVARR_IMPORT_HISTORY_DAYS = max(
     0, int(os.environ.get("PRESERVARR_IMPORT_HISTORY_DAYS", "90"))
 )
+PRESERVARR_DOWNLOAD_HISTORY_DAYS = max(
+    0, int(os.environ.get("PRESERVARR_DOWNLOAD_HISTORY_DAYS", "90"))
+)
+PRESERVARR_DOWNLOAD_HISTORY_CLEANUP = env_bool(
+    "PRESERVARR_DOWNLOAD_HISTORY_CLEANUP", True
+)
 # Outbound HTTP requests validate scheme, host and port. Private/LAN targets
 # are allowed by default for self-hosted services; enable strict mode to block
 # loopback, private, link-local and reserved addresses.

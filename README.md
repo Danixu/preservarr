@@ -295,6 +295,7 @@ The most commonly used variables are:
 | `PRESERVARR_DB_CONN_MAX_AGE` | Persistent connection age when `PRESERVARR_DB_POOL=false` (`0` closes after each use) |
 | `PRESERVARR_SQLITE_CACHE_MB` / `PRESERVARR_SQLITE_MMAP_MB` | SQLite page cache and memory-map size in MiB (defaults `64` / `256`) |
 | `PRESERVARR_IMPORT_STALL_SECONDS` / `PRESERVARR_CHD_TIMEOUT` | Folder import stall limit and maximum time for one CHD conversion (defaults `900` / `14400`) |
+| `PRESERVARR_DOWNLOAD_HISTORY_DAYS` | Days to retain completed/skipped download queue rows for metrics (default `90`; `0` disables cleanup) |
 | `PRESERVARR_ADMIN_USERNAME` / `PRESERVARR_ADMIN_PASSWORD` | Initial administrator credentials |
 | `PRESERVARR_TIME_ZONE` / `PRESERVARR_LANGUAGE` | Default time zone and language |
 | `PRESERVARR_SCHEDULER` | Enable or disable the built-in scheduler |

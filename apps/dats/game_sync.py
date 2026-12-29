@@ -7,10 +7,12 @@ and metadata, so scans, downloads and manual edits are never overwritten.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from django.db import transaction
 from django.db.models import Count
 
 from apps.core.utils import unique_slug_from
@@ -81,13 +83,48 @@ def _set_catalogue_selection(platform, selected_names: set[str]) -> None:
     from apps.dats.index import invalidate_dat_index
     from apps.dats.models import DatGame
 
+    signature = hashlib.sha256(
+        "\n".join(sorted(selected_names)).encode("utf-8")
+    ).hexdigest()
+    if getattr(platform, "dat_selection_signature", "") == signature:
+        return
     queryset = DatGame.objects.filter(dat__platform=platform)
-    queryset.update(selected=False)
-    names = sorted(selected_names)
-    for start in range(0, len(names), 500):
-        queryset.filter(name__in=names[start : start + 500]).update(
-            selected=True
-        )
+    all_names = set(
+        queryset.order_by()
+        .values_list("name", flat=True)
+        .distinct()
+        .iterator()
+    )
+    current_unselected = set(
+        queryset.filter(selected=False)
+        .order_by()
+        .values_list("name", flat=True)
+        .distinct()
+        .iterator()
+    )
+    to_unselect = sorted(all_names - selected_names)
+    to_select = sorted(selected_names & current_unselected)
+    from apps.dats.sync import _defer_sqlite_checkpoints
+
+    with _defer_sqlite_checkpoints():
+        for start in range(0, len(to_unselect), 1000):
+            names = to_unselect[start : start + 1000]
+            if not queryset.filter(
+                name__in=names, selected=True
+            ).exists():
+                continue
+            with transaction.atomic():
+                queryset.filter(name__in=names).update(selected=False)
+        for start in range(0, len(to_select), 1000):
+            names = to_select[start : start + 1000]
+            with transaction.atomic():
+                queryset.filter(name__in=names).update(selected=True)
+    from apps.platforms.models import Platform
+
+    Platform.objects.filter(pk=platform.pk).update(
+        dat_selection_signature=signature
+    )
+    platform.dat_selection_signature = signature
     invalidate_dat_index(platform.pk)
 
 
@@ -471,13 +508,31 @@ def sync_games_from_dat(
     for source_dat in [dat_file, *extra_dat_files]:
         if source_dat is None or source_dat.pk is None:
             continue
-        for name, region, variant_group in source_dat.entries.order_by(
-            "pk"
-        ).values_list("name", "region", "variant_group").iterator():
-            if name in seen_names:
-                continue
-            seen_names.add(name)
-            entries.append(_DatEntry(name, region, variant_group))
+        if getattr(source_dat, "source", "") == "tdc":
+            # TDC stores millions of file rows per package with no region or
+            # clone grouping; read distinct package names from the covering
+            # index instead of fetching every table row.
+            for name in (
+                source_dat.entries.order_by()
+                .values_list("name", flat=True)
+                .distinct()
+                .iterator()
+            ):
+                if name in seen_names:
+                    continue
+                seen_names.add(name)
+                entries.append(_DatEntry(name, "", ""))
+        else:
+            for name, region, variant_group in (
+                source_dat.entries.order_by()
+                .values_list("name", "region", "variant_group")
+                .distinct()
+                .iterator()
+            ):
+                if name in seen_names:
+                    continue
+                seen_names.add(name)
+                entries.append(_DatEntry(name, region, variant_group))
 
     from apps.games.models import Game, GameRommLink
     from apps.library.models import GameFile

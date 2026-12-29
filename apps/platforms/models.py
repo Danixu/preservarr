@@ -217,6 +217,9 @@ class Platform(models.Model):
             "manuals, documentation, applications, utilities and guides."
         ),
     )
+    dat_selection_signature = models.CharField(
+        max_length=64, blank=True, default=""
+    )
     auto_detect_incomplete_sets = models.BooleanField(
         default=True,
         help_text=(

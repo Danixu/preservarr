@@ -3427,7 +3427,7 @@ def _run_dat_sync(job_id: int) -> None:
         job = BackgroundJob.objects.select_related("user").get(pk=job_id)
         _mark_job_running(job, _("Updating DAT catalogues…"))
 
-        from apps.dats.sync import sync_platform_dat
+        from apps.dats.sync import DatSyncCancelled, sync_platform_dat
         from apps.platforms.models import Platform
 
         platforms = list(Platform.objects.managed().ordered())
@@ -3462,6 +3462,10 @@ def _run_dat_sync(job_id: int) -> None:
         job.progress_current = len(done & platform_ids)
         job.progress_total = len(platforms)
         job.save(update_fields=["progress_current", "progress_total"])
+
+        def should_cancel():
+            return _job_cancelled(job_id)
+
         for index, platform in enumerate(platforms, 1):
             if _job_cancelled(job_id):
                 _log_job_result(job_id)
@@ -3478,10 +3482,19 @@ def _run_dat_sync(job_id: int) -> None:
             }
             job.progress_current = index
             job.save(update_fields=["message", "progress_current"])
-            if force:
-                result = sync_platform_dat(platform, force=True)
-            else:
-                result = sync_platform_dat(platform)
+            try:
+                if force:
+                    result = sync_platform_dat(
+                        platform, force=True, should_cancel=should_cancel
+                    )
+                else:
+                    result = sync_platform_dat(
+                        platform, should_cancel=should_cancel
+                    )
+            except DatSyncCancelled:
+                _log_job_result(job_id)
+                _catalogue_reset_dat_finished(job, cancelled=True)
+                return
             status = result.get("status", "error")
             entries = int(result.get("entries") or 0)
             created = int(result.get("games_created") or 0)

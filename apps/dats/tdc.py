@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+TDC_NOISE_FILTER_SIGNATURE = "tdc:noise"
+
 _TAG_RE = re.compile(r"\[([^\]]*)\]")
 
 # Match a single tag token (combined tags such as ``[Utility, Disk]`` are
@@ -45,3 +47,12 @@ def filter_tdc_entries(entries, *, enabled: bool = True):
     if not enabled:
         return entries
     return [entry for entry in entries if not is_tdc_noise_name(entry.name)]
+
+
+def dat_filter_signature(source, platform) -> str:
+    """Signature of the entry filter applied when storing a DAT."""
+    if getattr(source, "source", "") != "tdc":
+        return ""
+    if getattr(platform, "dos_tdc_filter_noise", True):
+        return TDC_NOISE_FILTER_SIGNATURE
+    return "tdc"

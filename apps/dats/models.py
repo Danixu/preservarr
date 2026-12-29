@@ -44,6 +44,7 @@ class DatFile(models.Model):
     etag = models.CharField(max_length=255, blank=True)
     last_modified = models.CharField(max_length=100, blank=True)
     checksum = models.CharField(max_length=64, blank=True)
+    filter_signature = models.CharField(max_length=120, blank=True)
     entry_count = models.PositiveIntegerField(default=0)
     clone_list_url = models.URLField(max_length=1024, blank=True)
     clone_list_etag = models.CharField(max_length=255, blank=True)

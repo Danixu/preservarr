@@ -6,13 +6,14 @@ import hashlib
 import shutil
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.core.outbound import open_url, read_limited, validate_outbound_url
@@ -44,7 +45,7 @@ from apps.dats.parsers import (
     resolve_variant_groups,
 )
 from apps.dats.sources import extra_sources_for, source_for
-from apps.dats.tdc import filter_tdc_entries
+from apps.dats.tdc import dat_filter_signature, filter_tdc_entries
 from apps.platforms.models import Platform
 
 
@@ -181,70 +182,460 @@ def _remove_dat_cache(platform, dat_file: DatFile) -> None:
             pass
 
 
-def _replace_entries(dat_file: DatFile, parsed: ParsedDat) -> None:
-    store_machines = bool(
-        parsed.is_mame or dat_file.source == DatFile.Source.MAME
+# Commit entry replacements in bounded chunks.  A single transaction for a
+# full TDC DAT (millions of file rows) holds SQLite's write lock for hours and
+# creates long lock chains/deadlocks on PostgreSQL while other workers run.
+# Keeping each chunk short lets other writers proceed between chunks.
+ENTRY_CHANGE_BATCH = 50_000
+ENTRY_INSERT_BATCH = 1_000
+
+
+@contextmanager
+def _defer_sqlite_checkpoints():
+    """Avoid a WAL checkpoint/fsync on every bulk DAT chunk commit."""
+    if connection.vendor != "sqlite" or connection.in_atomic_block:
+        yield
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA wal_autocheckpoint")
+        row = cursor.fetchone()
+        previous = int(row[0]) if row else 1000
+        cursor.execute("PRAGMA wal_autocheckpoint=0")
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute(f"PRAGMA wal_autocheckpoint={previous}")
+            cursor.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+
+class DatSyncCancelled(Exception):
+    """Raised between chunks when the owning background job is cancelled."""
+
+
+def _check_cancelled(should_cancel) -> None:
+    if should_cancel is not None and should_cancel():
+        raise DatSyncCancelled
+
+
+def _delete_dat_game_rows(
+    dat_id: int, platform_id: int, should_cancel=None
+) -> None:
+    """Delete DatGame rows in chunks without firing per-row signals."""
+    table = connection.ops.quote_name(DatGame._meta.db_table)
+    pk = connection.ops.quote_name(DatGame._meta.pk.column)
+    dat_column = connection.ops.quote_name("dat_id")
+    sql = (
+        f"DELETE FROM {table} WHERE {pk} IN ("
+        f"SELECT {pk} FROM {table} WHERE {dat_column} = %s LIMIT %s)"
     )
-    dat_file.entries.all().delete()
-    dat_file.machines.all().delete()
+    while True:
+        _check_cancelled(should_cancel)
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(sql, [dat_id, ENTRY_CHANGE_BATCH])
+                deleted = cursor.rowcount
+        if not deleted:
+            break
+        invalidate_dat_index(platform_id)
+
+
+_DAT_GAME_COLUMNS = (
+    "dat_id",
+    "machine_id",
+    "name",
+    "rom_name",
+    "description",
+    "size",
+    "crc",
+    "md5",
+    "sha1",
+    "region",
+    "rom_region",
+    "serial",
+    "cloneof",
+    "romof",
+    "variant_group",
+    "merge",
+    "optional",
+    "status",
+    "is_disk",
+    "selected",
+)
+
+
+def _insert_dat_games_sqlite(
+    dat_file: DatFile,
+    entries,
+    machine_ids: dict[str, int],
+    should_cancel=None,
+    selected_by_name: dict[str, bool] | None = None,
+) -> None:
+    """Fast executemany path for large SQLite catalogue imports."""
+    table = connection.ops.quote_name(DatGame._meta.db_table)
+    columns = ", ".join(
+        connection.ops.quote_name(column) for column in _DAT_GAME_COLUMNS
+    )
+    placeholders = ", ".join(["%s"] * len(_DAT_GAME_COLUMNS))
+    sql = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+    for start in range(0, len(entries), ENTRY_CHANGE_BATCH):
+        _check_cancelled(should_cancel)
+        chunk = entries[start : start + ENTRY_CHANGE_BATCH]
+        rows = [
+            (
+                dat_file.pk,
+                machine_ids.get(entry.name),
+                entry.name,
+                entry.rom_name,
+                entry.description,
+                entry.size,
+                entry.crc,
+                entry.md5,
+                entry.sha1,
+                entry.region,
+                entry.rom_region,
+                entry.serial,
+                entry.cloneof,
+                entry.romof,
+                entry.variant_group,
+                entry.merge,
+                entry.optional,
+                entry.status,
+                entry.is_disk,
+                (
+                    selected_by_name.get(entry.name, False)
+                    if selected_by_name is not None
+                    else True
+                ),
+            )
+            for entry in chunk
+        ]
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.executemany(sql, rows)
+        invalidate_dat_index(dat_file.platform_id)
+
+
+_HASH_MASK = (1 << 64) - 1
+
+
+def _tdc_file_signature(rom_name, size, crc, md5, sha1) -> int:
+    return hash(
+        (
+            rom_name or "",
+            size if size is not None else 0,
+            crc or "",
+            md5 or "",
+            sha1 or "",
+        )
+    ) & _HASH_MASK
+
+
+def _tdc_signatures_from_entries(entries) -> dict[str, tuple[int, int]]:
+    signatures: dict[str, list[int]] = {}
+    for entry in entries:
+        value = signatures.get(entry.name)
+        if value is None:
+            signatures[entry.name] = [
+                1,
+                _tdc_file_signature(
+                    entry.rom_name,
+                    entry.size,
+                    entry.crc,
+                    entry.md5,
+                    entry.sha1,
+                ),
+            ]
+        else:
+            value[0] += 1
+            value[1] = (
+                value[1]
+                + _tdc_file_signature(
+                    entry.rom_name,
+                    entry.size,
+                    entry.crc,
+                    entry.md5,
+                    entry.sha1,
+                )
+            ) & _HASH_MASK
+    return {name: (value[0], value[1]) for name, value in signatures.items()}
+
+
+def _existing_tdc_signatures(dat_id: int) -> dict[str, tuple[int, int]]:
+    table = connection.ops.quote_name(DatGame._meta.db_table)
+    sql = (
+        f"SELECT name, rom_name, size, crc, md5, sha1 "  # noqa: S608
+        f"FROM {table} WHERE dat_id = %s ORDER BY name"
+    )
+    signatures: dict[str, tuple[int, int]] = {}
+    current_name = None
+    count = 0
+    total = 0
+
+    def finish():
+        if current_name is not None:
+            signatures[current_name] = (count, total)
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [dat_id])
+        while True:
+            rows = cursor.fetchmany(10000)
+            if not rows:
+                break
+            for name, rom_name, size, crc, md5, sha1 in rows:
+                if name != current_name:
+                    finish()
+                    current_name = name
+                    count = 1
+                    total = _tdc_file_signature(
+                        rom_name, size, crc, md5, sha1
+                    )
+                else:
+                    count += 1
+                    total = (
+                        total
+                        + _tdc_file_signature(
+                            rom_name, size, crc, md5, sha1
+                        )
+                    ) & _HASH_MASK
+    finish()
+    return signatures
+
+
+def _delete_tdc_packages(
+    dat_file: DatFile, names: list[str], should_cancel=None
+) -> None:
+    if not names:
+        return
+    table = connection.ops.quote_name(DatGame._meta.db_table)
+    dat_column = connection.ops.quote_name("dat_id")
+    name_column = connection.ops.quote_name("name")
+    for start in range(0, len(names), 1000):
+        _check_cancelled(should_cancel)
+        chunk = names[start : start + 1000]
+        placeholders = ", ".join(["%s"] * len(chunk))
+        sql = (
+            f"DELETE FROM {table} WHERE {dat_column} = %s "  # noqa: S608
+            f"AND {name_column} IN ({placeholders})"
+        )
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(sql, [dat_file.pk, *chunk])
+
+
+def _insert_parsed_entries(
+    dat_file: DatFile,
+    entries: list,
+    machine_ids: dict[str, int],
+    should_cancel=None,
+    selected_by_name: dict[str, bool] | None = None,
+) -> None:
+    if not entries:
+        return
+    if connection.vendor == "sqlite":
+        _insert_dat_games_sqlite(
+            dat_file,
+            entries,
+            machine_ids,
+            should_cancel,
+            selected_by_name,
+        )
+        return
+    for start in range(0, len(entries), ENTRY_CHANGE_BATCH):
+        _check_cancelled(should_cancel)
+        chunk = entries[start : start + ENTRY_CHANGE_BATCH]
+        with transaction.atomic():
+            DatGame.objects.bulk_create(
+                [
+                    DatGame(
+                        dat=dat_file,
+                        machine_id=machine_ids.get(entry.name),
+                        name=entry.name,
+                        rom_name=entry.rom_name,
+                        description=entry.description,
+                        size=entry.size,
+                        crc=entry.crc,
+                        md5=entry.md5,
+                        sha1=entry.sha1,
+                        region=entry.region,
+                        rom_region=entry.rom_region,
+                        serial=entry.serial,
+                        cloneof=entry.cloneof,
+                        romof=entry.romof,
+                        variant_group=entry.variant_group,
+                        merge=entry.merge,
+                        optional=entry.optional,
+                        status=entry.status,
+                        is_disk=entry.is_disk,
+                        selected=(
+                            selected_by_name.get(entry.name, False)
+                            if selected_by_name is not None
+                            else True
+                        ),
+                    )
+                    for entry in chunk
+                ],
+                batch_size=ENTRY_INSERT_BATCH,
+            )
+        invalidate_dat_index(dat_file.platform_id)
+
+
+def _existing_tdc_selected(
+    dat_file: DatFile, names: list[str]
+) -> dict[str, bool]:
+    if not names:
+        return {}
+    table = connection.ops.quote_name(DatGame._meta.db_table)
+    dat_column = connection.ops.quote_name("dat_id")
+    name_column = connection.ops.quote_name("name")
+    selected_column = connection.ops.quote_name("selected")
+    selected: dict[str, bool] = {}
+    for start in range(0, len(names), 1000):
+        chunk = names[start : start + 1000]
+        placeholders = ", ".join(["%s"] * len(chunk))
+        sql = (
+            f"SELECT {name_column}, MAX(CAST({selected_column} AS INTEGER)) "  # noqa: S608
+            f"FROM {table} WHERE {dat_column} = %s "
+            f"AND {name_column} IN ({placeholders}) "
+            f"GROUP BY {name_column}"
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [dat_file.pk, *chunk])
+            for name, value in cursor.fetchall():
+                selected[name] = bool(value)
+    return selected
+
+
+def _replace_tdc_entries_incremental(
+    dat_file: DatFile,
+    parsed: ParsedDat,
+    *,
+    should_cancel=None,
+) -> bool:
+    """Update only changed TDC packages when the daily DAT changes."""
+    existing = _existing_tdc_signatures(dat_file.pk)
+    incoming = _tdc_signatures_from_entries(parsed.entries)
+    existing_names = set(existing)
+    incoming_names = set(incoming)
+    removed = existing_names - incoming_names
+    added = incoming_names - existing_names
+    changed = {
+        name
+        for name in existing_names & incoming_names
+        if existing[name] != incoming[name]
+    }
+    targets = removed | added | changed
+    if not targets:
+        return True
+    if len(targets) > 1000 and len(targets) * 4 > max(len(incoming), 1):
+        return False
+    insert_names = added | changed
+    previous_selected = _existing_tdc_selected(
+        dat_file, sorted(changed)
+    )
+    selected_by_name = {
+        name: previous_selected.get(name, False)
+        for name in insert_names
+    }
+    with _defer_sqlite_checkpoints():
+        _delete_tdc_packages(
+            dat_file, sorted(targets), should_cancel
+        )
+        entries = [
+            entry for entry in parsed.entries if entry.name in insert_names
+        ]
+        _insert_parsed_entries(
+            dat_file,
+            entries,
+            {},
+            should_cancel,
+            selected_by_name,
+        )
+    invalidate_dat_index(dat_file.platform_id)
+    return True
+
+
+def _replace_entries(
+    dat_file: DatFile,
+    parsed: ParsedDat,
+    *,
+    source: str | None = None,
+    should_cancel=None,
+    allow_incremental: bool = False,
+) -> None:
+    if (
+        allow_incremental
+        and source == DatFile.Source.TDC
+        and _replace_tdc_entries_incremental(
+            dat_file, parsed, should_cancel=should_cancel
+        )
+    ):
+        return
+    store_machines = bool(
+        parsed.is_mame
+        or dat_file.source == DatFile.Source.MAME
+        or source == DatFile.Source.MAME
+    )
+    with _defer_sqlite_checkpoints():
+        _replace_entries_unchecked(
+            dat_file,
+            parsed,
+            store_machines=store_machines,
+            should_cancel=should_cancel,
+        )
+
+
+def _replace_entries_unchecked(
+    dat_file: DatFile,
+    parsed: ParsedDat,
+    *,
+    store_machines: bool,
+    should_cancel=None,
+) -> None:
+    invalidate_dat_index(dat_file.platform_id)
+    Platform.objects.filter(pk=dat_file.platform_id).update(
+        dat_selection_signature=""
+    )
+    _delete_dat_game_rows(
+        dat_file.pk, dat_file.platform_id, should_cancel
+    )
+    DatMachine.objects.filter(dat_id=dat_file.pk)._raw_delete(
+        connection.alias
+    )
     machine_ids: dict[str, int] = {}
     if store_machines and parsed.machines:
         for start in range(0, len(parsed.machines), 1000):
-            DatMachine.objects.bulk_create(
-                [
-                    DatMachine(
-                        dat=dat_file,
-                        name=machine.name,
-                        description=machine.description,
-                        year=machine.year,
-                        manufacturer=machine.manufacturer,
-                        cloneof=machine.cloneof,
-                        romof=machine.romof,
-                        sampleof=machine.sampleof,
-                        is_bios=machine.is_bios,
-                        is_device=machine.is_device,
-                        runnable=machine.runnable,
-                        device_refs=list(machine.device_refs),
-                        samples=list(
-                            getattr(machine, "samples", ()) or ()
-                        ),
-                        sourcefile=machine.sourcefile,
-                    )
-                    for machine in parsed.machines[start : start + 1000]
-                ],
-                batch_size=1000,
-            )
+            with transaction.atomic():
+                DatMachine.objects.bulk_create(
+                    [
+                        DatMachine(
+                            dat=dat_file,
+                            name=machine.name,
+                            description=machine.description,
+                            year=machine.year,
+                            manufacturer=machine.manufacturer,
+                            cloneof=machine.cloneof,
+                            romof=machine.romof,
+                            sampleof=machine.sampleof,
+                            is_bios=machine.is_bios,
+                            is_device=machine.is_device,
+                            runnable=machine.runnable,
+                            device_refs=list(machine.device_refs),
+                            samples=list(
+                                getattr(machine, "samples", ()) or ()
+                            ),
+                            sourcefile=machine.sourcefile,
+                        )
+                        for machine in parsed.machines[start : start + 1000]
+                    ],
+                    batch_size=1000,
+                )
         machine_ids = dict(
             dat_file.machines.values_list("name", "pk").iterator()
         )
-    for start in range(0, len(parsed.entries), 1000):
-        DatGame.objects.bulk_create(
-            [
-                DatGame(
-                    dat=dat_file,
-                    machine_id=machine_ids.get(entry.name),
-                    name=entry.name,
-                    rom_name=entry.rom_name,
-                    description=entry.description,
-                    size=entry.size,
-                    crc=entry.crc,
-                    md5=entry.md5,
-                    sha1=entry.sha1,
-                    region=entry.region,
-                    rom_region=entry.rom_region,
-                    serial=entry.serial,
-                    cloneof=entry.cloneof,
-                    romof=entry.romof,
-                    variant_group=entry.variant_group,
-                    merge=entry.merge,
-                    optional=entry.optional,
-                    status=entry.status,
-                    is_disk=entry.is_disk,
-                )
-                for entry in parsed.entries[start : start + 1000]
-            ],
-            batch_size=1000,
-        )
+    _insert_parsed_entries(
+        dat_file, parsed.entries, machine_ids, should_cancel
+    )
     invalidate_dat_index(dat_file.platform_id)
 
 
@@ -293,6 +684,8 @@ def _sync_clone_list(platform, dat_file, source, force: bool) -> bool:
 
 def _apply_clone_groups(dat_file: DatFile) -> None:
     mapping = _load_clone_mapping(dat_file.platform, dat_file)
+    if not mapping and not dat_file.entries.exclude(cloneof="").exists():
+        return
     entries = list(
         dat_file.entries.only(
             "pk", "name", "variant_group", "cloneof"
@@ -345,6 +738,7 @@ def _sync_one_dat(
     source,
     force: bool,
     include_clones: bool,
+    should_cancel=None,
 ) -> dict:
     result = {
         "role": source.role,
@@ -353,6 +747,7 @@ def _sync_one_dat(
         "entries": 0,
         "error": None,
     }
+    _check_cancelled(should_cancel)
     dat_file = _dat_file_for_source(platform, source)
     if (
         dat_file.source == DatFile.Source.MANUAL
@@ -363,15 +758,17 @@ def _sync_one_dat(
         result.update(status="manual", entries=dat_file.entry_count)
         return result
 
+    filter_signature = dat_filter_signature(source, platform)
     source_matches = (
         dat_file.source == source.source
         and dat_file.source_url == source.dat_url
+        and dat_file.filter_signature == filter_signature
     )
     try:
         response = _request(
             source.dat_url,
-            "" if force or not source_matches else dat_file.etag,
-            "" if force or not source_matches else dat_file.last_modified,
+            "" if not source_matches else dat_file.etag,
+            "" if not source_matches else dat_file.last_modified,
         )
     except Exception as exc:
         result.update(status="error", error=str(exc))
@@ -391,8 +788,7 @@ def _sync_one_dat(
     content = response["content"]
     checksum = hashlib.sha256(content).hexdigest()
     if (
-        not force
-        and source_matches
+        source_matches
         and checksum == dat_file.checksum
         and storage.exists()
     ):
@@ -433,14 +829,30 @@ def _sync_one_dat(
     try:
         if include_clones:
             _sync_clone_list(platform, dat_file, source, force)
-        apply_variant_groups(
-            parsed.entries,
-            _load_clone_mapping(platform, dat_file) if include_clones else {},
+        mapping = (
+            _load_clone_mapping(platform, dat_file) if include_clones else {}
         )
+        has_explicit_groups = any(
+            entry.cloneof or entry.variant_group
+            for entry in parsed.entries
+        )
+        if mapping or has_explicit_groups:
+            apply_variant_groups(parsed.entries, mapping)
         parsed_path.replace(storage)
     finally:
         download_path.unlink(missing_ok=True)
         parse_path.unlink(missing_ok=True)
+
+    _check_cancelled(should_cancel)
+    _replace_entries(
+        dat_file,
+        parsed,
+        source=source.source,
+        should_cancel=should_cancel,
+        allow_incremental=bool(
+            source_matches and source.source == DatFile.Source.TDC
+        ),
+    )
 
     with transaction.atomic():
         dat_file.name = parsed.name or dat_file.name
@@ -451,11 +863,11 @@ def _sync_one_dat(
         dat_file.etag = response["etag"]
         dat_file.last_modified = response["last_modified"]
         dat_file.checksum = checksum
+        dat_file.filter_signature = filter_signature
         dat_file.entry_count = len(parsed.entries)
         dat_file.checked_at = now
         dat_file.updated_at = now
         dat_file.save()
-        _replace_entries(dat_file, parsed)
 
     result.update(status="updated", entries=len(parsed.entries))
     return result
@@ -858,6 +1270,7 @@ def sync_platform_dat(
     platform,
     force: bool = False,
     include_clones: bool = True,
+    should_cancel=None,
 ) -> dict:
     """Synchronise every configured DAT for one platform."""
     if is_mame_platform(platform):
@@ -882,7 +1295,13 @@ def sync_platform_dat(
         return result
 
     source_results = [
-        _sync_one_dat(platform, source, force, include_clones)
+        _sync_one_dat(
+            platform,
+            source,
+            force,
+            include_clones,
+            should_cancel,
+        )
         for source in sources
     ]
     primary_result = (

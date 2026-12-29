@@ -38,18 +38,29 @@ def _pure_dos_base(value: str) -> str:
 
 
 def _fold_title(value: str) -> str:
-    """Fold accents and case so every title key behaves the same way."""
-    return (
-        unicodedata.normalize("NFKD", str(value or ""))
-        .encode("ascii", "ignore")
-        .decode()
-        .casefold()
+    """Fold accents and case while preserving non-Latin scripts.
+
+    Latin diacritics are removed for stable ASCII keys, but CJK, Cyrillic,
+    Hebrew and other scripts are kept so titles written only in those scripts
+    never collapse to an empty key.
+    """
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(
+        character
+        for character in text
+        if not unicodedata.combining(character)
     )
+    return text.casefold()
 
 
 def _normalize_words(value: str) -> str:
-    value = re.sub(r"[^a-z0-9]+", " ", _fold_title(value))
-    return " ".join(value.split())
+    folded = _fold_title(value)
+    normalized = re.sub(r"[^a-z0-9]+", " ", folded)
+    if not normalized.strip():
+        normalized = re.sub(
+            r"[^\w]+", " ", folded, flags=re.UNICODE
+        ).replace("_", " ")
+    return " ".join(normalized.split())
 
 
 _PART_TAG_RE = re.compile(r"[\(\[]([^\)\]]*)[\)\]]")

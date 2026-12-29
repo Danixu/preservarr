@@ -196,7 +196,9 @@ class PlatformCatalogTests(TestCase):
 
         _run_dat_sync(job.pk)
 
-        sync_dat.assert_called_once_with(first)
+        sync_dat.assert_called_once()
+        self.assertEqual(sync_dat.call_args.args, (first,))
+        self.assertIn("should_cancel", sync_dat.call_args.kwargs)
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.Status.SUCCESS)
         self.assertEqual(job.progress_current, 1)
@@ -607,7 +609,10 @@ class PlatformCatalogTests(TestCase):
 
         dat_job.refresh_from_db()
         self.assertEqual(dat_job.status, BackgroundJob.Status.SUCCESS)
-        sync_dat.assert_called_once_with(platform, force=True)
+        sync_dat.assert_called_once()
+        self.assertEqual(sync_dat.call_args.args, (platform,))
+        self.assertTrue(sync_dat.call_args.kwargs["force"])
+        self.assertIn("should_cancel", sync_dat.call_args.kwargs)
         scan_platform.assert_not_called()
         scan_job = BackgroundJob.objects.get(
             kind=BackgroundJob.Kind.SCAN, platform=platform
@@ -731,7 +736,10 @@ class PlatformCatalogTests(TestCase):
 
         _run_dat_sync(dat_job.pk)
 
-        sync_dat.assert_called_once_with(target, force=True)
+        sync_dat.assert_called_once()
+        self.assertEqual(sync_dat.call_args.args, (target,))
+        self.assertTrue(sync_dat.call_args.kwargs["force"])
+        self.assertIn("should_cancel", sync_dat.call_args.kwargs)
         scan_job = BackgroundJob.objects.get(
             kind=BackgroundJob.Kind.SCAN, platform=target
         )

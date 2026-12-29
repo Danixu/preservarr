@@ -182,7 +182,7 @@ DOS supports three selectable DAT catalogues from the platform settings:
 - **PureDOS** tracks multi-file DOSZ game packages and its supplemental variant DATs.
 - **Libretro** keeps one launchable file per game and has a partial catalogue.
 
-Switching the DOS source queues a catalogue reset and rebuild from the new DAT; game counts can change abruptly, but ROM files on disk are never deleted.
+Switching the DOS source queues a catalogue reset and rebuild from the new DAT; game counts can change abruptly, but ROM files on disk are never deleted. Resetting with an unchanged TDC DAT reuses the cached entries, and daily TDC updates only replace added, removed or changed packages.
 
 For TDC, the platform settings also include a **Filter non-game TDC entries** option (enabled by default). It excludes packages tagged as non-games such as cracks, trainers, manuals, documentation, applications, utilities, codes, maps, walkthroughs and guides. Changing it queues a catalogue reset and rebuild so scans, matching and downloads use the filtered catalogue.
 
@@ -293,6 +293,7 @@ The most commonly used variables are:
 | `PRESERVARR_DB_POOL_MIN_SIZE` / `PRESERVARR_DB_POOL_MAX_SIZE` | Per-worker pool size (defaults `1` / `8`) |
 | `PRESERVARR_DB_POOL_TIMEOUT` | Seconds to wait for a free pooled connection (default `30`) |
 | `PRESERVARR_DB_CONN_MAX_AGE` | Persistent connection age when `PRESERVARR_DB_POOL=false` (`0` closes after each use) |
+| `PRESERVARR_SQLITE_CACHE_MB` / `PRESERVARR_SQLITE_MMAP_MB` | SQLite page cache and memory-map size in MiB (defaults `64` / `256`) |
 | `PRESERVARR_ADMIN_USERNAME` / `PRESERVARR_ADMIN_PASSWORD` | Initial administrator credentials |
 | `PRESERVARR_TIME_ZONE` / `PRESERVARR_LANGUAGE` | Default time zone and language |
 | `PRESERVARR_SCHEDULER` | Enable or disable the built-in scheduler |

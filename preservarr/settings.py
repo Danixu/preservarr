@@ -162,6 +162,14 @@ PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB = max(
     1,
     int(os.environ.get("PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB", "64")),
 )
+# Larger SQLite page caches and read-only memory mapping keep random B-tree
+# updates from large DAT imports (such as TDC) from thrashing the disk.
+PRESERVARR_SQLITE_CACHE_MB = max(
+    1, int(os.environ.get("PRESERVARR_SQLITE_CACHE_MB", "64"))
+)
+PRESERVARR_SQLITE_MMAP_MB = max(
+    0, int(os.environ.get("PRESERVARR_SQLITE_MMAP_MB", "256"))
+)
 # Weekly SQLite ANALYZE refreshes the query planner statistics when no
 # background jobs are active.
 PRESERVARR_SQLITE_ANALYZE = env_bool("PRESERVARR_SQLITE_ANALYZE", True)
@@ -489,6 +497,8 @@ def _database_config() -> dict:
                     f"PRAGMA wal_autocheckpoint={PRESERVARR_SQLITE_WAL_AUTOCHECKPOINT};"
                     "PRAGMA journal_size_limit="
                     f"{PRESERVARR_SQLITE_JOURNAL_SIZE_LIMIT_MB * 1024 * 1024};"
+                    f"PRAGMA cache_size=-{PRESERVARR_SQLITE_CACHE_MB * 1024};"
+                    f"PRAGMA mmap_size={PRESERVARR_SQLITE_MMAP_MB * 1024 * 1024};"
                     "PRAGMA temp_store=MEMORY"
                 ),
             },

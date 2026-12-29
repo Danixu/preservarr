@@ -5,6 +5,32 @@ All notable changes to Preservarr are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Replacing DAT entries no longer deletes them through Django's per-row
+  `post_delete` signal receiver or inside one giant transaction. Large DATs
+  such as TDC (millions of file rows) are now deleted and inserted in small
+  committed chunks, preventing long SQLite write locks (`database is locked`)
+  and PostgreSQL deadlocks while other background workers continue running.
+- DOS/TDC synchronisation is much faster and responsive to cancellation:
+  - SQLite uses a raw `executemany` batch insert path with deferred WAL
+    checkpoints and larger page cache/mmap settings (`PRESERVARR_SQLITE_CACHE_MB`,
+    `PRESERVARR_SQLITE_MMAP_MB`).
+  - A stored DAT filter signature lets catalogue resets reuse unchanged DAT
+    entries without reimporting millions of rows, and a stored catalogue
+    selection signature skips redundant 1G1R selection updates.
+  - Daily TDC updates diff package signatures and replace only added, removed
+    or changed packages instead of rebuilding the whole catalogue.
+  - TDC sync skips clone-list normalisation and title grouping scans when
+    there is no clone mapping or explicit clone relation, reads distinct TDC
+    package names from the covering index, and stops between chunks when the
+    background job is cancelled.
+- Non-Latin title normalisation (CJK, Cyrillic, Hebrew, etc.) now preserves
+  Unicode characters instead of collapsing to an empty key, stopping DOS/TDC
+  catalogue syncs from recreating hundreds of same-titled games every time.
+
 ## [0.26.0] - 2026-12-29
 
 ### Added

@@ -913,7 +913,10 @@ class BackgroundJobRecoveryTests(TestCase):
 
         _run_dat_sync(job.pk)
 
-        sync_platform.assert_called_once_with(second)
+        sync_platform.assert_called_once()
+        args, kwargs = sync_platform.call_args
+        self.assertEqual(args, (second,))
+        self.assertIn("should_cancel", kwargs)
         job.refresh_from_db()
         self.assertEqual(
             job.data["done_ids"], [first.pk, second.pk]
@@ -1428,6 +1431,8 @@ class SQLiteConcurrencySettingsTests(TestCase):
         options = settings.DATABASES["default"]["OPTIONS"]
         self.assertIn("wal_autocheckpoint=", options["init_command"])
         self.assertIn("journal_size_limit=", options["init_command"])
+        self.assertIn("cache_size=", options["init_command"])
+        self.assertIn("mmap_size=", options["init_command"])
 
         with connection.cursor() as cursor:
             cursor.execute("PRAGMA wal_autocheckpoint")
@@ -1442,6 +1447,18 @@ class SQLiteConcurrencySettingsTests(TestCase):
                 * 1024
                 * 1024,
             )
+            cursor.execute("PRAGMA cache_size")
+            self.assertEqual(
+                cursor.fetchone()[0],
+                -settings.PRESERVARR_SQLITE_CACHE_MB * 1024,
+            )
+            cursor.execute("PRAGMA mmap_size")
+            mmap_row = cursor.fetchone()
+            if mmap_row is not None:
+                self.assertEqual(
+                    mmap_row[0],
+                    settings.PRESERVARR_SQLITE_MMAP_MB * 1024 * 1024,
+                )
 
 
 class SchedulerTests(TestCase):

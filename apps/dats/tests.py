@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from django.db.models.signals import post_delete
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -15,6 +16,7 @@ from apps.dats.mame_sets import (
 )
 from apps.dats.models import DatFile, DatGame, DatMachine
 from apps.dats.parsers import (
+    ParsedDat,
     ParsedEntry,
     apply_variant_groups,
     normalize_clone_title,
@@ -27,13 +29,19 @@ from apps.dats.sources import (
     extra_sources_for,
     source_for,
 )
-from apps.dats.sync import import_dat_file, sync_platform_dat
+from apps.dats.sync import (
+    _replace_entries,
+    import_dat_file,
+    sync_platform_dat,
+)
 from apps.dats.tdc import filter_tdc_entries, is_tdc_noise_name
+from apps.games.catalogue import CatalogueRules, family_key
 from apps.games.models import Game
 from apps.games.titles import (
     clean_title,
     normalize_dat_title,
     normalize_regional_title,
+    normalize_release_title,
     normalize_variant_title,
     version_rank,
 )
@@ -91,6 +99,14 @@ game (
 game (
 \tname "Dune II - The Building of a Dynasty v1.07 (1992)(Virgin Games, Inc.) [Strategy].zip"
 \tfile ( name DUNE.EXE size 300 date 1992/01/01 12:00:00 crc DDDDDDDD )\n\tfile ( name (QUEEND1.DAT size 50 date 1992/01/01 12:00:01 crc EEEEEEEE )\n\tfile ( name # L"sung.txt size 60 date 1992/01/01 12:00:02 crc FFFFFFFF )
+)
+"""
+
+TDC_DAT_UPDATED = TDC_DAT + """
+
+game (
+	name "New TDC Game (1990)(Publisher) [Action].zip"
+	file ( name NEW.EXE size 10 date 1990/01/01 00:00:00 crc 1234ABCD )
 )
 """
 
@@ -1117,6 +1133,22 @@ class DatParserTests(TestCase):
         self.assertEqual(parsed.entries[4].crc, "EEEEEEEE")
         self.assertEqual(parsed.entries[5].rom_name, '# L"sung.txt')
         self.assertEqual(parsed.entries[5].size, 60)
+
+    def test_non_latin_tdc_titles_have_stable_family_keys(self):
+        name = (
+            "標準臺灣麻將 (Zh) (1986)(The Third Wave Publishing Corp.) "
+            "[Strategy, Board].zip"
+        )
+        title = clean_title(name)
+        rules = CatalogueRules(
+            group_variants=True,
+            group_versions=True,
+            priority=("usa",),
+        )
+        key = family_key(name, "", rules)
+        self.assertTrue(key)
+        self.assertEqual(key, family_key(title, "", rules))
+        self.assertTrue(normalize_release_title(name))
 
     def test_tdc_noise_filter_matches_non_game_tags(self):
         for name in (
@@ -2394,6 +2426,50 @@ class DatSyncTests(TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_replace_entries_chunks_without_delete_signals(self):
+        dat = DatFile.objects.create(
+            platform=self.platform, name="Chunked DAT", is_primary=True
+        )
+        DatGame.objects.bulk_create(
+            [
+                DatGame(
+                    dat=dat, name=f"Old {index}", rom_name=f"old{index}.bin"
+                )
+                for index in range(5)
+            ]
+        )
+        parsed = ParsedDat(
+            entries=[
+                ParsedEntry(
+                    name=f"New {index // 2}",
+                    rom_name=f"new{index}.bin",
+                    crc=f"{index:08X}",
+                )
+                for index in range(5)
+            ]
+        )
+        deleted = []
+
+        def receiver(sender, instance, **kwargs):
+            deleted.append(instance.pk)
+
+        post_delete.connect(receiver, sender=DatGame, weak=False)
+        try:
+            with patch("apps.dats.sync.ENTRY_CHANGE_BATCH", 2):
+                _replace_entries(dat, parsed, source="tdc")
+        finally:
+            post_delete.disconnect(receiver, sender=DatGame)
+
+        self.assertEqual(deleted, [])
+        self.assertEqual(
+            set(
+                DatGame.objects.filter(dat=dat).values_list(
+                    "rom_name", flat=True
+                )
+            ),
+            {f"new{index}.bin" for index in range(5)},
+        )
+
     def test_reapply_ignores_unsaved_dat_file(self):
         """A failed download leaves an unsaved DatFile on the relation cache."""
         from apps.dats.game_sync import reapply_one_game_one_rom
@@ -2895,7 +2971,7 @@ class DatSyncTests(TestCase):
         }
         request.reset_mock()
         request.return_value = response
-        unchanged = sync_platform_dat(dos)
+        unchanged = sync_platform_dat(dos, force=True)
         self.assertEqual(unchanged["status"], "unchanged")
         self.assertEqual(unchanged["entries"], 5)
 
@@ -2913,6 +2989,111 @@ class DatSyncTests(TestCase):
         self.assertEqual(dat_file.entry_count, 6)
         self.assertTrue(
             DatGame.objects.filter(dat=dat_file, rom_name="CRACK.TXT").exists()
+        )
+
+    @patch("apps.dats.sync._request")
+    def test_dos_tdc_sync_does_not_churn_non_latin_games(self, request):
+        dos = Platform.objects.get(slug="dos")
+        dos.dos_dat_source = "tdc"
+        dos.save(update_fields=["dos_dat_source"])
+        DatFile.objects.filter(platform=dos).delete()
+        Game.objects.filter(platform=dos).delete()
+        text = TDC_DAT + (
+            "\n\ngame (\n"
+            "\tname \"標準臺灣麻將 (Zh) (1986)(Publisher) [Strategy].zip\"\n"
+            "\tfile ( name MAHJONG.EXE size 10 date 1986/01/01 00:00:00 "
+            "crc 1234ABCD )\n)\n"
+        )
+
+        def response():
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(
+                buffer, "w", zipfile.ZIP_DEFLATED
+            ) as bundle:
+                bundle.writestr("tdc_daily.dat", text)
+            return {
+                "content": buffer.getvalue(),
+                "etag": '"v1"',
+                "last_modified": "Mon, 28 Dec 2026 00:00:00 GMT",
+            }
+
+        request.return_value = response()
+        first = sync_platform_dat(dos)
+        self.assertEqual(first["status"], "updated")
+        self.assertEqual(first["games_created"], 3)
+        self.assertTrue(
+            Game.objects.filter(
+                platform=dos, title__contains="標準臺灣麻將"
+            ).exists()
+        )
+
+        request.return_value = response()
+        second = sync_platform_dat(dos)
+        self.assertEqual(second["status"], "unchanged")
+        self.assertEqual(second["games_created"], 0)
+        self.assertEqual(second["games_removed"], 0)
+
+    @patch("apps.dats.sync._request")
+    def test_dos_tdc_incremental_update_touches_only_changed_packages(
+        self, request
+    ):
+        dos = Platform.objects.get(slug="dos")
+        dos.dos_dat_source = "tdc"
+        dos.save(update_fields=["dos_dat_source"])
+        DatFile.objects.filter(platform=dos).delete()
+        Game.objects.filter(platform=dos).delete()
+
+        def archive(text):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
+                bundle.writestr("tdc_daily.dat", text)
+            return buffer.getvalue()
+
+        request.return_value = {
+            "content": archive(TDC_DAT),
+            "etag": '"v1"',
+            "last_modified": "Mon, 28 Dec 2026 00:00:00 GMT",
+        }
+        first = sync_platform_dat(dos)
+        self.assertEqual(first["status"], "updated")
+        self.assertEqual(first["entries"], 5)
+        dat_file = DatFile.objects.get(platform=dos, is_primary=True)
+        bubble_pk = DatGame.objects.get(
+            dat=dat_file, rom_name="BOB.EXE"
+        ).pk
+        dune_pk = DatGame.objects.get(
+            dat=dat_file, rom_name="DUNE.EXE"
+        ).pk
+
+        updated_text = TDC_DAT_UPDATED.replace(
+            "crc DDDDDDDD", "crc ABCDEF01"
+        )
+        request.return_value = {
+            "content": archive(updated_text),
+            "etag": '"v2"',
+            "last_modified": "Tue, 29 Dec 2026 00:00:00 GMT",
+        }
+        second = sync_platform_dat(dos)
+
+        self.assertEqual(second["status"], "updated")
+        self.assertEqual(second["entries"], 6)
+        dat_file.refresh_from_db()
+        self.assertEqual(dat_file.entry_count, 6)
+        # Unchanged package rows keep their primary keys; changed and added
+        # packages are replaced.
+        self.assertTrue(
+            DatGame.objects.filter(pk=bubble_pk, rom_name="BOB.EXE").exists()
+        )
+        self.assertFalse(DatGame.objects.filter(pk=dune_pk).exists())
+        self.assertTrue(
+            DatGame.objects.filter(
+                dat=dat_file, rom_name="DUNE.EXE", crc="ABCDEF01"
+            ).exists()
+        )
+        self.assertTrue(
+            DatGame.objects.filter(
+                dat=dat_file, rom_name="NEW.EXE", name__contains="New TDC Game"
+            ).exists()
         )
 
 
